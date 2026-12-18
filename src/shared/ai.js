@@ -38,7 +38,7 @@ export function aiTargets(pod, time, throttleCap = 1) {
   const tx = target.x + target.nx * lane, ty = target.y + target.ny * lane;
   const error = wrapAngle(Math.atan2(ty - pod.y, tx - pod.x) - pod.heading);
   // Damped against current rotation (the engines lag), with a small dead zone so tiny corrections
-  // don't keep one lever off full and block the afterburner.
+  // don't keep nudging a lever.
   let steer = clamp(error * ai.steerGain - pod.angVel * 0.45, -1, 1);
   if (Math.abs(steer) < 0.1) steer = 0;
 

@@ -99,9 +99,7 @@ export function updateHud(dt, modes) {
     const output = engine.power * (engine.reverser > 0.5 ? -1 : 1);
     $(outId).style.bottom = `calc(${(50 + output * 50).toFixed(1)}% - 1px)`;
   }
-  const abL = engineL.afterburner > 0.5, abR = engineR.afterburner > 0.5;
-  $('boost-tag').style.visibility = abL || abR ? 'visible' : 'hidden';
-  setText('boost-tag', abL && abR ? 'Afterburner' : abL ? 'Afterburner L' : 'Afterburner R');
+  $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
   $('fuel-fill').classList.toggle('low', fuelPct < 15);
@@ -109,11 +107,11 @@ export function updateHud(dt, modes) {
 
   // Warnings: flameouts, overheating, wrong way, low fuel.
   if (me.state === 'racing') {
-    const out = [engineL.flameout > 0 && 'Left', engineR.flameout > 0 && 'Right'].filter(Boolean);
+    const flamedOut = engineL.flameout > 0 || engineR.flameout > 0;
     const p = track.pts[me.trackIndex];
     const wrongWay = race.phase === 'racing' && me.speed > 10 && (me.vx * p.tx + me.vy * p.ty) < -5;
     let warning = '';
-    if (out.length) warning = `${out.join(' + ')} engine flameout`;
+    if (flamedOut) warning = 'Engine flameout';
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
     else if (wrongWay) warning = 'Wrong way';
     else if (me.fuel / FUEL_CAPACITY < 0.15) warning = 'Low fuel';
