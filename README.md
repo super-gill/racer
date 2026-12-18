@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.1.5 (prototype)
+**Version:** 0.1.6 (prototype)
 **Status:** Driving feel test. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -128,13 +128,14 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - **Turning** comes only from the engines, so it lags with the spool. Pulling the inside engine back takes effect as it spools down.
 
 ### 5.3 Afterburner
-- Hold **Shift**. An engine lights its afterburner only when its lever is at full, its revs are at the top (95%+) and its reverser is stowed. It takes 0.3 s to light fully.
-- In linked mode, steering pulls the inside lever off full, so the inside engine's afterburner goes out while you turn.
-- With the afterburner lit, thrust is 1.45x, heat builds 3.2x as fast, and fuel burn is much higher.
+- Hold **Shift**. The afterburner is shared: it lights on both engines together, once your leading lever is at full with its engine at the top of its revs (95%+), both engines are running and neither reverser is deployed. It takes 0.3 s to light fully.
+- It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
+- Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
+- Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), heat builds 3.2x as fast, and fuel burn is much higher.
 
 ### 5.4 Heat
 - Revs warm each engine and the afterburner heats it fast. At full dry revs with default settings, an engine never overheats.
-- At full heat the engine **flames out**. It loses thrust, spools down, and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
+- When either engine reaches full heat, **both engines flame out together**. They lose thrust, spool down, relight together after 1.5 s, then spool back up. Because both go out at once, a flameout costs speed but doesn't spin the pod.
 - Heat is the **short-term** limit on afterburner use: how long you can hold it right now.
 
 ### 5.5 Fuel
@@ -303,6 +304,7 @@ The browser console has `__dev`:
 | 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress), fuel balancing, engine shutdown and restart, more ground marks |
 | 0.1.4 | Project split into shared simulation and browser client, served by a Node host. Done |
 | 0.1.5 | Pod Factory models in the game. AI pods race the presets, the player races a saved workshop design, grid of 6. Done |
+| 0.1.6 | Shared afterburner and flameouts: both act on both engines together, so boosting and overheating no longer spin the pod. Done |
 | 0.4 | Parts and hulls changing stats, including a stabiliser part that sets how forgiving the pod is |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments, special events, saving |
