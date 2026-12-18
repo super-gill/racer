@@ -26,9 +26,11 @@ const TELEPORT = 25;             // a jump bigger than this in one frame is a re
 
 // Springs: stiffness k and damping c. Low damping keeps them lively and bouncy.
 const COCKPIT = { k: 26, c: 3.2, inertia: 1.0, maxX: 2.2, maxZ: 2.6, maxY: 1.0 };
-const ENGINE = { k: 34, c: 3.8, inertia: 0.45, maxX: 1.4, maxZ: 1.3, maxY: 1.0 };
-const HAUL = 16;                 // forward pull per unit of engine thrust
+const ENGINE = { k: 60, c: 8, inertia: 0.45, maxX: 0.9, maxZ: 0.55, maxY: 0.7 };
+const HAUL = 24;                 // forward pull per unit of engine thrust
 const YAW = { k: 40, c: 4.5 }, ROLL = { k: 32, c: 3.5 }, PITCH = { k: 45, c: 5 };
+// Engines stay pointed along their thrust: a stiff, well damped yaw that can only twist a few degrees.
+const ENGINE_YAW = { k: 90, c: 14, max: 0.14 }, ENGINE_ROLL_MAX = 0.4, ENGINE_PITCH_MAX = 0.15;
 
 // Constraint stiffness: what share of a cable correction the cockpit takes (the rest goes to the engine).
 const COCKPIT_SHARE = 0.68;
@@ -118,32 +120,33 @@ export class PodRig {
     // Revs and afterburner drive the shaking. Smooth wandering noise plus random kicks.
     const lit = engine.afterburner;
     const revs = running && engine.flameout <= 0 ? engine.power : 0;
-    const fury = shake * (revs * revs * (1 + 1.8 * lit) + (engine.flameout > 0 ? 0.6 : 0));
+    const fury = shake * (revs * revs * (1 + 0.9 * lit) + (engine.flameout > 0 ? 0.6 : 0));
     const t = this.time, ph = p.phase;
     const wander = (k, f) => Math.sin(t * f + ph[k]) * 0.6 + Math.sin(t * f * 2.7 + ph[k] * 1.7) * 0.4;
     let kx = 0, ky = 0, kz = 0, kyaw = 0;
     if (fury > 0.05 && Math.random() < fury * 1.2 * h) {      // a buck: a few a second at full afterburner
-      kx = (Math.random() - 0.3) * 3 * fury;
-      ky = (Math.random() - 0.4) * 3.5 * fury;
-      kz = (Math.random() - 0.5) * 5 * fury;
-      kyaw = (Math.random() - 0.5) * 2.5 * fury;
+      kx = (Math.random() - 0.3) * 2.5 * fury;
+      ky = (Math.random() - 0.4) * 3 * fury;
+      kz = (Math.random() - 0.5) * 2 * fury;
+      kyaw = (Math.random() - 0.5) * 0.5 * fury;
     }
-    const buzz = () => (Math.random() - 0.5) * fury * 30;     // high-frequency shudder
+    const buzz = () => (Math.random() - 0.5) * fury * 22;     // high-frequency shudder
     p.vx += (-K.k * p.x - K.c * p.vx + px + thrust * HAUL * sway + K.k * 0.12 * fury * wander(0, 3.1) + buzz()) * h + kx;
-    p.vz += (-K.k * p.z - K.c * p.vz + pz + K.k * 0.3 * fury * wander(1, 2.3) + buzz()) * h + kz;
+    p.vz += (-K.k * p.z - K.c * p.vz + pz + K.k * 0.08 * fury * wander(1, 2.3) + buzz()) * h + kz;
     p.vy += (-K.k * (p.y - 0.25 * lit * sway) - K.c * p.vy + K.k * 0.18 * fury * wander(2, 3.7) + buzz() * 0.6) * h + ky;
     p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
 
     // Yaw leads into turns and lags when the turn rate changes; roll leans into the corner; pitch noses up under power.
-    const yawTarget = (pod.angVel * 0.12 + 0.07 * fury * wander(3, 1.9)) * sway;
-    p.yawV += (-YAW.k * (p.yaw - yawTarget) - YAW.c * p.yawV - this.alpha * 0.06 * sway) * h + kyaw;
+    const yawTarget = (pod.angVel * 0.06 + 0.02 * fury * wander(3, 1.9)) * sway;
+    p.yawV += (-ENGINE_YAW.k * (p.yaw - yawTarget) - ENGINE_YAW.c * p.yawV - this.alpha * 0.03 * sway) * h + kyaw;
     p.yaw += p.yawV * h;
+    if (Math.abs(p.yaw) > ENGINE_YAW.max) { p.yaw = Math.sign(p.yaw) * ENGINE_YAW.max; p.yawV *= -0.2; }
     const rollTarget = clamp(this.accR * 0.004, -0.4, 0.4) * sway + 0.12 * fury * wander(0, 2.9);
     p.rollV += (-ROLL.k * (p.roll - rollTarget) - ROLL.c * p.rollV + buzz() * 0.4) * h - kz * 0.25;
-    p.roll += p.rollV * h;
+    p.roll = clamp(p.roll + p.rollV * h, -ENGINE_ROLL_MAX, ENGINE_ROLL_MAX);
     const pitchTarget = (thrust * 0.045 + lit * 0.05) * sway + 0.05 * fury * wander(2, 2.1);
     p.pitchV += (-PITCH.k * (p.pitch - pitchTarget) - PITCH.c * p.pitchV) * h + ky * 0.15;
-    p.pitch += p.pitchV * h;
+    p.pitch = clamp(p.pitch + p.pitchV * h, -ENGINE_PITCH_MAX, ENGINE_PITCH_MAX);
   }
 
   stepCockpit(pod, h, sway) {

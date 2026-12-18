@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.1.8 (prototype)
+**Version:** 0.1.9 (prototype)
 **Status:** Driving feel test. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -308,6 +308,7 @@ The browser console has `__dev`:
 | 0.1.6 | Shared afterburner: lights evenly on both engines, so boosting no longer changes the turn rate. Done |
 | 0.1.7 | Overheat flameouts back to per engine. Done |
 | 0.1.8 | Loose, visual-only pod movement: engines buck and haul the cockpit, cables droop and go taut. Done |
+| 0.1.9 | Steadier engines: they stay pointed along their thrust and on a tighter leash. Done |
 | 0.4 | Parts and hulls changing stats, including a stabiliser part that sets how forgiving the pod is |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments, special events, saving |

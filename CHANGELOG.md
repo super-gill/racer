@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.1.9] - 2026-12-18
+
+Steadier engines. The cockpit swing is unchanged.
+
+### Fixed
+- Engines could twist up to about 40 degrees off their line of thrust and jump sideways, worst on afterburner. They now stay within about 8 degrees of their thrust line, and their sideways drift is roughly halved
+
+### Changed
+- Engines sit on a stiffer, better damped spring with tighter limits, and pull forward a little harder under thrust
+- Afterburner bucks are mostly up and down and fore and aft now, with only small sideways kicks and twists
+- Engine roll and pitch are capped
+
 ## [0.1.8] - 2026-12-18
 
 Makes the pods look like two barely tamed jet engines hauling a cockpit. Visual only: handling is unchanged.
