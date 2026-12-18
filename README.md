@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.1.7 (prototype)
+**Version:** 0.1.8 (prototype)
 **Status:** Driving feel test. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -187,7 +187,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
 | Crashes | Wreck impact speed | 45 | Impact speed that wrecks the pod |
 | Crashes | Wall bounce | 0.35 | How springy walls are |
-| Visual | Hover height, bob, bank | 1.6 / 0.25 / 0.12 | Cosmetic only |
+| Visual | Hover height, bob, bank, pod sway, engine shake | 1.6 / 0.25 / 0.12 / 1 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. 0 turns either off |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
@@ -208,7 +208,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Decision | Reason |
 |---|---|
 | Physics is flat 2D, rendering is 3D | Handling stays simple to read and tune, while the camera gets real depth, parallax and shadows |
-| Height is visual only | Bob, bank, cockpit swing and pitch never affect the simulation. Agreed for v0.1 |
+| Height is visual only | Bob, bank, pitch, and the swinging, bucking parts and sagging cables never affect the simulation. Agreed for v0.1 |
 | Fixed 120 Hz physics step | Handling feels the same at any frame rate |
 | Keys move persistent levers instead of being the throttle | A held key is all-or-nothing. A lever that stays put gives the analogue feel of real throttle levers |
 | Steering only ever reduces thrust | Turning has to cost speed. A flat-out straight-line pod is always fastest |
@@ -254,6 +254,7 @@ pod-racer/
     scene.js              renderer, lights, world (ground, track, walls, mesas, gantry)
     effects.js            particles and scorch marks
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
+    podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
     camera.js             north-up and chase cameras
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
@@ -306,6 +307,7 @@ The browser console has `__dev`:
 | 0.1.5 | Pod Factory models in the game. AI pods race the presets, the player races a saved workshop design, grid of 6. Done |
 | 0.1.6 | Shared afterburner: lights evenly on both engines, so boosting no longer changes the turn rate. Done |
 | 0.1.7 | Overheat flameouts back to per engine. Done |
+| 0.1.8 | Loose, visual-only pod movement: engines buck and haul the cockpit, cables droop and go taut. Done |
 | 0.4 | Parts and hulls changing stats, including a stabiliser part that sets how forgiving the pod is |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments, special events, saving |

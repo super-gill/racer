@@ -46,6 +46,8 @@ export const TUNING_DEFAULTS = {
   hoverHeight: 1.6,
   bobAmount: 0.25,
   bankAmount: 0.12,
+  podSway: 1,              // how much the engines and cockpit swing on their tethers (visual only)
+  engineShake: 1,          // how hard the engines buck and shudder at high revs (visual only)
   // Camera
   cameraHeight: 70,
   cameraZoomWithSpeed: 0.25,
@@ -86,6 +88,8 @@ export const TUNING_META = [
   ['Visual', 'hoverHeight', 'Hover height', 0.5, 5, 0.1],
   ['Visual', 'bobAmount', 'Bob amount', 0, 1, 0.05],
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
+  ['Visual', 'podSway', 'Pod sway', 0, 2, 0.05],
+  ['Visual', 'engineShake', 'Engine shake', 0, 2, 0.05],
   ['Camera', 'cameraHeight', 'Camera height', 30, 200, 1],
   ['Camera', 'cameraZoomWithSpeed', 'Zoom out with speed', 0, 1, 0.01],
 ];

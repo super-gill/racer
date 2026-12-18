@@ -334,17 +334,28 @@ export const PodFactory = (() => {
 
   /* ---------- Links between the parts ---------- */
 
-  function stretchBetween(mesh, a, b) {
-    const dir = new THREE.Vector3().subVectors(b, a);
-    const len = dir.length();
-    mesh.position.addVectors(a, b).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(UP, dir.divideScalar(len || 1));
-    mesh.scale.set(1, len, 1);
+  const CABLE_SEGMENTS = 8;     // a cable is drawn as a chain of short pieces so it can droop and whip
+  const CABLE_SLACK = 0.035;    // a cable is this much longer than the gap it spans at rest, so it hangs a little
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+  const _dir = new THREE.Vector3(), _p0 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _sag = new THREE.Vector3();
+
+  /** Sets a matrix that stretches a unit Y cylinder from a to b. */
+  function stretchMatrix(a, b, out) {
+    _dir.subVectors(b, a);
+    const len = _dir.length();
+    _q.setFromUnitVectors(UP, _dir.divideScalar(len || 1));
+    _s.set(1, len, 1);
+    return out.compose(_p0.addVectors(a, b).multiplyScalar(0.5), _q, _s);
   }
 
   /**
-   * Tethers, struts and the engine coupling. Each link is anchored to a point on a part,
-   * so updateLinks() can keep it attached while the parts bob independently.
+   * Tethers, struts and the engine coupling. Each link is anchored to a point on a part, and follows
+   * that part as it moves and turns. Cables are flexible: when the parts come closer than the cable's
+   * length it droops, and when they pull apart it goes taut. Struts and bars stay straight.
+   *
+   * Each link carries two fields the game's pod rig can set (podRig.js):
+   *   sagDir    unit vector the slack hangs towards (default straight down)
+   *   sagExtra  extra bow, for whipping and flutter (default none)
    */
   function buildLinks(spec, engines, cockpit) {
     const group = new THREE.Group();
@@ -353,10 +364,13 @@ export const PodFactory = (() => {
     const strut = spec.links.tether === 'struts';
     const tetherGeo = new THREE.CylinderGeometry(strut ? 0.09 : 0.06, strut ? 0.09 : 0.06, 1, strut ? 8 : 5);
     const tetherMat = strut ? darkMetal : cable;
-    const addLink = (geo, mat, partA, offsetA, partB, offsetB, joints) => {
-      const mesh = new THREE.Mesh(geo, mat);
+    const addLink = (kind, geo, mat, partA, offsetA, partB, offsetB, joints, flexible) => {
+      const segments = flexible ? CABLE_SEGMENTS : 1;
+      const mesh = new THREE.InstancedMesh(geo, mat, segments);
+      mesh.frustumCulled = false;          // instances move every frame; the pod is always near the camera anyway
       group.add(mesh);
-      const link = { mesh, partA, offsetA, partB, offsetB, joints: [] };
+      const link = { kind, mesh, segments, flexible, partA, offsetA, partB, offsetB, joints: [],
+        length: 0, sagDir: new THREE.Vector3(0, -1, 0), sagExtra: new THREE.Vector3() };
       if (joints) for (let i = 0; i < 2; i++) {
         const joint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), chrome);
         group.add(joint);
@@ -367,29 +381,54 @@ export const PodFactory = (() => {
     // Engine tail to cockpit nose, one each side.
     engines.forEach((engine, i) => {
       const side = i === 0 ? -1 : 1;
-      addLink(tetherGeo, tetherMat,
+      addLink('tether', tetherGeo, tetherMat,
         engine.group, new THREE.Vector3(-e.length / 2 + e.nozzleLength + 0.2, 0, -side * e.bodyRadius * 0.6),
-        cockpit, new THREE.Vector3(c.length * 0.3, 0.1, side * c.width * 0.45), strut);
+        cockpit, new THREE.Vector3(c.length * 0.3, 0.1, side * c.width * 0.45), strut, !strut);
     });
     // Coupling between the engines.
     if (spec.links.coupling !== 'none') {
       const bar = spec.links.coupling === 'bar';
       const x = e.length * 0.25;
-      addLink(new THREE.CylinderGeometry(bar ? 0.08 : 0.05, bar ? 0.08 : 0.05, 1, 6), bar ? darkMetal : cable,
+      addLink('coupling', new THREE.CylinderGeometry(bar ? 0.08 : 0.05, bar ? 0.08 : 0.05, 1, 6), bar ? darkMetal : cable,
         engines[0].group, new THREE.Vector3(x, 0, e.bodyRadius * 0.9),
-        engines[1].group, new THREE.Vector3(x, 0, -e.bodyRadius * 0.9), false);
+        engines[1].group, new THREE.Vector3(x, 0, -e.bodyRadius * 0.9), false, !bar);
     }
     const a = new THREE.Vector3(), b = new THREE.Vector3();
+    /** Anchor point of a link on a part, in pod space, following the part's position and rotation. */
+    const anchor = (out, part, offset) => out.copy(offset).applyEuler(part.rotation).add(part.position);
     function update() {
       for (const link of links) {
-        a.copy(link.partA.position).add(link.offsetA);
-        b.copy(link.partB.position).add(link.offsetB);
-        stretchBetween(link.mesh, a, b);
+        anchor(a, link.partA, link.offsetA);
+        anchor(b, link.partB, link.offsetB);
+        const gap = a.distanceTo(b);
+        if (!link.length) link.length = gap * (link.flexible ? 1 + CABLE_SLACK : 1);
         if (link.joints.length) { link.joints[0].position.copy(a); link.joints[1].position.copy(b); }
+        if (link.segments === 1) {
+          link.mesh.setMatrixAt(0, stretchMatrix(a, b, _m));
+          link.mesh.instanceMatrix.needsUpdate = true;
+          continue;
+        }
+        // A parabola's arc is about gap + 8h²/(3 gap) long, so the droop h that uses up the slack is:
+        const slack = Math.max(0, link.length - gap);
+        const droop = Math.sqrt((3 * gap * slack) / 8);
+        // Hang the slack along sagDir, square to the cable, plus any whip the rig adds.
+        _dir.subVectors(b, a).divideScalar(gap || 1);
+        _sag.copy(link.sagDir).addScaledVector(_dir, -link.sagDir.dot(_dir));
+        const sagLen = _sag.length();
+        if (sagLen > 1e-4) _sag.multiplyScalar(droop / sagLen); else _sag.set(0, -droop, 0);
+        _sag.add(link.sagExtra);
+        _p1.copy(a);
+        for (let i = 0; i < link.segments; i++) {
+          const t = (i + 1) / link.segments;
+          _p2.lerpVectors(a, b, t).addScaledVector(_sag, 4 * t * (1 - t));
+          link.mesh.setMatrixAt(i, stretchMatrix(_p1, _p2, _m));
+          _p1.copy(_p2);
+        }
+        link.mesh.instanceMatrix.needsUpdate = true;
       }
     }
     update();
-    return { group, update };
+    return { group, update, list: links };
   }
 
   /* ---------- Whole pod ---------- */
@@ -403,6 +442,7 @@ export const PodFactory = (() => {
    *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, material, reverserPivots }, left then right
    *   cockpit, cockpitBase  cockpit group and its rest position
    *   links                 group holding the cables or struts (hide it when the pod breaks up)
+   *   linkList              the individual links, for the game's pod rig to bend (see buildLinks)
    *   updateLinks()         call after moving engines or cockpit so links stay attached
    *   dispose()             frees GPU memory
    */
@@ -438,7 +478,7 @@ export const PodFactory = (() => {
 
     return {
       root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
-      updateLinks: links.update,
+      linkList: links.list, updateLinks: links.update,
       dispose() {
         const shared = [chrome, darkMetal, intakeDark, glass, cable];
         root.traverse((o) => {

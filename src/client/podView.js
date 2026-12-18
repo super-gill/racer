@@ -1,12 +1,13 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
- * Workshop spec. Handles bob, bank, cockpit swing, exhaust, afterburner plume, reverser buckets,
+ * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
  * heat glow, trail effects, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene } from './scene.js';
 import { particles, COLORS, effects } from './effects.js';
 import { PodFactory } from './podFactory.js';
+import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
@@ -18,7 +19,7 @@ export class PodView {
   constructor(pod) {
     this.pod = pod;
     this.hover = tuning.hoverHeight;
-    this.swing = this.bank = this.pitch = 0;
+    this.bank = this.pitch = 0;
     this.dustCarry = 0;
     this.debris = null;
     this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE });
@@ -28,6 +29,7 @@ export class PodView {
       ...this.model.engines.map((e) => ({ object: e.group, base: e.base })),
       { object: this.model.cockpit, base: this.model.cockpitBase },
     ];
+    this.rig = new PodRig(this.model);
     scene.add(this.root);
     this.resetPieces();
   }
@@ -39,6 +41,7 @@ export class PodView {
       piece.object.rotation.set(0, 0, 0);
     }
     this.model.links.visible = true;
+    this.rig.reset();
     this.debris = null;
     this.root.visible = true;
     this.hover = tuning.hoverHeight;
@@ -79,18 +82,16 @@ export class PodView {
     this.hover = damp(this.hover, alive ? T.hoverHeight : 0.45, alive ? 4 : 12, dt);
     const bob = alive ? T.bobAmount : 0;
     const buzz = alive ? speedNorm * 0.06 : 0;
-    const [engineL, engineR, cockpit] = this.pieces.map((p) => p.object);
-    engineL.position.y = this.hover + bob * Math.sin(t * 5.1) + buzz * Math.sin(t * 31);
-    engineR.position.y = this.hover + bob * Math.sin(t * 4.7 + 1.3) + buzz * Math.sin(t * 29 + 2);
-    cockpit.position.y = this.hover * 0.8 + bob * 0.6 * Math.sin(t * 3.3 + 2);
+    const baseY = this._baseY || (this._baseY = [0, 0, 0]);
+    baseY[0] = this.hover + bob * Math.sin(t * 5.1) + buzz * Math.sin(t * 31);
+    baseY[1] = this.hover + bob * Math.sin(t * 4.7 + 1.3) + buzz * Math.sin(t * 29 + 2);
+    baseY[2] = this.hover * 0.8 + bob * 0.6 * Math.sin(t * 3.3 + 2);
 
-    // Cockpit swings out on its tethers in turns; whole pod banks into the turn and pitches with acceleration.
-    this.swing = damp(this.swing, clamp(-pod.angVel * 0.45 * speedNorm, -1.3, 1.3), 5, dt);
-    cockpit.position.z = this.swing;
+    // Whole pod banks into the turn and pitches with acceleration; the parts swing and buck on top (podRig.js).
     this.bank = damp(this.bank, clamp(pod.angVel * T.bankAmount * (0.3 + speedNorm), -0.5, 0.5), 6, dt);
     this.pitch = damp(this.pitch, clamp(pod.forwardAccel * 0.004, -0.12, 0.12), 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
-    this.model.updateLinks();
+    this.rig.update(pod, dt, baseY);
 
     // Nozzle glow follows revs, afterburner plume follows how lit it is,
     // reverser buckets swing in behind the nozzle, heat tints the engine red.

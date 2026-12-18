@@ -192,7 +192,7 @@ requestAnimationFrame(frame);
 
 // Developer hook for testing in the browser console, e.g. __dev.fastForward(60).
 window.__dev = {
-  pods, race, track, tuning,
+  pods, race, track, tuning, views,
   fastForward(seconds) {
     for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[localPod.id, readLocalInput(client.controlMode)]]));
     handleEvents();
