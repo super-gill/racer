@@ -99,9 +99,7 @@ export function updateHud(dt, modes) {
     const output = engine.power * (engine.reverser > 0.5 ? -1 : 1);
     $(outId).style.bottom = `calc(${(50 + output * 50).toFixed(1)}% - 1px)`;
   }
-  const abL = engineL.afterburner > 0.5, abR = engineR.afterburner > 0.5;
-  $('boost-tag').style.visibility = abL || abR ? 'visible' : 'hidden';
-  setText('boost-tag', abL && abR ? 'Afterburner' : abL ? 'Afterburner L' : 'Afterburner R');
+  $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
   $('fuel-fill').classList.toggle('low', fuelPct < 15);

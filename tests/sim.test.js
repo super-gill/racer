@@ -12,6 +12,8 @@ import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
+import { Pod } from '../src/shared/pod.js';
+import { stepPodPhysics } from '../src/shared/physics.js';
 
 function runRace(label, humans) {
   const humanPods = setupRace(humans);
@@ -31,13 +33,37 @@ function runRace(label, humans) {
   return pods.filter((p) => !p.finished).map((p) => `${label}: ${p.name}`);
 }
 
+/** Holds a pod's levers for a few seconds and reports how fast it ends up turning and moving. */
+function holdLevers(left, right, boost) {
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  for (let t = 0; t < 3; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost }, FIXED_DT);
+  const { engineL, engineR } = pod.components;
+  return { angVel: pod.angVel, speed: Math.hypot(pod.vx, pod.vy), abL: engineL.afterburner, abR: engineR.afterburner };
+}
+
+// The afterburner is shared: it lights on both engines together and adds no turning force.
+function afterburnerChecks() {
+  const errors = [];
+  const straightDry = holdLevers(1, 1, false), straightAb = holdLevers(1, 1, true);
+  if (!(straightAb.speed > straightDry.speed * 1.05)) errors.push('afterburner adds no speed on a straight');
+  const turnDry = holdLevers(1, 0.4, false), turnAb = holdLevers(1, 0.4, true);
+  if (turnAb.abL < 0.99 || turnAb.abL !== turnAb.abR) errors.push('afterburner not lit evenly on both engines while turning');
+  if (Math.abs(turnAb.angVel - turnDry.angVel) > Math.abs(turnDry.angVel) * 0.05) {
+    errors.push(`afterburner changes turn rate (${turnDry.angVel.toFixed(3)} dry, ${turnAb.angVel.toFixed(3)} lit)`);
+  }
+  console.log(`\n=== Afterburner ===\n  straight speed ${straightDry.speed.toFixed(1)} dry, ${straightAb.speed.toFixed(1)} lit`);
+  console.log(`  turn rate ${turnDry.angVel.toFixed(3)} dry, ${turnAb.angVel.toFixed(3)} lit`);
+  return errors.map((e) => `afterburner: ${e}`);
+}
+
 const failures = [
+  ...afterburnerChecks(),
   ...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]),
   ...runRace('4 humans + 2 AI', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))),
 ];
 
 if (failures.length) {
-  console.error(`\nFAIL: did not finish ${LAPS} laps: ${failures.join(', ')}`);
+  console.error(`\nFAIL: ${failures.join(', ')}`);
   process.exit(1);
 }
 console.log('\nPASS');

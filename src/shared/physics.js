@@ -12,11 +12,30 @@ import { emit } from './events.js';
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
 /**
- * One jet engine for one physics step: reverser, revs, afterburner, heat, fuel, thrust.
+ * The afterburner, shared by both engines. It lights and goes out on both together, so it adds the
+ * same thrust to each engine and never adds turning force. Steering comes from the dry thrust only.
+ * It lights when boost is held, the leading lever is at full with its engine at top revs, both
+ * engines are running and neither reverser is deployed.
+ */
+export function updateAfterburner(pod, controls, dt) {
+  const T = tuning;
+  const { engineL, engineR } = pod.components;
+  const lead = controls.left >= controls.right ? engineL : engineR;
+  const canLight = controls.boost && Math.max(controls.left, controls.right) >= 0.98 && lead.spool >= 0.95
+    && engineRunning(pod, engineL) && engineRunning(pod, engineR)
+    && engineL.reverser === 0 && engineR.reverser === 0;
+  const lit = Math.min(engineL.afterburner, engineR.afterburner);
+  engineL.afterburner = engineR.afterburner = canLight ? Math.min(1, lit + dt / T.afterburnerLightTime)
+    : Math.max(0, lit - dt * 6);
+}
+
+/**
+ * One jet engine for one physics step: reverser, revs, heat, fuel, thrust.
  * lever: -1 (full reverse) to 1 (full forward). Below zero the reverser deploys.
+ * The afterburner level is set beforehand by updateAfterburner.
  * Returns thrust in force units, negative when reversing.
  */
-export function updateEngine(pod, engine, lever, afterburnerRequest, dt) {
+export function updateEngine(pod, engine, lever, dt) {
   const T = tuning;
   if (engine.flameout > 0) engine.flameout -= dt;
   const running = engineRunning(pod, engine);
@@ -30,11 +49,6 @@ export function updateEngine(pod, engine, lever, afterburnerRequest, dt) {
   const rate = diff > 0 ? T.spoolUpRate * (0.35 + 0.65 * engine.spool) : T.spoolDownRate;
   engine.spool += diff * (1 - Math.exp(-rate * dt));
   engine.power = clamp((engine.spool - IDLE_SPOOL) / (1 - IDLE_SPOOL), 0, 1);
-
-  // Afterburner only lights with the lever at full, revs at the top and the reverser stowed.
-  const canLight = running && afterburnerRequest && lever >= 0.98 && engine.spool >= 0.95 && engine.reverser === 0;
-  engine.afterburner = canLight ? Math.min(1, engine.afterburner + dt / T.afterburnerLightTime)
-    : Math.max(0, engine.afterburner - dt * 6);
 
   // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
   const heatGain = T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner;
@@ -53,7 +67,12 @@ export function updateEngine(pod, engine, lever, afterburnerRequest, dt) {
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
   const reverserLoss = direction < 0 ? T.reverseThrust : 1;
   const health = 0.4 + 0.6 * engine.integrity;                     // damaged engines push less (from v0.2)
-  engine.thrust = dry * (1 + (T.afterburnerThrust - 1) * engine.afterburner) * direction * reverserLoss * health;
+  // The afterburner adds a fixed push, the same on both engines (so it never turns the pod),
+  // scaled by the pod's average engine health rather than this engine's.
+  const { engineL, engineR } = pod.components;
+  const podHealth = 0.4 + 0.6 * (engineL.integrity + engineR.integrity) / 2;
+  const afterburner = (T.afterburnerThrust - 1) * engine.afterburner * podHealth;
+  engine.thrust = dry * direction * reverserLoss * health + afterburner;
   return engine.thrust * T.engineThrust;
 }
 
@@ -66,8 +85,9 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   const rx = -fy, ry = fx;
 
-  const thrustL = updateEngine(pod, pod.components.engineL, controls.left, controls.boost, dt);
-  const thrustR = updateEngine(pod, pod.components.engineR, controls.right, controls.boost, dt);
+  updateAfterburner(pod, controls, dt);
+  const thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
+  const thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
   if (held) { pod.vx = pod.vy = pod.angVel = 0; return; }
   const mass = podMass(pod);
 
