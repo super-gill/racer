@@ -3,6 +3,23 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.1.8] - 2026-12-18
+
+Makes the pods look like two barely tamed jet engines hauling a cockpit. Visual only: handling is unchanged.
+
+### Added
+- Pod rig (`src/client/podRig.js`): each engine and the cockpit hangs on its own soft spring and feels the pod's motion. Parts lag under acceleration, fling outward in turns and whip round when a turn starts or ends
+- Each engine pulls forward with its own thrust, so a stronger engine surges ahead and a flamed out one drops back
+- Engines buck, shudder and kick at high revs, much harder with the afterburner lit, and nose up under power
+- Cables limit how far the parts drift: they go taut and yank the cockpit along under power, and droop and swing when the pod eases off. Struts and bars hold their length
+- The cockpit turns to face its tow point and leans into its swing
+- Tuning panel: Visual > Pod sway and Visual > Engine shake (0 turns either off)
+
+### Changed
+- Cables are drawn as a chain of short pieces so they can sag, in the game and in the workshop
+- Links follow their parts' rotation as well as position
+- `__dev.views` gives the pod views in the browser console
+
 ## [0.1.7] - 2026-12-18
 
 ### Changed
