@@ -3,16 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.1.7] - 2026-12-18
+
+### Changed
+- Overheat flameouts are per engine again: each engine flames out on its own heat, as in 0.1.5. Linking them in 0.1.6 was a mistake. The afterburner stays shared, and a flameout on either engine still puts it out on both
+
 ## [0.1.6] - 2026-12-18
 
-Makes boosting through turns controllable: the afterburner and overheat flameouts now act on both engines together, so neither adds spin.
+Makes boosting through turns controllable.
 
 ### Changed
 - The afterburner is shared by both engines: it lights and goes out on both together, and adds the same push to each, so it no longer changes how hard the pod turns. Before, steering dropped the inside engine's afterburner while the outside one stayed lit, which turned the pod about 60% harder
 - It lights when the leading lever is at full and its engine is at top revs, and goes out on both if either engine flames out or reverses
 - The HUD shows one "Afterburner" tag instead of left and right
-- Overheating either engine flames out both together, and they relight together, so a flameout no longer leaves one engine pushing alone and spins the pod. The HUD shows one "Engine flameout" warning
-- The headless test checks that the afterburner lights evenly and leaves the turn rate unchanged, and that an overheat flames out both engines together
+- The headless test checks that the afterburner lights evenly and leaves the turn rate unchanged
 
 ## [0.1.5] - 2026-11-25
 

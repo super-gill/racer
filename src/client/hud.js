@@ -107,11 +107,11 @@ export function updateHud(dt, modes) {
 
   // Warnings: flameouts, overheating, wrong way, low fuel.
   if (me.state === 'racing') {
-    const flamedOut = engineL.flameout > 0 || engineR.flameout > 0;
+    const out = [engineL.flameout > 0 && 'Left', engineR.flameout > 0 && 'Right'].filter(Boolean);
     const p = track.pts[me.trackIndex];
     const wrongWay = race.phase === 'racing' && me.speed > 10 && (me.vx * p.tx + me.vy * p.ty) < -5;
     let warning = '';
-    if (flamedOut) warning = 'Engine flameout';
+    if (out.length) warning = `${out.join(' + ')} engine flameout`;
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
     else if (wrongWay) warning = 'Wrong way';
     else if (me.fuel / FUEL_CAPACITY < 0.15) warning = 'Low fuel';
