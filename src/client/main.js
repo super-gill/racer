@@ -1,34 +1,38 @@
 /**
- * Browser client entry point. Wires the shared simulation to the screen:
- * runs the fixed-step simulation, feeds it the local keyboard input, reacts to simulation
- * events with effects, sound and messages, and draws each frame.
+ * Browser client entry point. Wires the race to the screen: reacts to simulation events with
+ * effects, sound and messages, and draws each frame.
  *
- * When LAN play arrives, the simulation moves to the Node host and this file will send
- * input and receive state instead of calling simStep itself.
+ * Two modes:
+ *   solo  this browser runs the simulation itself (fixed step) with the local keyboard input
+ *   lan   the Node host runs the race; this browser sends its input and plays back the host's
+ *         snapshots (net.js). The lobby (lobby.js) picks pods and readies up between races.
+ * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
 import { FIXED_DT, GAME_TITLE, LAPS, VERSION } from '../shared/config.js';
-import { setupRace, resetRace, simStep, pods, race } from '../shared/race.js';
+import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings } from '../shared/race.js';
 import { drainEvents } from '../shared/events.js';
 import { track } from '../shared/track.js';
-import { tuning } from '../shared/tuning.js';
+import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera } from './scene.js';
 import { particles, effects, clearScorchMarks } from './effects.js';
 import { PodView } from './podView.js';
 import { view, followPod, snapCamera, updateCamera } from './camera.js';
 import { hudFollow, updateHud, showCentre, showWarning, toast } from './hud.js';
-import { buildTuningPanel, loadSavedTuning } from './tuningPanel.js';
-import { MY_POD_STORAGE_KEY, sanitizeSavedPod } from '../shared/podPresets.js';
+import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
 import { onKeyPress, takePressed, readLocalInput } from './input.js';
+import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
+import { initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, loadWorkshopPod } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTROL_MODE_NAMES = { linked: 'Linked levers', manual: 'Manual levers' };
 
 /** Client-only settings and screen state. */
 const client = {
+  mode: 'solo',              // 'solo' | 'lan'
   controlMode: 'linked',     // 'linked' | 'manual'
-  screen: 'title',           // 'title' | 'race'
+  screen: 'title',           // 'title' | 'race' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
@@ -38,18 +42,31 @@ loadSavedTuning();
 buildTuningPanel();
 onKeyPress(() => audio.unlock());
 
-/** The pod saved from the Pod Workshop ("Race this pod"), or the default pod. */
-function loadMyPod() {
-  try { return sanitizeSavedPod(JSON.parse(localStorage.getItem(MY_POD_STORAGE_KEY) || 'null')); }
-  catch { return sanitizeSavedPod(null); }
-}
-const myPod = loadMyPod();
-const [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);
+// The solo race is set up straight away: it is also the scene behind the title screen.
+const myPod = loadWorkshopPod();
+let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);   // the pod this player drives (null when watching a LAN race)
+let followed = localPod;                                          // the pod the camera and HUD follow
 localPod.autodrive = new URLSearchParams(location.search).has('autodrive');
-const views = new Map(pods.map((pod) => [pod.id, new PodView(pod)]));
+const views = new Map();
+buildViews();
 followPod(localPod);
 hudFollow(localPod);
 snapCamera();
+
+/** Replaces the pod models with ones for the current field. */
+function buildViews() {
+  for (const v of views.values()) v.dispose();
+  views.clear();
+  for (const pod of pods) views.set(pod.id, new PodView(pod));
+}
+
+function setFollowed(pod, snap = true) {
+  if (followed === pod) return;
+  followed = pod;
+  followPod(pod);
+  hudFollow(pod);
+  if (snap) snapCamera();
+}
 
 function restart() {
   resetRace();
@@ -67,10 +84,79 @@ function startRace() {
   restart();
 }
 
+// ---------------------------------------------------------------- LAN
+
+function startLan() {
+  client.mode = 'lan';
+  client.screen = 'lobby';
+  $('title-screen').classList.remove('show');
+  $('results-prompt').textContent = 'Back to the lobby once everyone has finished';
+  $('mode-keys').textContent = 'Mute [N]';
+  showLobby(true);
+  initLobby({
+    changed: () => send({ type: 'setup', ...lobbyChoice() }),
+    readyToggled: (ready) => send({ type: 'ready', ready }),
+  });
+  setHostTuning((key, value) => send({ type: 'tuning', key, value }));
+  buildTuningPanel();
+  connect({
+    lobby: (msg) => renderLobby(msg, net.playerId, net.joinAt),
+    tuning: (msg) => { applyTuning(hostTuning(msg.values)); refreshTuningPanel(); },
+    start: (msg) => {
+      applyTuning(hostTuning(msg.tuning));
+      refreshTuningPanel();
+      setupRaceFromRoster(msg.roster);
+      buildViews();
+      clearScorchMarks();
+      drainEvents();
+      const mine = msg.roster.find((r) => r.playerId === net.playerId);
+      localPod = mine ? pods.find((p) => p.id === mine.id) : null;
+      followed = null;
+      setFollowed(localPod ?? pods[0]);
+      client.resultsTimer = 0;
+      client.recoverRequested = false;
+      $('results-screen').classList.remove('show');
+      showLobby(false);
+      client.screen = 'race';
+    },
+    end: () => {
+      client.screen = 'lobby';
+      client.resultsTimer = 0;
+      $('results-screen').classList.remove('show');
+      showLobby(true);
+    },
+    close: ({ wasConnected }) => {
+      client.screen = 'lobby';
+      $('results-screen').classList.remove('show');
+      showLobby(true);
+      lobbyError(wasConnected ? 'Lost the connection to the host. Reload the page to rejoin.'
+        : 'Could not reach the host. Is it still running? Reload the page to try again.');
+    },
+  }, lobbyChoice());
+  // While this window isn't focused, the AI drives your pod (handy with several windows on one machine).
+  addEventListener('blur', () => send({ type: 'away', away: true }));
+  addEventListener('focus', () => send({ type: 'away', away: false }));
+}
+
+/** LAN: sends input, plays back the host's race, and keeps the camera on the leader when watching. */
+function stepLan(now) {
+  if (client.screen === 'race' && localPod) {
+    sendInput(readLocalInput(client.controlMode, client.recoverRequested), now);
+    client.recoverRequested = false;
+  }
+  applySnapshots();
+  if (client.screen === 'race' && !localPod) setFollowed(standings()[0], false);   // glide to a new leader
+  const banner = client.screen !== 'race' ? ''
+    : !localPod ? `Watching ${followed?.name ?? ''}. You join the next race.`
+    : localPod.autodrive && localPod.active ? 'AI driving: click this window to take over' : '';
+  $('net-banner').textContent = banner;
+  $('net-banner').classList.toggle('show', !!banner);
+}
+
 /** Turns what happened in the simulation into effects, sound and messages. */
 function handleEvents() {
   for (const e of drainEvents()) {
-    const mine = e.pod === localPod;
+    const mine = !!localPod && e.pod === localPod;
     switch (e.type) {
       case 'go':
         showCentre('Go', 0.8);
@@ -88,7 +174,7 @@ function handleEvents() {
         break;
       case 'impact':
         effects.sparks(e.x, e.y, e.strength);
-        if ((mine || e.other === localPod) && e.strength > 8) {
+        if ((mine || (localPod && e.other === localPod)) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
         }
@@ -112,12 +198,21 @@ function handleEvents() {
 function handleCommands() {
   const pressed = takePressed();
   if (client.screen === 'title') {
-    if (pressed.has('Enter')) startRace();
+    if (pressed.has('Enter')) startLan();
+    else if (pressed.has('KeyS')) startRace();
     return;
   }
-  if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
-  if (pressed.has('KeyR')) { restart(); client.paused = false; $('pause-screen').classList.remove('show'); }
-  if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
+  if (client.screen === 'lobby') {
+    if (pressed.has('Enter')) toggleReady();
+    return;
+  }
+  if (client.mode === 'solo') {
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
+    if (pressed.has('KeyR')) { restart(); client.paused = false; $('pause-screen').classList.remove('show'); }
+    if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
+  } else if (pressed.has('KeyR') || pressed.has('KeyP') || pressed.has('Escape')) {
+    toast('No pausing or restarting in a LAN race');
+  }
   if (pressed.has('KeyM')) {
     client.controlMode = client.controlMode === 'linked' ? 'manual' : 'linked';
     toast(`Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
@@ -144,6 +239,7 @@ onResize();
 $('title-name').textContent = GAME_TITLE;
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 $('title-pod').textContent = myPod.name;
+if (new URLSearchParams(location.search).has('solo')) startRace();
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 
 let lastTime = performance.now();
@@ -166,8 +262,9 @@ function frame(now) {
   lastTime = now;
   handleCommands();
 
-  const running = client.screen === 'race' && !client.paused;
-  if (running) stepSimulation(dt);
+  const running = client.mode === 'lan' || (client.screen === 'race' && !client.paused);
+  if (client.mode === 'lan') stepLan(now);
+  else if (running) stepSimulation(dt);
   handleEvents();
 
   if (client.resultsTimer > 0) {
@@ -185,7 +282,7 @@ function frame(now) {
     camera: view.cameraMode === 'north' ? 'North-up' : 'Chase',
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
-  audio.update(localPod, client.paused || client.screen !== 'race');
+  audio.update(followed, client.paused || client.screen !== 'race');
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
@@ -194,6 +291,7 @@ requestAnimationFrame(frame);
 window.__dev = {
   pods, race, track, tuning, views,
   fastForward(seconds) {
+    if (client.mode !== 'solo') return;
     for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[localPod.id, readLocalInput(client.controlMode)]]));
     handleEvents();
   },

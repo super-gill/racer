@@ -1,0 +1,133 @@
+/**
+ * LAN race test. Starts the host's race room on a spare port, connects three players the way
+ * browsers do, and checks the lobby, ready-up, race start, input, snapshots, AI fill, the AI taking
+ * over a player who leaves, and that player getting their pod back when they reconnect.
+ *
+ *   npm test        (runs this after the simulation test)
+ */
+import http from 'node:http';
+import WebSocket from 'ws';
+import { startLanRace } from '../server/lanRace.js';
+import { GRID } from '../src/shared/config.js';
+import { NET_PATH, packPod, unpackPod } from '../src/shared/netState.js';
+import { Pod } from '../src/shared/pod.js';
+import { PRESETS } from '../src/shared/podPresets.js';
+
+const failures = [];
+const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Snapshot packing: a pod survives the round trip.
+{
+  console.log('\n=== Snapshot packing ===');
+  const a = new Pod({ id: 3, name: 'a', spec: PRESETS.Bluebird, color: 0, ai: {} });
+  Object.assign(a, { x: 12.3456, y: -7.5, heading: 1.2, vx: 30, progress: 140, finished: true, finishTime: 160.25, crashCount: 2 });
+  a.components.engineL.afterburner = 1; a.components.engineR.heat = 0.7; a.levers.left = -0.5;
+  const b = new Pod({ id: 3, name: 'b', spec: PRESETS.Bluebird, color: 0, ai: {} });
+  unpackPod(b, JSON.parse(JSON.stringify(packPod(a))));
+  check(b.x === 12.346 && b.y === -7.5 && b.finished && b.finishTime === 160.25 && b.crashCount === 2
+    && b.components.engineL.afterburner === 1 && b.components.engineR.heat === 0.7 && b.levers.left === -0.5,
+    'pod state round trip');
+}
+
+/** A player connection that records what the host sends. */
+function player(port, name, token = '') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${NET_PATH}`);
+  const p = { ws, name, lobby: null, start: null, snaps: 0, lastSnap: null, welcome: null };
+  ws.on('message', (data) => {
+    const msg = JSON.parse(data);
+    if (msg.type === 'welcome') p.welcome = msg;
+    if (msg.type === 'lobby') p.lobby = msg;
+    if (msg.type === 'start') p.start = msg;
+    if (msg.type === 'snap') { p.snaps++; p.lastSnap = msg; }
+  });
+  p.send = (msg) => ws.send(JSON.stringify(msg));
+  p.opened = new Promise((r) => ws.on('open', r)).then(() =>
+    p.send({ type: 'hello', token, name, pod: { name: 'Bluebird', spec: PRESETS.Bluebird } }));
+  return p;
+}
+const podState = (p, podId) => p.lastSnap?.pods.find((a) => a[0] === podId);
+async function waitFor(cond, ms = 8000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (cond()) return true;
+  return false;
+}
+
+const server = http.createServer();
+startLanRace(server, { log: () => {} });
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const { port } = server.address();
+
+try {
+  console.log('\n=== LAN race ===');
+  const players = [player(port, 'Jason'), player(port, 'Jason'), player(port, 'Sam')];
+  await Promise.all(players.map((p) => p.opened));
+  const [a, b, c] = players;
+  await waitFor(() => players.every((p) => p.lobby?.players.length === 3));
+  const names = c.lobby.players.map((p) => p.name);
+  check(names.join() === 'Jason,Jason 2,Sam', `lobby lists everyone with unique names (${names.join(', ')})`);
+  check(c.lobby.aiFill.length === GRID.length - 3, `AI fills the other ${GRID.length - 3} places`);
+
+  a.send({ type: 'ready', ready: true });
+  b.send({ type: 'ready', ready: true });
+  await sleep(200);
+  check(a.lobby.state === 'lobby', 'race waits until everyone is ready');
+  c.send({ type: 'setup', name: 'Sam', pod: { name: 'Rustbucket', spec: PRESETS.Rustbucket } });
+  c.send({ type: 'ready', ready: true });
+  await waitFor(() => a.lobby.state === 'starting');
+  check(a.lobby.state === 'starting', 'countdown starts when all are ready');
+  check(a.lobby.players.find((p) => p.name === 'Sam').pod === 'Rustbucket', 'pod choice shows in the lobby');
+
+  check(await waitFor(() => players.every((p) => p.start)), 'race starts for everyone');
+  const roster = a.start.roster;
+  check(roster.length === GRID.length && roster.filter((r) => r.human).length === 3, 'grid: 3 players + 3 AI');
+  const podOf = (p) => roster.find((r) => r.playerId === p.welcome.playerId).id;
+  check(await waitFor(() => players.every((p) => p.snaps > 5)), 'snapshots arrive');
+
+  // Player A holds full throttle; player B sends nothing. After the countdown A should be well ahead.
+  const full = { mode: 'linked', throttle: 1, steer: 0, left: 0, right: 0, full: true, cut: false, boost: false, recover: false };
+  const sendFull = setInterval(() => a.send({ type: 'input', input: full }), 50);
+  await waitFor(() => a.lastSnap.race[0] === 1, 6000);          // phase racing
+  await sleep(2500);
+  const speed = (p, id) => { const s = podState(p, id); return Math.hypot(s[4], s[5]); };
+  const speedA = speed(a, podOf(a)), speedB = speed(a, podOf(b));
+  check(speedA > 30 && speedA > speedB * 2, `input drives the pod (A ${speedA.toFixed(1)}, idle B ${speedB.toFixed(1)})`);
+  const aiId = roster.find((r) => !r.human).id;
+  check(speed(a, aiId) > 20, 'AI pods race');
+
+  // Away: the AI takes over B, then hands back.
+  b.send({ type: 'away', away: true });
+  await sleep(150);
+  check(podState(b, podOf(b))[21] === 1, 'unfocused window: AI drives the pod');
+  b.send({ type: 'away', away: false });
+  await sleep(150);
+  check(podState(b, podOf(b))[21] === 0, 'focused again: player drives');
+
+  // C leaves mid-race: AI takes over. C reconnects with its token and gets the pod back.
+  const token = c.welcome.token;
+  c.ws.close();
+  await sleep(200);
+  check(podState(a, podOf(c))[21] === 1, 'player leaves: AI drives their pod');
+  check(a.lobby.players.find((p) => p.name === 'Sam').connected === false, 'lobby shows them away');
+  const c2 = player(port, 'Sam', token);
+  await c2.opened;
+  check(await waitFor(() => c2.start), 'rejoining player gets the race');
+  check(c2.welcome.playerId === c.welcome.playerId && podState(a, podOf(c))[21] === 0, 'rejoining player gets their pod back');
+
+  // A late joiner watches.
+  const d = player(port, 'Late');
+  await d.opened;
+  await waitFor(() => d.snaps > 2);
+  check(!!d.start && !d.start.roster.some((r) => r.playerId === d.welcome.playerId) && d.snaps > 2, 'late joiner watches the race');
+
+  // Everyone leaves: the race ends and the room goes back to the lobby.
+  clearInterval(sendFull);
+  for (const p of [a, b, c2]) p.ws.close();
+  check(await waitFor(() => d.lobby?.state === 'lobby', 8000), 'empty race ends, back to the lobby');
+  d.ws.close();
+} finally {
+  server.close();
+}
+
+if (failures.length) { console.error(`\nFAIL: ${failures.join(', ')}`); process.exit(1); }
+console.log('\nPASS');
+process.exit(0);

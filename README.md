@@ -1,7 +1,7 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.1.9 (prototype)
-**Status:** Driving feel test. Not feature complete.
+**Version:** 0.2.0 (prototype)
+**Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
 ---
@@ -18,7 +18,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 |---|---|
 | Host machine | Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
-| Network | None once installed. `npm install` needs internet access once to fetch Three.js |
+| Network | A local network for LAN races (or none, for solo and several tabs on one machine). `npm install` needs internet access once to fetch Three.js and ws |
 | Input | Keyboard |
 
 ## 3. Running
@@ -26,7 +26,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 ### 3.1 First time
 1. Install Node.js LTS from nodejs.org.
 2. Unzip the project folder anywhere.
-3. Open a terminal in the folder and run `npm install`. This downloads Three.js 0.160.0 into `node_modules` (about 30 MB).
+3. Open a terminal in the folder and run `npm install`. This downloads Three.js 0.160.0 and ws 8.23.4 (the WebSocket library for LAN races) into `node_modules` (about 30 MB). Run it again after updating to v0.2.0, because ws is new.
 
 ### 3.2 Every time
 1. In the project folder, run `npm start`.
@@ -37,23 +37,43 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser and press **Enter** to race. The Pod Workshop is at `/workshop.html`.
+3. Open the address in a browser. Press **Enter** to join the LAN race lobby, or **S** to practise alone. The Pod Workshop is at `/workshop.html`.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
+
+**Solo shortcut:** `http://localhost:8080/?solo` goes straight into a solo race.
 
 **Autodrive:** add `?autodrive` to the address (`http://localhost:8080/?autodrive`) to let the AI drive your pod. Useful for watching the AI or checking visuals while you tune.
 
 **Opening `index.html` directly no longer works.** The code is now split into modules, and browsers only load those from a web server.
 
 ### 3.3 Other machines on the network
-Other machines can already load the game and workshop from the "Other machines" address. **Each browser still runs its own single-player race for now.** Shared LAN races come in a later version (see section 9). If the address doesn't load from another machine, check:
+Other machines join from the "Other machines" address, which the lobby also shows. If the address doesn't load from another machine, check:
 - **Firewall on the host:** allow Node.js, or the port (8080 by default), for inbound connections on private networks. Windows usually asks the first time you run `npm start`.
 - **Client isolation:** many office and guest Wi-Fi networks block devices from reaching each other. A wired connection or a different network segment may be needed.
 - **Policy:** check with whoever owns the network before running a host on it.
 
-### 3.4 Tests
-`npm test` runs a full 3-lap race headless in Node, with no browser and no graphics, and fails if any pod doesn't finish. This is the same simulation code the browser runs.
+### 3.4 LAN races
+The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
+
+1. Everyone opens the host's address and presses **Enter** to join the lobby.
+2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets.
+3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
+4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
+
+- **More than 4 players:** the fifth and later watch the race and join the next one when a place is free. Anyone who joins mid-race watches too.
+- **Leaving:** if a player closes their tab or loses the connection, the AI drives their pod. Reloading the same tab gets them their pod back.
+- **Window not focused:** while your game window isn't focused, the AI drives your pod. Click the window to take over again.
+- **No pause or restart** in a LAN race.
+- **Tuning:** handling sliders (engines, afterburner, handling, levers, heat, fuel, crashes) change the host's values, for everyone, straight away. Visual and camera sliders are each player's own. The host starts with the default tuning each time it starts, and LAN changes aren't saved into your solo tuning.
+
+**Testing on one machine:** open the address in two to four browser windows or tabs. Each one is a separate player. The names are numbered automatically (Player, Player 2, ...). Put two windows side by side to drive one while the AI drives the others, or switch tabs to take each pod in turn.
+
+### 3.5 Tests
+`npm test` runs two tests in Node, with no browser and no graphics:
+- `tests/sim.test.js`: full 3-lap races headless, failing if any pod doesn't finish. This is the same simulation code the browser and the host run.
+- `tests/lan.test.js`: starts the race room on a spare port and connects three players over WebSockets. Checks the lobby, ready-up, AI fill, that input drives the pod, the AI taking over a player who leaves, getting the pod back on reconnect, a late joiner watching, and the room going back to the lobby.
 
 ## 4. Controls
 
@@ -107,16 +127,16 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause |
+| P / Esc | Pause (solo only) |
 | N | Mute |
-| R | Restart race |
-| Enter | Start race / race again from results |
+| R | Restart race (solo only) |
+| Enter | Title: join the LAN lobby. Lobby: ready / not ready. Solo results: race again |
+| S | Title: practise alone |
 
 ## 5. Gameplay rules in this build
 
 ### 5.1 Race
-- 3 laps on a grid of 6: you plus 5 AI pods. You start at the back of three rows of two.
-- The grid size is set for LAN play later: 2 to 4 human players, with AI filling the remaining places.
+- 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** you race the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), or Redline Special if you haven't saved one. The title screen shows which pod you have. Each AI driver races one of the other presets.
 - A pod's design is **visual only** for now. Every pod handles the same and has the same collision shape, whatever its parts.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
@@ -153,7 +173,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ## 6. Tuning panel
 
-Press **T**. Every slider applies immediately to **all pods**, including the AI. Values are saved in the browser and reload next time. Use **Copy JSON** to export the current set (for example to paste into a chat), and **Reset defaults** to go back.
+Press **T**. Every slider applies immediately to **all pods**, including the AI. Values are saved in the browser and reload next time. In a LAN race the host owns the handling values (see section 3.4). Use **Copy JSON** to export the current set (for example to paste into a chat), and **Reset defaults** to go back.
 
 | Group | Setting | Default | Effect |
 |---|---|---|---|
@@ -199,7 +219,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 ## 7. Technical overview
 
 ### 7.1 Stack
-- **Host:** a small Node.js web server (`server/server.js`) with no dependencies beyond Node itself. It serves files read-only from four folders and only answers GET and HEAD.
+- **Host:** a small Node.js web server (`server/server.js`). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
 - **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are.
 - **No external assets:** all textures and sounds are generated in code.
 
@@ -219,11 +239,14 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Heat and fuel both limit the afterburner, on different time scales | Heat is the short-term limit (how long right now). Fuel is the race-long budget |
 | Fuel affects mass, not drag | A full tank is slower to accelerate and turn but has the same top speed |
 | Running dry is out of the race | A hard, clear consequence. Pit stops can be a race-type option later |
-| Simulation in `src/shared`, with no graphics, DOM or sound | The same race code runs in the browser now and on the Node host for LAN play later. It's also testable headless (`npm test`) |
-| Simulation reports what happened as events | Crashes, laps and impacts are recorded as events. The client turns them into effects, sound and messages. Over the network, events are what the host will send |
-| Humans drive with raw input | The simulation takes each human's keys (throttle, steer, levers, boost) and moves their levers itself. Over the network, raw input is what players will send |
+| Simulation in `src/shared`, with no graphics, DOM or sound | The same race code runs in the browser for solo races and on the Node host for LAN races. It's also testable headless (`npm test`) |
+| Simulation reports what happened as events | Crashes, laps and impacts are recorded as events. The client turns them into effects, sound and messages. Over the network, the host sends them with each snapshot |
+| Humans drive with raw input | The simulation takes each human's keys (throttle, steer, levers, boost) and moves their levers itself. Over the network, raw input is all players send, so the handling is the same in a LAN race |
 | Three.js served from `node_modules` | No CDN, so it works offline and on networks that block CDNs |
-| No web framework on the host | Fewer dependencies to install and audit. It only serves files for now |
+| No web framework on the host | Fewer dependencies to install and audit. The only addition for LAN play is `ws` for WebSockets |
+| LAN races run only on the host | One copy of the race, so nobody disagrees about who hit whom. Players send keys and get snapshots 60 times a second |
+| Clients play snapshots back about 37 ms behind | Pods move smoothly between snapshots. On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
+| Snapshots are copied into ordinary Pod objects on the client | The HUD, results, effects and pod drawing work unchanged in both modes |
 | AI uses the same physics as the player | No cheating, and tuning changes affect everyone equally |
 | Components already have `integrity` | A damage model can be added in v0.2 without reworking pods. Engine thrust already scales with integrity |
 
@@ -233,6 +256,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 pod-racer/
   package.json            scripts: npm start, npm test
   server/server.js        Node host: serves the game to the network
+  server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
   public/                 pages and styles
     index.html            the game
     workshop.html         the Pod Workshop
@@ -249,6 +273,7 @@ pod-racer/
     race.js               field setup, countdown, fixed sim step, laps, standings
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
+    netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: loop, keys, events to effects and messages
     scene.js              renderer, lights, world (ground, track, walls, mesas, gantry)
@@ -260,9 +285,12 @@ pod-racer/
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts
     input.js              keyboard to raw input
+    net.js                LAN connection: sends input, plays back the host's snapshots
+    lobby.js              LAN lobby screen
     podFactory.js         builds pod models from a spec (game and workshop)
     workshop.js           the Pod Workshop page
   tests/sim.test.js       headless race test
+  tests/lan.test.js       LAN race room test
 ```
 
 The host maps web addresses to folders: `/` to `public/`, `/shared/` to `src/shared/`, `/client/` to `src/client/` and `/vendor/three/` to `node_modules/three/`.
@@ -286,7 +314,9 @@ The browser console has `__dev`:
 
 ## 8. Known limitations
 
-- No shared LAN races yet. Every browser runs its own race (see section 3.3).
+- LAN races have one room: one lobby and one race at a time.
+- The host's tuning resets to the defaults when it restarts.
+- A player who drops out stays on the grid, driven by the AI, until the race ends.
 - One track, no menus, no saving except tuning.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
@@ -301,7 +331,7 @@ The browser console has `__dev`:
 | Version | Focus |
 |---|---|
 | 0.1.x | Tune handling and lever feel until they're right. Pick the default scheme and camera. Optional gamepad (triggers as levers) |
-| 0.2 | LAN races: the race runs on the host, players join from their browsers over WebSockets, a lobby to pick pods and ready up, empty slots filled with AI |
+| 0.2 | LAN races: the race runs on the host, players join from their browsers over WebSockets, a lobby to pick pods and ready up, empty slots filled with AI. Done in 0.2.0 |
 | 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress), fuel balancing, engine shutdown and restart, more ground marks |
 | 0.1.4 | Project split into shared simulation and browser client, served by a Node host. Done |
 | 0.1.5 | Pod Factory models in the game. AI pods race the presets, the player races a saved workshop design, grid of 6. Done |

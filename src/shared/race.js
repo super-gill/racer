@@ -1,6 +1,7 @@
 /**
  * The race: pods on the grid, countdown, the fixed simulation step, lap counting and standings.
- * Runs without graphics, so the same code can run in the browser today and on the Node host later.
+ * Runs without graphics, so the same code runs in the browser for a solo race and on the Node host
+ * for a LAN race (server/lanRace.js).
  *
  * Human pods are driven by raw input passed to simStep (see applyHumanInput in levers.js);
  * everything else is driven by the AI.
@@ -44,6 +45,20 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
   });
   resetRace();
   return humanPods;
+}
+
+/**
+ * Builds the field from a LAN host's roster ([{ id, name, spec, human }], in grid order) on a client.
+ * The client doesn't simulate these pods; it copies the host's snapshots into them (see netState.js).
+ */
+export function setupRaceFromRoster(roster) {
+  pods.length = 0;
+  for (const r of roster) {
+    const spec = sanitizeSpec(r.spec);
+    pods.push(new Pod({ id: r.id, name: String(r.name), spec, color: specColor(spec), human: !!r.human, ai: { ...HUMAN_AI } }));
+  }
+  resetRace();
+  return pods;
 }
 
 export function resetRace() {

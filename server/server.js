@@ -5,8 +5,8 @@
  *   npm start                 listens on port 8080
  *   PORT=9000 npm start       another port (Windows PowerShell: $env:PORT=9000; npm start)
  *
- * It only serves files, read-only, from four folders, and only answers GET and HEAD.
- * LAN multiplayer (the race running here, players connecting over WebSockets) is the next step.
+ * It serves files read-only from four folders and only answers GET and HEAD. It also runs the
+ * LAN race room (lanRace.js): players connect over a WebSocket at /ws, and shared races run here.
  */
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -14,6 +14,7 @@ import { stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startLanRace } from './lanRace.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 8080;
@@ -95,10 +96,13 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+startLanRace(server, { addresses: lanAddresses(), port: PORT });
+
 server.listen(PORT, HOST, () => {
   console.log('Pod racer host running.');
   console.log(`  This machine:   http://localhost:${PORT}/`);
   for (const ip of lanAddresses()) console.log(`  Other machines: http://${ip}:${PORT}/`);
   console.log(`  Pod Workshop:   /workshop.html`);
+  console.log('Everyone who opens the address can join the LAN race lobby.');
   console.log('Press Ctrl+C to stop.');
 });
