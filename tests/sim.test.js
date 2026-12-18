@@ -51,6 +51,18 @@ function afterburnerChecks() {
   if (Math.abs(turnAb.angVel - turnDry.angVel) > Math.abs(turnDry.angVel) * 0.05) {
     errors.push(`afterburner changes turn rate (${turnDry.angVel.toFixed(3)} dry, ${turnAb.angVel.toFixed(3)} lit)`);
   }
+  // Overheating one engine mid-turn flames out both together, so the pod isn't left on one engine.
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const { engineL, engineR } = pod.components;
+  let lopsided = false, flamedOut = false;
+  for (let t = 0; t < 3; t += FIXED_DT) {
+    if (t > 2 && !flamedOut) engineL.heat = 1;
+    stepPodPhysics(pod, { left: 1, right: 0.6, boost: true }, FIXED_DT);
+    if ((engineL.flameout > 0) !== (engineR.flameout > 0)) lopsided = true;
+    if (engineL.flameout > 0) flamedOut = true;
+  }
+  if (!flamedOut) errors.push('overheating did not flame out');
+  if (lopsided) errors.push('overheating flamed out one engine without the other');
   console.log(`\n=== Afterburner ===\n  straight speed ${straightDry.speed.toFixed(1)} dry, ${straightAb.speed.toFixed(1)} lit`);
   console.log(`  turn rate ${turnDry.angVel.toFixed(3)} dry, ${turnAb.angVel.toFixed(3)} lit`);
   return errors.map((e) => `afterburner: ${e}`);

@@ -30,6 +30,17 @@ export function updateAfterburner(pod, controls, dt) {
 }
 
 /**
+ * Overheating. When either engine reaches full heat, BOTH engines flame out together and relight
+ * together, so a flameout costs thrust but never leaves one engine pushing alone and spins the pod.
+ */
+export function checkOverheat(pod) {
+  const { engineL, engineR } = pod.components;
+  if (engineL.flameout > 0 || engineR.flameout > 0) return;
+  if (engineL.heat < 1 && engineR.heat < 1) return;
+  for (const e of [engineL, engineR]) { e.flameout = tuning.flameoutTime; e.afterburner = 0; }
+}
+
+/**
  * One jet engine for one physics step: reverser, revs, heat, fuel, thrust.
  * lever: -1 (full reverse) to 1 (full forward). Below zero the reverser deploys.
  * The afterburner level is set beforehand by updateAfterburner.
@@ -54,7 +65,6 @@ export function updateEngine(pod, engine, lever, dt) {
   const heatGain = T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner;
   const cooling = T.coolRate * (engine.flameout > 0 ? 1.5 : 1);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
-  if (engine.heat >= 1 && engine.flameout <= 0) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
 
   // Fuel: idle, dry revs and afterburner all burn from the shared tank.
   if (running) {
@@ -85,6 +95,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   const rx = -fy, ry = fx;
 
+  checkOverheat(pod);
   updateAfterburner(pod, controls, dt);
   const thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   const thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
