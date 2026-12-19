@@ -111,3 +111,6 @@ canvas#view { display: block; }
 .title-pod { display: flex; gap: 12px; align-items: center; margin: 2px 0 6px; }
 .title-pod select { background: rgba(0, 0, 0, 0.35); color: #fff2dc; border: 1px solid var(--hud-line);
   font-family: var(--mono); font-size: 13px; padding: 4px 8px; }
+
+/* Straight into a solo race (?solo): no title screen while the game loads. */
+.solo-start #title-screen { display: none; }
