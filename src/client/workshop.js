@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY } from '../shared/podPresets.js';
+import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE } from '../shared/podPresets.js';
 import { PodFactory } from './podFactory.js';
 import { VERSION } from '../shared/config.js';
 
@@ -298,6 +298,7 @@ document.getElementById('btn-mine').onclick = () => {
   const name = presetSelect.value || 'Custom';
   try {
     localStorage.setItem(MY_POD_STORAGE_KEY, JSON.stringify({ name, spec: sanitizeSpec(spec) }));
+    localStorage.setItem(POD_CHOICE_KEY, WORKSHOP_CHOICE);   // the game races this pod next, solo and LAN
     showMyPod();
     toast('Saved. Reload the game to race this pod');
   } catch { toast('Could not save: browser storage is blocked'); }

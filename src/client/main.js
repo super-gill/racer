@@ -23,7 +23,7 @@ import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } 
 import { audio } from './audio.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
-import { initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, loadWorkshopPod } from './lobby.js';
+import { initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTROL_MODE_NAMES = { linked: 'Linked levers', manual: 'Manual levers' };
@@ -43,7 +43,7 @@ buildTuningPanel();
 onKeyPress(() => audio.unlock());
 
 // The solo race is set up straight away: it is also the scene behind the title screen.
-const myPod = loadWorkshopPod();
+let myPod = savedPod();
 let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);   // the pod this player drives (null when watching a LAN race)
 let followed = localPod;                                          // the pod the camera and HUD follow
 localPod.autodrive = new URLSearchParams(location.search).has('autodrive');
@@ -210,6 +210,8 @@ function handleCommands() {
   if (client.screen === 'title') {
     if (pressed.has('Enter')) startLan();
     else if (pressed.has('KeyS')) startRace();
+    else if (pressed.has('ArrowLeft')) cyclePod(-1);
+    else if (pressed.has('ArrowRight')) cyclePod(1);
     return;
   }
   if (client.screen === 'lobby') {
@@ -248,7 +250,26 @@ onResize();
 
 $('title-name').textContent = GAME_TITLE;
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
-$('title-pod').textContent = myPod.name;
+// Pod picker on the title screen: rebuilds the solo field behind it with the chosen pod.
+fillPodSelect($('title-pod'));
+$('title-pod').addEventListener('change', () => { $('title-pod').blur(); setSoloPod($('title-pod').value); });
+
+function setSoloPod(choice) {
+  myPod = choosePod(choice);
+  const autodrive = localPod.autodrive;
+  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);
+  localPod.autodrive = autodrive;
+  buildViews();
+  followed = null;
+  setFollowed(localPod);
+}
+
+/** Title screen arrow keys: step through the pods. */
+function cyclePod(step) {
+  const select = $('title-pod');
+  select.selectedIndex = (select.selectedIndex + step + select.options.length) % select.options.length;
+  setSoloPod(select.value);
+}
 if (new URLSearchParams(location.search).has('solo')) startRace();
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 
