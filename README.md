@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.2.0 (prototype)
+**Version:** 0.2.1 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -245,7 +245,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Three.js served from `node_modules` | No CDN, so it works offline and on networks that block CDNs |
 | No web framework on the host | Fewer dependencies to install and audit. The only addition for LAN play is `ws` for WebSockets |
 | LAN races run only on the host | One copy of the race, so nobody disagrees about who hit whom. Players send keys and get snapshots 60 times a second |
-| Clients play snapshots back about 37 ms behind | Pods move smoothly between snapshots. On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
+| Clients play snapshots back 50 ms behind, on a clock that runs at real speed | Pods move evenly frame to frame even when snapshots arrive unevenly (Node timers on Windows fire only every 15.6 ms). On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
 | Snapshots are copied into ordinary Pod objects on the client | The HUD, results, effects and pod drawing work unchanged in both modes |
 | AI uses the same physics as the player | No cheating, and tuning changes affect everyone equally |
 | Components already have `integrity` | A damage model can be added in v0.2 without reworking pods. Engine thrust already scales with integrity |

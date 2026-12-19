@@ -12,17 +12,25 @@ const firstKeyHandlers = [];
 /** Runs fn on every key press (used to unlock browser audio). */
 export function onKeyPress(fn) { firstKeyHandlers.push(fn); }
 
+/** Shift can miss its keyup (both Shifts held, or let go during a Windows shortcut), which would leave the
+ * afterburner on. Every key event says whether Shift is really down, so trust that. */
+function syncShift(e) {
+  if (!e.shiftKey) { keysDown.delete('ShiftLeft'); keysDown.delete('ShiftRight'); }
+}
+
 addEventListener('keydown', (e) => {
+  syncShift(e);
   if (e.target instanceof HTMLInputElement) return;
   if (!keysDown.has(e.code)) keysPressed.add(e.code);
   keysDown.add(e.code);
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   for (const fn of firstKeyHandlers) fn();
 });
-addEventListener('keyup', (e) => keysDown.delete(e.code));
+addEventListener('keyup', (e) => { keysDown.delete(e.code); syncShift(e); });
 addEventListener('blur', () => keysDown.clear());
 
 export const isDown = (...codes) => codes.some((c) => keysDown.has(c));
+export const anyKeyDown = () => keysDown.size > 0;
 
 /** -1, 0 or 1 from two groups of keys. */
 const axis = (positive, negative) => (isDown(...positive) ? 1 : 0) - (isDown(...negative) ? 1 : 0);

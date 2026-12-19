@@ -14,7 +14,10 @@ import { wrapAngle } from '../shared/utils.js';
 
 const TOKEN_KEY = 'pod-proto.lan-token';     // per tab (sessionStorage), so a refresh gets your seat back
 const INTERVAL = 1 / SNAPSHOT_RATE;
-const DELAY = INTERVAL * 2.2;                // play back this far behind the newest snapshot (about 37 ms)
+// Play back this far behind the host. Enough to cover snapshots arriving unevenly: Node's timers on
+// Windows only fire every 15.6 ms, so the host sends in uneven bursts.
+const DELAY = 0.05;
+const OFFSET_WINDOW = 1;                     // seconds of arrivals used to judge the host's clock
 const TELEPORT = 25;                         // don't slide a pod across a jump this big (respawns)
 
 export const net = {
@@ -39,12 +42,12 @@ export function connect(handlers, hello) {
     let token = '';
     try { token = sessionStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage unavailable */ }
     send({ type: 'hello', token, ...hello });
-    send({ type: 'away', away: !document.hasFocus() });
+    send({ type: 'away', away: document.hidden || !document.hasFocus() });
   };
   ws.onmessage = (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
-    if (msg.type === 'snap') return onSnapshot(msg);
+    if (msg.type === 'snap') return receiveSnapshot(msg);
     if (msg.type === 'welcome') {
       net.playerId = msg.playerId;
       net.joinAt = msg.joinAt || [];
@@ -65,13 +68,17 @@ export function send(msg) {
   if (net.ws?.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(msg));
 }
 
-/** Sends this player's input when it changes, and at least 10 times a second while racing. */
-export function sendInput(input, now) {
-  const text = JSON.stringify(input);
+/**
+ * Sends this player's input, and whether they are away (the AI drives while they are), when either
+ * changes and at least 10 times a second while racing. Sending away every time means the host can't
+ * be left thinking a player is away, or back, if a focus change is missed.
+ */
+export function sendInput(input, away, now) {
+  const text = JSON.stringify([input, away]);
   if (text === net.lastInputText && now - net.lastInputSent < 100 && !input.recover) return;
   net.lastInputText = input.recover ? '' : text;
   net.lastInputSent = now;
-  send({ type: 'input', input });
+  send({ type: 'input', input, away });
 }
 
 /** Simulation tuning values from the host. Only those keys; visual tuning stays this player's own. */
@@ -82,20 +89,44 @@ export function hostTuning(values) {
 // ---------------------------------------------------------------- playback
 
 const buffer = [];           // snapshots, oldest first: { t, race, pods: Map(id -> packed), events, fired }
-let clockOffset = null;      // local seconds minus host seconds, from the fastest-arriving snapshots
-let renderTime = 0;
+const arrivals = [];         // recent [local arrival time, local minus host time]
+let renderTime = null;       // host time being shown
+let lastFrame = null;
 
 function resetPlayback() {
   buffer.length = 0;
-  clockOffset = null;
-  renderTime = 0;
+  arrivals.length = 0;
+  renderTime = null;
+  lastFrame = null;
 }
 
-function onSnapshot(msg) {
+/**
+ * Local time minus host time, from the quickest arrival in the last second. Snapshots that arrive late
+ * (a busy host, a slow frame, Wi-Fi) don't move it; it follows the host's clock within a second.
+ */
+function clockOffset() {
+  let best = Infinity;
+  for (const [, offset] of arrivals) best = Math.min(best, offset);
+  return best;
+}
+
+/**
+ * Advances the playback clock with real time, so pods move evenly frame to frame, and nudges its
+ * speed by up to 10% to stay DELAY behind the host. Jumps only after a long stall (a hidden tab).
+ */
+function advanceClock(now) {
+  const target = now - clockOffset() - DELAY;
+  const dt = lastFrame == null ? 0 : Math.min(0.1, now - lastFrame);
+  lastFrame = now;
+  if (renderTime == null || Math.abs(target - renderTime) > 0.25) { renderTime = target; return; }
+  const error = target - renderTime;
+  renderTime += dt * (1 + Math.max(-0.1, Math.min(0.1, error * 2)));
+}
+
+export function receiveSnapshot(msg) {
   const now = performance.now() / 1000;
-  const offset = now - msg.t;
-  // Track the quickest arrival; let it drift up slowly so a lasting slowdown is followed too.
-  clockOffset = clockOffset == null ? offset : Math.min(offset, clockOffset + 0.002);
+  arrivals.push([now, now - msg.t]);
+  while (arrivals.length > 1 && arrivals[0][0] < now - OFFSET_WINDOW) arrivals.shift();
   if (buffer.length && msg.t <= buffer[buffer.length - 1].t) return;
   buffer.push({ t: msg.t, race: msg.race, pods: new Map(msg.pods.map((a) => [a[0], a])), events: msg.events, fired: false });
   if (buffer.length > 120) buffer.splice(0, buffer.length - 120);
@@ -110,8 +141,7 @@ export const hasSnapshots = () => buffer.length > 0;
  */
 export function applySnapshots() {
   if (!buffer.length) return;
-  const now = performance.now() / 1000;
-  renderTime = Math.max(renderTime, now - clockOffset - DELAY);    // never play backwards
+  advanceClock(performance.now() / 1000);
 
   // b: first snapshot at or after the playback time; a: the one before it.
   let bi = buffer.findIndex((s) => s.t >= renderTime);
@@ -141,6 +171,11 @@ export function applySnapshots() {
     pod.x = pa[1] + (pb[1] - pa[1]) * k;
     pod.y = pa[2] + (pb[2] - pa[2]) * k;
     pod.heading = wrapAngle(pa[3] + wrapAngle(pb[3] - pa[3]) * k);
+    // Velocity, spin and acceleration too: the bank, pitch and pod rig read them every frame.
+    pod.vx = pa[4] + (pb[4] - pa[4]) * k;
+    pod.vy = pa[5] + (pb[5] - pa[5]) * k;
+    pod.angVel = pa[6] + (pb[6] - pa[6]) * k;
+    pod.forwardAccel = pa[7] + (pb[7] - pa[7]) * k;
   }
 
   // Keep a little history behind the playback point, drop the rest.

@@ -191,6 +191,18 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
 
   // ---------------------------------------------------------------- connections
 
+  /**
+   * The player's window lost or regained focus: the AI drives their pod while they're away. Either way
+   * their held keys are dropped, so nothing they held when they left (afterburner, throttle) carries over.
+   */
+  function setAway(p, away) {
+    const pod = room.state === 'race' && podFor(p);
+    if (!pod || pod.autodrive === away) return;
+    pod.autodrive = away;
+    p.input = IDLE_INPUT;
+    p.recoverPending = false;
+  }
+
   function podFor(p) { return p.podId == null ? null : pods.find((pod) => pod.id === p.podId); }
 
   function handle(ws, msg) {
@@ -236,15 +248,13 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         checkReady();
         break;
       case 'input':
+        if (typeof msg.away === 'boolean') setAway(p, msg.away);
         p.input = sanitizeInput(msg.input);
         if (p.input.recover) p.recoverPending = true;
         break;
-      case 'away': {
-        // The player's window lost focus: the AI drives their pod until they come back.
-        const pod = room.state === 'race' && podFor(p);
-        if (pod) pod.autodrive = msg.away === true;
+      case 'away':
+        setAway(p, msg.away === true);
         break;
-      }
       case 'tuning':
         setTuning(msg.key, msg.value);
         break;
