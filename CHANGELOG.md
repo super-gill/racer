@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.7.0] - 2026-12-19
+
+A pod's shape now changes how it handles. The Redline Special handles exactly as before.
+
+### Added
+- **Pod build:** engine size, engine spacing, cockpit distance (tether length), fins and weight change handling, measured against the Redline Special. Bigger engines: more thrust and top speed, but heavier, slower to spool and thirstier. Wider engines turn harder but settle less. A longer tether is steadier but lazier to turn. More fin area grips harder but drags. Heavier pods (big engines, big cockpits, struts) are slower to accelerate and turn, but survive harder hits and shove lighter pods around. Every change is modest and has a cost
+- **Pod Workshop:** a Handling panel with bars for top speed, acceleration, turning, stability, grip and toughness against the Redline Special, plus the dry top speed in km/h. Updates as you change parts
+- **Tuning:** "Pod build effect" (Handling group). 0 makes every pod handle the same, 2 doubles the differences
+- Tests: each part moves handling the right way, the Redline Special is unchanged, build effect 0 is neutral, no preset is best at everything
+
+### Changed
+- Pod-on-pod bumps share the shove by weight (build and fuel), instead of always equally
+- The AI aims for speeds scaled by its pod's top speed, counts thirstier engines in its fuel budget, and keeps a little more fuel spare before using the afterburner (8% of the tank, was 6%), so heavier pods don't run dry on Salt Flats
+- Version 0.7.0: restart the LAN host after pulling
+
 ## [0.6.0] - 2026-12-19
 
 The first tournament. Handling is unchanged.

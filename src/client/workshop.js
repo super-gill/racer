@@ -6,7 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE } from '../shared/podPresets.js';
 import { PodFactory } from './podFactory.js';
-import { VERSION } from '../shared/config.js';
+import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
+import { podStats } from '../shared/podBuild.js';
 
 document.querySelector('#panel .sub').textContent = `Prototype v${VERSION}`;
 
@@ -83,7 +84,37 @@ let view = 'turntable';        // 'turntable' | 'race'
 let afterburner = false;
 const HOVER = 1.6;
 
+/* Handling stats from the pod's shape (shared/podBuild.js), compared with the Redline Special. */
+const STAT_BARS = [
+  ['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
+  ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'],
+];
+const STAT_RANGE = 0.3;        // a full half-bar is 30% better or worse than the reference
+
+function showStats() {
+  const st = podStats(spec, 1);
+  const host = document.getElementById('stats');
+  host.innerHTML = '<h3>Handling</h3>';
+  for (const [key, label] of STAT_BARS) {
+    const v = st[key];
+    const offset = Math.max(-1, Math.min(1, (v - 1) / STAT_RANGE)) * 50;     // % of the bar from the middle
+    const row = document.createElement('div');
+    row.className = 'stat';
+    const pct = Math.round((v - 1) * 100);
+    row.innerHTML = `<label>${label}</label><div class="bar"><div class="fill${offset < 0 ? ' down' : ''}"
+      style="left:${Math.min(50, 50 + offset)}%;width:${Math.abs(offset)}%"></div><div class="tick"></div></div>
+      <span class="val">${pct > 0 ? '+' : ''}${pct}%</span>`;
+    host.appendChild(row);
+  }
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = `About ${Math.round(st.topSpeed * SPEED_DISPLAY)} km/h flat out without afterburner. `
+    + 'Compared with the Redline Special. Engine size, engine spacing, cockpit distance, fins, cockpit size and tethers all count.';
+  host.appendChild(note);
+}
+
 function rebuild() {
+  showStats();
   if (mainPod) { scene.remove(mainPod.root); mainPod.dispose(); }
   mainPod = PodFactory.buildPod(spec);
   scene.add(mainPod.root);

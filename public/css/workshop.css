@@ -25,3 +25,10 @@ button:hover, button.on { background: rgba(255, 207, 138, 0.18); }
 #hint { position: fixed; bottom: 12px; left: 314px; color: var(--dim); font-size: 11px; letter-spacing: 0.05em; }
 #toast { position: fixed; bottom: 12px; right: 14px; font-size: 11px; opacity: 0; transition: opacity 0.3s; background: var(--bg);
          border: 1px solid var(--line); padding: 6px 10px; }
+/* Handling stats: bars measured against the Redline Special (the tick in the middle). */
+#stats .stat { display: grid; grid-template-columns: 1fr 120px 36px; gap: 6px; align-items: center; margin: 3px 0; }
+#stats .bar { position: relative; height: 8px; background: #2a1d12; border: 1px solid var(--line); }
+#stats .fill { position: absolute; top: 0; bottom: 0; background: #ffb347; }
+#stats .fill.down { background: #b8613a; }
+#stats .tick { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #fff2dc; }
+#stats .note { color: var(--dim); margin-top: 4px; line-height: 1.4; }
