@@ -440,6 +440,27 @@ export const PodFactory = (() => {
     const tail = new THREE.Mesh(finGeometry('swept', 0.55), finMaterial);
     tail.position.set(-c.length * 0.3, c.width * 0.5, 0);
     group.add(hull, canopy, tail);
+    // Heavy armour: bolted-on side slabs and a nose plate. Light and standard show none.
+    if (c.armour === 'heavy') {
+      for (const side of [-1, 1]) {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(c.length * 0.55, c.width * 0.42, 0.08), darkMetal);
+        slab.position.set(-c.length * 0.02, c.width * 0.02, side * c.width * 0.97);
+        slab.rotation.x = side * 0.12;
+        group.add(slab);
+      }
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, c.width * 0.36, c.width * 0.9), darkMetal);
+      nose.position.set(c.length * 0.38, c.width * 0.1, 0);
+      group.add(nose);
+    }
+    // Long-range tank: a pannier slung on each side. Small and standard tanks sit inside the hull.
+    if (c.tank === 'long range') {
+      const r = c.width * 0.22, len = c.length * 0.5;
+      for (const side of [-1, 1]) {
+        const pannier = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 12).rotateZ(Math.PI / 2), coneMetal);
+        pannier.position.set(-c.length * 0.12, -c.width * 0.12, side * (c.width + r * 0.9));
+        group.add(pannier);
+      }
+    }
     return { group, material };
   }
 

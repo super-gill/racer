@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.8.0] - 2026-12-19
+
+More pod parts change how a pod performs. The Redline Special still handles exactly as before.
+
+### Added
+- **Intakes:** a shock cone pushes about 4% harder but spools up slower; a debris screen cuts engine damage from hits by about a third but costs a little push and cooling. A bigger intake mouth cools better and drags a little more
+- **Nozzles:** a plain nozzle gets a weaker afterburner (25% less push) but it burns 30% less fuel and 20% less heat while lit. A longer nozzle adds afterburner push and a little weight
+- **Engine coupling:** a bar settles spins quicker but is heavier; no coupling is lighter and looser
+- **Cockpit armour** (new workshop choice: light, standard, heavy): heavy survives harder crashes and the cockpit takes less damage, but is heavier. Heavy armour shows as bolted-on slabs
+- **Fuel tank** (new workshop choice: small, standard, long range): long range holds 20% more fuel for more afterburner, but is heavier at the start; small holds 15% less and is lighter. Long range shows as side panniers. The HUD fuel bar is a percentage of your own tank
+- Workshop stats: new Armour bar, and an Engines and fuel group (Spool-up, Cooling, Reheat push, Reheat fuel). Acceleration and turning now count a full tank
+- Presets get armour and tank choices to suit them (for example Desert Surplus: heavy armour, long-range tank; Copperhead: light armour, small tank)
+
+### Changed
+- Version 0.8.0: restart the LAN host after pulling
+
 ## [0.7.2] - 2026-12-19
 
 A simpler main menu. Handling is unchanged.

@@ -44,7 +44,7 @@ export const podCondition = (pod) => Math.min(...DAMAGE_PARTS.map((p) => pod.com
 
 /**
  * Impact speed that destroys the pod: the full wreck speed when perfect, down to damagedWreckSpeed of it at 0.
- * Heavier, strut-built pods take a harder hit (toughness, podBuild.js).
+ * Heavier, strut-built and armoured pods take a harder hit (toughness, podBuild.js).
  */
 export const fullWreckSpeed = (pod) => tuning.crashSpeed * buildOf(pod).toughness;
 
@@ -68,7 +68,10 @@ export function hitPod(pod, x, y, closing, cause, canWreck) {
   if (pod.state !== 'racing') return true;
   if (!canWreck) return true;                             // no damage on the grid during the countdown
   if (closing > wreckSpeed(pod)) { destroyPod(pod, cause); return false; }
-  return !damagePart(pod, partAt(pod, x, y), impactDamage(closing), cause);
+  // A debris screen shields the engines, cockpit armour the cockpit (podBuild.js).
+  const part = partAt(pod, x, y), build = buildOf(pod);
+  const guard = part === 'cockpit' ? build.cockpitDamage : build.engineDamage;
+  return !damagePart(pod, part, impactDamage(closing) * guard, cause);
 }
 
 /**
