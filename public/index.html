@@ -104,22 +104,34 @@
     <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
     <div class="prompt blink">Enter: join the LAN race</div>
     <div class="prompt sub">S: practise alone</div>
+    <div class="prompt sub">T: Canyon Cup alone, three races against the AI</div>
   </div>
 </div>
 
 <div id="lobby-screen" class="overlay">
   <div class="card">
-    <h1>LAN race</h1>
+    <h1 id="lobby-title">LAN race</h1>
     <div class="sub" id="lobby-join"></div>
     <h2>You</h2>
     <div class="lobby-form">
       <label>Name <input id="lobby-name" maxlength="16" placeholder="Player" autocomplete="off"></label>
       <label>Pod <select id="lobby-pod"></select></label>
     </div>
-    <h2>Track</h2>
+    <h2>Race</h2>
     <div class="lobby-form">
+      <label><select id="lobby-mode">
+        <option value="race">Single race</option>
+        <option value="tournament">Canyon Cup: three races, one per track</option>
+      </select></label>
+    </div>
+    <div class="lobby-form" style="margin-top:8px">
       <label><select id="lobby-track"></select></label>
       <span class="sub" id="lobby-track-blurb"></span>
+    </div>
+    <div id="lobby-standings-box">
+      <h2>Standings</h2>
+      <div class="sub" id="lobby-standings-summary"></div>
+      <table id="lobby-standings" class="standings-table"></table>
     </div>
     <h2>Grid</h2>
     <table id="lobby-table"></table>
@@ -154,13 +166,23 @@
   </div>
 </div>
 
-<div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt">Press P or Esc to resume</div></div></div>
+<div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt">Press P or Esc to resume</div><div class="prompt sub" id="pause-quit"></div></div></div>
 
 <div id="results-screen" class="overlay">
   <div class="card">
     <h1>Results</h1>
     <table id="results-table"></table>
     <div class="prompt" id="results-prompt">Press Enter or R to race again</div>
+  </div>
+</div>
+
+<div id="standings-screen" class="overlay">
+  <div class="card">
+    <h1 id="standings-title">Canyon Cup</h1>
+    <div class="sub" id="standings-summary"></div>
+    <h2>Standings</h2>
+    <table id="standings-table" class="standings-table"></table>
+    <div class="prompt blink" id="standings-prompt">Enter: next race</div>
   </div>
 </div>
 

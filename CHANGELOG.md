@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.6.0] - 2026-12-19
+
+The first tournament. Handling is unchanged.
+
+### Added
+- **Canyon Cup:** three races, one on each track (Desert Canyon, Foundry Canyon, Salt Flats), with points for 1st to 6th (10, 8, 6, 5, 4, 3) and nothing for a pod that's out. Ties go to more wins, then more seconds, then the latest race
+- Solo: T on the title screen. After each race's results, Enter shows the standings (place and points per race, totals, champion at the end), Enter again starts the next race. No restarts in a tournament; Q on the pause screen quits it
+- LAN: a Race picker in the lobby (single race or Canyon Cup). Any seated player can change it, which un-readies everyone. In a tournament the series sets the track and the lobby shows the standings between races. Players who join halfway start on zero; points follow the player's name, so a reloaded tab keeps them. After the last race, readying up starts a new one
+- Once the humans are done, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so AI places are real finishes
+- Tests: tournament rules, a full solo series on all three tracks, and a LAN tournament race scored after everyone leaves
+
+### Changed
+- Version 0.6.0: the lobby messages changed, so restart the LAN host after pulling
+
 ## [0.5.2] - 2026-12-19
 
 ### Fixed

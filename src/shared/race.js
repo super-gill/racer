@@ -6,7 +6,7 @@
  * Human pods are driven by raw input passed to simStep (see applyHumanInput in levers.js);
  * everything else is driven by the AI.
  */
-import { AI_DRIVERS, GRID, HUMAN_AI, LAPS } from './config.js';
+import { AI_DRIVERS, GRID, HUMAN_AI, LAPS, FIXED_DT } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
 import { N, wrapIndex, indexDelta, loadTrack, trackInfo } from './track.js';
 import { Pod } from './pod.js';
@@ -162,3 +162,13 @@ export function simStep(dt, inputs = new Map()) {
 export const IDLE_INPUT = Object.freeze({
   mode: 'linked', throttle: 0, steer: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false,
 });
+
+/**
+ * Races the rest of the field to the line without drawing anything, for up to `limit` seconds of race
+ * time, so a tournament can score pods that were still going when the humans were done. Pods still
+ * going after that are placed by how far they got. Events pile up: the caller drains them.
+ */
+export function finishField(limit) {
+  const end = race.time + limit;
+  while (pods.some((p) => p.active) && race.time < end) simStep(FIXED_DT);
+}
