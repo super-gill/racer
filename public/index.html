@@ -34,8 +34,8 @@
   <div class="big" id="hud-spd">0</div>
   <div class="label">km/h</div>
   <div id="boost-tag">Afterburner</div>
-  <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div></div>
-  <div class="label">Fuel <span id="fuel-pct">100</span>%</div>
+  <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
+  <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span></div>
 </div>
 <div id="hud-heat" class="hud panel">
   <div class="heat"><div class="heat-bar"><div class="redline"></div><div class="heat-fill" id="heat-l"></div></div><div class="label">L</div></div>
@@ -92,7 +92,7 @@
       <tr><td></td><td class="sub">Engines run on the grid: spool up during the countdown.</td></tr>
     </table>
     <h2>Heat and fuel</h2>
-    <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank, the afterburner heavily, and a full tank makes the pod heavier. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+    <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
     <h2>Damage</h2>
     <div class="sub">Hard hits on walls, rocks and other pods damage the engine or cockpit that takes them, and wrecks do much more. Running an engine past the red line wears it, and every overheat costs more. Damaged engines smoke, push less and run hotter. There are no repairs during a race: lose an engine or the cockpit and the pod is destroyed and out.</div>
     <div class="prompt blink">Enter: join the LAN race</div>

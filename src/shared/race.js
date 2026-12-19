@@ -136,7 +136,8 @@ export function simStep(dt, inputs = new Map()) {
     }
     pod.controls = controls;
     stepPodPhysics(pod, controls, dt, race.phase === 'countdown');
-    if (pod.fuel <= 0 && !pod.dnf) pod.runOutOfFuel();
+    if (pod.fuel <= 0 && pod.active) pod.runOutOfFuel();
+    else if (pod.fuel <= 0 && pod.finished && pod.state === 'racing') pod.settleAfterFinish();
   }
 
   for (const pod of pods) {

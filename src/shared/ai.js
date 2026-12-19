@@ -3,9 +3,10 @@
  * steer round rocks, and use the afterburner on straights when cool with fuel to spare.
  * They drive through the same levers, at the same lever speeds, as a human.
  */
-import { FUEL_CAPACITY, LAPS, TRACK_HALF_WIDTH } from './config.js';
-import { track, N, wrapIndex, indexDelta, obstacles } from './track.js';
+import { FUEL_CAPACITY, TRACK_HALF_WIDTH } from './config.js';
+import { track, wrapIndex, indexDelta, obstacles } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
+import { fuelToFinish } from './physics.js';
 
 /** Drives a pod's levers like a player would, at the same lever speeds. Returns engine commands. */
 export function aiDrive(pod, time, dt, throttleCap = 1) {
@@ -48,8 +49,7 @@ export function aiTargets(pod, time, throttleCap = 1) {
   for (const k of [15, 30, 45]) bend = Math.max(bend, Math.abs(wrapAngle(track.pts[wrapIndex(pod.trackIndex + k)].angle - here)));
   // Afterburner on straights, if the engines are cool enough and there is fuel to spare for the rest of the race.
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
-  const raceLeft = 1 - clamp(pod.progress / (LAPS * N), 0, 1);
-  const fuelToSpare = pod.fuel / FUEL_CAPACITY > raceLeft * 0.5 + 0.05;
+  const fuelToSpare = pod.fuel > fuelToFinish(pod) + FUEL_CAPACITY * 0.06;
   const wantsAfterburner = bend < 0.6 && hottest < ai.boostHeatLimit && fuelToSpare;
   const targetSpeed = ai.topSpeed * clamp(1.08 - bend * 0.42, 0.5, 1.08) * (wantsAfterburner ? 1.25 : 1);
 

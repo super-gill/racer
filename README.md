@@ -151,7 +151,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - Hold **Shift**. The afterburner is shared: it lights on both engines together, once your leading lever is at full with its engine at the top of its revs (95%+), both engines are running and neither reverser is deployed. It takes 0.3 s to light fully.
 - It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
 - Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
-- Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), heat builds 3.2x as fast, and fuel burn is much higher.
+- Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), heat builds 3.2x as fast, and fuel burn is about 6x full dry revs.
 
 ### 5.4 Heat
 - Revs warm each engine and the afterburner heats it fast. At full dry revs with default settings, an engine never overheats.
@@ -159,11 +159,14 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - Heat is the **short-term** limit on afterburner use: how long you can hold it right now.
 
 ### 5.5 Fuel
-- Both engines burn from one tank: a little at idle, more with revs, a lot on afterburner.
+- Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
 - **Fuel is weight.** A full tank makes the pod 25% heavier by default, so it accelerates and turns more slowly. The pod gets lighter as fuel burns. Top speed isn't affected.
 - Fuel is the **race-long** budget: how much afterburner you can afford across the whole race.
 - **Running dry** shuts everything down and you're out of the race (shown as "Out: Out of fuel"). Above 15 sim units per second (about 105 km/h) the pod drops and wrecks. Below that it settles to the ground and slides to a stop.
-- Fuel is deliberately generous in this build: about half a tank is left after 3 laps of normal driving. Proper balancing comes in v0.2.
+- A race without afterburner takes a bit over half a tank. What's left buys roughly 30 s of afterburner across the whole race, so you can't just hold Shift on every straight: heavy use runs you dry on the last lap.
+- **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
+- The AI budgets its afterburner against the same estimate, keeping a small reserve.
+- Running dry after you've crossed the line doesn't change your result; the pod just settles to the ground.
 
 ### 5.6 Crashes and recovery
 - **Wrecks:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck threshold wrecks the pod. The pieces fly apart, land and leave scorch marks. After 2.4 s you respawn on the centreline with the engines at idle. You flicker for 1.2 s, with no pod collisions during that time. Fuel isn't refilled and damage isn't repaired.
@@ -172,8 +175,8 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 5.7 Damage
 - Each pod has three parts with a condition from 100% to 0%: the left engine, the cockpit and the right engine (the **Condition** panel, bottom left).
-- **Impacts:** a wall, rock or pod hit faster than 20 sim units per second (about 140 km/h) damages the part that took it: the engine on that side, or the cockpit from behind. Just under the wreck speed it takes about 20%.
-- **Wrecks** do much more: the part that hit loses about 50 to 60%, and the rest of the pod about 9%.
+- **Impacts:** a wall, rock or pod hit faster than 20 sim units per second (about 140 km/h) damages the part that took it: the engine on that side, or the cockpit from behind. Just under the wreck speed it takes about 15%.
+- **Wrecks** do much more: the part that hit loses about 45 to 55%, and the rest of the pod about 9%.
 - **Overstress:** running an engine past the red line on its heat bar wears it, and each overheat flameout costs another 8%.
 - **Effects:** a damaged engine pushes less (60% thrust at 0% condition) and cools more slowly, so it overheats sooner. An engine pushing less than the other makes the pod pull to that side. At full condition handling is exactly as before.
 - **Smoke:** below 75% a part trails light smoke, getting thicker and blacker with flickers of fire as it nears 0%.
@@ -210,16 +213,16 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Heat | Cooling | 0.14 | Heat lost per second |
 | Heat | Relight seconds | 1.5 | Dead time after a flameout |
 | Fuel | Starting fuel % | 100 | Tank level at the start. Takes effect on restart |
-| Fuel | Burn at idle | 0.02 | Fuel per second per engine at idle (tank = 100) |
-| Fuel | Burn at full dry | 0.16 | Extra fuel per second per engine at full revs |
-| Fuel | Burn on afterburner | 0.5 | Extra fuel per second per engine with afterburner lit |
+| Fuel | Burn at idle | 0.03 | Fuel per second per engine at idle (tank = 100) |
+| Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
+| Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
 | Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
 | Crashes | Wreck impact speed | 45 | Impact speed that wrecks the pod |
 | Crashes | Wall bounce | 0.35 | How springy walls are |
 | Damage | Damage amount | 1 | Multiplies all damage. 0 turns damage off |
 | Damage | Impact speed for damage | 20 | Impacts slower than this do no damage |
-| Damage | Damage from a hard hit | 0.2 | Damage to the part that hits, for an impact just under the wreck speed |
+| Damage | Damage from a hard hit | 0.15 | Damage to the part that hits, for an impact just under the wreck speed |
 | Damage | Damage from a wreck | 0.3 | Extra damage to the part that hits in a wreck; the rest of the pod takes 30% of it |
 | Damage | Heat that wears engines | 0.85 | Engine heat above which the engine wears (the red line) |
 | Damage | Wear per second at red line | 0.03 | Overstress wear at full heat |
@@ -350,7 +353,7 @@ The browser console has `__dev`:
 |---|---|
 | 0.1.x | Tune handling and lever feel until they're right. Pick the default scheme and camera. Optional gamepad (triggers as levers) |
 | 0.2 | LAN races: the race runs on the host, players join from their browsers over WebSockets, a lobby to pick pods and ready up, empty slots filled with AI. Done in 0.2.0 |
-| 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress): done in 0.3.0. Still to come: fuel balancing, engine shutdown and restart, more ground marks |
+| 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress): done in 0.3.0. Still to come: engine shutdown and restart, more ground marks |
 | 0.1.4 | Project split into shared simulation and browser client, served by a Node host. Done |
 | 0.1.5 | Pod Factory models in the game. AI pods race the presets, the player races a saved workshop design, grid of 6. Done |
 | 0.1.6 | Shared afterburner: lights evenly on both engines, so boosting no longer changes the turn rate. Done |

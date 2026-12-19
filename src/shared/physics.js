@@ -3,8 +3,8 @@
  * the engines turns the pod, and sideways sliding is bled off by grip. Height is visual only.
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, FUEL_CAPACITY, IDLE_SPOOL, TRACK_HALF_WIDTH } from './config.js';
-import { track, nearestOnTrack, obstacles } from './track.js';
+import { COLLISION_CIRCLES, DRY_CRUISE_POWER, DRY_LAP_SECONDS, FUEL_CAPACITY, IDLE_SPOOL, LAPS, TRACK_HALF_WIDTH } from './config.js';
+import { track, nearestOnTrack, obstacles, N } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -83,6 +83,16 @@ export function updateEngine(pod, engine, lever, dt) {
 
 /** Fuel is weight: a full tank makes the pod accelerate and turn more slowly. */
 export const podMass = (pod) => 1 + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY);
+
+/**
+ * Roughly how much fuel the pod needs to finish the race without the afterburner.
+ * Anything above this is fuel you can spend on afterburner. Read by the AI and shown on the HUD.
+ */
+export function fuelToFinish(pod) {
+  const lapsLeft = LAPS * clamp(1 - pod.progress / (LAPS * N), 0, 1);
+  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER);
+  return lapsLeft * DRY_LAP_SECONDS * dryBurn;
+}
 
 /** held: on the grid during the countdown, engines run but the pod is clamped in place. */
 export function stepPodPhysics(pod, controls, dt, held = false) {
