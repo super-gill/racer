@@ -18,6 +18,8 @@
 </script>
 </head>
 <body>
+<!-- With ?solo the race starts as soon as the game loads: hide the title screen now, so it doesn't flash up first. -->
+<script>if (new URLSearchParams(location.search).has('solo')) document.documentElement.classList.add('solo-start');</script>
 
 <!-- ======================= HUD ======================= -->
 <div id="hud-left" class="hud">

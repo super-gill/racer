@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.5.1] - 2026-12-19
+
+### Fixed
+- Opening the game from the lobby's "Practise alone" link (`/?solo`) showed the title screen for a moment, then dropped straight into a race, and every reload did the same. The title screen no longer flashes up, and the address goes back to `/` once the race starts, so a reload returns to the title screen
+
 ## [0.5.0] - 2026-12-19
 
 Two new tracks, picked on the title screen or in the LAN lobby. Handling is unchanged.

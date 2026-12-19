@@ -321,7 +321,12 @@ function cyclePod(step) {
   select.selectedIndex = (select.selectedIndex + step + select.options.length) % select.options.length;
   setSoloPod(select.value);
 }
-if (new URLSearchParams(location.search).has('solo')) startRace();
+// /?solo (the lobby's "Practise alone" link) goes straight into a solo race. Drop it from the address
+// afterwards, so reloading the page comes back to the title screen instead of starting another race.
+if (new URLSearchParams(location.search).has('solo')) {
+  startRace();
+  history.replaceState(null, '', location.pathname);
+}
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 
 let lastTime = performance.now();
