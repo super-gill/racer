@@ -53,6 +53,7 @@ export function packPod(pod) {
   const { engineL, engineR } = pod.components;
   return [
     pod.id, r3(pod.x), r3(pod.y), r3(pod.heading), r3(pod.vx), r3(pod.vy), r3(pod.angVel), r3(pod.forwardAccel),
+    r3(pod.z), r3(pod.vz), pod.route, pod.routeIndex,
     STATES.indexOf(pod.state), r3(pod.ghostTimer), r3(pod.fuel),
     r3(pod.progress), pod.trackIndex, pod.highestLine, r3(pod.lapStart), r3(pod.bestLap),
     pod.finished ? r3(pod.finishTime) : null, pod.dnf, pod.crashCount,
@@ -68,6 +69,7 @@ export function unpackPod(pod, a) {
   let i = 1;
   pod.x = a[i++]; pod.y = a[i++]; pod.heading = a[i++];
   pod.vx = a[i++]; pod.vy = a[i++]; pod.angVel = a[i++]; pod.forwardAccel = a[i++];
+  pod.z = a[i++]; pod.vz = a[i++]; pod.route = a[i++]; pod.routeIndex = a[i++];
   pod.state = STATES[a[i++]] ?? 'racing';
   pod.ghostTimer = a[i++]; pod.fuel = a[i++];
   pod.progress = a[i++]; pod.trackIndex = a[i++]; pod.highestLine = a[i++];

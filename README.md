@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.3.2 (prototype)
+**Version:** 0.4.0 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -142,6 +142,14 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - A pod's design is **visual only** for now. Every pod handles the same and has the same collision shape, whatever its parts.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
+### 5.1.1 Jumps and shortcuts
+- **Jumps:** three ramps (yellow and black lip, yellow bars on the minimap), two on the main track and one in the Gully. Cross one going forwards and you're thrown into the air: the faster you hit it, the higher and further you fly (about 6 units up and 80 along at 80 units per second, about 560 km/h).
+- **In the air** you have almost no sideways grip, so you carry on the way you left the ramp. The engines still push and still turn the pod, but turning only swings the nose: land with the nose off your line of travel and you dig in sideways, which wears the cockpit like a scrape (more the more crooked you are; it can finish off a worn pod but never destroys a perfect one). Line up before the lip and keep the levers even in the air.
+- **Rubble:** a field of low rocks lies just past each ramp. A pod in the air flies over it and over other pods. Hit the ramp slower than about 56 units per second (about 390 km/h) and you come down in the rubble. Each field leaves a narrow way round on one side for anyone who has to take it slowly. Rock pillars are taller than any jump.
+- **The Gully** is a shortcut. It forks off on the east side of the map, where the main track swings into the chicane, and rejoins it after the chicane. It is about 60 units shorter than the main track's chicane and avoids its slow corners, but it is only a little over half as wide, winds, and its ramp rubble covers almost the whole width (a slow way round on the right only). Clean through it gains about 2 to 3 s; a fumble costs more than that.
+- Laps count the same way through a shortcut. Recover (Backspace) in the Gully puts you back on the Gully's centreline (past the rubble if you were in it).
+- AI drivers take the Gully on some laps (each has its own appetite for it), carry speed for the ramps, and level the nose in the air.
+
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
 - **Idle thrust:** a running jet always pushes a little. With both levers at idle the pod keeps creeping forward. You can't fully stop except by crashing. Shutting the engines down is planned for later.
@@ -229,6 +237,9 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Damage | Heat that wears engines | 0.85 | Engine heat above which the engine wears (the red line) |
 | Damage | Wear per second at red line | 0.03 | Overstress wear at full heat |
 | Damage | Damage per overheat | 0.08 | Damage from each overheat flameout |
+| Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
+| Jumps | Gravity | 50 | How fast a pod in the air falls back |
+| Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
 | Visual | Hover height, bob, bank, pod sway, engine shake | 1.6 / 0.25 / 0.12 / 1 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. 0 turns either off |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -250,7 +261,8 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Decision | Reason |
 |---|---|
 | Physics is flat 2D, rendering is 3D | Handling stays simple to read and tune, while the camera gets real depth, parallax and shadows |
-| Height is visual only | Bob, bank, pitch, and the swinging, bucking parts and sagging cables never affect the simulation. Agreed for v0.1 |
+| Height is visual only, except jumps | Bob, bank, pitch, and the swinging, bucking parts and sagging cables never affect the simulation. Agreed for v0.1. The one real height is a jump: the pod's height decides what it clears (low rubble, other pods), and grip is mostly gone until it lands |
+| Shortcuts are extra routes, and the driveable area is all routes together | Walls stand only where no route's corridor is, so a shortcut opens out of the main track with no special cases. Lap progress always counts along the main track, so a shortcut can't skip or repeat a lap |
 | Fixed 120 Hz physics step | Handling feels the same at any frame rate |
 | Keys move persistent levers instead of being the throttle | A held key is all-or-nothing. A lever that stays put gives the analogue feel of real throttle levers |
 | Steering only ever reduces thrust | Turning has to cost speed. A flat-out straight-line pod is always fastest |
@@ -287,7 +299,7 @@ pod-racer/
     config.js             fixed constants: laps, track layout, AI drivers, grid
     tuning.js             live tuning values and the tuning panel's list
     utils.js              maths and time formatting
-    track.js              centreline samples, nearest-point queries, rocks
+    track.js              routes (main track and shortcuts), nearest-point queries, ramps, rocks
     levers.js             thrust levers, linked and manual modes, human input
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
@@ -327,6 +339,8 @@ The host maps web addresses to folders: `/` to `public/`, `/shared/` to `src/sha
 ### 7.5 Changing the track
 
 Edit `CONTROL_POINTS` in `src/shared/config.js` (x, z pairs forming a closed loop). Keep corners gentle (roughly 60 units radius or more) and keep separate parts of the track at least about 110 units apart, or the canyon rims will overlap visually. Obstacles are placed by fraction of the lap in `OBSTACLE_LAYOUT` in the same file.
+
+**Shortcuts** are in `SHORTCUTS`: where they leave and rejoin the main track (lap fractions), their half width, and control points in between. Each end is lined up with the main track automatically. Keep a shortcut at least about 30 units (centre to centre, plus both half widths) from the main track except near its ends, so there is rock between them; the canyon walls narrow to a ridge where they run close. **Ramps** are in `RAMPS`: which route (0 main, 1 the first shortcut), how far along it, and the rows of rubble past the lip. Put a ramp where pods arrive fast and lined up, with room to land before the next bend or pillar.
 
 ### 7.6 Developer hook
 

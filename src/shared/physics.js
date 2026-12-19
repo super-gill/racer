@@ -1,10 +1,12 @@
 /**
  * Physics. Flat 2D: each engine pushes along the pod's heading, the thrust difference between
- * the engines turns the pod, and sideways sliding is bled off by grip. Height is visual only.
+ * the engines turns the pod, and sideways sliding is bled off by grip. The hover is visual only;
+ * the one real height is a jump: a ramp throws the pod into the air, where it has little grip,
+ * clears low rocks and other pods, and lands again under gravity (updateHeight).
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, DRY_CRUISE_POWER, DRY_LAP_SECONDS, FUEL_CAPACITY, IDLE_SPOOL, LAPS, TRACK_HALF_WIDTH } from './config.js';
-import { track, nearestOnTrack, obstacles, N } from './track.js';
+import { COLLISION_CIRCLES, DRY_CRUISE_POWER, DRY_LAP_SECONDS, FUEL_CAPACITY, IDLE_SPOOL, LAPS } from './config.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, obstacles, ramps, N } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -113,8 +115,10 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
+  // In the air there is almost no grip: the pod carries on the way it left the ramp.
+  const grip = T.lateralGrip * (pod.z > 0 ? T.airGrip : 1);
   const forward = pod.vx * fx + pod.vy * fy;
-  const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-T.lateralGrip * dt);
+  const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
   pod.vy = fy * forward + ry * sideways;
   pod.forwardAccel = damp(pod.forwardAccel, (forward - pod.lastForwardSpeed) / dt, 10, dt);
@@ -125,8 +129,54 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.angVel += (torque - pod.angVel * T.angularDamping) * dt;
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
 
+  const ox = pod.x, oy = pod.y;
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;
+  updateHeight(pod, ox, oy, dt);
+}
+
+/** Lowest forward speed that launches off a ramp. Slower than this and the pod just rolls over it. */
+const MIN_JUMP_SPEED = 15;
+
+/**
+ * Jumps. A pod on the ground that crosses a ramp lip going forwards is launched, climbing at a rate
+ * that grows with its speed, so a fast pod flies further. In the air it falls under gravity and lands.
+ * ox, oy: where the pod was before this step.
+ */
+export function updateHeight(pod, ox, oy, dt) {
+  if (pod.z > 0) {
+    pod.vz -= tuning.gravity * dt;
+    pod.z += pod.vz * dt;
+    if (pod.z <= 0) land(pod);
+    return;
+  }
+  for (const r of ramps) {
+    const before = (ox - r.x) * r.tx + (oy - r.y) * r.ty;
+    const after = (pod.x - r.x) * r.tx + (pod.y - r.y) * r.ty;
+    if (before >= 0 || after < 0) continue;
+    if (Math.abs((pod.x - r.x) * r.nx + (pod.y - r.y) * r.ny) > r.halfWidth) continue;
+    const forward = pod.vx * r.tx + pod.vy * r.ty;
+    if (forward < MIN_JUMP_SPEED) continue;
+    pod.vz = forward * tuning.jumpLaunch;
+    pod.z = 1e-3;
+    emit('jump', { pod, x: r.x, y: r.y, speed: forward });
+    return;
+  }
+}
+
+/**
+ * Touchdown. A pod that lands lined up with the way it is travelling carries on. One that lands
+ * crooked (it was steered in the air, where there is no grip to bring the travel round with it)
+ * digs in sideways: an impact on the cockpit at the sideways speed, capped at the full wreck speed
+ * so a bad landing can wear a healthy pod but only destroys one that is already worn.
+ */
+function land(pod) {
+  const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+  const slip = Math.abs(pod.vx * -fy + pod.vy * fx);
+  const drop = -pod.vz;
+  pod.z = pod.vz = 0;
+  emit('land', { pod, x: pod.x, y: pod.y, strength: drop, slip });
+  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip, tuning.crashSpeed), 'Landed sideways', true);
 }
 
 /** A pod out of fuel: on the ground, sliding to a stop. */
@@ -137,6 +187,11 @@ export function stepDeadPod(pod, dt) {
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;
+  if (pod.z > 0) {                                         // ran dry in the air: drop to the ground
+    pod.vz -= tuning.gravity * dt;
+    pod.z = Math.max(0, pod.z + pod.vz * dt);
+    if (pod.z === 0) pod.vz = 0;
+  }
   for (const e of [pod.components.engineL, pod.components.engineR]) {
     e.spool *= Math.exp(-1.5 * dt);
     e.power = 0; e.afterburner = 0; e.thrust = 0;
@@ -171,25 +226,39 @@ function resolveImpact(pod, nx, ny, penetration, contactX, contactY, kind, canWr
   return true;
 }
 
-/** Walls. Returns the nearest centreline sample, which the race uses for lap progress. */
+/**
+ * Walls. The driveable area is every route's corridor together, so a collision circle only hits a
+ * wall when it is outside all of them (the main track, plus any shortcut whose mouth is nearby).
+ * Then it is pushed back into the corridor of the route the pod is on.
+ * Returns the main track sample the pod is at, which the race uses for lap progress.
+ */
 export function collideWithTrack(pod, canWreck) {
-  const centre = nearestOnTrack(pod.x, pod.y, pod.trackIndex);
+  const mainIndex = locate(pod);
+  const near = routesNear(pod);
   for (const c of collisionCircles(pod)) {
-    const q = nearestOnTrack(c.x, c.y, centre.index, 12);
-    const limit = TRACK_HALF_WIDTH - c.r;
-    if (Math.abs(q.lateral) <= limit) continue;
-    const p = track.pts[q.index];
+    const hint = (r) => (r.id === pod.route ? pod.routeIndex : r.closed ? mainIndex : null);
+    const nearest = (r) => {
+      const h = hint(r);
+      return h == null ? nearestOnRoute(r, c.x, c.y, 0, r.count) : nearestOnRoute(r, c.x, c.y, h, r.closed && r.id !== pod.route ? 30 : 12);
+    };
+    if (near.some((r) => insideRoute(r, nearest(r), c.r))) continue;
+    const own = routes[pod.route];
+    const q = nearest(own);
+    const limit = own.halfWidth - c.r;
+    if (Math.abs(q.lateral) <= limit) continue;              // only past the open end of a shortcut
+    const p = own.pts[q.index];
     const side = Math.sign(q.lateral);
     const nx = -p.nx * side, ny = -p.ny * side;              // points back towards the centre
     const wallX = c.x - nx * c.r, wallY = c.y - ny * c.r;
     if (!resolveImpact(pod, nx, ny, Math.abs(q.lateral) - limit, wallX, wallY, 'wall', canWreck)) break;
   }
-  return centre.index;
+  return mainIndex;
 }
 
 export function collideWithObstacles(pod, canWreck) {
   for (const c of collisionCircles(pod)) {
     for (const o of obstacles) {
+      if (pod.z >= o.height) continue;                       // flying over it
       const dx = c.x - o.x, dy = c.y - o.y;
       const dist = Math.hypot(dx, dy);
       const minDist = c.r + o.radius;
@@ -206,6 +275,7 @@ export function collideWithObstacles(pod, canWreck) {
  */
 export function collidePods(a, b, canDamage = true) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
+  if (Math.abs(a.z - b.z) > 2) return;                       // one is flying over the other
   for (const ca of collisionCircles(a)) {
     for (const cb of collisionCircles(b)) {
       const dx = ca.x - cb.x, dy = ca.y - cb.y;

@@ -13,7 +13,8 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, stepPodPhysics } from '../src/shared/physics.js';
+import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
+import { routes, shortcuts, ramps, mainIndexFor, indexDelta } from '../src/shared/track.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 
@@ -21,19 +22,25 @@ function runRace(label, humans) {
   const humanPods = setupRace(humans);
   for (const pod of humanPods) pod.autodrive = true;
   const counts = {};
+  const shortcutRuns = new Map();
   for (let t = 0; t < 400 && pods.some((p) => p.active); t += FIXED_DT) {
+    const before = pods.map((p) => p.route);
     simStep(FIXED_DT);
+    pods.forEach((p, i) => { if (p.route > 0 && before[i] === 0) shortcutRuns.set(p.name, (shortcutRuns.get(p.name) ?? 0) + 1); });
     for (const e of drainEvents()) counts[e.type] = (counts[e.type] || 0) + 1;
   }
   console.log(`\n${label}: race time ${formatTime(race.time)}, phase ${race.phase}`);
   for (const pod of standings()) {
     const laps = pod.lapTimes.map(formatTime).join('  ');
     const who = pod.human ? 'human' : 'AI   ';
-    console.log(`  ${who} ${pod.name.padEnd(14)} ${pod.finished ? 'finished' : pod.dnf ?? 'running'}  laps ${laps}  wrecks ${pod.crashCount}  fuel ${pod.fuel.toFixed(0)}%`);
+    console.log(`  ${who} ${pod.name.padEnd(14)} ${pod.finished ? 'finished' : pod.dnf ?? 'running'}  laps ${laps}  wrecks ${pod.crashCount}  fuel ${pod.fuel.toFixed(0)}%  shortcuts ${shortcutRuns.get(pod.name) ?? 0}`);
   }
   console.log('  Events:', counts);
   // A pod destroyed by damage is a legitimate result; anything else that didn't finish is a failure.
-  return pods.filter((p) => !p.finished && p.dnf !== 'Destroyed').map((p) => `${label}: ${p.name}`);
+  const errors = pods.filter((p) => !p.finished && p.dnf !== 'Destroyed').map((p) => `${label}: ${p.name}`);
+  if (!(counts.jump > 0)) errors.push(`${label}: nobody jumped`);
+  if (!shortcutRuns.size) errors.push(`${label}: nobody took a shortcut`);
+  return errors;
 }
 
 /** Holds a pod's levers for a few seconds and reports how fast it ends up turning and moving. */
@@ -155,6 +162,96 @@ function damageChecks() {
   return errors.map((e) => `damage: ${e}`);
 }
 
+/**
+ * Jumps: a ramp throws a fast pod over the rubble behind it, a slow one hits the rubble, a straight
+ * landing does no damage and a crooked one does.
+ */
+function jumpChecks() {
+  const errors = [];
+  const ramp = ramps.find((r) => r.route === 0 && r.rubble);
+  /** Starts a pod 30 units before the ramp, lined up and at speed, and runs it for a while. */
+  const runAt = (speed, yawInAir = 0, lever = 1) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    Object.assign(pod, { x: ramp.x - ramp.tx * 30, y: ramp.y - ramp.ty * 30, heading: ramp.angle,
+      vx: ramp.tx * speed, vy: ramp.ty * speed, trackIndex: ramp.index - 8, routeIndex: ramp.index - 8 });
+    pod.components.engineL.spool = pod.components.engineR.spool = 0.3 + 0.7 * lever;
+    drainEvents();
+    let maxZ = 0, rockHits = 0, spun = false, landedAt = null;
+    // Until just after touchdown (the track bends further on, and nobody is steering).
+    for (let t = 0; t < 2.5 && (landedAt == null || t < landedAt + 0.2); t += FIXED_DT) {
+      stepPodPhysics(pod, { left: lever, right: lever, boost: false }, FIXED_DT);
+      if (pod.z > 0 && yawInAir && !spun) { pod.heading += yawInAir; spun = true; }
+      collideWithTrack(pod, true);
+      collideWithObstacles(pod, true);
+      maxZ = Math.max(maxZ, pod.z);
+      for (const e of drainEvents()) {
+        if (e.type === 'impact' && e.kind === 'rock') rockHits++;
+        if (e.type === 'land') landedAt = t;
+      }
+      if (pod.state !== 'racing') break;
+    }
+    return { pod, maxZ, rockHits, condition: Math.min(...['engineL', 'engineR', 'cockpit'].map((k) => pod.components[k].integrity)) };
+  };
+  const fast = runAt(80), slow = runAt(30, 0, 0.3), crooked = runAt(80, 1);
+  if (!(fast.maxZ > 3)) errors.push(`fast pod barely left the ground (${fast.maxZ.toFixed(1)})`);
+  if (fast.rockHits || fast.condition < 1) errors.push(`fast pod didn't clear the rubble cleanly (${fast.rockHits} hits, condition ${fast.condition.toFixed(2)})`);
+  if (!slow.rockHits) errors.push('slow pod flew over the rubble');
+  if (!(crooked.condition < 1)) errors.push('a crooked landing did no damage');
+  if (crooked.pod.dnf) errors.push('a crooked landing destroyed a healthy pod');
+  console.log(`\n=== Jumps ===\n  at 80: height ${fast.maxZ.toFixed(1)}, rubble hits ${fast.rockHits}; at 30: rubble hits ${slow.rockHits}; crooked landing condition ${crooked.condition.toFixed(2)}`);
+  return errors.map((e) => `jumps: ${e}`);
+}
+
+/**
+ * Shortcuts: a pod that drives into one is tracked along it, lap progress keeps counting forwards,
+ * its walls hold, and a recovery puts it back in the shortcut.
+ */
+function shortcutChecks() {
+  const errors = [];
+  const s = shortcuts[0];
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const at = (j, lateral = 0) => {
+    const p = s.pts[j];
+    Object.assign(pod, { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral, heading: p.angle, vx: 0, vy: 0 });
+  };
+  // Walk a pod along the shortcut centreline from the main track before it to the main track after.
+  pod.trackIndex = pod.routeIndex = s.entry - 5; pod.route = 0;
+  Object.assign(pod, { x: routes[0].pts[s.entry - 5].x, y: routes[0].pts[s.entry - 5].y });
+  let entered = false, backwards = false, last = pod.trackIndex;
+  for (let j = 0; j < s.count; j += 2) {
+    at(j);
+    const index = collideWithTrack(pod, true);
+    if (pod.route === s.id) entered = true;
+    if (indexDelta(last, index) < 0) backwards = true;
+    pod.trackIndex = last = index;
+  }
+  const p = routes[0].pts[s.exit + 4];
+  Object.assign(pod, { x: p.x, y: p.y });
+  collideWithTrack(pod, true);
+  if (!entered) errors.push('driving along it never moved the pod onto the shortcut');
+  if (backwards) errors.push('lap progress went backwards along the shortcut');
+  if (pod.route !== 0) errors.push('pod still on the shortcut after rejoining the main track');
+  if (mainIndexFor(s, s.count - 1) !== s.exit) errors.push('end of the shortcut does not count as its exit');
+
+  // Its walls hold: a pod pushed past the side of the narrow shortcut is pushed back in.
+  const mid = Math.round(s.count / 2);
+  pod.route = s.id; pod.routeIndex = mid; pod.trackIndex = mainIndexFor(s, mid);
+  at(mid, s.halfWidth + 1);
+  collideWithTrack(pod, false);
+  const q = s.pts[pod.routeIndex];
+  const lateral = (pod.x - q.x) * q.nx + (pod.y - q.y) * q.ny;
+  if (!(Math.abs(lateral) < s.halfWidth) || pod.route !== s.id) errors.push(`shortcut wall didn't hold (lateral ${lateral.toFixed(1)}, route ${pod.route})`);
+
+  // A recovery in the shortcut stays in the shortcut.
+  at(mid, 3);
+  pod.state = 'racing'; pod.recoverCooldown = 0;
+  pod.recover();
+  if (pod.route !== s.id || Math.hypot(pod.x - s.pts[pod.routeIndex].x, pod.y - s.pts[pod.routeIndex].y) > 0.01) errors.push('recovery left the shortcut');
+  drainEvents();
+  console.log(`\n=== Shortcuts ===\n  ${s.name}: ${s.length.toFixed(0)} long against ${(indexDelta(s.entry, s.exit) * routes[0].length / routes[0].count).toFixed(0)} of main track, half width ${s.halfWidth}`);
+  return errors.map((e) => `shortcuts: ${e}`);
+}
+
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
 function presetChecks() {
   const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
@@ -167,6 +264,8 @@ const failures = [
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),
+  ...jumpChecks(),
+  ...shortcutChecks(),
   ...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]),
   ...runRace('4 humans + 2 AI', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))),
   ...runRace('4 humans on salvage-yard pods', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))),

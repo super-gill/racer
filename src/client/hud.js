@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { FUEL_CAPACITY, LAPS, SPEED_DISPLAY } from '../shared/config.js';
-import { track } from '../shared/track.js';
+import { track, shortcuts, ramps, routes, routePoint } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
@@ -34,7 +34,8 @@ const minimap = $('minimap').getContext('2d');
 const mapImage = document.createElement('canvas');
 mapImage.width = mapImage.height = 180;
 const mapBounds = (() => {
-  const xs = track.pts.map((p) => p.x), ys = track.pts.map((p) => p.y);
+  const all = routes.flatMap((r) => r.pts);
+  const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const scale = 150 / Math.max(maxX - minX, maxY - minY);
   return { scale, ox: 90 - ((minX + maxX) / 2) * scale, oy: 90 - ((minY + maxY) / 2) * scale };
@@ -48,6 +49,20 @@ const toMap = (x, y) => [mapBounds.ox + x * mapBounds.scale, mapBounds.oy + y * 
   track.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.closePath();
   g.stroke();
+  // Shortcuts: thinner, as they are narrower. Ramps: a short bar across the track.
+  g.lineWidth = 3;
+  for (const s of shortcuts) {
+    g.beginPath();
+    s.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  g.strokeStyle = '#e8b02a';
+  g.lineWidth = 2;
+  for (const r of ramps) {
+    const w = routes[r.route].halfWidth + 6;
+    const [ax, ay] = toMap(r.x - r.nx * w, r.y - r.ny * w), [bx, by] = toMap(r.x + r.nx * w, r.y + r.ny * w);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  }
   const [sx, sy] = toMap(track.pts[0].x, track.pts[0].y);
   g.fillStyle = '#fff2dc';
   g.fillRect(sx - 3, sy - 3, 6, 6);
@@ -126,7 +141,7 @@ export function updateHud(dt, modes) {
   // Warnings: flameouts, overheating, wrong way, low fuel.
   if (me.state === 'racing') {
     const out = [engineL.flameout > 0 && 'Left', engineR.flameout > 0 && 'Right'].filter(Boolean);
-    const p = track.pts[me.trackIndex];
+    const p = routePoint(me);
     const wrongWay = race.phase === 'racing' && me.speed > 10 && (me.vx * p.tx + me.vy * p.ty) < -5;
     let warning = '';
     if (out.length) warning = `${out.join(' + ')} engine flameout`;

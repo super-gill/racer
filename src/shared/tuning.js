@@ -51,6 +51,10 @@ export const TUNING_DEFAULTS = {
   overstressHeat: 0.85,    // engine heat above which the engine wears (the red line on the heat bars)
   overstressWear: 0.03,    // wear per second at the heat red line
   flameoutDamage: 0.08,    // damage from each overheat flameout
+  // Jumps
+  jumpLaunch: 0.3,         // climb speed off a ramp per unit of forward speed (the ramp's slope)
+  gravity: 50,             // how fast a pod in the air falls back
+  airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
   // Visual
   hoverHeight: 1.6,
   bobAmount: 0.25,
@@ -102,6 +106,9 @@ export const TUNING_META = [
   ['Damage', 'overstressHeat', 'Heat that wears engines', 0.5, 1, 0.01],
   ['Damage', 'overstressWear', 'Wear per second at red line', 0, 0.2, 0.005],
   ['Damage', 'flameoutDamage', 'Damage per overheat', 0, 0.5, 0.01],
+  ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
+  ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
+  ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],
   ['Visual', 'hoverHeight', 'Hover height', 0.5, 5, 0.1],
   ['Visual', 'bobAmount', 'Bob amount', 0, 1, 0.05],
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
