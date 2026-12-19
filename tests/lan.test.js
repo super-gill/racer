@@ -72,6 +72,17 @@ try {
   check(names.join() === 'Jason,Jason 2,Sam', `lobby lists everyone with unique names (${names.join(', ')})`);
   check(c.lobby.aiFill.length === GRID.length - 3, `AI fills the other ${GRID.length - 3} places`);
 
+  check(a.lobby.track === 'desert', 'lobby starts on the desert track');
+  a.send({ type: 'ready', ready: true });
+  await waitFor(() => c.lobby.players.find((p) => p.name === 'Jason').ready);
+  // Picking a track tells everyone and un-readies them; a made-up track is ignored.
+  b.send({ type: 'track', track: 'flats' });
+  await waitFor(() => c.lobby.track === 'flats');
+  check(c.lobby.track === 'flats' && !c.lobby.players.some((p) => p.ready), 'track pick reaches everyone and un-readies them');
+  a.send({ type: 'track', track: 'nowhere' });
+  b.send({ type: 'track', track: 'foundry' });
+  await waitFor(() => c.lobby.track === 'foundry');
+  check(c.lobby.track === 'foundry', 'unknown track ignored, real one taken');
   a.send({ type: 'ready', ready: true });
   b.send({ type: 'ready', ready: true });
   await sleep(200);
@@ -83,6 +94,7 @@ try {
   check(a.lobby.players.find((p) => p.name === 'Sam').pod === 'Rustbucket', 'pod choice shows in the lobby');
 
   check(await waitFor(() => players.every((p) => p.start)), 'race starts for everyone');
+  check(players.every((p) => p.start.track === 'foundry'), 'race starts on the picked track');
   const roster = a.start.roster;
   check(roster.length === GRID.length && roster.filter((r) => r.human).length === 3, 'grid: 3 players + 3 AI');
   const podOf = (p) => roster.find((r) => r.playerId === p.welcome.playerId).id;

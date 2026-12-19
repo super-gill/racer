@@ -10,7 +10,7 @@
 
 v0.1.x answers one question: **is driving a twin-engine pod fun on a keyboard?**
 
-Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors, career) depends on the answer. This build has only what's needed to judge the handling: one track, five AI opponents, two lever-based control schemes, afterburning jet engines with heat and fuel, two cameras, crashes and a live tuning panel.
+Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors, career) depends on the answer. This build has only what's needed to judge the handling: three tracks, five AI opponents, two lever-based control schemes, afterburning jet engines with heat and fuel, two cameras, crashes and a live tuning panel.
 
 ## 2. Requirements
 
@@ -141,6 +141,15 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - **Your pod:** pick it on the title screen (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
 - A pod's design is **visual only** for now. Every pod handles the same and has the same collision shape, whatever its parts.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
+
+### 5.1.0 Tracks
+Pick the track on the title screen (Up / Down, or the list); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
+
+| Track | What it's like |
+|---|---|
+| **Desert Canyon** | The original: sandstone canyon, half width 18, rock pillars, two jumps on the main track and the Gully shortcut with its own jump. Dry lap about 54 s. |
+| **Foundry Canyon** | An old mining gorge. Narrow (half width 13) with tight bends, three jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 9, winding, about 1 to 2 s quicker clean). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 55 s. |
+| **Salt Flats** | A wide (half width 26) white lake bed edged by low salt banks with red and white posts. Long straights and fast sweepers, so it is the fastest track (over 800 km/h on afterburner) and the longest lap: a dry race needs about 65% of the tank, leaving about 23 s of afterburner, the least of the three. One jump over a pressure ridge, and the **Crust Cut** shortcut straight across the crust outside the east kink (half width 12, its own jump, about 3 s quicker clean). Cracked crust patches throw up big sprays of salt (visual only). Dry lap about 64 s. |
 
 ### 5.1.1 Jumps and shortcuts
 - **Jumps:** three ramps (yellow and black lip, yellow bars on the minimap), two on the main track and one in the Gully. Cross one going forwards and you're thrown into the air: the faster you hit it, the higher and further you fly (about 6 units up and 80 along at 80 units per second, about 560 km/h).
@@ -296,10 +305,11 @@ pod-racer/
     workshop.html         the Pod Workshop
     css/game.css, css/workshop.css, favicon.svg
   src/shared/             simulation: runs in the browser and in Node, no graphics
-    config.js             fixed constants: laps, track layout, AI drivers, grid
+    config.js             fixed constants: laps, AI drivers, grid
+    tracks.js             the tracks: centrelines, rocks, shortcuts, ramps, hot zones, looks
     tuning.js             live tuning values and the tuning panel's list
     utils.js              maths and time formatting
-    track.js              routes (main track and shortcuts), nearest-point queries, ramps, rocks
+    track.js              builds the loaded track: routes (main track and shortcuts), nearest-point queries, ramps, rocks
     levers.js             thrust levers, linked and manual modes, human input
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
@@ -311,7 +321,7 @@ pod-racer/
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: loop, keys, events to effects and messages
-    scene.js              renderer, lights, world (ground, track, walls, mesas, gantry)
+    scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     effects.js            particles and scorch marks
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
@@ -336,11 +346,15 @@ The host maps web addresses to folders: `/` to `public/`, `/shared/` to `src/sha
 - Heading 0 points along +x. Positive angular velocity turns **right** (clockwise seen from above).
 - Pod local space: +X forward, +Z right, +Y up.
 
-### 7.5 Changing the track
+### 7.5 Changing or adding a track
 
-Edit `CONTROL_POINTS` in `src/shared/config.js` (x, z pairs forming a closed loop). Keep corners gentle (roughly 60 units radius or more) and keep separate parts of the track at least about 110 units apart, or the canyon rims will overlap visually. Obstacles are placed by fraction of the lap in `OBSTACLE_LAYOUT` in the same file.
+Tracks are in `src/shared/tracks.js`, one entry each; the comment at the top lists every field. `loadTrack(id)` in track.js builds one and swaps it in (all of track.js's exports are live bindings, so physics, AI and HUD always see the loaded track); `setupRace(humans, trackId)` loads it for you, and the client rebuilds the world and minimap when the track changes.
 
-**Shortcuts** are in `SHORTCUTS`: where they leave and rejoin the main track (lap fractions), their half width, and control points in between. Each end is lined up with the main track automatically. Keep a shortcut at least about 30 units (centre to centre, plus both half widths) from the main track except near its ends, so there is rock between them; the canyon walls narrow to a ridge where they run close. **Ramps** are in `RAMPS`: which route (0 main, 1 the first shortcut), how far along it, and the rows of rubble past the lip. Put a ramp where pods arrive fast and lined up, with room to land before the next bend or pillar.
+`controlPoints` are x, z pairs forming a closed loop. Keep corners gentle (roughly 40 to 60 units radius or more) and keep separate parts of the track at least about 110 units apart, or the canyon rims will overlap visually. Obstacles are placed by fraction of the lap.
+
+**Shortcuts:** where they leave and rejoin the main track (lap fractions), their half width, and control points in between. Each end is lined up with the main track automatically, so pick `from` and `to` where the main track is already heading the way the shortcut goes, or it will hairpin. Keep a shortcut at least about 30 units (centre to centre, plus both half widths) from the main track except near its ends. **Ramps:** which route (0 main, 1 the first shortcut), how far along it, and the rows of rubble past the lip. A pod at 80 units per second flies about 110 units, so put a ramp where pods arrive fast and lined up, with that much fairly straight track after it (on a narrow track this matters a lot: `npm test` checks a fast jump on each track's first main-track ramp lands cleanly). **dryLapSeconds** feeds the fuel-to-finish estimate: measure it with the AI on dry laps, without the shortcut.
+
+After changing a track, run `npm test`: it races every track and fails if a pod doesn't finish (other than being destroyed), nobody jumps or nobody takes a shortcut.
 
 ### 7.6 Developer hook
 
@@ -354,13 +368,14 @@ The browser console has `__dev`:
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
-- One track, no menus, no saving except tuning.
+- No tournaments yet: each race is a one-off on the track you pick.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
 - Tight corners may show small overlaps in the canyon rim mesh.
 - The audio is a placeholder.
-- The current track is twisty, so there are few places long enough to make full use of the afterburner.
+- Desert and Foundry Canyon are twisty, with few places long enough to make full use of the afterburner; Salt Flats is the place for it, if you have the fuel.
+- The Mine Tunnel's roof is open timber frames so you can see the pods from above; it has no roof to hit.
 - No engine shutdown. The only way to stop is to crash or run dry.
 
 ## 9. Roadmap

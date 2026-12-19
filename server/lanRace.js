@@ -19,6 +19,7 @@ import { drainEvents } from '../src/shared/events.js';
 import { tuning, TUNING_META } from '../src/shared/tuning.js';
 import { versionMismatchText } from '../src/shared/netState.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
+import { DEFAULT_TRACK, isTrackId, trackDef } from '../src/shared/tracks.js';
 import {
   NET_PATH, MAX_HUMANS, SNAPSHOT_RATE, SIM_TUNING_KEYS,
   packPod, packRace, packEvent, sanitizeInput, sanitizeName,
@@ -47,6 +48,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     endTimer: 0,                      // counts down once the race is finished or empty
     roster: null,                     // what clients need to build the race's pods
     loop: null,
+    track: DEFAULT_TRACK,             // track id for the next race (tracks.js), picked in the lobby
   };
 
   const send = (ws, msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
@@ -68,6 +70,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     return {
       type: 'lobby',
       state: room.state,
+      track: room.track,
       startIn: room.state === 'starting' ? room.startTimer : null,
       players: list.map((p) => ({
         id: p.id, name: p.name, pod: p.pod.name, ready: p.ready, connected: !!p.ws,
@@ -100,7 +103,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
 
   function startRace() {
     const seats = seated();
-    const humanPods = setupRace(seats.map((p) => ({ name: p.name, spec: p.pod.spec })));
+    const humanPods = setupRace(seats.map((p) => ({ name: p.name, spec: p.pod.spec })), room.track);
     drainEvents();
     for (const p of players.values()) { p.podId = null; p.input = IDLE_INPUT; p.recoverPending = false; }
     seats.forEach((p, i) => { p.podId = humanPods[i].id; });
@@ -112,9 +115,9 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     room.endTimer = 0;
     room.events = [];
     room.stepCount = 0;
-    broadcast({ type: 'start', roster: room.roster, tuning: simTuning() });
+    broadcast({ type: 'start', roster: room.roster, track: room.track, tuning: simTuning() });
     sendLobby();
-    log(`LAN race started: ${seats.map((p) => p.name).join(', ')} + ${pods.length - seats.length} AI`);
+    log(`LAN race started on ${trackDef(room.track).name}: ${seats.map((p) => p.name).join(', ')} + ${pods.length - seats.length} AI`);
   }
 
   function endRace() {
@@ -234,7 +237,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         joinAt: addresses.map((ip) => `http://${ip}:${port}/`) });
       send(ws, { type: 'tuning', values: simTuning() });
       if (room.state === 'race') {
-        send(ws, { type: 'start', roster: room.roster, tuning: simTuning() });
+        send(ws, { type: 'start', roster: room.roster, track: room.track, tuning: simTuning() });
         const pod = podFor(p);
         if (pod) pod.autodrive = false;               // back in their seat
       }
@@ -250,6 +253,15 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         p.name = uniqueName(sanitizeName(msg.name), p);
         p.pod = sanitizeSavedPod(msg.pod);
         sendLobby();
+        break;
+      case 'track':
+        // Any seated player can change the track before the race. Everyone has to ready up again,
+        // so nobody is started on a track they didn't see.
+        if (room.state === 'race' || !seated().includes(p) || !isTrackId(msg.track) || msg.track === room.track) return;
+        room.track = msg.track;
+        for (const other of players.values()) other.ready = false;
+        log(`${p.name} picked ${trackDef(room.track).name}`);
+        checkReady();
         break;
       case 'ready':
         if (room.state === 'race') return;

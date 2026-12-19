@@ -8,7 +8,7 @@
  */
 import { AI_DRIVERS, GRID, HUMAN_AI, LAPS } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
-import { N, wrapIndex, indexDelta } from './track.js';
+import { N, wrapIndex, indexDelta, loadTrack, trackInfo } from './track.js';
 import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
 import { aiDrive, checkAiStuck } from './ai.js';
@@ -28,9 +28,11 @@ export const pods = [];
 /**
  * Creates the field: AI drivers first, then the humans at the back of the grid.
  * humans: [{ name, spec }] where spec is a Pod Workshop spec (sanitised here).
+ * trackId: which track (tracks.js) to race on; left out, the track already loaded.
  * Returns the human pods in the same order.
  */
-export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }]) {
+export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id) {
+  loadTrack(trackId);
   pods.length = 0;
   const aiCount = Math.max(0, GRID.length - humans.length);
   AI_DRIVERS.slice(0, aiCount).forEach((d, i) => {
@@ -51,7 +53,8 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
  * Builds the field from a LAN host's roster ([{ id, name, spec, human }], in grid order) on a client.
  * The client doesn't simulate these pods; it copies the host's snapshots into them (see netState.js).
  */
-export function setupRaceFromRoster(roster) {
+export function setupRaceFromRoster(roster, trackId) {
+  loadTrack(trackId);
   pods.length = 0;
   for (const r of roster) {
     const spec = sanitizeSpec(r.spec);

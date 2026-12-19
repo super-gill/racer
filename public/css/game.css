@@ -24,6 +24,8 @@ canvas#view { display: block; }
 #hud-speed .big { font-size: 40px; }
 #boost-tag { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: var(--hud-fg); color: #20140a; }
+#heat-tag  { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
+             background: #ff6a1a; color: #20140a; }
 #hud-heat  { bottom: 18px; left: 14px; display: flex; gap: 14px; align-items: flex-end; }
 .heat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }

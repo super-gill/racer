@@ -4,8 +4,8 @@
  *
  *   npm test
  *
- * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race).
- * Humans are driven by the AI here (autodrive).
+ * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
+ * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
  */
 import { FIXED_DT, LAPS } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
@@ -14,11 +14,13 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, mainIndexFor, indexDelta } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
+import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 
 function runRace(label, humans) {
+  label = `${trackInfo.name}, ${label}`;
   const humanPods = setupRace(humans);
   for (const pod of humanPods) pod.autodrive = true;
   const counts = {};
@@ -38,8 +40,8 @@ function runRace(label, humans) {
   console.log('  Events:', counts);
   // A pod destroyed by damage is a legitimate result; anything else that didn't finish is a failure.
   const errors = pods.filter((p) => !p.finished && p.dnf !== 'Destroyed').map((p) => `${label}: ${p.name}`);
-  if (!(counts.jump > 0)) errors.push(`${label}: nobody jumped`);
-  if (!shortcutRuns.size) errors.push(`${label}: nobody took a shortcut`);
+  if (ramps.length && !(counts.jump > 0)) errors.push(`${label}: nobody jumped`);
+  if (shortcuts.length && !shortcutRuns.size) errors.push(`${label}: nobody took a shortcut`);
   return errors;
 }
 
@@ -59,13 +61,18 @@ function fuelChecks() {
   const idle = used(0, false), dry = used(1, false), lit = used(1, true);
   if (!(idle > 0)) errors.push('engines burn nothing at idle');
   if (!(lit > dry * 3)) errors.push(`afterburner burn (${lit.toFixed(2)}) not well above full dry (${dry.toFixed(2)})`);
-  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-  const need = fuelToFinish(pod);
-  if (!(need > 35 && need < 80)) errors.push(`a dry race needs ${need.toFixed(0)}% of the tank (want 35 to 80)`);
-  const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
-  if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
   console.log(`\n=== Fuel ===\n  4 s burn: idle ${idle.toFixed(2)}, full dry ${dry.toFixed(2)}, afterburner ${lit.toFixed(2)}`);
-  console.log(`  dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
+  // Every track leaves a real budget: enough to finish dry, and some afterburner on top.
+  for (const def of TRACKS) {
+    loadTrack(def.id);
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const need = fuelToFinish(pod);
+    if (!(need > 35 && need < 80)) errors.push(`${def.name}: a dry race needs ${need.toFixed(0)}% of the tank (want 35 to 80)`);
+    const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
+    if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
+    console.log(`  ${def.name}: dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
+  }
+  loadTrack('desert');
   return errors.map((e) => `fuel: ${e}`);
 }
 
@@ -169,6 +176,7 @@ function damageChecks() {
 function jumpChecks() {
   const errors = [];
   const ramp = ramps.find((r) => r.route === 0 && r.rubble);
+  if (!ramp) return [];
   /** Starts a pod 30 units before the ramp, lined up and at speed, and runs it for a while. */
   const runAt = (speed, yawInAir = 0, lever = 1) => {
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
@@ -198,8 +206,8 @@ function jumpChecks() {
   if (!slow.rockHits) errors.push('slow pod flew over the rubble');
   if (!(crooked.condition < 1)) errors.push('a crooked landing did no damage');
   if (crooked.pod.dnf) errors.push('a crooked landing destroyed a healthy pod');
-  console.log(`\n=== Jumps ===\n  at 80: height ${fast.maxZ.toFixed(1)}, rubble hits ${fast.rockHits}; at 30: rubble hits ${slow.rockHits}; crooked landing condition ${crooked.condition.toFixed(2)}`);
-  return errors.map((e) => `jumps: ${e}`);
+  console.log(`\n=== Jumps: ${trackInfo.name} ===\n  at 80: height ${fast.maxZ.toFixed(1)}, rubble hits ${fast.rockHits}; at 30: rubble hits ${slow.rockHits}; crooked landing condition ${crooked.condition.toFixed(2)}`);
+  return errors.map((e) => `jumps (${trackInfo.name}): ${e}`);
 }
 
 /**
@@ -207,8 +215,11 @@ function jumpChecks() {
  * its walls hold, and a recovery puts it back in the shortcut.
  */
 function shortcutChecks() {
+  return shortcuts.flatMap((s) => shortcutCheck(s));
+}
+
+function shortcutCheck(s) {
   const errors = [];
-  const s = shortcuts[0];
   const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
   const at = (j, lateral = 0) => {
     const p = s.pts[j];
@@ -248,8 +259,32 @@ function shortcutChecks() {
   pod.recover();
   if (pod.route !== s.id || Math.hypot(pod.x - s.pts[pod.routeIndex].x, pod.y - s.pts[pod.routeIndex].y) > 0.01) errors.push('recovery left the shortcut');
   drainEvents();
-  console.log(`\n=== Shortcuts ===\n  ${s.name}: ${s.length.toFixed(0)} long against ${(indexDelta(s.entry, s.exit) * routes[0].length / routes[0].count).toFixed(0)} of main track, half width ${s.halfWidth}`);
-  return errors.map((e) => `shortcuts: ${e}`);
+  console.log(`\n=== Shortcut: ${trackInfo.name} ===\n  ${s.name}: ${s.length.toFixed(0)} long against ${(indexDelta(s.entry, s.exit) * routes[0].length / routes[0].count).toFixed(0)} of main track, half width ${s.halfWidth}`);
+  return errors.map((e) => `shortcut ${s.name}: ${e}`);
+}
+
+/** Hot zones: an engine on afterburner heats up faster there, and nothing else about the pod changes. */
+function hotZoneChecks() {
+  const errors = [];
+  loadTrack('foundry');
+  const hot = heatAt.findIndex((h) => h > 1);
+  const cool = heatAt.findIndex((h) => h === 1);
+  const run = (index) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    pod.trackIndex = index;
+    pod.components.engineL.spool = pod.components.engineR.spool = 1;
+    for (let t = 0; t < 1.5; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: true }, FIXED_DT);
+    return { heat: pod.components.engineL.heat, speed: pod.speed };
+  };
+  if (hot < 0) errors.push('Foundry Canyon has no hot zone');
+  else {
+    const h = run(hot), c = run(cool);
+    if (!(h.heat > c.heat * 1.3)) errors.push(`engines no hotter in a hot zone (${h.heat.toFixed(3)} vs ${c.heat.toFixed(3)})`);
+    if (Math.abs(h.speed - c.speed) > 1e-9) errors.push('a hot zone changed the speed');
+    console.log(`\n=== Hot zones ===\n  heat after 1.5 s on afterburner: ${c.heat.toFixed(3)} outside, ${h.heat.toFixed(3)} inside (${(heatAt.filter((v) => v > 1).length / N * 100).toFixed(0)}% of the lap)`);
+  }
+  loadTrack('desert');
+  return errors.map((e) => `hot zones: ${e}`);
 }
 
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
@@ -259,17 +294,21 @@ function presetChecks() {
   return bad.map(([name]) => `preset ${name} is not a valid spec`);
 }
 
+const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = [
   ...presetChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),
-  ...jumpChecks(),
-  ...shortcutChecks(),
-  ...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]),
-  ...runRace('4 humans + 2 AI', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))),
-  ...runRace('4 humans on salvage-yard pods', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))),
+  ...hotZoneChecks(),
 ];
+for (const def of TRACKS) {
+  loadTrack(def.id);
+  failures.push(...jumpChecks(), ...shortcutChecks());
+  failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
+  if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
+  failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
+}
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);

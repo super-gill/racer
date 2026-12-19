@@ -11,11 +11,12 @@
 import { FIXED_DT, GAME_TITLE, LAPS, VERSION } from '../shared/config.js';
 import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, IDLE_INPUT } from '../shared/race.js';
 import { drainEvents } from '../shared/events.js';
-import { track } from '../shared/track.js';
+import { track, trackInfo, loadTrack } from '../shared/track.js';
+import { TRACKS, trackDef } from '../shared/tracks.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
-import { renderer, scene, camera } from './scene.js';
-import { particles, effects, clearScorchMarks } from './effects.js';
+import { renderer, scene, camera, ensureWorld } from './scene.js';
+import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { view, followPod, snapCamera, updateCamera } from './camera.js';
 import { hudFollow, updateHud, showCentre, showWarning, toast } from './hud.js';
@@ -23,7 +24,10 @@ import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } 
 import { audio } from './audio.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
-import { initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect } from './lobby.js';
+import {
+  initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
+  fillTrackSelect, savedTrack, saveTrack,
+} from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTROL_MODE_NAMES = { linked: 'Linked levers', manual: 'Manual levers' };
@@ -44,7 +48,8 @@ onKeyPress(() => audio.unlock());
 
 // The solo race is set up straight away: it is also the scene behind the title screen.
 let myPod = savedPod();
-let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);   // the pod this player drives (null when watching a LAN race)
+let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], savedTrack());   // the pod this player drives (null when watching a LAN race)
+showWorld();
 let followed = localPod;                                          // the pod the camera and HUD follow
 localPod.autodrive = new URLSearchParams(location.search).has('autodrive');
 const views = new Map();
@@ -52,6 +57,13 @@ buildViews();
 followPod(localPod);
 hudFollow(localPod);
 snapCamera();
+
+/** Builds the scenery for the loaded track, if it changed, with that track's dust colour. */
+function showWorld() {
+  if (!ensureWorld()) return;
+  COLORS.dust.splice(0, 3, ...trackInfo.look.dust);
+  clearScorchMarks();
+}
 
 /** Replaces the pod models with ones for the current field. */
 function buildViews() {
@@ -96,6 +108,7 @@ function startLan() {
   initLobby({
     changed: () => send({ type: 'setup', ...lobbyChoice() }),
     readyToggled: (ready) => send({ type: 'ready', ready }),
+    trackPicked: (id) => send({ type: 'track', track: id }),
   });
   setHostTuning((key, value) => send({ type: 'tuning', key, value }));
   buildTuningPanel();
@@ -105,7 +118,8 @@ function startLan() {
     start: (msg) => {
       applyTuning(hostTuning(msg.tuning));
       refreshTuningPanel();
-      setupRaceFromRoster(msg.roster);
+      setupRaceFromRoster(msg.roster, msg.track);
+      showWorld();
       buildViews();
       clearScorchMarks();
       drainEvents();
@@ -221,6 +235,8 @@ function handleCommands() {
     else if (pressed.has('KeyS')) startRace();
     else if (pressed.has('ArrowLeft')) cyclePod(-1);
     else if (pressed.has('ArrowRight')) cyclePod(1);
+    else if (pressed.has('ArrowUp')) cycleTrack(-1);
+    else if (pressed.has('ArrowDown')) cycleTrack(1);
     return;
   }
   if (client.screen === 'lobby') {
@@ -263,14 +279,40 @@ $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 fillPodSelect($('title-pod'));
 $('title-pod').addEventListener('change', () => { $('title-pod').blur(); setSoloPod($('title-pod').value); });
 
-function setSoloPod(choice) {
-  myPod = choosePod(choice);
+// Track picker on the title screen: rebuilds the solo race and the world behind it.
+fillTrackSelect($('title-track'), trackInfo.id);
+$('title-track-blurb').textContent = trackInfo.blurb;
+$('title-track').addEventListener('change', () => { $('title-track').blur(); setSoloTrack($('title-track').value); });
+
+/** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
+function rebuildSoloRace() {
   const autodrive = localPod.autodrive;
-  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }]);
+  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id);
   localPod.autodrive = autodrive;
+  showWorld();
   buildViews();
   followed = null;
   setFollowed(localPod);
+}
+
+function setSoloPod(choice) {
+  myPod = choosePod(choice);
+  rebuildSoloRace();
+}
+
+function setSoloTrack(id) {
+  const def = trackDef(id);
+  saveTrack(def.id);
+  $('title-track').value = def.id;
+  $('title-track-blurb').textContent = def.blurb;
+  loadTrack(def.id);
+  rebuildSoloRace();
+}
+
+/** Title screen up and down arrows: step through the tracks. */
+function cycleTrack(step) {
+  const k = TRACKS.findIndex((t) => t.id === trackInfo.id);
+  setSoloTrack(TRACKS[(k + step + TRACKS.length) % TRACKS.length].id);
 }
 
 /** Title screen arrow keys: step through the pods. */
@@ -323,6 +365,7 @@ function frame(now) {
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
   audio.update(followed, client.paused || client.screen !== 'race');
+  showWorld();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

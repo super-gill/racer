@@ -3,6 +3,26 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.5.0] - 2026-12-19
+
+Two new tracks, picked on the title screen or in the LAN lobby. Handling is unchanged.
+
+### Added
+- **Foundry Canyon:** a narrow old mining gorge (half width 13) with tight bends, three jumps, overhead rail bridges and the Mine Tunnel shortcut (timber-framed, winding, about 1 to 2 s quicker clean). Two slag heat stretches, shown by glowing gutters, orange on the minimap and a "Slag heat" HUD tag, where engines heat up 1.4x faster
+- **Salt Flats:** a wide white lake bed (half width 26) edged by low salt banks with marker posts. Long straights and fast sweepers, the longest lap and the tightest fuel budget (about 23 s of afterburner spare). One jump over a pressure ridge and the Crust Cut shortcut with its own jump. Crust patches throw up big salt sprays (visual only)
+- Track picker: title screen (Up / Down, remembered for solo) and LAN lobby (any seated player; changing it un-readies everyone). The host's lobby and start messages carry the track
+- Each track has its own sky, light, ground, walls, scenery (mesas, slag heaps and chimneys, distant mountains) and dust colour
+- Tests race every track, check jumps and shortcuts on each, the fuel budget per track, and that hot zones heat engines faster without changing speed. LAN test covers picking a track
+
+### Changed
+- Track layouts moved from config.js to the new tracks.js; track.js builds whichever is loaded (`loadTrack`)
+- The fuel-to-finish estimate uses each track's own dry lap time
+- AI lane offsets scale with the road's width, so they spread out on the Salt Flats and squeeze in on Foundry Canyon (the desert is unchanged)
+- Version 0.5.0: restart the LAN host after pulling
+
+### Fixed
+- An AI that ran wide past a shortcut's mouth kept trying to turn back into it, got stuck and was reset over and over until it ran out of fuel. It now carries on round the main track
+
 ## [0.4.0] - 2026-12-19
 
 Jumps and shortcuts. Handling on the ground is unchanged.

@@ -10,6 +10,7 @@ import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
 import { tuning } from '../shared/tuning.js';
+import { onCrust } from '../shared/track.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
 
 const _world = new THREE.Vector3();
@@ -140,14 +141,16 @@ export class PodView {
     const pod = this.pod;
     const engines = this.engines();
     // Dust kicked up under the engines, more with speed. None when it is high in the air.
-    this.dustCarry += pod.z > 2 ? 0 : speed * dt * 0.22;
+    // Over salt crust the jet wash breaks it up: a much bigger, brighter spray thrown higher.
+    const crust = pod.z <= 2 && onCrust(pod);
+    this.dustCarry += pod.z > 2 ? 0 : speed * dt * (crust ? 0.7 : 0.22);
     while (this.dustCarry >= 1) {
       this.dustCarry -= 1;
       const [visual] = engines[Math.random() < 0.5 ? 0 : 1];
       visual.exhaust.getWorldPosition(_world);
       particles.spawn(_world.x + randRange(-0.8, 0.8), 0.4, _world.z + randRange(-0.8, 0.8),
-        pod.vx * 0.12 + randRange(-2, 2), randRange(0.5, 2), pod.vy * 0.12 + randRange(-2, 2),
-        { size: randRange(1, 1.8), grow: 4.5, life: randRange(0.9, 1.6), color: COLORS.dust, alpha: 0.32 });
+        pod.vx * 0.12 + randRange(-2, 2), randRange(0.5, 2) * (crust ? 3 : 1), pod.vy * 0.12 + randRange(-2, 2),
+        { size: randRange(1, 1.8), grow: crust ? 6 : 4.5, life: randRange(0.9, 1.6), color: COLORS.dust, alpha: crust ? 0.5 : 0.32 });
     }
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
     for (const [visual, engine] of engines) {
