@@ -16,19 +16,36 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 
 | Item | Requirement |
 |---|---|
-| Host machine | Node.js 18 or later (current LTS recommended) |
+| Host machine | Windows: nothing, with `PodRacer.exe` (section 3.0). Otherwise, or to change the code: Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
 | Network | A local network for LAN races (or none, for solo and several tabs on one machine). `npm install` needs internet access once to fetch Three.js and ws |
 | Input | Keyboard |
 
 ## 3. Running
 
-### 3.1 First time
+### 3.0 Windows: PodRacer.exe (no install)
+`PodRacer.exe` is the whole game in one file: the host and everything the browsers load. No Node.js, no `npm` commands.
+
+1. Double-click `PodRacer.exe`. A console window opens with the addresses, and the game opens in your default browser.
+2. Race solo (**S**) or join the LAN race lobby (**Enter**), as below.
+3. Other players open the "Other players" address in their own browser. They don't need the .exe.
+4. Close the console window (or press Ctrl+C in it) to stop the host.
+
+- **First run:** Windows SmartScreen may say it "protected your PC", because the program isn't signed. Click **More info**, then **Run anyway**. Windows Firewall then asks about network access: allow **private networks** so other players can join.
+- **Port:** it uses 8080, or the next free port up to 8089 if 8080 is taken. If the game is already running, opening the .exe again just opens the browser on it.
+- **Options:** `PodRacer.exe --no-browser` doesn't open a browser. `$env:PORT=9000; .\PodRacer.exe` (PowerShell) picks the port.
+- **About 90 MB**, because it carries its own copy of Node.js.
+
+**Where to get it:** from GitHub, the Actions tab, the latest "Windows .exe" run on `main`, under Artifacts (`PodRacer-windows`, a zip with the .exe inside). Or build it yourself (needs Node.js and internet once): `npm install`, then `npm run build:exe`, which writes `dist/PodRacer.exe`. It builds on Windows, macOS or Linux. Off Windows it downloads the matching `node.exe` from nodejs.org and checks it against the published checksum. `node tools/smoke-exe.mjs` starts the built program and checks it serves the game and runs a LAN race.
+
+The .exe has the code it was built from, so after pulling changes, build it again (or download the new one).
+
+### 3.1 First time (from source, with Node.js)
 1. Install Node.js LTS from nodejs.org.
 2. Unzip the project folder anywhere.
 3. Open a terminal in the folder and run `npm install`. This downloads Three.js 0.160.0 and ws 8.23.4 (the WebSocket library for LAN races) into `node_modules` (about 30 MB). Run it again after updating to v0.2.0, because ws is new.
 
-### 3.2 Every time
+### 3.2 Every time (from source)
 1. In the project folder, run `npm start`.
 2. The host prints its addresses:
    ```
@@ -283,7 +300,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 ## 7. Technical overview
 
 ### 7.1 Stack
-- **Host:** a small Node.js web server (`server/server.js`). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
+- **Host:** a small Node.js web server (`server/host.js`, started by `server/server.js` for `npm start` or by `server/launcher.js` in the .exe). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
 - **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are.
 - **No external assets:** all textures and sounds are generated in code.
 
@@ -308,6 +325,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Simulation reports what happened as events | Crashes, laps and impacts are recorded as events. The client turns them into effects, sound and messages. Over the network, the host sends them with each snapshot |
 | Humans drive with raw input | The simulation takes each human's keys (throttle, steer, levers, boost) and moves their levers itself. Over the network, raw input is all players send, so the handling is the same in a LAN race |
 | Three.js served from `node_modules` | No CDN, so it works offline and on networks that block CDNs |
+| Windows .exe is Node's own single executable feature | No extra runtime or packager. The host is bundled into one script with esbuild and injected, with the game's files, into a copy of `node.exe`. Only the Three.js files the game loads go in, not the whole package. Browsers still run the game, so LAN players need nothing. An Electron app with its own window may come later |
 | No web framework on the host | Fewer dependencies to install and audit. The only addition for LAN play is `ws` for WebSockets |
 | LAN races run only on the host | One copy of the race, so nobody disagrees about who hit whom. Players send keys and get snapshots 60 times a second |
 | Clients play snapshots back 50 ms behind, on a clock that runs at real speed | Pods move evenly frame to frame even when snapshots arrive unevenly (Node timers on Windows fire only every 15.6 ms). On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
@@ -320,7 +338,12 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 ```
 pod-racer/
   package.json            scripts: npm start, npm test
-  server/server.js        Node host: serves the game to the network
+  server/host.js          Node host: serves the game to the network, starts the LAN race room
+  server/server.js        npm start: the host with files from disk
+  server/launcher.js      the .exe's entry: host with built-in files, opens the browser
+  tools/build-exe.mjs     npm run build:exe: builds dist/PodRacer.exe
+  tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
+  .github/workflows/      builds and checks the .exe on Windows for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
   public/                 pages and styles
     index.html            the game
