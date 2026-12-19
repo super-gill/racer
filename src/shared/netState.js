@@ -7,8 +7,8 @@
  *
  * Messages are JSON. Host to client:
  *   welcome   playerId, token (to reconnect with), version, maxHumans, joinAt (addresses for other machines)
- *   lobby     state ('lobby' | 'starting' | 'race'), startIn, players, aiFill
- *   start     roster: [{ id, name, spec, human, playerId }], tuning
+ *   lobby     state ('lobby' | 'starting' | 'race'), track (id, tracks.js), startIn, players, aiFill
+ *   start     roster: [{ id, name, spec, human, playerId }], track, tuning
  *   snap      t (host race clock, seconds), race: [phase, countdown, time], pods: [packed], events: [packed]
  *   tuning    values (host's simulation tuning)
  *   end       race is over, back to the lobby
@@ -17,6 +17,7 @@
  *   hello     token, version, name, pod: { name, spec }
  *   setup     name, pod: { name, spec }
  *   ready     ready (true / false)
+ *   track     track (id): pick the track for the next race (seated players, in the lobby)
  *   input     input (raw input, see IDLE_INPUT in race.js), away (optional, as below)
  *   away      away (true while the player's window isn't focused: the AI drives their pod)
  *   tuning    key, value (one simulation tuning value)

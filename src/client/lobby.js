@@ -3,9 +3,11 @@
  * ready button. Pure display and form handling; main.js wires it to the connection.
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
+import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef } from '../shared/tracks.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
+const TRACK_KEY = 'pod-proto.track';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
@@ -35,14 +37,30 @@ export function choosePod(choice) {
 /** The pod picked last time on the title screen or in the lobby, or the workshop pod. */
 export const savedPod = () => choosePod(load(POD_CHOICE_KEY, MY_POD));
 
+/** Fills a track <select> with every track, showing value (a track id). */
+export function fillTrackSelect(select, value) {
+  select.innerHTML = TRACKS.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  select.value = trackDef(value).id;
+}
+
+/** The track picked last time for a solo race. */
+export function savedTrack() {
+  const id = load(TRACK_KEY, DEFAULT_TRACK);
+  return isTrackId(id) ? id : DEFAULT_TRACK;
+}
+export const saveTrack = (id) => save(TRACK_KEY, id);
+
 let onChange = () => {};
 let onReady = () => {};
 let myReady = false;
 
-/** Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button. */
-export function initLobby({ changed, readyToggled }) {
+/** Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button. trackPicked(id): track changed. */
+export function initLobby({ changed, readyToggled, trackPicked }) {
   onChange = changed;
   onReady = readyToggled;
+  const trackSelect = $('lobby-track');
+  fillTrackSelect(trackSelect, DEFAULT_TRACK);
+  trackSelect.addEventListener('change', () => { trackSelect.blur(); trackPicked(trackSelect.value); });
   const select = $('lobby-pod');
   fillPodSelect(select);
   $('lobby-name').value = load(NAME_KEY, '');
@@ -84,6 +102,12 @@ export function renderLobby(msg, myId, joinAt) {
   else if (msg.state === 'starting') status.textContent = `Starting in ${Math.max(1, Math.ceil(msg.startIn))}...`;
   else if (me && !me.seated) status.textContent = 'The grid is full. You join the next race.';
   else status.textContent = 'The race starts when everyone is ready. AI fills the empty places.';
+
+  // The host's track for the next race. Any seated player can change it, which un-readies everyone.
+  const track = trackDef(msg.track);
+  if (document.activeElement !== $('lobby-track')) $('lobby-track').value = track.id;
+  $('lobby-track-blurb').textContent = track.blurb;
+  $('lobby-track').disabled = msg.state === 'race' || !me?.seated;
 
   const button = $('lobby-ready');
   button.textContent = myReady ? 'Not ready' : 'Ready';

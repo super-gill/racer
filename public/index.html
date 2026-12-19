@@ -33,7 +33,7 @@
 <div id="hud-speed" class="hud panel">
   <div class="big" id="hud-spd">0</div>
   <div class="label">km/h</div>
-  <div id="boost-tag">Afterburner</div>
+  <div id="boost-tag">Afterburner</div> <div id="heat-tag" title="Engines heat up faster here">Slag heat</div>
   <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
   <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span></div>
 </div>
@@ -72,6 +72,9 @@
     <h2>Your pod</h2>
     <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
     <div class="sub">Race a pod from the salvage yard, or design your own in the <a href="/workshop.html" style="color:#ffcf8a">Pod Workshop</a>, press "Race this pod", then reload this page. Your pick carries over to the LAN lobby, where you can change it too.</div>
+    <h2>Track</h2>
+    <div class="title-pod"><select id="title-track"></select> <span class="sub">Up / Down to switch</span></div>
+    <div class="sub" id="title-track-blurb"></div>
     <h2>How it works</h2>
     <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
     <h2>Linked levers (default)</h2>
@@ -110,6 +113,11 @@
     <div class="lobby-form">
       <label>Name <input id="lobby-name" maxlength="16" placeholder="Player" autocomplete="off"></label>
       <label>Pod <select id="lobby-pod"></select></label>
+    </div>
+    <h2>Track</h2>
+    <div class="lobby-form">
+      <label><select id="lobby-track"></select></label>
+      <span class="sub" id="lobby-track-blurb"></span>
     </div>
     <h2>Grid</h2>
     <table id="lobby-table"></table>

@@ -4,7 +4,7 @@
  * the afterburner on straights when cool with fuel to spare.
  * They drive through the same levers, at the same lever speeds, as a human.
  */
-import { FUEL_CAPACITY, TRACK_HALF_WIDTH } from './config.js';
+import { FUEL_CAPACITY, LANE_WIDTH_REFERENCE } from './config.js';
 import { routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
@@ -40,13 +40,18 @@ export function aiTargets(pod, time, throttleCap = 1) {
   let from = { route: pod.route, index: pod.routeIndex };
   if (pod.route === 0) {
     // Still in the mouth of a shortcut it means to take (both corridors overlap there): head on into it.
-    const s = shortcuts.find((sc) => takes(sc) && indexDelta(sc.entry, pod.trackIndex) >= 0 && indexDelta(sc.entry, pod.trackIndex) < 25);
-    if (s) from = { route: s.id, index: nearestOnRoute(s, pod.x, pod.y, 0, 30).index };
+    // Unless it has already run wide past the mouth: then it carries on round the main track.
+    for (const s of shortcuts) {
+      const past = indexDelta(s.entry, pod.trackIndex);
+      if (!takes(s) || past < 0 || past >= 25) continue;
+      const q = nearestOnRoute(s, pod.x, pod.y, 0, 30);
+      if (Math.abs(q.lateral) < s.halfWidth + 4) { from = { route: s.id, index: q.index }; break; }
+    }
   }
   const path = pathAhead(from.route, from.index, Math.max(look + 25, 46), takes);
   const target = path[look - 1];
   const width = routes[target.route].halfWidth;
-  const narrow = width / TRACK_HALF_WIDTH;     // lanes squeeze in proportion in a narrower shortcut
+  const narrow = width / LANE_WIDTH_REFERENCE; // lanes squeeze in proportion on a narrower road, spread on a wider one
 
   let lane = (ai.lane + Math.sin(time * 0.3 + ai.phase) * 3) * narrow;
   path.slice(0, look + 25).forEach((step, k) => {

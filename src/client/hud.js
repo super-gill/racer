@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { FUEL_CAPACITY, LAPS, SPEED_DISPLAY } from '../shared/config.js';
-import { track, shortcuts, ramps, routes, routePoint } from '../shared/track.js';
+import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
@@ -29,33 +29,47 @@ export function showCentre(text, seconds) { $('center-msg').textContent = text; 
 export function showWarning(text, seconds) { $('warn-msg').textContent = text; warnTimer = seconds; }
 export function toast(text) { const el = $('toast'); el.textContent = text; el.style.opacity = 1; toastTimer = 1.6; }
 
-// Minimap: track drawn once to an offscreen canvas, pods drawn each frame.
+// Minimap: track drawn to an offscreen canvas (again whenever the track changes), pods drawn each frame.
 const minimap = $('minimap').getContext('2d');
 const mapImage = document.createElement('canvas');
 mapImage.width = mapImage.height = 180;
-const mapBounds = (() => {
+let mapBounds = null, mapFor = null;
+const toMap = (x, y) => [mapBounds.ox + x * mapBounds.scale, mapBounds.oy + y * mapBounds.scale];
+
+function drawMapImage() {
+  mapFor = trackInfo;
   const all = routes.flatMap((r) => r.pts);
   const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const scale = 150 / Math.max(maxX - minX, maxY - minY);
-  return { scale, ox: 90 - ((minX + maxX) / 2) * scale, oy: 90 - ((minY + maxY) / 2) * scale };
-})();
-const toMap = (x, y) => [mapBounds.ox + x * mapBounds.scale, mapBounds.oy + y * mapBounds.scale];
-{
+  mapBounds = { scale, ox: 90 - ((minX + maxX) / 2) * scale, oy: 90 - ((minY + maxY) / 2) * scale };
   const g = mapImage.getContext('2d');
+  g.clearRect(0, 0, 180, 180);
   g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
   g.lineWidth = 5;
   g.beginPath();
   track.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.closePath();
   g.stroke();
+  // Hot zones in orange over the track.
+  g.strokeStyle = 'rgba(255, 110, 30, 0.9)';
+  g.lineWidth = 3;
+  track.pts.forEach((p, i) => {
+    if (heatAt[i] <= 1) return;
+    const q = track.pts[(i + 1) % track.count];
+    const [ax, ay] = toMap(p.x, p.y), [bx, by] = toMap(q.x, q.y);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  });
   // Shortcuts: thinner, as they are narrower. Ramps: a short bar across the track.
+  g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
   g.lineWidth = 3;
   for (const s of shortcuts) {
+    g.setLineDash(s.covered ? [3, 3] : []);
     g.beginPath();
     s.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
     g.stroke();
   }
+  g.setLineDash([]);
   g.strokeStyle = '#e8b02a';
   g.lineWidth = 2;
   for (const r of ramps) {
@@ -69,6 +83,7 @@ const toMap = (x, y) => [mapBounds.ox + x * mapBounds.scale, mapBounds.oy + y * 
 }
 
 function updateMinimap() {
+  if (mapFor !== trackInfo) drawMapImage();
   minimap.clearRect(0, 0, 180, 180);
   minimap.drawImage(mapImage, 0, 0);
   for (const pod of pods) {
@@ -125,6 +140,7 @@ export function updateHud(dt, modes) {
   }
   setText('dmg-wreck', String(Math.round(wreckSpeed(me) * SPEED_DISPLAY)));
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
+  $('heat-tag').style.visibility = me.state === 'racing' && heatAt[me.trackIndex] > 1 ? 'visible' : 'hidden';
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
   const needPct = me.active ? (fuelToFinish(me) / FUEL_CAPACITY) * 100 : 0;

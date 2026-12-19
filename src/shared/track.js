@@ -10,9 +10,14 @@
  *
  * Physics, AI, lap counting and the client's meshes all read from these structures.
  * Sim coordinates are (x, y) on the ground plane; y maps to world z in the renderer.
+ *
+ * Several tracks are defined in tracks.js; loadTrack(id) builds one and swaps it in. Everything below
+ * is exported as a live binding, so other modules always see the loaded track. Load a track before
+ * setting up a race on it (race.js does this).
  */
 import * as THREE from 'three';
-import { CONTROL_POINTS, OBSTACLE_LAYOUT, RAMPS, SAMPLE_SPACING, SHORTCUTS, TRACK_HALF_WIDTH } from './config.js';
+import { SAMPLE_SPACING } from './config.js';
+import { DEFAULT_TRACK, trackDef } from './tracks.js';
 
 /** Fills in direction, normal, angle and distance for a list of centreline points. */
 function frame(pts, closed) {
@@ -30,19 +35,26 @@ function frame(pts, closed) {
   return dist;
 }
 
-export function buildTrackData() {
+function buildMainTrack(def) {
   const curve = new THREE.CatmullRomCurve3(
-    CONTROL_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+    def.controlPoints.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   const count = Math.round(curve.getLength() / SAMPLE_SPACING);
   const raw = curve.getSpacedPoints(count);
   raw.pop();                                   // closed curve: last point repeats the first
   const pts = raw.map((p) => ({ x: p.x, y: p.z }));
   const length = frame(pts, true);
-  return { id: 0, name: 'Main', pts, count: pts.length, length, closed: true, halfWidth: TRACK_HALF_WIDTH };
+  return { id: 0, name: 'Main', pts, count: pts.length, length, closed: true, halfWidth: def.halfWidth };
 }
 
-export const track = buildTrackData();
-export const N = track.count;
+/** The loaded track's definition (tracks.js), its main track route, and the main track's sample count. */
+export let trackInfo, track, N;
+/** Shortcut routes, and every route (routes[0] is the main track). */
+export let shortcuts, routes;
+/** Jump ramps and rocks on the loaded track (see buildRamps and buildObstacles). */
+export let ramps, obstacles;
+/** Per main track sample: engine heat multiplier (hot zones), and whether it is salt crust. */
+export let heatAt, crustAt;
+
 export const wrapIndex = (i) => ((i % N) + N) % N;
 /** Signed number of samples from a to b, taking the short way round the loop. */
 export function indexDelta(a, b) {
@@ -70,11 +82,9 @@ function buildShortcut(def, id) {
   const count = Math.round(curve.getLength() / SAMPLE_SPACING) + 1;
   const pts = curve.getSpacedPoints(count - 1).map((p) => ({ x: p.x, y: p.z }));
   const length = frame(pts, false);
-  return { id, name: def.name, pts, count, length, closed: false, halfWidth: def.halfWidth, entry, exit, span: indexDelta(entry, exit) };
+  return { id, name: def.name, pts, count, length, closed: false, halfWidth: def.halfWidth, covered: !!def.covered, crust: !!def.crust, entry, exit, span: indexDelta(entry, exit) };
 }
 
-export const shortcuts = SHORTCUTS.map((def, i) => buildShortcut(def, i + 1));
-export const routes = [track, ...shortcuts];
 
 /** Main track sample that a sample on a route counts as, for lap progress. */
 export function mainIndexFor(route, index) {
@@ -159,6 +169,9 @@ export function respawnIndex(routeId, index) {
   return index;
 }
 
+/** Is a pod over salt crust (kicks up spray)? */
+export const onCrust = (pod) => (pod.route > 0 ? routes[pod.route].crust : crustAt[pod.trackIndex]);
+
 /** The centreline sample a pod is at, on whichever route it is on. */
 export const routePoint = (pod) => routes[pod.route].pts[pod.routeIndex];
 
@@ -233,12 +246,14 @@ function placeOn(route, index, lateral) {
  * Jump ramps. A pod that crosses one going forwards is thrown into the air (physics.js).
  * x, y: centre of the lip. tx, ty: direction of travel. halfWidth: how far it reaches either side.
  */
-export const ramps = RAMPS.map((def) => {
-  const route = routes[def.route];
-  const index = Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
-  const p = route.pts[index];
-  return { route: route.id, index, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth: route.halfWidth, rubble: def.rubble };
-});
+function buildRamps(defs) {
+  return defs.map((def) => {
+    const route = routes[def.route];
+    const index = Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
+    const p = route.pts[index];
+    return { route: route.id, index, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth: route.halfWidth, rubble: def.rubble };
+  });
+}
 
 /**
  * Rocks. height: how tall it is, so a pod in the air above that height passes over it.
@@ -249,16 +264,45 @@ const rock = (route, index, lateral, radius, extra = {}) => ({
   route: route.id, index, lateral, radius, height: radius * 3, jumpable: false, ...placeOn(route, index, lateral), ...extra,
 });
 
-export const obstacles = [
-  ...OBSTACLE_LAYOUT.map(([frac, lateral, radius]) => rock(track, wrapIndex(Math.round(frac * N)), lateral, radius)),
-  ...shortcuts.flatMap((s, i) => (SHORTCUTS[i].rocks ?? []).map(([frac, lateral, radius]) =>
-    rock(s, Math.round(frac * (s.count - 1)), lateral, radius))),
-  // Rubble: low rocks in rows a little past the ramp lip (see RAMPS).
-  ...ramps.filter((r) => r.rubble).flatMap((r) => {
-    const route = routes[r.route];
-    return r.rubble.flatMap(([ahead, laterals]) => {
-      const index = route.closed ? wrapIndex(r.index + ahead) : Math.min(route.count - 1, r.index + ahead);
-      return laterals.map((lat) => rock(route, index, lat, 2.2, { height: 1.4, jumpable: true }));
-    });
-  }),
-];
+function buildObstacles(def) {
+  return [
+    ...def.obstacles.map(([frac, lateral, radius]) => rock(track, wrapIndex(Math.round(frac * N)), lateral, radius)),
+    ...shortcuts.flatMap((s, i) => (def.shortcuts[i].rocks ?? []).map(([frac, lateral, radius]) =>
+      rock(s, Math.round(frac * (s.count - 1)), lateral, radius))),
+    // Rubble: low rocks in rows a little past the ramp lip (see ramps in tracks.js).
+    ...ramps.filter((r) => r.rubble).flatMap((r) => {
+      const route = routes[r.route];
+      return r.rubble.flatMap(([ahead, laterals]) => {
+        const index = route.closed ? wrapIndex(r.index + ahead) : Math.min(route.count - 1, r.index + ahead);
+        return laterals.map((lat) => rock(route, index, lat, 2.2, { height: 1.4, jumpable: true }));
+      });
+    }),
+  ];
+}
+
+/** Marks the main track samples inside any of the stretches ([from, to] lap fractions), as value, else empty. */
+function zoneMap(zones, value, empty) {
+  const out = new Array(N).fill(empty);
+  for (const [from, to] of zones) {
+    for (let i = Math.round(from * N); i !== Math.round(to * N); i = wrapIndex(i + 1)) out[wrapIndex(i)] = value;
+  }
+  return out;
+}
+
+/** Builds a track from tracks.js and makes it the loaded one. Unknown ids load the default track. */
+export function loadTrack(id = DEFAULT_TRACK) {
+  const def = trackDef(id);
+  if (trackInfo === def) return def;
+  trackInfo = def;
+  track = buildMainTrack(def);
+  N = track.count;
+  shortcuts = def.shortcuts.map((s, i) => buildShortcut(s, i + 1));
+  routes = [track, ...shortcuts];
+  ramps = buildRamps(def.ramps);
+  obstacles = buildObstacles(def);
+  heatAt = zoneMap(def.hotZones ?? [], def.heatMult ?? 1, 1);
+  crustAt = zoneMap(def.crust ?? [], true, false);
+  return def;
+}
+
+loadTrack();

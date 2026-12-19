@@ -5,8 +5,8 @@
  * clears low rocks and other pods, and lands again under gravity (updateHeight).
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, DRY_CRUISE_POWER, DRY_LAP_SECONDS, FUEL_CAPACITY, IDLE_SPOOL, LAPS } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, obstacles, ramps, N } from './track.js';
+import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL, LAPS } from './config.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, obstacles, ramps, N, trackInfo, heatAt } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -54,7 +54,9 @@ export function updateEngine(pod, engine, lever, dt) {
   engine.power = clamp((engine.spool - IDLE_SPOOL) / (1 - IDLE_SPOOL), 0, 1);
 
   // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
-  const heatGain = T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner;
+  // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
+  const ambient = heatAt[pod.trackIndex] ?? 1;
+  const heatGain = (T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner) * ambient;
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   const cooling = T.coolRate * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
@@ -93,7 +95,7 @@ export const podMass = (pod) => 1 + tuning.fuelWeight * (pod.fuel / FUEL_CAPACIT
 export function fuelToFinish(pod) {
   const lapsLeft = LAPS * clamp(1 - pod.progress / (LAPS * N), 0, 1);
   const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER);
-  return lapsLeft * DRY_LAP_SECONDS * dryBurn;
+  return lapsLeft * trackInfo.dryLapSeconds * dryBurn;
 }
 
 /** held: on the grid during the countdown, engines run but the pod is clamped in place. */
