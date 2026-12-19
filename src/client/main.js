@@ -14,7 +14,7 @@ import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIEL
 import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { track, trackInfo, loadTrack } from '../shared/track.js';
-import { TRACKS, trackDef } from '../shared/tracks.js';
+import { trackDef } from '../shared/tracks.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera, ensureWorld } from './scene.js';
@@ -28,8 +28,9 @@ import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js'
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
-  fillTrackSelect, savedTrack, saveTrack,
+  savedTrack, saveTrack,
 } from './lobby.js';
+import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTROL_MODE_NAMES = { linked: 'Linked levers', manual: 'Manual levers' };
@@ -100,13 +101,13 @@ function startRace() {
   $('standings-screen').classList.remove('show');
   $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.tournament ? `Q: quit the ${TOURNAMENT_NAME}` : '';
+  $('pause-quit').textContent = client.tournament ? `Q: quit the ${TOURNAMENT_NAME}` : 'Q: main menu';
   restart();
 }
 
 // ---------------------------------------------------------------- solo tournament
 
-/** Title screen T: three races, one on each track, against the AI. */
+/** Menu, Single player, Canyon Cup: three races, one on each track, against the AI. */
 function startTournament() {
   client.tournament = newTournament();
   startTournamentRace();
@@ -142,14 +143,15 @@ function showStandings(view) {
   $('standings-screen').classList.add('show');
 }
 
-/** Leaves the tournament (finished or quit) for the title screen, on the solo track picked there. */
-function endTournament() {
+/** Leaves a solo race or tournament (finished or quit) for the main menu, on the practice track picked there. */
+function backToMenu() {
   client.tournament = null;
   client.screen = 'title';
   client.paused = false;
   client.resultsTimer = 0;
   for (const id of ['standings-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
   $('title-screen').classList.add('show');
+  showPage('home');
   $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
   loadTrack(savedTrack());
   rebuildSoloRace();
@@ -293,13 +295,9 @@ function handleEvents() {
 function handleCommands() {
   const pressed = takePressed();
   if (client.screen === 'title') {
-    if (pressed.has('Enter')) startLan();
-    else if (pressed.has('KeyS')) startRace();
-    else if (pressed.has('KeyT')) startTournament();
-    else if (pressed.has('ArrowLeft')) cyclePod(-1);
-    else if (pressed.has('ArrowRight')) cyclePod(1);
-    else if (pressed.has('ArrowUp')) cycleTrack(-1);
-    else if (pressed.has('ArrowDown')) cycleTrack(1);
+    const rest = menuKeys(pressed);
+    if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
+    else if (menuPage() === 'setup' && rest.has('ArrowRight')) cyclePod(1);
     return;
   }
   if (client.screen === 'lobby') {
@@ -307,17 +305,18 @@ function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
-    if (pressed.has('Enter')) { if (isOver(client.tournament)) endTournament(); else startTournamentRace(); }
+    if (pressed.has('Enter')) { if (isOver(client.tournament)) backToMenu(); else startTournamentRace(); }
     return;
   }
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
     if (pressed.has('KeyR')) toast('No restarts in a tournament');
-    if (client.paused && pressed.has('KeyQ')) { endTournament(); return; }
+    if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
     if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
   } else if (client.mode === 'solo') {
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
+    if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
     if (pressed.has('KeyR')) { restart(); client.paused = false; $('pause-screen').classList.remove('show'); }
     if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || pressed.has('Escape')) {
@@ -348,14 +347,19 @@ onResize();
 
 $('title-name').textContent = GAME_TITLE;
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
-// Pod picker on the title screen: rebuilds the solo field behind it with the chosen pod.
+// Main menu. Picking a track or pod there rebuilds the solo race and the world behind it.
 fillPodSelect($('title-pod'));
-$('title-pod').addEventListener('change', () => { $('title-pod').blur(); setSoloPod($('title-pod').value); });
-
-// Track picker on the title screen: rebuilds the solo race and the world behind it.
-fillTrackSelect($('title-track'), trackInfo.id);
-$('title-track-blurb').textContent = trackInfo.blurb;
-$('title-track').addEventListener('change', () => { $('title-track').blur(); setSoloTrack($('title-track').value); });
+$('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
+setMenuTrack(trackInfo.id);
+initMenu({
+  trackPicked: (id) => setSoloTrack(id),
+  action: (name) => {
+    takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
+    if (name === 'lan') startLan();
+    else if (name === 'start' && setupMode() === 'cup') startTournament();
+    else if (name === 'start') startRace();
+  },
+});
 
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 function rebuildSoloRace() {
@@ -376,25 +380,18 @@ function setSoloPod(choice) {
 function setSoloTrack(id) {
   const def = trackDef(id);
   saveTrack(def.id);
-  $('title-track').value = def.id;
-  $('title-track-blurb').textContent = def.blurb;
+  setMenuTrack(def.id);
   loadTrack(def.id);
   rebuildSoloRace();
 }
 
-/** Title screen up and down arrows: step through the tracks. */
-function cycleTrack(step) {
-  const k = TRACKS.findIndex((t) => t.id === trackInfo.id);
-  setSoloTrack(TRACKS[(k + step + TRACKS.length) % TRACKS.length].id);
-}
-
-/** Title screen arrow keys: step through the pods. */
+/** Setup page Left / Right: step through the pods. */
 function cyclePod(step) {
   const select = $('title-pod');
   select.selectedIndex = (select.selectedIndex + step + select.options.length) % select.options.length;
   setSoloPod(select.value);
 }
-// /?solo (the lobby's "Practise alone" link) goes straight into a solo race. Drop it from the address
+// /?solo goes straight into a solo race. Drop it from the address
 // afterwards, so reloading the page comes back to the title screen instead of starting another race.
 if (new URLSearchParams(location.search).has('solo')) {
   startRace();

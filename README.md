@@ -37,7 +37,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. Press **Enter** to join the LAN race lobby, or **S** to practise alone. The Pod Workshop is at `/workshop.html`.
+3. Open the address in a browser. The main menu has four buttons: **Single player** (Practice or the Canyon Cup, then pick a track and pod), **Multiplayer** (the LAN race lobby), **Pod workshop** and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -57,7 +57,7 @@ Other machines join from the "Other machines" address, which the lobby also show
 ### 3.4 LAN races
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
-1. Everyone opens the host's address and presses **Enter** to join the lobby.
+1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
 2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
@@ -66,7 +66,7 @@ The race runs on the host. Every browser sends its keys to the host and shows th
 - **Leaving:** if a player closes their tab or loses the connection, the AI drives their pod. Reloading the same tab gets them their pod back.
 - **Window not focused:** while your game window isn't focused, the AI drives your pod. Click the window to take over again.
 - **No pause or restart** in a LAN race.
-- **Tournament:** pick "Canyon Cup" under Race in the lobby (any seated player can, which un-readies everyone) to race a series of three, one on each track, with points. The track is set by the series. Between races everyone comes back to the lobby, which shows the standings; ready up for the next race. Players who join halfway start on zero, and points follow your name, so a reloaded tab keeps them. After the last race, readying up starts a new Canyon Cup. Switching back to "Single race" ends the tournament, and so does everyone leaving the lobby.
+- **Tournament:** press "Canyon Cup" under Race in the lobby (any seated player can, which un-readies everyone) to race a series of three, one on each track, with points. The track is set by the series. Between races everyone comes back to the lobby, which shows the standings; ready up for the next race. Players who join halfway start on zero, and points follow your name, so a reloaded tab keeps them. After the last race, readying up starts a new Canyon Cup. Switching back to "Single race" ends the tournament, and so does everyone leaving the lobby.
 - **After updating the code, restart the host** (Ctrl+C, then `npm start`). The host only loads its code when it starts, but browsers always get the newest files, so a host left running would send snapshots the new page can't read. The lobby says so if the host and page versions differ, and won't join.
 - **Tuning:** handling sliders (engines, afterburner, handling, levers, heat, fuel, crashes) change the host's values, for everyone, straight away. Visual and camera sliders are each player's own. The host starts with the default tuning each time it starts, and LAN changes aren't saved into your solo tuning.
 
@@ -129,22 +129,22 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only) |
+| P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
 | N | Mute |
 | R | Restart race (solo only) |
-| Enter | Title: join the LAN lobby. Lobby: ready / not ready. Solo results: race again |
-| S | Title: practise alone |
+| Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
+| Esc | Menu: back a page |
 
 ## 5. Gameplay rules in this build
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your pod:** pick it on the title screen (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
+- **Your pod:** pick it on the menu's race setup page (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
 - **A pod's shape changes how it handles** (see section 5.8). Every pod still has the same collision shape. Livery, nozzle, intake and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
-Pick the track on the title screen (Up / Down, or the list); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
+Pick the track for practice on the menu's race setup page (Single player, Practice); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
 
 | Track | What it's like |
 |---|---|
@@ -161,7 +161,7 @@ Pick the track on the title screen (Up / Down, or the list); the pick is remembe
 - AI drivers take the Gully on some laps (each has its own appetite for it), carry speed for the ramps, and level the nose in the air.
 
 ### 5.1.2 Tournaments (Canyon Cup)
-- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: press **T** on the title screen. LAN: pick it in the lobby (section 3.4).
+- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Single player, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
@@ -354,6 +354,7 @@ pod-racer/
     audio.js              synthesised engine, whine, afterburner, impacts
     input.js              keyboard to raw input
     net.js                LAN connection: sends input, plays back the host's snapshots
+    menu.js               main menu pages (home, single player, multiplayer, race setup, how to play)
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)

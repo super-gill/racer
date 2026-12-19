@@ -107,6 +107,38 @@ canvas#view { display: block; }
 #net-banner.show { display: block; }
 #tuning .note { color: var(--hud-dim); margin: 4px 0 6px; text-transform: none; letter-spacing: 0; }
 
+/* Main menu (menu.js): a narrow panel on the left, so the pod and track stay in view behind it. */
+#title-screen { justify-content: flex-start; padding-left: 6vw; background: linear-gradient(90deg, rgba(20, 12, 6, 0.7), rgba(20, 12, 6, 0.1) 60%); }
+.menu-card { min-width: 0; width: 420px; max-height: 92vh; overflow-y: auto; }
+.menu-page { display: none; }
+.menu-page.show { display: block; }
+.menu-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.menu-buttons button, .menu-tabs button {
+  background: rgba(0, 0, 0, 0.35); color: #fff2dc; border: 1px solid var(--hud-line); font-family: var(--mono);
+  text-align: left; cursor: pointer; }
+.menu-buttons button { padding: 10px 14px; font-size: 15px; letter-spacing: 0.15em; text-transform: uppercase; }
+.menu-buttons button span { display: block; margin-top: 3px; color: var(--hud-dim); font-size: 11px; letter-spacing: 0; text-transform: none; }
+.menu-buttons button:hover, .menu-tabs button:hover { background: rgba(255, 207, 138, 0.12); }
+.menu-buttons button:focus { outline: none; border-color: var(--hud-fg); background: rgba(255, 207, 138, 0.18); }
+.menu-buttons button:focus::before { content: '> '; color: var(--hud-fg); }
+.menu-buttons button.back { font-size: 12px; padding: 6px 14px; color: var(--hud-dim); }
+.menu-buttons button.primary { color: #20140a; background: var(--hud-fg); }
+.menu-buttons button.primary:focus { background: #ffe2b0; }
+.track-list { gap: 6px; margin-top: 10px; }
+.track-list button { font-size: 13px; padding: 8px 12px; }
+.track-list button.on { border-color: var(--hud-ok); }
+.track-list button.on::after { content: 'PICKED'; float: right; color: var(--hud-ok); font-size: 10px; margin-top: 3px; }
+.track-row { border: 1px solid var(--hud-line); padding: 8px 12px; font-size: 13px; color: #fff2dc; }
+.track-row span { display: block; margin-top: 3px; color: var(--hud-dim); font-size: 11px; }
+.menu-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 10px; }
+.menu-tabs button { font-size: 12px; padding: 5px 10px; }
+.menu-tabs button.on { background: var(--hud-fg); color: #20140a; border-color: var(--hud-fg); }
+.menu-tabs button:disabled { opacity: 0.4; cursor: default; }
+.menu-tab { display: none; min-height: 150px; }
+.menu-tab.show { display: block; }
+.menu-tab h2:first-child { margin-top: 4px; }
+.menu-hint { margin-top: 18px; font-size: 11px; }
+
 /* Title screen pod picker */
 .title-pod { display: flex; gap: 12px; align-items: center; margin: 2px 0 6px; }
 .title-pod select { background: rgba(0, 0, 0, 0.35); color: #fff2dc; border: 1px solid var(--hud-line);
@@ -129,3 +161,7 @@ canvas#view { display: block; }
 #lobby-standings-box { display: none; }
 #lobby-standings-box.show { display: block; }
 #lobby-screen .card { max-height: 96vh; overflow-y: auto; }
+
+/* No race HUD behind the main menu or the LAN lobby: just the pods and the track. */
+body:has(#title-screen.show) .hud, body:has(#title-screen.show) #minimap,
+body:has(#lobby-screen.show) .hud:not(#net-banner), body:has(#lobby-screen.show) #minimap { display: none; }
