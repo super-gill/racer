@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, nearestGlobal, onOtherRoute, obstacles, ramps, heatAt, crustAt, N } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, nearestGlobal, onOtherRoute, obstacles, ramps, heatAt, N, RAMP_LENGTH, RAMP_RISE } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -326,7 +326,7 @@ function buildRamps() {
   const stripeTex = new THREE.CanvasTexture(canvas);
   stripeTex.colorSpace = THREE.SRGBColorSpace;
   const stripe = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.7 });
-  const length = 9, rise = 2.6;
+  const length = RAMP_LENGTH, rise = RAMP_RISE;
   for (const r of ramps) {
     const w = r.halfWidth - 0.3;
     // Wedge in ramp space: x along the track (lip at 0), y up, z across.

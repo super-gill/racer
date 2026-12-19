@@ -242,6 +242,25 @@ function placeOn(route, index, lateral) {
   return { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral };
 }
 
+/** Size of a ramp's wedge: how far it runs up to the lip, and how high the lip is (drawn by the client). */
+export const RAMP_LENGTH = 9, RAMP_RISE = 2.6;
+
+/**
+ * How high a ramp holds a pod up off the ground at a point, for drawing only (the sim's jump starts at
+ * the lip). On the wedge it follows the slope up to the lip. Past the lip, for a pod in the air, it
+ * fades out over the first stretch of the flight, so the pod doesn't drop from the lip height at launch.
+ */
+export function rampLift(x, y, airborne) {
+  let lift = 0;
+  for (const r of ramps) {
+    if (Math.abs((x - r.x) * r.nx + (y - r.y) * r.ny) > r.halfWidth) continue;
+    const along = (x - r.x) * r.tx + (y - r.y) * r.ty;
+    if (along >= -RAMP_LENGTH && along <= 0) lift = Math.max(lift, RAMP_RISE * (1 + along / RAMP_LENGTH));
+    else if (airborne && along > 0 && along < 45) lift = Math.max(lift, RAMP_RISE * (1 - along / 45));
+  }
+  return lift;
+}
+
 /**
  * Jump ramps. A pod that crosses one going forwards is thrown into the air (physics.js).
  * x, y: centre of the lip. tx, ty: direction of travel. halfWidth: how far it reaches either side.

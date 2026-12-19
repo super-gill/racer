@@ -47,7 +47,7 @@ export const TRACKS = [
     ],
     ramps: [
       { route: 0, at: 0.445, rubble: mirror(RUBBLE_LEFT_OPEN) },
-      { route: 0, at: 0.905, rubble: RUBBLE_LEFT_OPEN },
+      { route: 0, at: 0.895, rubble: RUBBLE_LEFT_OPEN },
       { route: 1, at: 0.63, rubble: [[5, [-7.5, -3, 1.5]], [6, [-5.5, -1]]] },
     ],
     hotZones: [],
@@ -68,7 +68,7 @@ export const TRACKS = [
   {
     id: 'foundry',
     name: 'Foundry Canyon',
-    blurb: 'Narrow mining gorge: tight bends, three jumps, an old mine tunnel, and slag pools that cook your engines.',
+    blurb: 'Narrow mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
     halfWidth: 13,
     dryLapSeconds: 55,
     controlPoints: [
@@ -78,15 +78,15 @@ export const TRACKS = [
       [-380, 60], [-410, -80], [-330, -210], [-180, -310],
     ],
     obstacles: [
-      [0.10, 5, 2.6], [0.32, -4, 2.4], [0.605, 4, 2.6], [0.70, -5, 2.4], [0.93, 4, 2.5],
+      [0.10, 5, 2.6], [0.32, -4, 2.4], [0.605, 4, 2.6], [0.70, -5, 2.4], [0.785, 4, 2.5],
     ],
     shortcuts: [
       // Straight through the ridge instead of round the loop: shorter, but narrow and dark.
       { name: 'Mine Tunnel', from: 0.15, to: 0.33, halfWidth: 9, covered: true, via: [[375, -95], [330, -30], [370, 30], [335, 95]] },
     ],
     ramps: [
-      // Each on one of the few straight runs, so a pod in the air lands before the next bend.
-      { route: 0, at: 0.962, rubble: [[5, [-5.5, -1, 3.5]], [6, [-7.5, -3, 1.5]]] },
+      // Each on one of the few straight runs, so a pod in the air lands before the next bend. None on the
+      // start straight, where it would sit among the grid.
       { route: 0, at: 0.457, rubble: [[5, [-5.5, -1, 3.5]], [6, [-7.5, -3, 1.5]]] },
       { route: 0, at: 0.862, rubble: [[5, [-3.5, 1, 5.5]], [6, [-1.5, 3, 7.5]]] },
     ],
