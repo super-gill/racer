@@ -28,20 +28,39 @@ export function refreshTuningPanel() {
 const TUNING_STORAGE_KEY = 'pod-proto.tuning.v2';
 const $ = (id) => document.getElementById(id);
 
-/** Loads tuning saved in this browser, if any. */
-export function loadSavedTuning() {
-  try { applyTuning(JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || '{}')); } catch { /* storage unavailable */ }
+/**
+ * Only values you changed are saved, so a new version's defaults still reach you for everything else.
+ * Saves from before v0.3.2 held every value, so they would pin old defaults forever. For those, the
+ * groups that have been rebalanced since (fuel, crashes, damage) are dropped and go back to the new
+ * defaults; anything else you changed is kept.
+ */
+const LEGACY_DROPPED_GROUPS = new Set(['Fuel', 'Crashes', 'Damage']);
+
+function readSaved() {
+  const saved = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || '{}');
+  if (saved && saved.changed && typeof saved.changed === 'object') return saved.changed;
+  const values = {};
+  for (const [group, key] of TUNING_META) {
+    if (!LEGACY_DROPPED_GROUPS.has(group) && key in (saved || {})) values[key] = saved[key];
+  }
+  return values;
 }
 
-/** Saves the tuning in this browser. In a LAN race only the visual and camera values: the rest is the host's. */
+/** Loads tuning saved in this browser, if any. */
+export function loadSavedTuning() {
+  try { applyTuning(readSaved()); } catch { /* storage unavailable */ }
+}
+
+/** Saves the changed tuning in this browser. In a LAN race only the visual and camera values: the rest is the host's. */
 function saveTuning() {
   try {
-    let values = tuning;
-    if (hostSend) {
-      values = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || '{}');
-      for (const key of LOCAL_TUNING_KEYS) values[key] = tuning[key];
+    const changed = hostSend ? readSaved() : {};
+    for (const key of Object.keys(TUNING_DEFAULTS)) {
+      if (hostSend && !LOCAL_TUNING_KEYS.has(key)) continue;
+      if (tuning[key] !== TUNING_DEFAULTS[key]) changed[key] = tuning[key];
+      else delete changed[key];
     }
-    localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(values));
+    localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify({ changed }));
   } catch { /* storage unavailable */ }
 }
 

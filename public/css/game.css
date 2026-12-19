@@ -30,12 +30,13 @@ canvas#view { display: block; }
 .heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--hud-fg); }
 .heat-fill.hot { background: var(--hud-hot); }
 .heat-bar .redline { position: absolute; left: -3px; right: -3px; top: 15%; border-top: 1px dashed var(--hud-hot); }
-#hud-damage { bottom: 172px; left: 14px; width: 112px; }
+#hud-damage { bottom: 172px; left: 14px; width: 130px; }
 .dmg { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .dmg-bar { flex: 1; height: 6px; border: 1px solid var(--hud-line); background: rgba(0,0,0,0.35); }
 .dmg-fill { height: 100%; width: 100%; background: var(--hud-ok); }
 .dmg-fill.worn { background: var(--hud-fg); }
 .dmg-fill.bad { background: var(--hud-hot); }
+.dmg-wreck { margin-top: 6px; font-size: 10px; }
 #hud-levers { bottom: 18px; left: 150px; display: flex; gap: 14px; align-items: flex-end; }
 .lever-bar .zero { position: absolute; left: -3px; right: -3px; top: 50%; border-top: 1px solid var(--hud-dim); }
 .lever-fill { position: absolute; left: 2px; right: 2px; background: #fff2dc; }

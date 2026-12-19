@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.3.2] - 2026-12-19
+
+Damage reworked: a crash ends your race, wear makes the next crash more likely, and damage never pulls the pod sideways.
+
+### Changed
+- A crash ends the race. An impact above the wreck speed destroys the pod outright (no more respawning wrecks). The wreck speed for a perfect pod is now 55 (about 385 km/h, was 45), since a crash is now final
+- Wear lowers the wreck speed, down to 60% of it with a part at 0%, so scrapes and bumps make the next big hit fatal. The Condition panel shows the speed that would destroy you now
+- Engines still wear and smoke on their own, but dry thrust now drops on both engines together, set by the worse one (35% less at 0%, was up to 60% on one side). A damaged pod flies straight. The afterburner is no longer reduced by damage, so a damaged pod leans on it more
+- Pod contact counts the speed change each pod takes rather than the whole closing speed. It never destroys a perfect pod, but can finish off a worn one
+- Tuning: "Damage from a wreck" is gone; new "Wreck speed when worn out" and "Thrust lost when worn out"
+- The tuning panel now saves only the values you changed, so new defaults reach you. Saves from earlier versions keep your changes except fuel, crashes and damage, which go back to the new defaults
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

@@ -40,13 +40,14 @@ export const TUNING_DEFAULTS = {
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
   dryTankWreckSpeed: 15,   // running dry above this speed drops the pod hard enough to wreck it
   // Crashes
-  crashSpeed: 45,          // impact speed into a wall or rock that wrecks the pod
+  crashSpeed: 55,          // impact speed into a wall or rock that destroys a perfect pod (lower once worn)
   wallBounce: 0.35,        // how much speed bounces back off a wall
   // Damage (damage.js): integrity runs from 1 to 0 per part (engines, cockpit); at 0 the pod is destroyed
   damageScale: 1,          // multiplies all damage; 0 turns damage off
   impactDamageSpeed: 20,   // impacts slower than this do no damage
   impactDamage: 0.15,      // damage to the part that hits, for an impact just under the wreck speed
-  wreckDamage: 0.3,        // extra damage to the part that hits in a wreck (the rest of the pod takes 30% of it)
+  damagedWreckSpeed: 0.6,  // wreck speed of a pod worn to 0, as a fraction of the full wreck speed
+  damageThrustLoss: 0.35,  // dry thrust lost on both engines when the worse engine is worn to 0
   overstressHeat: 0.85,    // engine heat above which the engine wears (the red line on the heat bars)
   overstressWear: 0.03,    // wear per second at the heat red line
   flameoutDamage: 0.08,    // damage from each overheat flameout
@@ -91,12 +92,13 @@ export const TUNING_META = [
   ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 3, 0.05],
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
   ['Fuel', 'dryTankWreckSpeed', 'Dry tank wreck speed', 0, 80, 1],
-  ['Crashes', 'crashSpeed', 'Wreck impact speed', 10, 150, 1],
+  ['Crashes', 'crashSpeed', 'Wreck impact speed (perfect pod)', 10, 150, 1],
   ['Crashes', 'wallBounce', 'Wall bounce', 0, 1, 0.05],
   ['Damage', 'damageScale', 'Damage amount', 0, 3, 0.05],
   ['Damage', 'impactDamageSpeed', 'Impact speed for damage', 0, 60, 1],
   ['Damage', 'impactDamage', 'Damage from a hard hit', 0, 1, 0.01],
-  ['Damage', 'wreckDamage', 'Damage from a wreck', 0, 1, 0.01],
+  ['Damage', 'damagedWreckSpeed', 'Wreck speed when worn out', 0.2, 1, 0.05],
+  ['Damage', 'damageThrustLoss', 'Thrust lost when worn out', 0, 0.8, 0.05],
   ['Damage', 'overstressHeat', 'Heat that wears engines', 0.5, 1, 0.01],
   ['Damage', 'overstressWear', 'Wear per second at red line', 0, 0.2, 0.005],
   ['Damage', 'flameoutDamage', 'Damage per overheat', 0, 0.5, 0.01],

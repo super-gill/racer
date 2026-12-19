@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics } from '../src/shared/physics.js';
-import { hitPod } from '../src/shared/damage.js';
+import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 
 function runRace(label, humans) {
@@ -97,21 +97,23 @@ function damageChecks() {
   if (!(pod.components.cockpit.integrity < 1)) errors.push('hit from behind missed the cockpit');
   if (!hitPod(fresh(), 0, 0, 30, 'test', false)) errors.push('damage on the grid');
 
+  // A crash ends the race: above the wreck speed the pod is destroyed outright.
   pod = fresh();
-  hitPod(pod, ...rightOf(pod, 2.6, -2), 60, 'test', true);
-  [l, r, c] = integrity(pod);
-  if (pod.state !== 'crashed' || pod.dnf) errors.push('a wreck from full health should wreck, not destroy');
-  if (!(l < 0.6 && r < 1 && r > l)) errors.push(`wreck damage L ${l} R ${r}`);
-  pod.respawn();
-  if (pod.components.engineL.integrity !== l) errors.push('respawn repaired the pod');
+  hitPod(pod, ...rightOf(pod, 2.6, -2), tuning.crashSpeed - 1, 'test', true);
+  if (pod.dnf) errors.push('a hit just under the wreck speed destroyed a perfect pod');
+  pod = fresh();
   drainEvents();
-  for (let i = 0; i < 5 && !pod.dnf; i++) {
-    if (pod.state === 'crashed') pod.respawn();
-    hitPod(pod, ...rightOf(pod, 2.6, -2), 60, 'test', true);
-  }
+  hitPod(pod, ...rightOf(pod, 2.6, -2), tuning.crashSpeed + 1, 'test', true);
   const events = drainEvents();
-  if (pod.dnf !== 'Destroyed' || pod.crashTimer !== Infinity) errors.push(`repeated wrecks should destroy the pod (dnf ${pod.dnf})`);
+  if (pod.dnf !== 'Destroyed' || pod.crashTimer !== Infinity) errors.push(`a crash didn't end the race (dnf ${pod.dnf})`);
   if (!events.some((e) => e.type === 'crash' && e.final) || !events.some((e) => e.type === 'out')) errors.push('destroyed pod sent no final crash and out events');
+
+  // Wear lowers the wreck speed: a hit a perfect pod survives destroys a worn one.
+  pod = fresh();
+  pod.components.cockpit.integrity = 0.3;
+  const wornWreck = wreckSpeed(pod);
+  hitPod(pod, ...rightOf(pod, 2.6, 2), tuning.crashSpeed - 5, 'test', true);
+  if (!(wornWreck < tuning.crashSpeed - 5) || pod.dnf !== 'Destroyed') errors.push(`worn pod survived a hit over its wreck speed (${wornWreck.toFixed(1)})`);
 
   // Overstress: running past the red line wears the engine, an overheat flameout costs more.
   pod = fresh();
@@ -124,13 +126,21 @@ function damageChecks() {
   for (let t = 0; t < 0.5 && pod.components.engineL.flameout <= 0; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: true }, FIXED_DT);
   if (!(pod.components.engineL.flameout > 0 && worn - pod.components.engineL.integrity >= tuning.flameoutDamage * 0.99)) errors.push('overheat flameout did no damage');
 
-  // A damaged engine pushes less, so a damaged pod is slower in a straight line.
+  // Damage cuts thrust on both engines alike, so a pod with one worn engine is slower but goes straight.
   const healthy = holdLevers(1, 1, false).speed;
   pod = fresh();
-  pod.components.engineL.integrity = pod.components.engineR.integrity = 0.5;
+  pod.components.engineL.integrity = 0.3;
   for (let t = 0; t < 3; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
   const damagedSpeed = pod.speed;
-  if (!(damagedSpeed < healthy * 0.95)) errors.push('damaged engines push as hard as healthy ones');
+  if (!(damagedSpeed < healthy * 0.95)) errors.push('a damaged engine pushes as hard as a healthy one');
+  if (Math.abs(pod.angVel) > 1e-6) errors.push(`one damaged engine turns the pod (spin ${pod.angVel.toFixed(4)})`);
+  // The afterburner isn't reduced by damage.
+  const abHealthy = holdLevers(1, 1, true).speed;
+  pod = fresh();
+  pod.components.engineL.integrity = 0.3;
+  for (let t = 0; t < 3; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: true }, FIXED_DT);
+  const abGain = pod.speed - damagedSpeed, abGainHealthy = abHealthy - healthy;
+  if (!(abGain > abGainHealthy * 0.9)) errors.push(`afterburner weaker on a damaged pod (+${abGain.toFixed(1)} vs +${abGainHealthy.toFixed(1)})`);
 
   // Damage off.
   tuning.damageScale = 0;
@@ -140,8 +150,8 @@ function damageChecks() {
   tuning.damageScale = 1;
   drainEvents();
 
-  console.log(`\n=== Damage ===\n  wreck from full health L ${l.toFixed(2)} R ${r.toFixed(2)} C ${c.toFixed(2)}, overstress wear in 0.5 s ${(1 - worn).toFixed(3)}`);
-  console.log(`  straight speed healthy ${healthy.toFixed(1)}, both engines at 50% ${damagedSpeed.toFixed(1)}`);
+  console.log(`\n=== Damage ===\n  wreck speed ${tuning.crashSpeed} perfect, ${wornWreck.toFixed(1)} at 30% condition, overstress wear in 0.5 s ${(1 - worn).toFixed(3)}`);
+  console.log(`  straight speed healthy ${healthy.toFixed(1)}, left engine at 30% ${damagedSpeed.toFixed(1)}, with afterburner +${abGain.toFixed(1)}`);
   return errors.map((e) => `damage: ${e}`);
 }
 

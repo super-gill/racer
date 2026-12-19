@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.3.1 (prototype)
+**Version:** 0.3.2 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -170,20 +170,20 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - Running dry after you've crossed the line doesn't change your result; the pod just settles to the ground.
 
 ### 5.6 Crashes and recovery
-- **Wrecks:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck threshold wrecks the pod. The pieces fly apart, land and leave scorch marks. After 2.4 s you respawn on the centreline with the engines at idle. You flicker for 1.2 s, with no pod collisions during that time. Fuel isn't refilled and damage isn't repaired.
-- **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss.
-- **Pod contact:** pods bump each other. Pod contact never wrecks a pod by itself, but hard hits do damage.
+- **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
+- **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss, and wear the part that hit.
+- **Pod contact:** pods bump each other. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
+- **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ### 5.7 Damage
-- Each pod has three parts with a condition from 100% to 0%: the left engine, the cockpit and the right engine (the **Condition** panel, bottom left).
-- **Impacts:** a wall, rock or pod hit faster than 20 sim units per second (about 140 km/h) damages the part that took it: the engine on that side, or the cockpit from behind. Just under the wreck speed it takes about 15%.
-- **Wrecks** do much more: the part that hit loses about 45 to 55%, and the rest of the pod about 9%.
+- Each pod has three parts that wear on their own, with a condition from 100% to 0%: the left engine, the cockpit and the right engine (the **Condition** panel, bottom left).
+- **Impacts:** a wall, rock or pod hit faster than 20 sim units per second (about 140 km/h) wears the part that took it: the engine on that side, or the cockpit from behind. A hit just under the wreck speed takes about 15%.
 - **Overstress:** running an engine past the red line on its heat bar wears it, and each overheat flameout costs another 8%.
-- **Effects:** a damaged engine pushes less (60% thrust at 0% condition) and cools more slowly, so it overheats sooner. An engine pushing less than the other makes the pod pull to that side. At full condition handling is exactly as before.
+- **Wear makes the next crash more likely:** the wreck speed falls with your most worn part, down to 60% of it (about 230 km/h) at 0%. The Condition panel shows the speed that would destroy you now.
+- **Thrust:** worn engines lose dry thrust on both sides together, set by the worse engine (35% less at 0%), so a damaged pod still flies straight but is slower. The afterburner isn't reduced, so you lean on it more, which runs the engines hotter. A worn engine also cools more slowly.
 - **Smoke:** below 75% a part trails light smoke, getting thicker and blacker with flickers of fire as it nears 0%.
-- **Destroyed:** when any part reaches 0% the pod slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and the pod is out of the race ("Out: Destroyed"). There are no repairs during a race. Running dry at speed gets the same splash.
-- Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same wrecks. The Damage group in the tuning panel sets how much, and Damage amount 0 turns it off.
-- **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
+- **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race. Running dry at speed gets the same splash into the ground.
+- Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ## 6. Tuning panel
 
@@ -219,12 +219,13 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
 | Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
-| Crashes | Wreck impact speed | 45 | Impact speed that wrecks the pod |
+| Crashes | Wreck impact speed (perfect pod) | 55 | Impact speed that destroys a perfect pod; wear lowers it |
 | Crashes | Wall bounce | 0.35 | How springy walls are |
 | Damage | Damage amount | 1 | Multiplies all damage. 0 turns damage off |
 | Damage | Impact speed for damage | 20 | Impacts slower than this do no damage |
 | Damage | Damage from a hard hit | 0.15 | Damage to the part that hits, for an impact just under the wreck speed |
-| Damage | Damage from a wreck | 0.3 | Extra damage to the part that hits in a wreck; the rest of the pod takes 30% of it |
+| Damage | Wreck speed when worn out | 0.6 | Wreck speed of a pod worn to 0%, as a fraction of the full wreck speed |
+| Damage | Thrust lost when worn out | 0.35 | Dry thrust lost on both engines when the worse engine is at 0% |
 | Damage | Heat that wears engines | 0.85 | Engine heat above which the engine wears (the red line) |
 | Damage | Wear per second at red line | 0.03 | Overstress wear at full heat |
 | Damage | Damage per overheat | 0.08 | Damage from each overheat flameout |
