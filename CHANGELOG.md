@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.2.3] - 2026-12-19
+
+Six new pods from the salvage yard: military jet engines pulled off scrapped warplanes and hot-rodded by their crews. Pods are still visual only, so handling is unchanged.
+
+### Added
+- New presets: Sharktooth (shark's mouth), Cone Ranger (bare metal with shock cones), Scrapjack (camouflage and debris screens), Hazard Pay (ground-crew hazard stripes), Grey Ghost (low-visibility grey camo and shock cones) and Boneyard (huge, mismatched engines). 12 pods in all
+- New workshop parts: Engines > Intake (open, shock cone, screen) and three new paint patterns (sharkmouth, camo, hazard)
+- Pick your pod on the title screen for a solo race, with the list or Left / Right. The pick is remembered and shared with the LAN lobby, which lists the new pods too
+- Test: every preset is a valid spec, and a race with four players on the new pods
+
+### Changed
+- "Race this pod" in the workshop also switches the game back to your workshop pod, so it's what you race next
+- Saved pods from earlier versions get the open intake
+
 ## [0.2.2] - 2026-12-19
 
 Fuel now matters. Engines burn fuel all the time and much more on afterburner, so a race is a real budget. Handling is unchanged.

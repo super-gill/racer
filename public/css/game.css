@@ -97,3 +97,8 @@ canvas#view { display: block; }
 #net-banner { top: 92px; left: 14px; font-size: 12px; display: none; }
 #net-banner.show { display: block; }
 #tuning .note { color: var(--hud-dim); margin: 4px 0 6px; text-transform: none; letter-spacing: 0; }
+
+/* Title screen pod picker */
+.title-pod { display: flex; gap: 12px; align-items: center; margin: 2px 0 6px; }
+.title-pod select { background: rgba(0, 0, 0, 0.35); color: #fff2dc; border: 1px solid var(--hud-line);
+  font-family: var(--mono); font-size: 13px; padding: 4px 8px; }
