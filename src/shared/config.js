@@ -5,7 +5,7 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.2.1';
+export const VERSION = '0.2.2';
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD
@@ -15,6 +15,8 @@ export const SAMPLE_SPACING = 4;               // distance between centreline sa
 export const WALL_PLATEAU = 26;                // width of the canyon rim beyond each wall
 export const IDLE_SPOOL = 0.3;                 // engine revs at idle, as a fraction of maximum
 export const FUEL_CAPACITY = 100;              // fuel units in a full tank
+export const DRY_LAP_SECONDS = 54;             // rough lap time without afterburner, for the fuel-to-finish estimate
+export const DRY_CRUISE_POWER = 0.7;           // average revs over a lap without afterburner, for the same estimate
 
 // Track centreline control points (x, z). A closed Catmull-Rom curve runs through them.
 export const CONTROL_POINTS = [

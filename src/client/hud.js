@@ -7,6 +7,7 @@ import { FUEL_CAPACITY, LAPS, SPEED_DISPLAY } from '../shared/config.js';
 import { track } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
+import { fuelToFinish } from '../shared/physics.js';
 
 const $ = (id) => document.getElementById(id);
 const hudCache = {};
@@ -100,10 +101,18 @@ export function updateHud(dt, modes) {
     $(outId).style.bottom = `calc(${(50 + output * 50).toFixed(1)}% - 1px)`;
   }
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
+  // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
+  const needPct = me.active ? (fuelToFinish(me) / FUEL_CAPACITY) * 100 : 0;
+  const short = me.active && fuelPct < needPct;
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
-  $('fuel-fill').classList.toggle('low', fuelPct < 15);
+  $('fuel-fill').classList.toggle('low', fuelPct < 15 || short);
+  $('fuel-need').style.left = `${clamp(needPct, 0, 100).toFixed(1)}%`;
+  $('fuel-need').style.visibility = me.active ? 'visible' : 'hidden';
   setText('fuel-pct', String(Math.ceil(fuelPct)));
+  const spare = Math.round(fuelPct - needPct);
+  setText('fuel-spare', !me.active ? '' : short ? 'short to finish' : `${spare} spare`);
+  $('fuel-spare').classList.toggle('short', short);
 
   // Warnings: flameouts, overheating, wrong way, low fuel.
   if (me.state === 'racing') {
@@ -114,6 +123,7 @@ export function updateHud(dt, modes) {
     if (out.length) warning = `${out.join(' + ')} engine flameout`;
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
     else if (wrongWay) warning = 'Wrong way';
+    else if (short && race.phase === 'racing') warning = 'Not enough fuel to finish';
     else if (me.fuel / FUEL_CAPACITY < 0.15) warning = 'Low fuel';
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }
   }
