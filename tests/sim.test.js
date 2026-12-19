@@ -20,6 +20,7 @@ import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
+import { podBuild, podStats } from '../src/shared/podBuild.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -48,8 +49,8 @@ function runRace(label, humans) {
 }
 
 /** Holds a pod's levers for a few seconds and reports how fast it ends up turning and moving. */
-function holdLevers(left, right, boost, seconds = 3) {
-  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+function holdLevers(left, right, boost, seconds = 3, spec = PRESETS['Redline Special']) {
+  const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
   for (let t = 0; t < seconds; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost }, FIXED_DT);
   const { engineL, engineR } = pod.components;
   return { angVel: pod.angVel, speed: Math.hypot(pod.vx, pod.vy), abL: engineL.afterburner, abR: engineR.afterburner, fuel: pod.fuel };
@@ -289,6 +290,54 @@ function hotZoneChecks() {
   return errors.map((e) => `hot zones: ${e}`);
 }
 
+/**
+ * Pod build: the Redline Special is the reference and handles exactly as the tuning says; each lever
+ * moves handling the right way; build effect 0 makes every pod the same; no preset is best at everything.
+ */
+function buildChecks() {
+  const errors = [];
+  const ref = PRESETS['Redline Special'];
+  const variant = (group, field, value) => ({ ...ref, [group]: { ...ref[group], [field]: value } });
+  const turnRate = (spec) => holdLevers(1, 0.4, false, 3, spec).angVel;
+  const slide = (spec) => {
+    // Sideways speed left after a short slide: lower means more grip.
+    const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
+    const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    pod.vx = -fy * 30; pod.vy = fx * 30;
+    for (let t = 0; t < 0.3; t += FIXED_DT) stepPodPhysics(pod, { left: 0, right: 0, boost: false }, FIXED_DT);
+    return Math.abs(pod.vx * -fy + pod.vy * fx);
+  };
+  const b = podBuild(ref);
+  if (Object.values(b).some((v) => Math.abs(v - 1) > 1e-9)) errors.push(`Redline Special is not neutral (${JSON.stringify(b)})`);
+  const allOne = Object.values(PRESETS).every((s) => Object.values(podBuild(s, 0)).every((v) => v === 1));
+  if (!allOne) errors.push('build effect 0 still changes handling');
+  const base = turnRate(ref);
+  const wide = turnRate(variant('engine', 'spacing', 2.6)), narrow = turnRate(variant('engine', 'spacing', 1.5));
+  const long = turnRate(variant('cockpit', 'distance', 8.8)), short = turnRate(variant('cockpit', 'distance', 5.6));
+  if (!(wide > base && base > narrow)) errors.push(`wider engines don't turn faster (${narrow.toFixed(3)} / ${base.toFixed(3)} / ${wide.toFixed(3)})`);
+  if (!(short > base && base > long)) errors.push(`a longer tether doesn't turn slower (${short.toFixed(3)} / ${base.toFixed(3)} / ${long.toFixed(3)})`);
+  const finless = variant('fins', 'layout', 'none'), finned = variant('fins', 'layout', 'both');
+  if (!(slide(finned) < slide(ref) && slide(ref) < slide(finless))) errors.push('more fins do not grip harder');
+  const top = (spec) => holdLevers(1, 1, false, 20, spec).speed;
+  if (!(top(finless) > top(ref) && top(ref) > top(finned))) errors.push('more fins do not cost top speed');
+  const big = variant('engine', 'bodyRadius', 0.8);
+  if (!(top(big) > top(ref))) errors.push('bigger engines are not faster');
+  if (!(holdLevers(1, 1, false, 1.5, big).speed < holdLevers(1, 1, false, 1.5, ref).speed * 1.05)) errors.push('bigger engines accelerate much harder off the line');
+  // No preset beats every other on every stat.
+  const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness'];
+  const stats = Object.entries(PRESETS).map(([name, s]) => [name, podStats(s)]);
+  for (const [name, st] of stats) {
+    const dominates = stats.some(([other, o]) => other !== name && keys.every((k) => o[k] >= st[k] - 1e-9) && keys.some((k) => o[k] > st[k] + 1e-9));
+    if (dominates) console.log(`  note: ${name} is beaten on every stat by another preset`);
+  }
+  const best = stats.filter(([name, st]) => stats.every(([other, o]) => other === name || keys.every((k) => st[k] >= o[k])));
+  if (best.length) errors.push(`${best[0][0]} is best at everything`);
+  console.log(`\n=== Pod build ===\n  turn rate: narrow ${narrow.toFixed(3)}, ref ${base.toFixed(3)}, wide ${wide.toFixed(3)}; short tether ${short.toFixed(3)}, long ${long.toFixed(3)}`);
+  console.log(`  top speed: no fins ${top(finless).toFixed(1)}, ref ${top(ref).toFixed(1)}, four fins ${top(finned).toFixed(1)}, big engines ${top(big).toFixed(1)}`);
+  for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join('  ')}`);
+  return errors.map((e) => `pod build: ${e}`);
+}
+
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
 function presetChecks() {
   const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
@@ -299,6 +348,7 @@ function presetChecks() {
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = [
   ...presetChecks(),
+  ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),

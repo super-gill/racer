@@ -25,7 +25,7 @@ export function newEngineState() {
 
 export class Pod {
   /**
-   * id: unique number in the race. spec: Pod Workshop spec, how the pod looks (visual only for now).
+   * id: unique number in the race. spec: Pod Workshop spec: how the pod looks, and through its shape how it handles (podBuild.js).
    * color: base colour as a number, for the minimap. human: driven by a person's input (otherwise AI).
    * ai: AI driving settings (lane, topSpeed, ...); humans get some too, used after they finish.
    */

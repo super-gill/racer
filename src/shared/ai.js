@@ -8,6 +8,7 @@ import { FUEL_CAPACITY, LANE_WIDTH_REFERENCE } from './config.js';
 import { routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
+import { speedRatio } from './podBuild.js';
 
 /** Drives a pod's levers like a player would, at the same lever speeds. Returns engine commands. */
 export function aiDrive(pod, time, dt, throttleCap = 1) {
@@ -88,9 +89,9 @@ export function aiTargets(pod, time, throttleCap = 1) {
   for (const k of [15, 30, 45]) bend = Math.max(bend, Math.abs(wrapAngle(path[k - 1].p.angle - here)));
   // Afterburner on straights, if the engines are cool enough and there is fuel to spare for the rest of the race.
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
-  const fuelToSpare = pod.fuel > fuelToFinish(pod) + FUEL_CAPACITY * 0.06;
+  const fuelToSpare = pod.fuel > fuelToFinish(pod) + FUEL_CAPACITY * 0.08;
   const wantsAfterburner = bend < 0.6 && hottest < ai.boostHeatLimit && fuelToSpare;
-  let targetSpeed = ai.topSpeed * clamp(1.08 - bend * 0.42, 0.5, 1.08) * (wantsAfterburner ? 1.25 : 1);
+  let targetSpeed = ai.topSpeed * speedRatio(pod) * clamp(1.08 - bend * 0.42, 0.5, 1.08) * (wantsAfterburner ? 1.25 : 1);
   // Coming up to a ramp with rubble past it: carry enough speed to jump the lot.
   const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => r.rubble && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);

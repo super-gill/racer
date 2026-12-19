@@ -10,7 +10,8 @@ import { routes, locate, nearestOnRoute, insideRoute, routesNear, obstacles, ram
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
-import { hitPod, overstressEngine } from './damage.js';
+import { hitPod, overstressEngine, fullWreckSpeed } from './damage.js';
+import { buildOf } from './podBuild.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -40,6 +41,7 @@ export function updateAfterburner(pod, controls, dt) {
  */
 export function updateEngine(pod, engine, lever, dt) {
   const T = tuning;
+  const build = buildOf(pod);
   if (engine.flameout > 0) engine.flameout -= dt;
   const running = engineRunning(pod, engine);
 
@@ -49,7 +51,7 @@ export function updateEngine(pod, engine, lever, dt) {
   // Revs chase the lever. Slow to spool up from idle, quicker near the top, quicker still to spool down.
   const target = running ? IDLE_SPOOL + (1 - IDLE_SPOOL) * Math.abs(lever) : 0;
   const diff = target - engine.spool;
-  const rate = diff > 0 ? T.spoolUpRate * (0.35 + 0.65 * engine.spool) : T.spoolDownRate;
+  const rate = diff > 0 ? T.spoolUpRate * build.spool * (0.35 + 0.65 * engine.spool) : T.spoolDownRate;
   engine.spool += diff * (1 - Math.exp(-rate * dt));
   engine.power = clamp((engine.spool - IDLE_SPOOL) / (1 - IDLE_SPOOL), 0, 1);
 
@@ -67,7 +69,7 @@ export function updateEngine(pod, engine, lever, dt) {
 
   // Fuel: idle, dry revs and afterburner all burn from the shared tank.
   if (running) {
-    pod.fuel -= (T.fuelBurnIdle + T.fuelBurnDry * engine.power + T.fuelBurnAfterburner * engine.afterburner) * dt;
+    pod.fuel -= (T.fuelBurnIdle + T.fuelBurnDry * engine.power + T.fuelBurnAfterburner * engine.afterburner) * build.fuel * dt;
   }
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
@@ -82,11 +84,11 @@ export function updateEngine(pod, engine, lever, dt) {
   const health = 1 - T.damageThrustLoss * (1 - Math.min(engineL.integrity, engineR.integrity));
   const afterburner = (T.afterburnerThrust - 1) * engine.afterburner;
   engine.thrust = dry * direction * reverserLoss * health + afterburner;
-  return engine.thrust * T.engineThrust;
+  return engine.thrust * T.engineThrust * build.thrust;   // bigger engines push harder (podBuild.js)
 }
 
-/** Fuel is weight: a full tank makes the pod accelerate and turn more slowly. */
-export const podMass = (pod) => 1 + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY);
+/** Fuel is weight: a full tank makes the pod accelerate and turn more slowly. So is a heavy build (podBuild.js). */
+export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY);
 
 /**
  * Roughly how much fuel the pod needs to finish the race without the afterburner.
@@ -94,7 +96,7 @@ export const podMass = (pod) => 1 + tuning.fuelWeight * (pod.fuel / FUEL_CAPACIT
  */
 export function fuelToFinish(pod) {
   const lapsLeft = LAPS * clamp(1 - pod.progress / (LAPS * N), 0, 1);
-  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER);
+  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER) * buildOf(pod).fuel;   // big engines are thirstier
   return lapsLeft * trackInfo.dryLapSeconds * dryBurn;
 }
 
@@ -109,16 +111,17 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
   if (held) { pod.vx = pod.vy = pod.angVel = 0; return; }
   const mass = podMass(pod);
+  const build = buildOf(pod);
 
   // Linear motion: thrust along heading, minus drag, divided by mass.
   const speed = pod.speed;
-  const drag = T.linearDrag + T.quadDrag * speed + T.turnDrag * Math.abs(pod.angVel);
+  const drag = (T.linearDrag + T.quadDrag * speed) * build.drag + T.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
   // In the air there is almost no grip: the pod carries on the way it left the ramp.
-  const grip = T.lateralGrip * (pod.z > 0 ? T.airGrip : 1);
+  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? T.airGrip : 1);
   const forward = pod.vx * fx + pod.vy * fy;
   const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
@@ -127,8 +130,9 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.lastForwardSpeed = forward;
 
   // Turning comes only from the engines: left engine stronger turns right (positive angular velocity).
-  const torque = ((thrustL - thrustR) / T.engineThrust) * T.turnGain / mass;
-  pod.angVel += (torque - pod.angVel * T.angularDamping) * dt;
+  // Wider-set engines turn harder, a longer tether turns lazier but settles quicker (podBuild.js).
+  const torque = ((thrustL - thrustR) / T.engineThrust) * T.turnGain * build.turn / mass;
+  pod.angVel += (torque - pod.angVel * T.angularDamping * build.damping) * dt;
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
 
   const ox = pod.x, oy = pod.y;
@@ -178,7 +182,7 @@ function land(pod) {
   const drop = -pod.vz;
   pod.z = pod.vz = 0;
   emit('land', { pod, x: pod.x, y: pod.y, strength: drop, slip });
-  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip, tuning.crashSpeed), 'Landed sideways', true);
+  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip, fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
 /** A pod out of fuel: on the ground, sliding to a stop. */
@@ -272,7 +276,8 @@ export function collideWithObstacles(pod, canWreck) {
 }
 
 /**
- * Pod-on-pod bumps. Equal mass. Hard hits damage the part of each pod that touched (damage.js),
+ * Pod-on-pod bumps. The heavier pod is shoved less (build and fuel, see podMass).
+ * Hard hits damage the part of each pod that touched (damage.js),
  * and can destroy a worn pod, but pod contact alone doesn't wreck a healthy one.
  */
 export function collidePods(a, b, canDamage = true) {
@@ -290,9 +295,11 @@ export function collidePods(a, b, canDamage = true) {
       b.x -= nx * push; b.y -= ny * push;
       const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
       if (closing > 0) {
-        const impulse = closing * (1 + 0.4) / 2;
-        a.vx += nx * impulse; a.vy += ny * impulse;
-        b.vx -= nx * impulse; b.vy -= ny * impulse;
+        const impulse = closing * (1 + 0.4) / 2;            // per pod when the masses are equal
+        const ma = podMass(a), mb = podMass(b);
+        const ia = impulse * 2 * mb / (ma + mb), ib = impulse * 2 * ma / (ma + mb);
+        a.vx += nx * ia; a.vy += ny * ia;
+        b.vx -= nx * ib; b.vy -= ny * ib;
         a.angVel += randRange(-0.5, 0.5) * closing * 0.05;
         b.angVel += randRange(-0.5, 0.5) * closing * 0.05;
         const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
@@ -301,9 +308,8 @@ export function collidePods(a, b, canDamage = true) {
           // Each pod feels the speed change it takes (the impulse), not the whole closing speed.
           // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
           // (with a lower wreck speed, see damage.js) can be knocked out.
-          const hit = Math.min(impulse, tuning.crashSpeed);
-          hitPod(a, hx, hy, hit, `Hit by ${b.name}`, true);
-          hitPod(b, hx, hy, hit, `Hit by ${a.name}`, true);
+          hitPod(a, hx, hy, Math.min(ia, fullWreckSpeed(a)), `Hit by ${b.name}`, true);
+          hitPod(b, hx, hy, Math.min(ib, fullWreckSpeed(b)), `Hit by ${a.name}`, true);
           if (a.state !== 'racing' || b.state !== 'racing') return;
         }
       }

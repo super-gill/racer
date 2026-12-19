@@ -15,6 +15,7 @@
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
 import { emit } from './events.js';
+import { buildOf } from './podBuild.js';
 
 export const DAMAGE_PARTS = ['engineL', 'engineR', 'cockpit'];
 
@@ -41,10 +42,15 @@ export function partAt(pod, x, y) {
 /** The pod's overall condition: its most worn part, 0 to 1. */
 export const podCondition = (pod) => Math.min(...DAMAGE_PARTS.map((p) => pod.components[p].integrity));
 
-/** Impact speed that destroys the pod: the full wreck speed when perfect, down to damagedWreckSpeed of it at 0. */
+/**
+ * Impact speed that destroys the pod: the full wreck speed when perfect, down to damagedWreckSpeed of it at 0.
+ * Heavier, strut-built pods take a harder hit (toughness, podBuild.js).
+ */
+export const fullWreckSpeed = (pod) => tuning.crashSpeed * buildOf(pod).toughness;
+
 export function wreckSpeed(pod) {
   const T = tuning;
-  return T.crashSpeed * (T.damagedWreckSpeed + (1 - T.damagedWreckSpeed) * podCondition(pod));
+  return fullWreckSpeed(pod) * (T.damagedWreckSpeed + (1 - T.damagedWreckSpeed) * podCondition(pod));
 }
 
 /** Damage from an impact at a closing speed. Nothing below impactDamageSpeed, impactDamage at crashSpeed. */

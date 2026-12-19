@@ -140,7 +140,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** pick it on the title screen (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
-- A pod's design is **visual only** for now. Every pod handles the same and has the same collision shape, whatever its parts.
+- **A pod's shape changes how it handles** (see section 5.8). Every pod still has the same collision shape. Livery, nozzle, intake and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
@@ -210,6 +210,19 @@ Pick the track on the title screen (Up / Down, or the list); the pick is remembe
 - **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race. Running dry at speed gets the same splash into the ground.
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
+### 5.8 Pod build: shape changes handling
+Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. Changes are modest (a few percent to about 25%) and every gain costs something, so no pod is best at everything. The Pod Workshop shows the result as bars (section 10.3).
+
+| Part | Gains | Costs |
+|---|---|---|
+| Engine size (length and body radius) | More thrust and top speed | Heavier, slower to spool up, burns more fuel |
+| Engine spacing | Wider: turns harder from the thrust split | Less settled: spins damp out more slowly |
+| Cockpit distance (tether length) | Longer: steadier, spins settle quickly | Lazier to turn. Shorter is nimble but twitchy |
+| Fins (layout, size, shape) | More fin area: more grip, less sliding | More drag, so a lower top speed. No fins is fast and slidy |
+| Weight (engines, cockpit size, fins, struts) | Tougher: survives harder hits, gets shoved less by lighter pods | Slower to accelerate and turn |
+
+Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
+
 ## 6. Tuning panel
 
 Press **T**. Every slider applies immediately to **all pods**, including the AI. Values are saved in the browser and reload next time. In a LAN race the host owns the handling values (see section 3.4). Use **Copy JSON** to export the current set (for example to paste into a chat), and **Reset defaults** to go back.
@@ -230,6 +243,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Handling | Drag (linear) | 0.25 | Low-speed drag |
 | Handling | Drag (speed) | 0.004 | High-speed drag. Mostly sets top speed |
 | Handling | Turn drag | 0.06 | Extra drag per unit of rotation speed. How much a corner costs |
+| Handling | Pod build effect | 1 | How much a pod's shape changes its handling (section 5.8). 0 = every pod the same |
 | Levers | Lever speed | 8 | How fast keys move a lever. Kept fast so the spool provides the lag |
 | Levers | Linked: split speed | 12 | How fast steering pulls the inside lever back |
 | Levers | Linked: return speed | 14 | How fast the levers come back into line after steering |
@@ -401,7 +415,7 @@ The browser console has `__dev`:
 | 0.1.7 | Overheat flameouts back to per engine. Done |
 | 0.1.8 | Loose, visual-only pod movement: engines buck and haul the cockpit, cables droop and go taut. Done |
 | 0.1.9 | Steadier engines: they stay pointed along their thrust and on a tighter leash. Done |
-| 0.4 | Parts and hulls changing stats, including a stabiliser part that sets how forgiving the pod is |
+| 0.4 | Parts and hulls changing stats: engine size, spacing, tether length, fins and weight done in 0.7.0. Still to come: intakes, nozzles, armour |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
@@ -468,7 +482,7 @@ A pod is described entirely by a spec object. Every visual difference comes from
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. With all six pods on screen, a frame is about 115 draw calls and 29,000 triangles.
 
 ### 10.6 Known limitations
-- Nozzle type and every other part are visual only. No gameplay stats are attached yet.
+- Engine size, engine spacing, cockpit distance, cockpit size, fins and tethers change handling (section 5.8). Nozzle, intake, bulge, intake radius, cockpit shape and engine coupling are still looks only.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
 - Fins are placed by formula, so extreme slider combinations can look odd.
 

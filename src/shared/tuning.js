@@ -22,6 +22,7 @@ export const TUNING_DEFAULTS = {
   linearDrag: 0.25,
   quadDrag: 0.004,         // drag that grows with speed, sets top speed
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
+  buildEffect: 1,          // how much a pod's shape (engines, spacing, tethers, fins) changes its handling; 0 = all the same (podBuild.js)
   // Levers
   leverRate: 8,            // how fast keys move a lever. Fast: the engine spool provides the lag
   splitRate: 12,           // linked mode: how fast steering pulls the inside lever back
@@ -82,6 +83,7 @@ export const TUNING_META = [
   ['Handling', 'linearDrag', 'Drag (linear)', 0, 1, 0.01],
   ['Handling', 'quadDrag', 'Drag (speed)', 0, 0.02, 0.0005],
   ['Handling', 'turnDrag', 'Turn drag', 0, 0.3, 0.005],
+  ['Handling', 'buildEffect', 'Pod build effect', 0, 2, 0.05],
   ['Levers', 'leverRate', 'Lever speed', 0.5, 20, 0.5],
   ['Levers', 'splitRate', 'Linked: split speed', 1, 30, 0.5],
   ['Levers', 'splitReturnRate', 'Linked: return speed', 1, 30, 0.5],
