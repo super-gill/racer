@@ -8,6 +8,7 @@ import { track, N, routes, respawnIndex } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
+import { newFlapState } from './flaps.js';
 
 /** Fresh state for one jet engine. */
 export function newEngineState() {
@@ -19,6 +20,7 @@ export function newEngineState() {
     power: 0,            // revs above idle, 0 to 1
     reverser: 0,         // reverser buckets, 0 stowed to 1 deployed
     afterburner: 0,      // 0 unlit to 1 fully lit
+    dryThrust: 0,        // dry part of thrust, before the heat bonus (flaps.js)
     thrust: 0,           // output this step as a fraction of dry full thrust, negative when reversing
   };
 }
@@ -51,6 +53,7 @@ export class Pod {
       tether: { integrity: 1 },
       cockpit: { integrity: 1 },
     };
+    this.flaps = newFlapState();    // cooling flaps (flaps.js)
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (out of fuel, sliding to a stop)
     this.fuel = FUEL_CAPACITY * tuning.startFuel / 100;
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'

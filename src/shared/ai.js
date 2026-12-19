@@ -14,7 +14,7 @@ import { speedRatio } from './podBuild.js';
 export function aiDrive(pod, time, dt, throttleCap = 1) {
   const target = aiTargets(pod, time, throttleCap);
   pod.levers.linkedTowards(dt, target.throttle, target.steer);
-  return { left: pod.levers.left, right: pod.levers.right, boost: target.boost };
+  return { left: pod.levers.left, right: pod.levers.right, boost: target.boost, flaps: 'auto' };   // cooling flaps on auto (flaps.js)
 }
 
 /**

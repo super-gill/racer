@@ -45,8 +45,9 @@ export function takePressed() {
 /**
  * The local player's raw input for this frame.
  * mode: 'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
+ * flaps: the cooling flap mode the player picked (shared/flaps.js).
  */
-export function readLocalInput(mode, recover = false) {
+export function readLocalInput(mode, recover = false, flaps = 'auto') {
   return {
     mode,
     throttle: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
@@ -57,5 +58,6 @@ export function readLocalInput(mode, recover = false) {
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight'),
     recover,
+    flaps,
   };
 }

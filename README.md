@@ -142,6 +142,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Key | Action |
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
+| F | Cooling flaps: cycles Closed, Half, Open, Auto (see section 5.4.1) |
 | M | Switch between linked and manual levers |
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |
@@ -200,6 +201,15 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - Revs warm each engine and the afterburner heats it fast. At full dry revs with default settings, an engine never overheats.
 - At full heat the engine **flames out**. It loses thrust, spools down, and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
 - Heat is the **short-term** limit on afterburner use: how long you can hold it right now.
+
+### 5.4.1 Cooling flaps
+- **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
+- **F** cycles the flaps: Closed, Half, Open, Auto. They take 0.6 s to move. The bottom-right panel shows your setting, and on Auto what it has picked.
+- **Closed:** engines cool at 55% of normal, so even full dry revs warm them (from cold to the red line in about 40 s), and 2% less drag. Fastest, but hold it too long and you're past the red line (wear) and then flaming out.
+- **Half:** the old balance: cooling and drag as before the flaps existed. At full dry revs the engines stay cold.
+- **Open:** engines cool 60% faster than normal, for afterburner runs or a hot zone, at the cost of 2% more drag and no heat bonus.
+- **Auto** (the default, and what the AI uses): closed while cool, half from 45% heat or whenever the afterburner is lit, open from 62%, back to closed below 30%. It never reaches the red line on its own, but a driver on manual flaps can run hotter for a bit more speed.
+- Roughly: 20 s at full dry with closed flaps reaches about 43% heat and about 5% more top speed than half; open is about 1% slower than half.
 
 ### 5.5 Fuel
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
@@ -269,6 +279,12 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Heat | Afterburner heat multiple | 3.2 | Heat with afterburner lit, as a multiple of full dry |
 | Heat | Cooling | 0.14 | Heat lost per second |
 | Heat | Relight seconds | 1.5 | Dead time after a flameout |
+| Cooling flaps | Power bonus at full heat | 0.15 | Extra dry thrust at full heat (both engines, by average heat). 0 turns it off |
+| Cooling flaps | Cooling, closed | 0.55 | Cooling with the flaps closed, as a fraction of half open |
+| Cooling flaps | Cooling, open | 1.6 | Cooling with the flaps open, as a multiple of half open |
+| Cooling flaps | Drag open / saved closed | 0.02 | Drag added fully open, and taken off fully closed |
+| Cooling flaps | Flap move seconds | 0.6 | Time to go from closed to open |
+| Cooling flaps | Auto: half / open / close | 0.45 / 0.62 / 0.3 | Heat levels at which Auto moves the flaps |
 | Fuel | Starting fuel % | 100 | Tank level at the start. Takes effect on restart |
 | Fuel | Burn at idle | 0.03 | Fuel per second per engine at idle (tank = 100) |
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
@@ -358,6 +374,7 @@ pod-racer/
     levers.js             thrust levers, linked and manual modes, human input
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
+    flaps.js              cooling flaps: settings, auto mode, cooling, drag and the hot-engine power bonus
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers
     race.js               field setup, countdown, fixed sim step, laps, standings
