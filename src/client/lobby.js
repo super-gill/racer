@@ -60,8 +60,10 @@ let myReady = false;
  * trackPicked(id): track changed. modePicked(mode): single race or tournament.
  */
 export function initLobby({ changed, readyToggled, trackPicked, modePicked }) {
-  const modeSelect = $('lobby-mode');
-  modeSelect.addEventListener('change', () => { modeSelect.blur(); modePicked(modeSelect.value); });
+  // Race type: two buttons, Single race | Canyon Cup. The host's choice lights one up (renderLobby).
+  for (const b of $('lobby-mode').querySelectorAll('button')) {
+    b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) modePicked(b.dataset.mode); });
+  }
   onChange = changed;
   onReady = readyToggled;
   const trackSelect = $('lobby-track');
@@ -116,8 +118,10 @@ export function renderLobby(msg, myId, joinAt) {
   if (document.activeElement !== $('lobby-track')) $('lobby-track').value = track.id;
   $('lobby-track-blurb').textContent = t && !t.over ? `Race ${t.round + 1} of ${t.tracks.length}. ${track.blurb}` : track.blurb;
   $('lobby-track').disabled = msg.state === 'race' || !me?.seated || !!t;
-  if (document.activeElement !== $('lobby-mode')) $('lobby-mode').value = msg.mode ?? 'race';
-  $('lobby-mode').disabled = msg.state === 'race' || !me?.seated;
+  for (const b of $('lobby-mode').querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.mode === (msg.mode ?? 'race'));
+    b.disabled = msg.state === 'race' || !me?.seated;
+  }
 
   // Tournament standings between races.
   $('lobby-title').textContent = t ? t.name : 'LAN race';

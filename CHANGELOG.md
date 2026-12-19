@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.7.2] - 2026-12-19
+
+A simpler main menu. Handling is unchanged.
+
+### Changed
+- **Main menu:** the title screen is now a small menu on the left, with the track and pods in view behind it and no race HUD. Four buttons: Single player, Multiplayer, Pod workshop, How to play
+- Single player offers Practice or the Canyon Cup, then a setup page: pick a track (practice) or see the cup's three tracks in order, pick your pod, Start
+- Multiplayer: LAN race opens the lobby
+- How to play holds the rules that used to fill the title screen, in tabs: Basics, Controls, Heat and fuel, Damage
+- Arrow keys and Enter move through the menu, Esc goes back. The old S, T and Enter shortcuts on the title screen are gone
+- LAN lobby: the race type is two buttons (Single race, Canyon Cup) instead of a list, the race HUD is hidden behind it, and "Practise alone instead" is now "Main menu"
+- Solo: Q on the pause screen goes back to the main menu (it already quit a Canyon Cup)
+- Version 0.7.2: restart the LAN host after pulling
+
 ## [0.7.1] - 2026-12-19
 
 The game as one Windows program. Gameplay is unchanged.

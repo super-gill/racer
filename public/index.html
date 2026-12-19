@@ -67,44 +67,94 @@
 <div id="toast" class="hud panel"></div>
 
 <!-- ======================= OVERLAYS ======================= -->
+<!-- Main menu: one small page at a time (menu.js). Arrow keys move between buttons, Enter picks, Esc goes back. -->
 <div id="title-screen" class="overlay show">
-  <div class="card">
+  <div class="card menu-card">
     <h1 id="title-name">WORKING TITLE</h1>
-    <div class="sub" id="title-version">Prototype v0.1.2, driving feel test</div>
-    <h2>Your pod</h2>
-    <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
-    <div class="sub">Race a pod from the salvage yard, or design your own in the <a href="/workshop.html" style="color:#ffcf8a">Pod Workshop</a>, press "Race this pod", then reload this page. Your pick carries over to the LAN lobby, where you can change it too.</div>
-    <h2>Track</h2>
-    <div class="title-pod"><select id="title-track"></select> <span class="sub">Up / Down to switch</span></div>
-    <div class="sub" id="title-track-blurb"></div>
-    <h2>How it works</h2>
-    <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-    <h2>Linked levers (default)</h2>
-    <table>
-      <tr><td>W / Up</td><td>Push both levers forward (they stay there)</td></tr>
-      <tr><td>S / Down</td><td>Pull both levers back, past zero into reverse</td></tr>
-      <tr><td>A D / Left Right</td><td>Turn: pulls the inside lever back while held</td></tr>
-    </table>
-    <h2>Manual levers [M to switch]</h2>
-    <table>
-      <tr><td>W / S</td><td>Left lever forward / back</td></tr>
-      <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
-    </table>
-    <h2>Both schemes</h2>
-    <table>
-      <tr><td>Space</td><td>Both levers to full instantly</td></tr>
-      <tr><td>X</td><td>Cut both levers to zero</td></tr>
-      <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
-      <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
-      <tr><td></td><td class="sub">Engines run on the grid: spool up during the countdown.</td></tr>
-    </table>
-    <h2>Heat and fuel</h2>
-    <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
-    <h2>Damage</h2>
-    <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
-    <div class="prompt blink">Enter: join the LAN race</div>
-    <div class="prompt sub">S: practise alone</div>
-    <div class="prompt sub">T: Canyon Cup alone, three races against the AI</div>
+    <div class="sub" id="title-version">Prototype</div>
+
+    <div class="menu-page show" data-page="home">
+      <div class="menu-buttons">
+        <button data-go="single">Single player</button>
+        <button data-go="multi">Multiplayer</button>
+        <button data-href="/workshop.html">Pod workshop</button>
+        <button data-go="howto">How to play</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="single">
+      <h2>Single player</h2>
+      <div class="menu-buttons">
+        <button data-go="setup" data-mode="practice">Practice<span>One race on any track</span></button>
+        <button data-go="setup" data-mode="cup">Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="multi">
+      <h2>Multiplayer</h2>
+      <div class="menu-buttons">
+        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Pick a single race or the Canyon Cup in the lobby</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="setup">
+      <h2 id="setup-title">Practice</h2>
+      <div class="sub" id="setup-note"></div>
+      <div class="menu-buttons track-list" id="setup-tracks"></div>
+      <h2>Your pod</h2>
+      <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <div class="menu-buttons">
+        <button data-action="start" class="primary" id="setup-start">Start</button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="howto">
+      <h2>How to play</h2>
+      <div class="menu-tabs">
+        <button data-tab="basics" class="on">Basics</button>
+        <button data-tab="controls">Controls</button>
+        <button data-tab="heat">Heat and fuel</button>
+        <button data-tab="damage">Damage</button>
+      </div>
+      <div class="menu-tab show" data-tab-page="basics">
+        <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
+        <div class="sub" style="margin-top:8px">Design your own pod in the Pod workshop and press "Race this pod" there. Your pick carries over to the LAN lobby, where you can change it too.</div>
+      </div>
+      <div class="menu-tab" data-tab-page="controls">
+        <h2>Linked levers (default)</h2>
+        <table>
+          <tr><td>W / Up</td><td>Push both levers forward (they stay there)</td></tr>
+          <tr><td>S / Down</td><td>Pull both levers back, past zero into reverse</td></tr>
+          <tr><td>A D / Left Right</td><td>Turn: pulls the inside lever back while held</td></tr>
+        </table>
+        <h2>Manual levers [M to switch]</h2>
+        <table>
+          <tr><td>W / S</td><td>Left lever forward / back</td></tr>
+          <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
+        </table>
+        <h2>Both schemes</h2>
+        <table>
+          <tr><td>Space</td><td>Both levers to full instantly</td></tr>
+          <tr><td>X</td><td>Cut both levers to zero</td></tr>
+          <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
+          <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
+          <tr><td>H</td><td>All the keys, during a race</td></tr>
+          <tr><td></td><td class="sub">Engines run on the grid: spool up during the countdown.</td></tr>
+        </table>
+      </div>
+      <div class="menu-tab" data-tab-page="heat">
+        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+      </div>
+      <div class="menu-tab" data-tab-page="damage">
+        <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
+      </div>
+      <div class="menu-buttons"><button data-back class="back">Back</button></div>
+    </div>
+
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
   </div>
 </div>
 
@@ -119,10 +169,10 @@
     </div>
     <h2>Race</h2>
     <div class="lobby-form">
-      <label><select id="lobby-mode">
-        <option value="race">Single race</option>
-        <option value="tournament">Canyon Cup: three races, one per track</option>
-      </select></label>
+      <div class="menu-tabs" id="lobby-mode">
+        <button data-mode="race">Single race</button>
+        <button data-mode="tournament">Canyon Cup: three races</button>
+      </div>
     </div>
     <div class="lobby-form" style="margin-top:8px">
       <label><select id="lobby-track"></select></label>
@@ -138,7 +188,7 @@
     <div class="sub" id="lobby-status">Connecting to the host...</div>
     <div class="lobby-buttons">
       <button id="lobby-ready" disabled>Ready</button>
-      <a href="/?solo" class="sub">Practise alone instead</a>
+      <a href="/" class="sub">Main menu</a>
     </div>
     <div class="sub">Enter: ready / not ready. While your window isn't focused the AI drives your pod.</div>
   </div>
