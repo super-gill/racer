@@ -201,6 +201,15 @@ function handleEvents() {
       case 'grounded':
         effects.dustBurst(e.pod.x, e.pod.y, 25);
         break;
+      case 'jump':
+        effects.dustBurst(e.x, e.y, 8);
+        break;
+      case 'land':
+        // A hard or crooked landing throws up more dust and thumps louder.
+        effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
+        if (mine) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
+        if (mine && e.slip > tuning.impactDamageSpeed) toast('Landed sideways');
+        break;
     }
   }
 }

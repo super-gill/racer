@@ -4,7 +4,7 @@
  * by the damage model (damage.js).
  */
 import { FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
-import { track, N } from './track.js';
+import { track, N, routes, respawnIndex } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
@@ -42,6 +42,7 @@ export class Pod {
     this.y = p.y + p.ny * lateral;
     this.heading = p.angle;
     this.vx = this.vy = this.angVel = 0;
+    this.z = this.vz = 0;            // height above the ground and climb rate: only off the ground after a jump
     this.forwardAccel = 0;
     this.lastForwardSpeed = 0;
     this.components = {
@@ -58,7 +59,9 @@ export class Pod {
     this.ghostTimer = 0;            // brief no-collision window after a respawn
     this.stuckTimer = 0;
     this.crashCount = 0;
-    this.trackIndex = index;
+    this.trackIndex = index;        // main track sample, for lap progress (see locate in track.js)
+    this.route = 0;                 // 0 on the main track, otherwise the shortcut it is in
+    this.routeIndex = index;        // sample on that route
     this.progress = index - N;      // grid sits behind the line, so progress starts negative
     this.highestLine = -1;
     this.lapStart = 0;
@@ -86,17 +89,23 @@ export class Pod {
     this.crashTimer = this.dnf ? Infinity : 2.4;
     this.crashCount++;
     this.vx = this.vy = this.angVel = 0;
+    this.z = this.vz = 0;
   }
 
+  /** In the air after a jump. */
+  get airborne() { return this.z > 0; }
+
   /**
-   * Back on the centreline at the current track position, facing the right way.
+   * Back on the centreline at the current track position (in a shortcut if it was in one), facing the right way.
    * After a wreck the engines restart from idle; a recovery keeps their heat and revs. Fuel is kept either way.
    */
   respawn(afterWreck = true) {
-    const p = track.pts[this.trackIndex];
+    this.routeIndex = respawnIndex(this.route, this.routeIndex);
+    const p = routes[this.route].pts[this.routeIndex];
     this.x = p.x; this.y = p.y;
     this.heading = p.angle;
     this.vx = this.vy = this.angVel = 0;
+    this.z = this.vz = 0;
     this.state = 'racing';
     this.ghostTimer = 1.2;
     this.stuckTimer = 0;

@@ -21,14 +21,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 {
   console.log('\n=== Snapshot packing ===');
   const a = new Pod({ id: 3, name: 'a', spec: PRESETS.Bluebird, color: 0, ai: {} });
-  Object.assign(a, { x: 12.3456, y: -7.5, heading: 1.2, vx: 30, progress: 140, finished: true, finishTime: 160.25, crashCount: 2 });
+  Object.assign(a, { x: 12.3456, y: -7.5, heading: 1.2, vx: 30, progress: 140, finished: true, finishTime: 160.25, crashCount: 2, z: 3.25, vz: -4, route: 1, routeIndex: 42 });
   a.components.engineL.afterburner = 1; a.components.engineR.heat = 0.7; a.levers.left = -0.5;
   a.components.engineR.integrity = 0.42; a.components.cockpit.integrity = 0.8;
   const b = new Pod({ id: 3, name: 'b', spec: PRESETS.Bluebird, color: 0, ai: {} });
   unpackPod(b, JSON.parse(JSON.stringify(packPod(a))));
   check(b.x === 12.346 && b.y === -7.5 && b.finished && b.finishTime === 160.25 && b.crashCount === 2
     && b.components.engineL.afterburner === 1 && b.components.engineR.heat === 0.7 && b.levers.left === -0.5
-    && b.components.engineR.integrity === 0.42 && b.components.cockpit.integrity === 0.8,
+    && b.components.engineR.integrity === 0.42 && b.components.cockpit.integrity === 0.8
+    && b.z === 3.25 && b.vz === -4 && b.route === 1 && b.routeIndex === 42,
     'pod state round trip');
 }
 
@@ -101,10 +102,10 @@ try {
   // Away: the AI takes over B, then hands back.
   b.send({ type: 'away', away: true });
   await sleep(150);
-  check(podState(b, podOf(b))[21] === 1, 'unfocused window: AI drives the pod');
+  check(podState(b, podOf(b))[25] === 1, 'unfocused window: AI drives the pod');
   b.send({ type: 'away', away: false });
   await sleep(150);
-  check(podState(b, podOf(b))[21] === 0, 'focused again: player drives');
+  check(podState(b, podOf(b))[25] === 0, 'focused again: player drives');
 
   // Leaving with the afterburner held must not leave it held on return. B holds full + boost, leaves
   // (its tab stops sending), then comes back before sending any new input.
@@ -117,25 +118,25 @@ try {
   await sleep(600);
   const idle = { ...full, throttle: 0, full: false };
   const bs = podState(b, podOf(b));
-  check(bs[21] === 0 && bs[27] === 0 && bs[34] === 0, `back from away: player drives, afterburner out (${bs[27]}, ${bs[34]})`);
+  check(bs[25] === 0 && bs[31] === 0 && bs[39] === 0, `back from away: player drives, afterburner out (${bs[31]}, ${bs[39]})`);
   // The away flag in input messages corrects a missed focus change.
   b.send({ type: 'input', input: idle, away: true });
   await sleep(150);
-  check(podState(b, podOf(b))[21] === 1, 'away flag in input hands the pod to the AI');
+  check(podState(b, podOf(b))[25] === 1, 'away flag in input hands the pod to the AI');
   b.send({ type: 'input', input: idle, away: false });
   await sleep(150);
-  check(podState(b, podOf(b))[21] === 0, 'and back');
+  check(podState(b, podOf(b))[25] === 0, 'and back');
 
   // C leaves mid-race: AI takes over. C reconnects with its token and gets the pod back.
   const token = c.welcome.token;
   c.ws.close();
   await sleep(200);
-  check(podState(a, podOf(c))[21] === 1, 'player leaves: AI drives their pod');
+  check(podState(a, podOf(c))[25] === 1, 'player leaves: AI drives their pod');
   check(a.lobby.players.find((p) => p.name === 'Sam').connected === false, 'lobby shows them away');
   const c2 = player(port, 'Sam', token);
   await c2.opened;
   check(await waitFor(() => c2.start), 'rejoining player gets the race');
-  check(c2.welcome.playerId === c.welcome.playerId && podState(a, podOf(c))[21] === 0, 'rejoining player gets their pod back');
+  check(c2.welcome.playerId === c.welcome.playerId && podState(a, podOf(c))[25] === 0, 'rejoining player gets their pod back');
 
   // A late joiner watches.
   const d = player(port, 'Late');

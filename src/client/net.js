@@ -191,6 +191,7 @@ export function applySnapshots() {
     pod.vy = pa[5] + (pb[5] - pa[5]) * k;
     pod.angVel = pa[6] + (pb[6] - pa[6]) * k;
     pod.forwardAccel = pa[7] + (pb[7] - pa[7]) * k;
+    pod.z = pa[8] + (pb[8] - pa[8]) * k;                   // height in a jump (see packPod for the order)
   }
 
   // Keep a little history behind the playback point, drop the rest.

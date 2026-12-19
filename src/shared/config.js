@@ -5,7 +5,7 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.3.2';
+export const VERSION = '0.4.0';
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD
@@ -28,22 +28,41 @@ export const CONTROL_POINTS = [
 // Rock pillars on the racing surface: [fraction of lap, lateral offset, radius].
 // Positive lateral offset is to the right of the racing direction.
 export const OBSTACLE_LAYOUT = [
-  [0.12, -7, 3.5], [0.20, 8, 3.0], [0.33, 0, 4.0], [0.45, -9, 3.0],
+  [0.12, -7, 3.5], [0.20, 8, 3.0], [0.33, 0, 4.0],
   [0.52, 6, 3.5], [0.63, -4, 3.0], [0.75, 9, 4.0], [0.86, -8, 3.2],
+];
+
+// Shortcuts: narrow canyons that leave the main track and rejoin it further round the lap.
+// from / to: lap fractions on the main track where the shortcut leaves and rejoins.
+// via: control points (x, z) the shortcut runs through in between. rocks: [fraction along the
+// shortcut, lateral offset, radius], like OBSTACLE_LAYOUT.
+export const SHORTCUTS = [
+  { name: 'Gully', from: 0.18, to: 0.372, halfWidth: 10, via: [[462, -40], [490, 20], [468, 90], [492, 160], [452, 236]] },
+];
+
+// Jump ramps. route: 0 for the main track, 1 for the first shortcut, and so on. at: fraction along
+// that route. rubble: low rocks just past the ramp that a pod in the air clears, as rows of
+// [samples past the lip, [lateral offsets]]. Each leaves a narrow way round for anyone too slow to jump.
+const RUBBLE_LEFT_OPEN = [[5, [-5.5, 0, 5.5, 11]], [6, [-7, -2.5, 3, 8.5]]];
+export const RAMPS = [
+  { route: 0, at: 0.445, rubble: RUBBLE_LEFT_OPEN.map(([ahead, lats]) => [ahead, lats.map((l) => -l)]) },
+  { route: 0, at: 0.905, rubble: RUBBLE_LEFT_OPEN },
+  { route: 1, at: 0.63, rubble: [[5, [-7.5, -3, 1.5]], [6, [-5.5, -1]]] },
 ];
 
 // AI opponents. pod: which Pod Workshop preset they race. lane: preferred lateral offset.
 // topSpeed: in sim units per second. The field is filled from the top of this list.
+// shortcut: chance (0 to 1) of taking each shortcut on a given lap.
 export const AI_DRIVERS = [
-  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, topSpeed: 93, steerGain: 2.4, boostHeatLimit: 0.55 },
-  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, topSpeed: 97, steerGain: 2.2, boostHeatLimit: 0.70 },
-  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, topSpeed: 90, steerGain: 2.6, boostHeatLimit: 0.45 },
-  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, topSpeed: 91, steerGain: 2.5, boostHeatLimit: 0.60 },
-  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, topSpeed: 95, steerGain: 2.3, boostHeatLimit: 0.50 },
+  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, topSpeed: 93, steerGain: 2.4, boostHeatLimit: 0.55, shortcut: 0.5 },
+  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, topSpeed: 97, steerGain: 2.2, boostHeatLimit: 0.70, shortcut: 0.6 },
+  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, topSpeed: 90, steerGain: 2.6, boostHeatLimit: 0.45, shortcut: 0.2 },
+  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, topSpeed: 91, steerGain: 2.5, boostHeatLimit: 0.60, shortcut: 0.4 },
+  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, topSpeed: 95, steerGain: 2.3, boostHeatLimit: 0.50, shortcut: 0.6 },
 ];
 
 // AI settings used to drive a human's pod after they finish, or in autodrive.
-export const HUMAN_AI = { lane: 0, topSpeed: 90, steerGain: 2.4, boostHeatLimit: 0.5, phase: 0 };
+export const HUMAN_AI = { lane: 0, topSpeed: 90, steerGain: 2.4, boostHeatLimit: 0.5, phase: 0, shortcut: 0.5 };
 
 // Starting grid behind the line: [samples behind the line, lateral offset]. Three rows of two.
 // Its length is the field size: 2 to 4 humans plus AI to fill.

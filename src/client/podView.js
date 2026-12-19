@@ -85,7 +85,7 @@ export class PodView {
     const T = tuning;
     const speed = pod.speed;
     const speedNorm = clamp(speed / 100, 0, 1.3);
-    this.root.position.set(pod.x, 0, pod.y);
+    this.root.position.set(pod.x, pod.z, pod.y);        // z: off the ground in a jump
     this.root.rotation.y = -pod.heading;
     this.root.visible = pod.ghostTimer <= 0 || Math.floor(time * 12) % 2 === 0;
 
@@ -102,7 +102,9 @@ export class PodView {
 
     // Whole pod banks into the turn and pitches with acceleration; the parts swing and buck on top (podRig.js).
     this.bank = damp(this.bank, clamp(pod.angVel * T.bankAmount * (0.3 + speedNorm), -0.5, 0.5), 6, dt);
-    this.pitch = damp(this.pitch, clamp(pod.forwardAccel * 0.004, -0.12, 0.12), 4, dt);
+    // In a jump the nose follows the climb and the fall.
+    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
+    this.pitch = damp(this.pitch, pitchTarget, pod.z > 0 ? 6 : 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
     this.rig.update(pod, dt, baseY);
 
@@ -137,8 +139,8 @@ export class PodView {
   spawnTrailEffects(dt, speed) {
     const pod = this.pod;
     const engines = this.engines();
-    // Dust kicked up under the engines, more with speed.
-    this.dustCarry += speed * dt * 0.22;
+    // Dust kicked up under the engines, more with speed. None when it is high in the air.
+    this.dustCarry += pod.z > 2 ? 0 : speed * dt * 0.22;
     while (this.dustCarry >= 1) {
       this.dustCarry -= 1;
       const [visual] = engines[Math.random() < 0.5 ? 0 : 1];

@@ -3,6 +3,27 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.4.0] - 2026-12-19
+
+Jumps and shortcuts. Handling on the ground is unchanged.
+
+### Added
+- Jump ramps: two on the main track and one in the new shortcut. Hit one going forwards and the pod is thrown into the air, higher and further the faster it's going. In the air it has almost no sideways grip, flies over other pods and low rocks, and lands under gravity. A crooked landing (nose off the line of travel) digs in sideways and wears the cockpit
+- Rubble: low rocks just past each ramp, cleared by any pod that jumps at more than about 56 units per second (about 390 km/h), with a narrow way round for slow pods
+- The Gully: a narrow, winding shortcut on the east side of the map that skips the chicane. Its own ramp and rubble make it a gamble: about 2 to 3 s quicker clean, slower if you fumble it
+- Shortcuts are separate routes (`SHORTCUTS` in config.js); the canyon walls open where they join the main track and narrow to a ridge where they run beside it. Lap progress counts along the main track through a shortcut
+- AI drivers take the Gully on some laps (a per-driver chance), carry speed into ramps with rubble behind them, steer round rubble when too slow to jump it, and level the nose in the air
+- Minimap shows the Gully and the ramps. Dust and a thump on landing, more for a hard or crooked one
+- Tuning group Jumps: Ramp launch, Gravity, Grip in the air
+- Tests: jumps (a fast pod clears the rubble, a slow one doesn't, a crooked landing damages), shortcuts (tracking, lap progress, walls, recovery), and every test race must have jumps and shortcut runs
+
+### Changed
+- The rock pillar on the north straight (45% of the lap) is gone; the first ramp and its rubble are there now
+- LAN snapshots carry each pod's height and route, so the version changed: restart the host after pulling
+
+### Fixed
+- LAN test checked the right engine's reverser instead of its afterburner after an away handback
+
 ## [0.3.2] - 2026-12-19
 
 Damage reworked: a crash ends your race, wear makes the next crash more likely, and damage never pulls the pod sideways.

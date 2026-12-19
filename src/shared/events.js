@@ -14,6 +14,8 @@
  *   finish      pod
  *   out         pod, reason           out of the race, e.g. 'Out of fuel'
  *   grounded    pod                   ran dry slowly and settled to the ground
+ *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)
+ *   land        pod, x, y, strength, slip   touched down after a jump (strength = falling speed, slip = sideways speed)
  */
 
 export const simEvents = [];
