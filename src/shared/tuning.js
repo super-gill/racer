@@ -34,9 +34,9 @@ export const TUNING_DEFAULTS = {
   flameoutTime: 1.5,       // seconds before an overheated engine relights
   // Fuel
   startFuel: 100,          // percent of a full tank at the start
-  fuelBurnIdle: 0.02,      // fuel per second per engine at idle
-  fuelBurnDry: 0.16,       // extra fuel per second per engine at full dry revs
-  fuelBurnAfterburner: 0.5, // extra fuel per second per engine with the afterburner lit
+  fuelBurnIdle: 0.03,      // fuel per second per engine at idle
+  fuelBurnDry: 0.2,        // extra fuel per second per engine at full dry revs
+  fuelBurnAfterburner: 1.2, // extra fuel per second per engine with the afterburner lit (about 6x full dry)
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
   dryTankWreckSpeed: 15,   // running dry above this speed drops the pod hard enough to wreck it
   // Crashes
@@ -80,7 +80,7 @@ export const TUNING_META = [
   ['Fuel', 'startFuel', 'Starting fuel %', 10, 100, 1],
   ['Fuel', 'fuelBurnIdle', 'Burn at idle', 0, 0.1, 0.005],
   ['Fuel', 'fuelBurnDry', 'Burn at full dry', 0, 0.6, 0.01],
-  ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 2, 0.05],
+  ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 3, 0.05],
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
   ['Fuel', 'dryTankWreckSpeed', 'Dry tank wreck speed', 0, 80, 1],
   ['Crashes', 'crashSpeed', 'Wreck impact speed', 10, 150, 1],
