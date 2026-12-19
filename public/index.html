@@ -51,7 +51,7 @@
   <div><span>Controls [M]</span> <b id="mode-ctrl">Linked levers</b></div>
   <div><span>Camera [C]</span> <b id="mode-cam">North-up</b></div>
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
-  <div><span>Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]</span></div>
+  <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]</span></div>
 </div>
 <div id="center-msg" class="hud"></div>
 <div id="warn-msg" class="hud"></div>
@@ -63,7 +63,7 @@
     <h1 id="title-name">WORKING TITLE</h1>
     <div class="sub" id="title-version">Prototype v0.1.2, driving feel test</div>
     <h2>Your pod</h2>
-    <div class="sub"><span id="title-pod" style="color:#fff2dc">Redline Special</span>. Design your own in the <a href="/workshop.html" style="color:#ffcf8a">Pod Workshop</a>, press "Race this pod", then reload this page.</div>
+    <div class="sub"><span id="title-pod" style="color:#fff2dc">Redline Special</span>. Design your own in the <a href="/workshop.html" style="color:#ffcf8a">Pod Workshop</a>, press "Race this pod", then reload this page. In a LAN race you can also pick one of the preset pods in the lobby.</div>
     <h2>How it works</h2>
     <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
     <h2>Linked levers (default)</h2>
@@ -87,9 +87,32 @@
     </table>
     <h2>Heat and fuel</h2>
     <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank, the afterburner heavily, and a full tank makes the pod heavier. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
-    <div class="prompt blink">Press Enter to race</div>
+    <div class="prompt blink">Enter: join the LAN race</div>
+    <div class="prompt sub">S: practise alone</div>
   </div>
 </div>
+
+<div id="lobby-screen" class="overlay">
+  <div class="card">
+    <h1>LAN race</h1>
+    <div class="sub" id="lobby-join"></div>
+    <h2>You</h2>
+    <div class="lobby-form">
+      <label>Name <input id="lobby-name" maxlength="16" placeholder="Player" autocomplete="off"></label>
+      <label>Pod <select id="lobby-pod"></select></label>
+    </div>
+    <h2>Grid</h2>
+    <table id="lobby-table"></table>
+    <div class="sub" id="lobby-status">Connecting to the host...</div>
+    <div class="lobby-buttons">
+      <button id="lobby-ready" disabled>Ready</button>
+      <a href="/?solo" class="sub">Practise alone instead</a>
+    </div>
+    <div class="sub">Enter: ready / not ready. While your window isn't focused the AI drives your pod.</div>
+  </div>
+</div>
+
+<div id="net-banner" class="hud panel"></div>
 
 <div id="help-screen" class="overlay">
   <div class="card">
@@ -102,10 +125,10 @@
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
       <tr><td>M</td><td>Switch control scheme</td></tr>
       <tr><td>C</td><td>Switch camera (north-up / chase)</td></tr>
-      <tr><td>T</td><td>Tuning panel (changes apply live to every pod)</td></tr>
-      <tr><td>P / Esc</td><td>Pause</td></tr>
+      <tr><td>T</td><td>Tuning panel (changes apply live to every pod; in a LAN race, for everyone)</td></tr>
+      <tr><td>P / Esc</td><td>Pause (solo only)</td></tr>
       <tr><td>N</td><td>Mute</td></tr>
-      <tr><td>R</td><td>Restart race</td></tr>
+      <tr><td>R</td><td>Restart race (solo only)</td></tr>
     </table>
     <div class="prompt">Press H to close</div>
   </div>
@@ -117,7 +140,7 @@
   <div class="card">
     <h1>Results</h1>
     <table id="results-table"></table>
-    <div class="prompt">Press Enter or R to race again</div>
+    <div class="prompt" id="results-prompt">Press Enter or R to race again</div>
   </div>
 </div>
 

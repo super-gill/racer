@@ -3,6 +3,25 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.2.0] - 2026-12-18
+
+Shared LAN races. Everyone on the network races on the same track, run on the host. Handling and visuals are unchanged.
+
+### Added
+- LAN race room on the host (`server/lanRace.js`): players connect over WebSockets at `/ws`, the host runs the race at the same fixed 120 Hz step and sends snapshots 60 times a second
+- Lobby: set your name, pick your workshop pod or a preset, ready up. The race starts 3 seconds after every player is ready. Up to 4 players, AI fills the rest of the grid of 6
+- Back to the lobby 10 seconds after everyone has finished
+- The AI drives a player's pod while their window isn't focused or if they drop out. Reloading the same tab gets the pod back
+- Players beyond 4, and anyone joining mid-race, watch the leader and join the next race
+- Handling tuning in a LAN race is the host's and changes for everyone; visual and camera tuning stays each player's own
+- Duplicate names are numbered, so several tabs on one machine can test a LAN race
+- `tests/lan.test.js`, run by `npm test`
+- Title screen: Enter joins the LAN lobby, S practises alone. `/?solo` goes straight to a solo race
+
+### Changed
+- New dependency: `ws` 8.23.4. Run `npm install` after updating
+- No pause or restart in a LAN race; solo is unchanged
+
 ## [0.1.9] - 2026-12-18
 
 Steadier engines. The cockpit swing is unchanged.

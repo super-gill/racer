@@ -34,6 +34,12 @@ export class PodView {
     this.resetPieces();
   }
 
+  /** Removes the pod from the scene and frees its GPU memory (when a new race replaces the field). */
+  dispose() {
+    scene.remove(this.root);
+    this.model.dispose();
+  }
+
   /** Puts the pieces back together (after a respawn or restart). */
   resetPieces() {
     for (const piece of this.pieces) {

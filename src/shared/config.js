@@ -1,11 +1,11 @@
 /**
  * Fixed game constants. Anything you will want to tweak while driving lives in tuning.js
  * instead, and is exposed in the tuning panel.
- * Shared by the browser client and (later) the Node host, so no browser-only code here.
+ * Shared by the browser client and the Node host, so no browser-only code here.
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.1.9';
+export const VERSION = '0.2.0';
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD

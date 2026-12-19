@@ -70,3 +70,26 @@ canvas#view { display: block; }
 #tuning button { margin: 10px 6px 2px 0; background: transparent; color: var(--hud-fg); border: 1px solid var(--hud-line);
                  font-family: var(--mono); font-size: 11px; padding: 4px 8px; cursor: pointer; }
 #tuning button:hover { background: rgba(255, 207, 138, 0.15); }
+
+/* LAN lobby */
+#lobby-screen .card { min-width: 520px; }
+.lobby-form { display: flex; gap: 18px; font-size: 13px; }
+.lobby-form label { display: flex; gap: 8px; align-items: center; color: var(--hud-dim); }
+.lobby-form input, .lobby-form select, .lobby-buttons button {
+  background: rgba(0, 0, 0, 0.35); color: #fff2dc; border: 1px solid var(--hud-line);
+  font-family: var(--mono); font-size: 13px; padding: 4px 8px; }
+.lobby-form input { width: 150px; }
+#lobby-table { margin-bottom: 10px; }
+#lobby-table td:nth-child(2) { color: var(--hud-dim); }
+#lobby-table td:nth-child(3) { text-align: right; color: var(--hud-dim); }
+#lobby-table tr.ready td:nth-child(3) { color: var(--hud-ok); }
+#lobby-table tr.me td:first-child { color: var(--hud-fg); }
+#lobby-table tr.ai td { opacity: 0.6; }
+#lobby-status.error { color: var(--hud-hot); }
+.lobby-buttons { display: flex; align-items: center; gap: 18px; margin: 14px 0 10px; }
+.lobby-buttons button { padding: 8px 26px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-fg); cursor: pointer; }
+.lobby-buttons button.on { background: var(--hud-ok); color: #20140a; }
+.lobby-buttons button:disabled { opacity: 0.4; cursor: default; }
+#net-banner { top: 92px; left: 14px; font-size: 12px; display: none; }
+#net-banner.show { display: block; }
+#tuning .note { color: var(--hud-dim); margin: 4px 0 6px; text-transform: none; letter-spacing: 0; }
