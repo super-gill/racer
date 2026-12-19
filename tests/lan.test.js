@@ -8,7 +8,7 @@
 import http from 'node:http';
 import WebSocket from 'ws';
 import { startLanRace } from '../server/lanRace.js';
-import { GRID } from '../src/shared/config.js';
+import { GRID, VERSION } from '../src/shared/config.js';
 import { NET_PATH, packPod, unpackPod } from '../src/shared/netState.js';
 import { Pod } from '../src/shared/pod.js';
 import { PRESETS } from '../src/shared/podPresets.js';
@@ -33,19 +33,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 }
 
 /** A player connection that records what the host sends. */
-function player(port, name, token = '') {
+function player(port, name, token = '', version = VERSION) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}${NET_PATH}`);
-  const p = { ws, name, lobby: null, start: null, snaps: 0, lastSnap: null, welcome: null };
+  const p = { ws, name, lobby: null, start: null, snaps: 0, lastSnap: null, welcome: null, error: null, closeCode: null };
+  ws.on('close', (code) => { p.closeCode = code; });
   ws.on('message', (data) => {
     const msg = JSON.parse(data);
     if (msg.type === 'welcome') p.welcome = msg;
     if (msg.type === 'lobby') p.lobby = msg;
     if (msg.type === 'start') p.start = msg;
     if (msg.type === 'snap') { p.snaps++; p.lastSnap = msg; }
+    if (msg.type === 'error') p.error = msg.text;
   });
   p.send = (msg) => ws.send(JSON.stringify(msg));
   p.opened = new Promise((r) => ws.on('open', r)).then(() =>
-    p.send({ type: 'hello', token, name, pod: { name: 'Bluebird', spec: PRESETS.Bluebird } }));
+    p.send({ type: 'hello', token, version, name, pod: { name: 'Bluebird', spec: PRESETS.Bluebird } }));
   return p;
 }
 const podState = (p, podId) => p.lastSnap?.pods.find((a) => a[0] === podId);
@@ -140,6 +142,12 @@ try {
   await d.opened;
   await waitFor(() => d.snaps > 2);
   check(!!d.start && !d.start.roster.some((r) => r.playerId === d.welcome.playerId) && d.snaps > 2, 'late joiner watches the race');
+
+  // A page from another version (code updated without restarting the host) is turned away with a message.
+  const old = player(port, 'Old', '', '0.2.3');
+  await old.opened;
+  check(await waitFor(() => old.closeCode != null) && old.closeCode === 4002 && /Restart the host/.test(old.error ?? '') && !old.welcome,
+    `page from another version turned away ("${old.error}")`);
 
   // Everyone leaves: the race ends and the room goes back to the lobby.
   clearInterval(sendFull);

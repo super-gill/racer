@@ -12,9 +12,9 @@
  *   snap      t (host race clock, seconds), race: [phase, countdown, time], pods: [packed], events: [packed]
  *   tuning    values (host's simulation tuning)
  *   end       race is over, back to the lobby
- *   error     text
+ *   error     text (then the host closes the connection, e.g. when the page and host versions differ)
  * Client to host:
- *   hello     token, name, pod: { name, spec }
+ *   hello     token, version, name, pod: { name, spec }
  *   setup     name, pod: { name, spec }
  *   ready     ready (true / false)
  *   input     input (raw input, see IDLE_INPUT in race.js), away (optional, as below)
@@ -101,6 +101,15 @@ export function unpackEvent(e, podsById) {
     } else out[k] = v;
   }
   return out;
+}
+
+/**
+ * What to tell a player whose page and host are different versions. The usual cause is pulling new
+ * code while the host is still running the old code: the host only loads its code when it starts,
+ * but pages always load the newest files. host, page: version labels such as 'v0.3.0'.
+ */
+export function versionMismatchText(host, page) {
+  return `The host is running ${host} but this page is ${page}. Restart the host (Ctrl+C in its terminal, then npm start) and reload this page.`;
 }
 
 /** Raw input from the network, forced into the shape the simulation expects. */

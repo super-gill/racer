@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+- Every pod showed a permanent right engine flameout (and a wrecked left engine) when the page had been updated to v0.3.0 but the LAN host was still running older code. v0.3.0 sends each pod's condition in its snapshots, so an older host's snapshots were read one field out of place. The page and host now check each other's version when you join: if they differ, the lobby tells you to restart the host and reload, instead of starting a broken race
+- Test: a page from another version is turned away with that message
+
 ## [0.3.0] - 2026-12-19
 
 Damage and crashes. Pods wear down, damaged engines smoke, and a destroyed pod slams into the ground and is out. Handling at full condition is unchanged.
