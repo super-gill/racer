@@ -10,7 +10,7 @@ import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
 import { tuning } from '../shared/tuning.js';
-import { onCrust } from '../shared/track.js';
+import { onCrust, rampLift } from '../shared/track.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
 
 const _world = new THREE.Vector3();
@@ -86,7 +86,12 @@ export class PodView {
     const T = tuning;
     const speed = pod.speed;
     const speedNorm = clamp(speed / 100, 0, 1.3);
-    this.root.position.set(pod.x, pod.z, pod.y);        // z: off the ground in a jump
+    // z: off the ground in a jump. On a ramp the sim keeps z at 0 until the lip, so lift the model up
+    // the wedge (at the engines, which lead, as well as the middle) and ease it into the flight.
+    const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    const lift = Math.max(rampLift(pod.x, pod.y, pod.z > 0), rampLift(pod.x + fx * 2.6, pod.y + fy * 2.6, pod.z > 0));
+    this.onRamp = lift > 0 && pod.z === 0;
+    this.root.position.set(pod.x, pod.z + lift, pod.y);
     this.root.rotation.y = -pod.heading;
     this.root.visible = pod.ghostTimer <= 0 || Math.floor(time * 12) % 2 === 0;
 
@@ -104,7 +109,7 @@ export class PodView {
     // Whole pod banks into the turn and pitches with acceleration; the parts swing and buck on top (podRig.js).
     this.bank = damp(this.bank, clamp(pod.angVel * T.bankAmount * (0.3 + speedNorm), -0.5, 0.5), 6, dt);
     // In a jump the nose follows the climb and the fall.
-    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
+    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
     this.pitch = damp(this.pitch, pitchTarget, pod.z > 0 ? 6 : 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
     this.rig.update(pod, dt, baseY);

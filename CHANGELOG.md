@@ -3,6 +3,13 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.5.2] - 2026-12-19
+
+### Fixed
+- Foundry Canyon: the jump on the start straight sat right among the back of the starting grid, with its rubble on the middle row. It's gone, so Foundry now has two jumps on the main track. No other spot on that straight leaves room to land before the bend
+- Pods no longer pass through the ramp wedges on the way up. The model rides up the slope, nose raised, and eases into the flight from the lip height. This is drawing only: the jump itself is unchanged
+- Moved a Foundry rock pillar that the old ramp spot needed out of the way (93% to 78.5% of the lap)
+
 ## [0.5.1] - 2026-12-19
 
 ### Fixed
