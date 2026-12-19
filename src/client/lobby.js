@@ -2,12 +2,10 @@
  * LAN lobby screen: your name and pod, who else is in, which AI drivers fill the grid, and the
  * ready button. Pure display and form handling; main.js wires it to the connection.
  */
-import { PRESETS, MY_POD_STORAGE_KEY, sanitizeSavedPod } from '../shared/podPresets.js';
+import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
-const POD_CHOICE_KEY = 'pod-proto.lobby-pod';
-const MY_POD = '__workshop';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
@@ -19,6 +17,24 @@ export function loadWorkshopPod() {
   catch { return sanitizeSavedPod(null); }
 }
 
+/** Fills a pod <select>: your workshop pod first, then every preset. Shows the saved choice. */
+export function fillPodSelect(select) {
+  const workshop = loadWorkshopPod();
+  select.innerHTML = `<option value="${MY_POD}">My workshop pod (${escapeHtml(workshop.name)})</option>`
+    + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  const saved = load(POD_CHOICE_KEY, MY_POD);
+  select.value = saved === MY_POD || PRESETS[saved] ? saved : MY_POD;
+}
+
+/** The pod for a pod <select> value: { name, spec }. Remembers the choice for next time (solo and LAN share it). */
+export function choosePod(choice) {
+  save(POD_CHOICE_KEY, choice);
+  return choice === MY_POD || !PRESETS[choice] ? loadWorkshopPod() : { name: choice, spec: PRESETS[choice] };
+}
+
+/** The pod picked last time on the title screen or in the lobby, or the workshop pod. */
+export const savedPod = () => choosePod(load(POD_CHOICE_KEY, MY_POD));
+
 let onChange = () => {};
 let onReady = () => {};
 let myReady = false;
@@ -27,15 +43,11 @@ let myReady = false;
 export function initLobby({ changed, readyToggled }) {
   onChange = changed;
   onReady = readyToggled;
-  const workshop = loadWorkshopPod();
   const select = $('lobby-pod');
-  select.innerHTML = `<option value="${MY_POD}">My workshop pod (${escapeHtml(workshop.name)})</option>`
-    + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-  const saved = load(POD_CHOICE_KEY, MY_POD);
-  select.value = saved === MY_POD || PRESETS[saved] ? saved : MY_POD;
+  fillPodSelect(select);
   $('lobby-name').value = load(NAME_KEY, '');
   $('lobby-name').addEventListener('change', () => { save(NAME_KEY, $('lobby-name').value.trim()); onChange(); });
-  select.addEventListener('change', () => { save(POD_CHOICE_KEY, select.value); select.blur(); onChange(); });
+  select.addEventListener('change', () => { choosePod(select.value); select.blur(); onChange(); });
   $('lobby-ready').addEventListener('click', () => { toggleReady(); $('lobby-ready').blur(); });
 }
 
@@ -43,9 +55,7 @@ export function toggleReady() { onReady(!myReady); }
 
 /** What to send the host: { name, pod: { name, spec } }. */
 export function lobbyChoice() {
-  const choice = $('lobby-pod').value;
-  const pod = choice === MY_POD ? loadWorkshopPod() : { name: choice, spec: PRESETS[choice] };
-  return { name: $('lobby-name').value.trim() || 'Player', pod };
+  return { name: $('lobby-name').value.trim() || 'Player', pod: choosePod($('lobby-pod').value) };
 }
 
 export function showLobby(show) { $('lobby-screen').classList.toggle('show', show); }

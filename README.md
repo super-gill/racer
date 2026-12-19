@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.2.1 (prototype)
+**Version:** 0.2.2 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -137,7 +137,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your pod:** you race the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), or Redline Special if you haven't saved one. The title screen shows which pod you have. Each AI driver races one of the other presets.
+- **Your pod:** pick it on the title screen (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
 - A pod's design is **visual only** for now. Every pod handles the same and has the same collision shape, whatever its parts.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
@@ -358,7 +358,7 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 
 | Control | Action |
 |---|---|
-| Preset | Load one of the six presets: Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead. Each AI driver races one of them |
+| Preset | Load one of the 12 presets. The first six (Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead) are the AI drivers' pods. The salvage-yard six (Sharktooth, Cone Ranger, Scrapjack, Hazard Pay, Grey Ghost, Boneyard) show off the scrapped-warplane parts: shock cones, debris screens, shark's mouths, camouflage and hazard stripes |
 | Randomise | Random parts and paint |
 | Copy JSON / Paste JSON | Export or import a pod spec through the clipboard. Pasted specs are checked, and missing or out-of-range values are replaced with safe ones |
 | Race this pod | Saves the current design as your pod for the game, then reload the game. Saved in this browser, per host address |
@@ -377,6 +377,7 @@ A pod is described entirely by a spec object. Every visual difference comes from
 | engine | bodyRadius | 0.4 to 0.9 | Main body radius |
 | engine | intakeRadius | 0.4 to 1.1 | Intake mouth radius |
 | engine | bulge | 0 to 0.35 | Compressor bulge |
+| engine | intake | open, shock cone, screen | Open has a small spinner; shock cone is a big centre cone from a supersonic intake; screen is a bolted-on debris grid. Saved pods without it get open |
 | engine | nozzle | afterburner, plain | Afterburner nozzles have iris petals |
 | engine | nozzleLength | 0.5 to 1.6 | Length of the tapered nozzle section |
 | engine | spacing | 1.4 to 2.8 | Distance of each engine from the centre line |
@@ -389,7 +390,7 @@ A pod is described entirely by a spec object. Every visual difference comes from
 | links | tether | cables, struts | Struts are thicker, with chrome joints |
 | links | coupling | cable, bar, none | Link between the engines |
 | livery | base, accent, trim | Colours | Paint colours |
-| livery | pattern | plain, flames, stripes, checker, split | Paint scheme |
+| livery | pattern | plain, flames, stripes, checker, split, sharkmouth, camo, hazard | Paint scheme. Sharkmouth paints jaws and eyes round each nose (corners show from above); camo uses accent and trim blobs; hazard paints accent chevron bands edged in trim |
 | livery | number | 0 to 99 | Racing number, shown in a roundel on top of each engine and the cockpit |
 | livery | font | race, stencil | Number style |
 | livery | metal | 0 to 1 | Paint from flat to metallic |

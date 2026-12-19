@@ -10,7 +10,7 @@
 import { FIXED_DT, LAPS } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
-import { PRESETS } from '../src/shared/podPresets.js';
+import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { stepPodPhysics } from '../src/shared/physics.js';
@@ -56,10 +56,19 @@ function afterburnerChecks() {
   return errors.map((e) => `afterburner: ${e}`);
 }
 
+/** Every preset must already be a valid spec: sanitising it changes nothing. */
+function presetChecks() {
+  const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
+  console.log(`\nPresets: ${Object.keys(PRESETS).length}, ${bad.length ? 'invalid: ' + bad.map(([n]) => n).join(', ') : 'all valid'}`);
+  return bad.map(([name]) => `preset ${name} is not a valid spec`);
+}
+
 const failures = [
+  ...presetChecks(),
   ...afterburnerChecks(),
   ...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]),
   ...runRace('4 humans + 2 AI', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))),
+  ...runRace('4 humans on salvage-yard pods', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))),
 ];
 
 if (failures.length) {

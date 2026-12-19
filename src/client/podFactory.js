@@ -14,7 +14,8 @@ export const PodFactory = (() => {
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.12 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2a2724, metalness: 0.7, roughness: 0.45 });
   const intakeDark = new THREE.MeshStandardMaterial({ color: 0x0c0b0a, metalness: 0.3, roughness: 0.8, side: THREE.DoubleSide });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x14232c, metalness: 0.9, roughness: 0.08 });
+  const coneMetal = new THREE.MeshStandardMaterial({ color: 0x8d8b84, metalness: 0.75, roughness: 0.35 });
+  const glass =new THREE.MeshStandardMaterial({ color: 0x14232c, metalness: 0.9, roughness: 0.08 });
   const cable = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6 });
   const UP = new THREE.Vector3(0, 1, 0);
 
@@ -102,6 +103,43 @@ export const PodFactory = (() => {
       g.fillRect(0, 0, W, H * 0.4);
       g.fillStyle = livery.trim;
       g.fillRect(0, H * 0.4, W, 0.06 * ay);
+    } else if (livery.pattern === 'sharkmouth') {
+      paintSharkmouth(g, livery, { W, ax, ay, kind });
+    } else if (livery.pattern === 'camo') {
+      // Disruptive camouflage left over from the engine's service days: blobs of accent, then trim.
+      const area = circumference * length;
+      for (const [color, density] of [[livery.accent, 1.1], [livery.trim, 0.7]]) {
+        g.fillStyle = color;
+        for (let i = 0, n = Math.round(area * density); i < n; i++) {
+          const x = rand() * W, y = rand() * H, r = 0.22 + rand() * 0.3;
+          for (let k = 0; k < 4; k++) {
+            const ex = x + (rand() - 0.5) * r * ax, ey = y + (rand() - 0.5) * r * ay;
+            const rx = r * ax * (0.35 + rand() * 0.4), ry = r * ay * (0.3 + rand() * 0.35), rot = rand() * 3;
+            for (const dx of [-W, 0, W]) {           // wrap round the seam
+              g.beginPath(); g.ellipse(ex + dx, ey, rx, ry, rot, 0, Math.PI * 2); g.fill();
+            }
+          }
+        }
+      }
+    } else if (livery.pattern === 'hazard') {
+      // Ground-crew warning chevrons: diagonal accent stripes in bands, edged in trim.
+      const bands = kind === 'engine' ? [[0.08, 0.7], [length * 0.4, length * 0.4 + 0.35]] : [[0.05, 0.55]];
+      const n = Math.max(6, Math.round(circumference / 0.36)), period = W / n;
+      for (const [from, to] of bands) {
+        const y0 = from * ay, y1 = to * ay, skew = ((y1 - y0) / ay) * ax;
+        g.save();
+        g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
+        g.fillStyle = livery.accent;
+        for (let x = -skew - period; x < W + period; x += period) {
+          g.beginPath();
+          g.moveTo(x, y0); g.lineTo(x + period / 2, y0); g.lineTo(x + period / 2 + skew, y1); g.lineTo(x + skew, y1);
+          g.closePath(); g.fill();
+        }
+        g.restore();
+        g.fillStyle = livery.trim;
+        g.fillRect(0, y0 - 0.03 * ay, W, 0.05 * ay);
+        g.fillRect(0, y1 - 0.02 * ay, W, 0.05 * ay);
+      }
     }
 
     // Panel seams with rivet rows: hand-built look.
@@ -165,6 +203,53 @@ export const PodFactory = (() => {
     return tex;
   }
 
+  /**
+   * Shark's mouth on the nose, warbird style: jaws wrapped round the underside with the corners
+   * coming up the sides (so they show from above), teeth, and an eye behind each corner.
+   */
+  function paintSharkmouth(g, livery, { W, ax, ay, kind }) {
+    const cx = W * 0.25, half = W * 0.33;                  // centred underneath (u = 0.25)
+    const front = 0.12 * ay, back = (kind === 'engine' ? 1.15 : 1.35) * ay, gape = 0.5 * ay;
+    const quad = (p0, c, p2, t) => (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * c + t * t * p2;
+    const upperC = 2 * front - back, lowerC = 2 * (front + gape) - back;   // control points: curve mid hits front / front + gape
+    const tooth = 0.16 * ay, toothW = W / 40;
+    for (const dx of [0, W]) {                             // the left corner wraps past the seam
+      g.save();
+      g.translate(dx, 0);
+      g.beginPath();
+      g.moveTo(cx - half, back);
+      g.quadraticCurveTo(cx, upperC, cx + half, back);
+      g.quadraticCurveTo(cx, lowerC, cx - half, back);
+      g.closePath();
+      g.fillStyle = '#2b0a08';
+      g.fill();
+      g.fillStyle = '#f2efe6';
+      for (const [c, dir] of [[upperC, 1], [lowerC, -1]]) {
+        for (let t = 0.1; t < 0.91; t += 0.055) {
+          const x = quad(cx - half, cx, cx + half, t), y = quad(back, c, back, t);
+          const size = tooth * (0.55 + 0.45 * Math.sin(Math.PI * t));   // smaller teeth near the corners
+          g.beginPath(); g.moveTo(x - toothW / 2, y); g.lineTo(x + toothW / 2, y); g.lineTo(x, y + dir * size); g.closePath(); g.fill();
+        }
+      }
+      g.lineWidth = 0.06 * ay;
+      g.strokeStyle = livery.trim;
+      g.beginPath();
+      g.moveTo(cx - half, back);
+      g.quadraticCurveTo(cx, upperC, cx + half, back);
+      g.quadraticCurveTo(cx, lowerC, cx - half, back);
+      g.stroke();
+      // Eyes, above each corner (further round towards the top) and a little ahead of it.
+      for (const ex of [cx - half * 1.14, cx + half * 1.14]) {
+        const ey = back - 0.2 * ay;
+        g.fillStyle = '#f2efe6';
+        g.beginPath(); g.ellipse(ex, ey, 0.13 * ax, 0.13 * ay, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#111';
+        g.beginPath(); g.ellipse(ex, ey + 0.03 * ay, 0.07 * ax, 0.08 * ay, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+  }
+
   function paintMaterial(livery, part) {
     return new THREE.MeshStandardMaterial({
       map: paintPart(livery, part),
@@ -211,9 +296,35 @@ export const PodFactory = (() => {
     lip.position.x = front - 0.02;
     const face = new THREE.Mesh(new THREE.CircleGeometry(e.intakeRadius * 0.82, 24).rotateY(Math.PI / 2), intakeDark);
     face.position.x = front - 0.4;
-    const spinner = new THREE.Mesh(new THREE.ConeGeometry(e.intakeRadius * 0.32, 0.5, 16).rotateZ(-Math.PI / 2), chrome);
-    spinner.position.x = front - 0.2;
-    group.add(lip, face, spinner);
+    group.add(lip, face);
+    if (e.intake === 'shock cone') {
+      // Big centre-body cone from a supersonic intake, poking out ahead of the lip.
+      const length = e.intakeRadius * 1.7;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(e.intakeRadius * 0.56, length, 20).rotateZ(-Math.PI / 2), coneMetal);
+      cone.position.x = front - 0.4 + length / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(e.intakeRadius * 0.12, length * 0.22, 12).rotateZ(-Math.PI / 2), darkMetal);
+      tip.position.x = front - 0.4 + length * 0.89;
+      group.add(cone, tip);
+    } else {
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(e.intakeRadius * 0.32, 0.5, 16).rotateZ(-Math.PI / 2), chrome);
+      spinner.position.x = front - 0.2;
+      group.add(spinner);
+    }
+    if (e.intake === 'screen') {
+      // Bolted-on debris screen: a grid of bars across the intake, merged into one mesh.
+      const R = e.intakeRadius * 0.96, step = R / 2.5, bars = [];
+      for (let k = -2; k <= 2; k++) {
+        const offset = k * step, span = 2 * Math.sqrt(Math.max(0, R * R - offset * offset));
+        bars.push(new THREE.CylinderGeometry(0.025, 0.025, span, 4)
+          .translate(front + 0.06, 0, offset));                         // upright bar, at a sideways offset
+        bars.push(new THREE.CylinderGeometry(0.025, 0.025, span, 4).rotateX(Math.PI / 2)
+          .translate(front + 0.06, offset, 0));                         // crossways bar, at a height offset
+      }
+      const ring = new THREE.TorusGeometry(R, 0.06, 6, 28).rotateY(Math.PI / 2).translate(front + 0.06, 0, 0);
+      group.add(new THREE.Mesh(mergeGeometries([...bars, ring]), darkMetal));
+      bars.forEach((g) => g.dispose());
+      ring.dispose();
+    }
 
     // Nozzle: dark throat; afterburner nozzles get a ring of iris petals.
     const throat = new THREE.Mesh(new THREE.CircleGeometry(exit * 0.86, 24).rotateY(-Math.PI / 2), intakeDark);
@@ -480,7 +591,7 @@ export const PodFactory = (() => {
       root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
       linkList: links.list, updateLinks: links.update,
       dispose() {
-        const shared = [chrome, darkMetal, intakeDark, glass, cable];
+        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable];
         root.traverse((o) => {
           if (!o.isMesh) return;
           o.geometry.dispose();
