@@ -169,9 +169,12 @@ function handleEvents() {
         showCentre('Go', 0.8);
         break;
       case 'crash':
-        views.get(e.pod.id).onCrash(e.vx, e.vy);
+        views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
         effects.explosion(e.pod.x, 2, e.pod.y);
-        if (mine) { audio.bang(1); showWarning('Wrecked', 1.6); }
+        // Out of the race (destroyed, or a dry tank at speed): it slams into the ground.
+        if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
+        if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
+        else if (e.final && followed === e.pod) audio.bang(0.7);
         break;
       case 'respawn':
         views.get(e.pod.id).resetPieces();

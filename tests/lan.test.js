@@ -23,10 +23,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const a = new Pod({ id: 3, name: 'a', spec: PRESETS.Bluebird, color: 0, ai: {} });
   Object.assign(a, { x: 12.3456, y: -7.5, heading: 1.2, vx: 30, progress: 140, finished: true, finishTime: 160.25, crashCount: 2 });
   a.components.engineL.afterburner = 1; a.components.engineR.heat = 0.7; a.levers.left = -0.5;
+  a.components.engineR.integrity = 0.42; a.components.cockpit.integrity = 0.8;
   const b = new Pod({ id: 3, name: 'b', spec: PRESETS.Bluebird, color: 0, ai: {} });
   unpackPod(b, JSON.parse(JSON.stringify(packPod(a))));
   check(b.x === 12.346 && b.y === -7.5 && b.finished && b.finishTime === 160.25 && b.crashCount === 2
-    && b.components.engineL.afterburner === 1 && b.components.engineR.heat === 0.7 && b.levers.left === -0.5,
+    && b.components.engineL.afterburner === 1 && b.components.engineR.heat === 0.7 && b.levers.left === -0.5
+    && b.components.engineR.integrity === 0.42 && b.components.cockpit.integrity === 0.8,
     'pod state round trip');
 }
 

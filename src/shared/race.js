@@ -145,7 +145,7 @@ export function simStep(dt, inputs = new Map()) {
     updateProgress(pod, collideWithTrack(pod, raceStarted()));
     if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted());
   }
-  for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j]);
+  for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j], raceStarted());
 
   if (raceStarted()) {
     for (const pod of pods) if (pod.state === 'racing' && aiDriven(pod)) checkAiStuck(pod, dt);

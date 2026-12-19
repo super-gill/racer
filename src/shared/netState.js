@@ -36,7 +36,7 @@ export const SIM_TUNING_KEYS = Object.keys(TUNING_DEFAULTS).filter((k) => !LOCAL
 
 const STATES = ['racing', 'crashed', 'dead'];
 const PHASES = ['countdown', 'racing', 'finished'];
-const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust'];
+const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust', 'integrity'];
 
 /** Rounds to 3 decimals, enough for drawing, and keeps the JSON short. Infinity (crash timers) becomes null. */
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
@@ -59,6 +59,7 @@ export function packPod(pod) {
     r3(pod.levers.left), r3(pod.levers.right), pod.autodrive ? 1 : 0,
     ...ENGINE_FIELDS.map((f) => r3(engineL[f])),
     ...ENGINE_FIELDS.map((f) => r3(engineR[f])),
+    r3(pod.components.cockpit.integrity),
   ];
 }
 
@@ -79,6 +80,7 @@ export function unpackPod(pod, a) {
   for (const engine of [pod.components.engineL, pod.components.engineR]) {
     for (const f of ENGINE_FIELDS) engine[f] = a[i++];
   }
+  pod.components.cockpit.integrity = a[i++];
 }
 
 /** A simulation event with pod references replaced by pod ids. */

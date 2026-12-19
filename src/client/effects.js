@@ -90,13 +90,16 @@ export class ParticleSystem {
   }
 }
 
-export const particles = new ParticleSystem(2500);
+export const particles = new ParticleSystem(4000);
 
 export const COLORS = {
   dust: [0.84, 0.69, 0.50],
   spark: [1.0, 0.75, 0.35],
   fire: [1.0, 0.55, 0.18],
   smoke: [0.22, 0.19, 0.17],
+  greySmoke: [0.55, 0.53, 0.5],
+  blackSmoke: [0.08, 0.07, 0.06],
+  dirt: [0.45, 0.32, 0.2],
   exhaust: [1.0, 0.62, 0.25],
   boost: [1.0, 0.92, 0.75],
 };
@@ -136,6 +139,49 @@ export const effects = {
       const a = Math.random() * Math.PI * 2, s = randRange(4, 16);
       particles.spawn(x, 0.6, z, Math.cos(a) * s, randRange(0.5, 3), Math.sin(a) * s,
         { size: randRange(1.5, 3), grow: 5, life: randRange(1, 2.2), color: COLORS.dust, alpha: 0.5 });
+    }
+  },
+  /**
+   * A destroyed pod slamming into the ground: a fireball, a ring of dust racing outwards,
+   * dirt and rock thrown high, and a pall of black smoke. vx, vz: the pod's velocity, which
+   * carries the splash forward.
+   */
+  groundSplash(x, z, vx = 0, vz = 0) {
+    const carryX = vx * 0.35, carryZ = vz * 0.35;
+    for (let i = 0; i < 70; i++) {
+      particles.spawn(x + randRange(-2, 2), randRange(1, 3), z + randRange(-2, 2),
+        carryX + randRange(-20, 20), randRange(3, 20), carryZ + randRange(-20, 20),
+        { size: randRange(2, 4.5), grow: 9, life: randRange(0.4, 0.9), color: COLORS.fire, alpha: 1, drag: 2.5 });
+    }
+    // Shock ring of dust along the ground.
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2 + randRange(-0.05, 0.05), s = randRange(28, 42);
+      particles.spawn(x, 0.5, z, Math.cos(a) * s + carryX, randRange(0.3, 2), Math.sin(a) * s + carryZ,
+        { size: randRange(2.5, 4), grow: 7, life: randRange(1.2, 2.2), color: COLORS.dust, alpha: 0.6, drag: 2.2 });
+    }
+    // Dirt and rock thrown up, falling back down.
+    for (let i = 0; i < 60; i++) {
+      particles.spawn(x + randRange(-2, 2), 1, z + randRange(-2, 2),
+        carryX + randRange(-14, 14), randRange(18, 38), carryZ + randRange(-14, 14),
+        { size: randRange(0.5, 1.2), life: randRange(1.4, 2.4), color: COLORS.dirt, alpha: 0.95, gravity: 32, drag: 0.4 });
+    }
+    // A column of black smoke.
+    for (let i = 0; i < 45; i++) {
+      particles.spawn(x + randRange(-3, 3), randRange(1, 4), z + randRange(-3, 3),
+        carryX * 0.3 + randRange(-3, 3), randRange(5, 14), carryZ * 0.3 + randRange(-3, 3),
+        { size: randRange(3, 5), grow: 6, life: randRange(2.5, 4), color: COLORS.blackSmoke, alpha: 0.65, drag: 0.9 });
+    }
+    this.dustBurst(x, z, 40);
+    this.scorch(x, z, randRange(7, 9));
+  },
+  /** Smoke from a damaged engine. severity: 0 (just worn) to 1 (about to go). */
+  damageSmoke(x, y, z, vx, vz, severity) {
+    const shade = COLORS.smoke.map((c, i) => c + (COLORS.greySmoke[i] - c) * (1 - severity));
+    particles.spawn(x + randRange(-0.4, 0.4), y + 0.3, z + randRange(-0.4, 0.4), vx * 0.25 + randRange(-1, 1), randRange(1.5, 4), vz * 0.25 + randRange(-1, 1),
+      { size: 0.9 + severity, grow: 3 + 3 * severity, life: randRange(0.9, 1.5) + severity, color: shade, alpha: 0.3 + 0.35 * severity, drag: 1.2 });
+    if (severity > 0.55 && Math.random() < severity * 0.5) {
+      particles.spawn(x, y + 0.2, z, vx * 0.4 + randRange(-2, 2), randRange(1, 4), vz * 0.4 + randRange(-2, 2),
+        { size: randRange(0.6, 1.2), grow: -0.5, life: randRange(0.15, 0.35), color: COLORS.fire, alpha: 0.95, drag: 2 });
     }
   },
   explosion(x, y, z) {

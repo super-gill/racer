@@ -8,6 +8,7 @@ import { track, nearestOnTrack, obstacles, N } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
+import { hitPod, overstressEngine } from './damage.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -52,9 +53,13 @@ export function updateEngine(pod, engine, lever, dt) {
 
   // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
   const heatGain = T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner;
-  const cooling = T.coolRate * (engine.flameout > 0 ? 1.5 : 1);
+  // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
+  const cooling = T.coolRate * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
-  if (engine.heat >= 1 && engine.flameout <= 0) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
+  const overheated = engine.heat >= 1 && engine.flameout <= 0;
+  if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
+  // Running past the red line wears the engine; an overheat flameout costs a chunk (damage.js).
+  overstressEngine(pod, engine, dt, overheated);
 
   // Fuel: idle, dry revs and afterburner all burn from the shared tank.
   if (running) {
@@ -66,7 +71,7 @@ export function updateEngine(pod, engine, lever, dt) {
   const dry = T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5);
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
   const reverserLoss = direction < 0 ? T.reverseThrust : 1;
-  const health = 0.4 + 0.6 * engine.integrity;                     // damaged engines push less (from v0.2)
+  const health = 0.4 + 0.6 * engine.integrity;                     // damaged engines push less (damage.js)
   // The afterburner adds a fixed push, the same on both engines (so it never turns the pod),
   // scaled by the pod's average engine health rather than this engine's.
   const { engineL, engineR } = pod.components;
@@ -150,12 +155,15 @@ export function collisionCircles(pod) {
  * nx, ny point from the obstacle into the pod. canWreck is false during the countdown.
  * Returns false if the pod wrecked.
  */
+const IMPACT_CAUSES = { wall: 'Hit a wall', rock: 'Hit a rock' };
+
 function resolveImpact(pod, nx, ny, penetration, contactX, contactY, kind, canWreck) {
   pod.x += nx * penetration;
   pod.y += ny * penetration;
   const closing = -(pod.vx * nx + pod.vy * ny);
   if (closing <= 0) return true;
-  if (closing > tuning.crashSpeed && canWreck && pod.state === 'racing') { pod.crash(); return false; }
+  // Damages the part that hit; hard enough and the pod wrecks or is destroyed (damage.js).
+  if (!hitPod(pod, contactX, contactY, closing, IMPACT_CAUSES[kind], canWreck)) return false;
   pod.vx += (1 + tuning.wallBounce) * closing * nx;
   pod.vy += (1 + tuning.wallBounce) * closing * ny;
   pod.vx *= 0.985; pod.vy *= 0.985;                        // scrape friction
@@ -192,8 +200,11 @@ export function collideWithObstacles(pod, canWreck) {
   }
 }
 
-/** Pod-on-pod bumps. Equal mass, no wrecks from pod contact yet. */
-export function collidePods(a, b) {
+/**
+ * Pod-on-pod bumps. Equal mass. Hard hits damage the part of each pod that touched (damage.js),
+ * and can destroy a badly damaged pod, but pod contact alone doesn't wreck a healthy one.
+ */
+export function collidePods(a, b, canDamage = true) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
   for (const ca of collisionCircles(a)) {
     for (const cb of collisionCircles(b)) {
@@ -212,7 +223,15 @@ export function collidePods(a, b) {
         b.vx -= nx * impulse; b.vy -= ny * impulse;
         a.angVel += randRange(-0.5, 0.5) * closing * 0.05;
         b.angVel += randRange(-0.5, 0.5) * closing * 0.05;
-        if (closing > 6) emit('impact', { pod: a, other: b, x: cb.x + nx * cb.r, y: cb.y + ny * cb.r, strength: closing, kind: 'pod' });
+        const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
+        if (closing > 6) emit('impact', { pod: a, other: b, x: hx, y: hy, strength: closing, kind: 'pod' });
+        if (canDamage) {
+          // Below the wreck speed, so only the part that touched takes damage, on each pod.
+          const hit = Math.min(closing, tuning.crashSpeed);
+          hitPod(a, hx, hy, hit, `Hit by ${b.name}`, true);
+          hitPod(b, hx, hy, hit, `Hit by ${a.name}`, true);
+          if (a.state !== 'racing' || b.state !== 'racing') return;
+        }
       }
     }
   }

@@ -1,7 +1,7 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
  * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
- * heat glow, trail effects, and the debris when it wrecks. Nothing here changes the simulation.
+ * heat glow, trail effects, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene } from './scene.js';
@@ -22,6 +22,7 @@ export class PodView {
     this.bank = this.pitch = 0;
     this.dustCarry = 0;
     this.debris = null;
+    this.smokeCarry = [0, 0, 0];     // left engine, right engine, cockpit
     this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE });
     this.root = this.model.root;
     this.body = this.model.body;
@@ -49,19 +50,25 @@ export class PodView {
     this.model.links.visible = true;
     this.rig.reset();
     this.debris = null;
+    this.final = false;
     this.root.visible = true;
     this.hover = tuning.hoverHeight;
   }
 
-  /** The pod wrecked: pieces fly apart. vx, vy is the pod's velocity at impact. */
-  onCrash(vx, vy) {
+  /**
+   * The pod wrecked: pieces fly apart. vx, vy is the pod's velocity at impact.
+   * final: it is out of the race (destroyed), so the pieces go higher and stay smouldering on the ground.
+   */
+  onCrash(vx, vy, final = false) {
     const pod = this.pod;
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
     const forward = vx * fx + vy * fy;
     const right = vx * -fy + vy * fx;
+    const lift = final ? 1.6 : 1, scatter = final ? 1.5 : 1;
+    this.final = final;
     this.debris = this.pieces.map((piece) => ({
       piece,
-      vel: new THREE.Vector3(forward * 0.45 + randRange(-6, 6), randRange(8, 16), right * 0.45 + randRange(-8, 8)),
+      vel: new THREE.Vector3(forward * 0.45 + randRange(-6, 6) * scatter, randRange(8, 16) * lift, right * 0.45 + randRange(-8, 8) * scatter),
       spin: new THREE.Vector3(randRange(-9, 9), randRange(-9, 9), randRange(-9, 9)),
       landed: false,
     }));
@@ -158,6 +165,28 @@ export class PodView {
           { size: 1, grow: 3, life: 1.2, color: COLORS.smoke, alpha: 0.45, drag: 1.2 });
       }
     }
+    this.spawnDamageSmoke(dt);
+  }
+
+  /**
+   * Damaged parts trail smoke: light grey once worn, thick and black with flickers of fire
+   * when close to giving out. Starts below 75% condition, a steady rate whatever the frame rate.
+   */
+  spawnDamageSmoke(dt) {
+    const pod = this.pod;
+    const c = pod.components;
+    const sources = [[this.model.engines[0].exhaust, c.engineL], [this.model.engines[1].exhaust, c.engineR], [this.model.cockpit, c.cockpit]];
+    sources.forEach(([object, part], i) => {
+      const severity = clamp((0.75 - part.integrity) / 0.75, 0, 1);
+      if (severity <= 0) { this.smokeCarry[i] = 0; return; }
+      this.smokeCarry[i] += dt * (6 + 26 * severity);
+      if (this.smokeCarry[i] < 1) return;
+      object.getWorldPosition(_world);
+      while (this.smokeCarry[i] >= 1) {
+        this.smokeCarry[i] -= 1;
+        effects.damageSmoke(_world.x, _world.y, _world.z, pod.vx, pod.vy, severity);
+      }
+    });
   }
 
   updateDebris(dt) {
@@ -182,6 +211,11 @@ export class PodView {
         obj.getWorldPosition(_world);
         particles.spawn(_world.x, _world.y, _world.z, 0, 1, 0,
           { size: 1.2, grow: 3, life: 1, color: COLORS.smoke, alpha: 0.5 });
+      }
+      // A destroyed pod's wreckage keeps burning where it lies.
+      if (this.final && d.landed && Math.random() < 6 * dt) {
+        obj.getWorldPosition(_world);
+        effects.damageSmoke(_world.x, 0.6, _world.z, 0, 0, 0.9);
       }
     }
   }
