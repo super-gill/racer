@@ -123,4 +123,11 @@ export class Pod {
       emit('grounded', { pod: this });
     }
   }
+
+  /** Ran dry on the cool-down lap after finishing: the result stands, the pod just settles to the ground. */
+  settleAfterFinish() {
+    this.fuel = 0;
+    this.state = 'dead';
+    emit('grounded', { pod: this });
+  }
 }

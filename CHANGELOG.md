@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.2.2] - 2026-12-19
+## [0.2.3] - 2026-12-19
 
 Six new pods from the salvage yard: military jet engines pulled off scrapped warplanes and hot-rodded by their crews. Pods are still visual only, so handling is unchanged.
 
@@ -16,6 +16,21 @@ Six new pods from the salvage yard: military jet engines pulled off scrapped war
 ### Changed
 - "Race this pod" in the workshop also switches the game back to your workshop pod, so it's what you race next
 - Saved pods from earlier versions get the open intake
+
+## [0.2.2] - 2026-12-19
+
+Fuel now matters. Engines burn fuel all the time and much more on afterburner, so a race is a real budget. Handling is unchanged.
+
+### Changed
+- Fuel balance: burn at idle 0.03 (was 0.02), at full dry 0.2 (was 0.16) and on afterburner 1.2 (was 0.5) per engine per second. Lit, the pod burns about 6x as fast as at full dry. A race without afterburner takes about 55% of the tank, leaving roughly 30 s of afterburner for the whole race (AI pods now finish with 10 to 20% left, was about 45%)
+- The AI budgets afterburner against the fuel it needs to finish, worked out from the current fuel tuning, instead of a fixed half tank
+
+### Added
+- Fuel-to-finish tick on the fuel bar, and how much fuel you have spare above it. Below it the bar turns red and you get a "Not enough fuel to finish" warning. Works in LAN races from the host's fuel tuning
+- Fuel tests in `tests/sim.test.js`: idle burns fuel, afterburner burns well above full dry, and the race budget stays in range
+
+### Fixed
+- A pod that ran dry on its cool-down lap after finishing was marked "Out of fuel". Its result now stands and it settles to the ground
 
 ## [0.2.1] - 2026-12-19
 

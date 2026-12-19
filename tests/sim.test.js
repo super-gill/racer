@@ -13,7 +13,7 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { stepPodPhysics } from '../src/shared/physics.js';
+import { fuelToFinish, stepPodPhysics } from '../src/shared/physics.js';
 
 function runRace(label, humans) {
   const humanPods = setupRace(humans);
@@ -34,11 +34,29 @@ function runRace(label, humans) {
 }
 
 /** Holds a pod's levers for a few seconds and reports how fast it ends up turning and moving. */
-function holdLevers(left, right, boost) {
+function holdLevers(left, right, boost, seconds = 3) {
   const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-  for (let t = 0; t < 3; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost }, FIXED_DT);
+  for (let t = 0; t < seconds; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost }, FIXED_DT);
   const { engineL, engineR } = pod.components;
-  return { angVel: pod.angVel, speed: Math.hypot(pod.vx, pod.vy), abL: engineL.afterburner, abR: engineR.afterburner };
+  return { angVel: pod.angVel, speed: Math.hypot(pod.vx, pod.vy), abL: engineL.afterburner, abR: engineR.afterburner, fuel: pod.fuel };
+}
+
+// Fuel burns all the time, much faster on afterburner, and a race is a real budget.
+function fuelChecks() {
+  const errors = [];
+  const start = holdLevers(0, 0, false, 0).fuel;
+  const used = (left, boost) => start - holdLevers(left, left, boost, 4).fuel;
+  const idle = used(0, false), dry = used(1, false), lit = used(1, true);
+  if (!(idle > 0)) errors.push('engines burn nothing at idle');
+  if (!(lit > dry * 3)) errors.push(`afterburner burn (${lit.toFixed(2)}) not well above full dry (${dry.toFixed(2)})`);
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const need = fuelToFinish(pod);
+  if (!(need > 35 && need < 80)) errors.push(`a dry race needs ${need.toFixed(0)}% of the tank (want 35 to 80)`);
+  const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
+  if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
+  console.log(`\n=== Fuel ===\n  4 s burn: idle ${idle.toFixed(2)}, full dry ${dry.toFixed(2)}, afterburner ${lit.toFixed(2)}`);
+  console.log(`  dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
+  return errors.map((e) => `fuel: ${e}`);
 }
 
 // The afterburner is shared: it lights on both engines together and adds no turning force.
@@ -66,6 +84,7 @@ function presetChecks() {
 const failures = [
   ...presetChecks(),
   ...afterburnerChecks(),
+  ...fuelChecks(),
   ...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]),
   ...runRace('4 humans + 2 AI', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))),
   ...runRace('4 humans on salvage-yard pods', ['P1', 'P2', 'P3', 'P4'].map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))),

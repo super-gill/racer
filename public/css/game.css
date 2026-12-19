@@ -37,7 +37,11 @@ canvas#view { display: block; }
 .lever-bar .output { position: absolute; left: -5px; right: -5px; height: 2px; background: var(--hud-hot); }
 .fuel-bar { margin: 6px auto 2px; width: 170px; height: 6px; border: 1px solid var(--hud-line); background: rgba(0,0,0,0.35); }
 .fuel-fill { height: 100%; width: 100%; background: var(--hud-fg); }
+.fuel-bar { position: relative; }
 .fuel-fill.low { background: var(--hud-hot); }
+.fuel-need { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; left: 0; }
+#fuel-spare { color: var(--hud-dim); }
+#fuel-spare.short { color: var(--hud-hot); }
 #hud-modes { bottom: 18px; right: 14px; text-align: right; font-size: 11px; line-height: 1.7; }
 #hud-modes b { color: var(--hud-fg); font-weight: normal; }
 #hud-modes span { color: var(--hud-dim); }
