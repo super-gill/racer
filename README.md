@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.3.0 (prototype)
+**Version:** 0.3.1 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -66,6 +66,7 @@ The race runs on the host. Every browser sends its keys to the host and shows th
 - **Leaving:** if a player closes their tab or loses the connection, the AI drives their pod. Reloading the same tab gets them their pod back.
 - **Window not focused:** while your game window isn't focused, the AI drives your pod. Click the window to take over again.
 - **No pause or restart** in a LAN race.
+- **After updating the code, restart the host** (Ctrl+C, then `npm start`). The host only loads its code when it starts, but browsers always get the newest files, so a host left running would send snapshots the new page can't read. The lobby says so if the host and page versions differ, and won't join.
 - **Tuning:** handling sliders (engines, afterburner, handling, levers, heat, fuel, crashes) change the host's values, for everyone, straight away. Visual and camera sliders are each player's own. The host starts with the default tuning each time it starts, and LAN changes aren't saved into your solo tuning.
 
 **Testing on one machine:** open the address in two to four browser windows or tabs. Each one is a separate player. The names are numbered automatically (Player, Player 2, ...). Put two windows side by side to drive one while the AI drives the others, or switch tabs to take each pod in turn.

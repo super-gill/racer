@@ -17,6 +17,7 @@ import { FIXED_DT, VERSION, AI_DRIVERS, GRID } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, IDLE_INPUT } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { tuning, TUNING_META } from '../src/shared/tuning.js';
+import { versionMismatchText } from '../src/shared/netState.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 import {
   NET_PATH, MAX_HUMANS, SNAPSHOT_RATE, SIM_TUNING_KEYS,
@@ -208,6 +209,14 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
   function handle(ws, msg) {
     if (msg.type === 'hello') {
       if (ws.player) return;
+      // A page from a different version would read the snapshots wrong (for example after updating
+      // the code without restarting the host). Turn it away with a message saying what to do.
+      if (msg.version !== VERSION) {
+        const theirs = typeof msg.version === 'string' ? `v${msg.version.slice(0, 16)}` : 'an older version';
+        send(ws, { type: 'error', text: versionMismatchText(`v${VERSION}`, theirs) });
+        ws.close(4002, 'Version mismatch');
+        return;
+      }
       // A tab that reconnects with its token gets its seat back. A duplicated tab carries the same
       // token while the original is still connected, so it becomes a new player instead.
       const token = typeof msg.token === 'string' ? msg.token.slice(0, 64) : '';

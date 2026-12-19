@@ -126,11 +126,11 @@ function startLan() {
       $('results-screen').classList.remove('show');
       showLobby(true);
     },
-    close: ({ wasConnected }) => {
+    close: ({ wasConnected, error }) => {
       client.screen = 'lobby';
       $('results-screen').classList.remove('show');
       showLobby(true);
-      lobbyError(wasConnected ? 'Lost the connection to the host. Reload the page to rejoin.'
+      lobbyError(error ? error : wasConnected ? 'Lost the connection to the host. Reload the page to rejoin.'
         : 'Could not reach the host. Is it still running? Reload the page to try again.');
     },
   }, lobbyChoice());

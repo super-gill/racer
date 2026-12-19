@@ -7,7 +7,8 @@
  * re-emitted into the local event list, so the HUD, effects and pod drawing work exactly as they do
  * in a solo race.
  */
-import { NET_PATH, SNAPSHOT_RATE, SIM_TUNING_KEYS, unpackPod, unpackRace, unpackEvent } from '../shared/netState.js';
+import { NET_PATH, SNAPSHOT_RATE, SIM_TUNING_KEYS, unpackPod, unpackRace, unpackEvent, versionMismatchText } from '../shared/netState.js';
+import { VERSION } from '../shared/config.js';
 import { pods, race } from '../shared/race.js';
 import { emit } from '../shared/events.js';
 import { wrapAngle } from '../shared/utils.js';
@@ -41,13 +42,21 @@ export function connect(handlers, hello) {
     net.connected = true;
     let token = '';
     try { token = sessionStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage unavailable */ }
-    send({ type: 'hello', token, ...hello });
+    send({ type: 'hello', token, version: VERSION, ...hello });
     send({ type: 'away', away: document.hidden || !document.hasFocus() });
   };
   ws.onmessage = (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
+    if (net.error) return;
+    if (msg.type === 'error') { fail(msg.text); return; }
     if (msg.type === 'snap') return receiveSnapshot(msg);
+    if (msg.type === 'welcome' && msg.version !== VERSION) {
+      // A host still running older (or newer) code sends snapshots this page would misread:
+      // engines shown flamed out, parts wrecked. Stop here and say how to fix it.
+      fail(versionMismatchText(typeof msg.version === 'string' ? `v${msg.version}` : 'an older version', `v${VERSION}`));
+      return;
+    }
     if (msg.type === 'welcome') {
       net.playerId = msg.playerId;
       net.joinAt = msg.joinAt || [];
@@ -60,8 +69,14 @@ export function connect(handlers, hello) {
   ws.onclose = (e) => {
     const wasConnected = net.connected;
     net.connected = false;
-    net.handlers.close?.({ wasConnected, reason: e.reason });
+    net.handlers.close?.({ wasConnected, reason: e.reason, error: net.error });
   };
+
+  /** The host and this page can't race together: show why and disconnect. */
+  function fail(text) {
+    net.error = text;
+    ws.close();
+  }
 }
 
 export function send(msg) {
