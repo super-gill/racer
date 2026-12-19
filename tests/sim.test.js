@@ -18,6 +18,8 @@ import { routes, shortcuts, ramps, mainIndexFor, indexDelta, loadTrack, trackInf
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
+import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
+import { finishField } from '../src/shared/race.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -309,6 +311,52 @@ for (const def of TRACKS) {
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
+
+/**
+ * A full solo tournament the way the client plays it: each race runs until the human is done, the
+ * rest of the field is raced to the line, then it's scored. Plus the points and tie-break rules.
+ */
+function tournamentChecks() {
+  console.log('\n=== Tournament ===');
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
+
+  // Rules on made-up results: points by place, nothing for a pod that's out, ties to more wins.
+  const t0 = newTournament();
+  const row = (key, dnf = null) => ({ key, name: key, human: key === 'me', dnf });
+  scoreRace(t0, [row('a'), row('b'), row('c'), row('me'), row('d'), row('e', 'Wrecked')]);
+  scoreRace(t0, [row('b'), row('a'), row('me'), row('c'), row('d', 'Out of fuel'), row('e')]);
+  const pts = Object.fromEntries(t0.entries.map((e) => [e.key, e.points]));
+  check(pts.a === 18 && pts.b === 18 && pts.me === 11 && pts.e === 3 && pts.d === 4, `points per place, none when out (${JSON.stringify(pts)})`);
+  check(table(t0)[0].key === 'b', 'tie on points goes to the better latest result when wins are level');
+  scoreRace(t0, [row('late'), row('a'), row('b'), row('c'), row('me'), row('d')]);
+  const v0 = standingsView(t0);
+  check(v0.over && v0.table.find((e) => e.key === 'late').results.filter(Boolean).length === 1, 'late joiner scored from their first race');
+  check(v0.table[0].key === 'a', `leader after three: ${v0.table[0].name} ${v0.table[0].points}`);
+
+  // A real series on the three tracks.
+  const t = newTournament();
+  const startTime = performance.now();
+  while (!isOver(t)) {
+    const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], nextTrack(t));
+    me.autodrive = true;
+    while (race.phase !== 'finished' && race.time < 400) simStep(FIXED_DT);
+    const before = performance.now();
+    finishField(FINISH_FIELD_LIMIT);
+    const ms = performance.now() - before;
+    drainEvents();
+    const order = standings();
+    check(order.every((p) => !p.active), `${trackInfo.name}: field raced to the line in ${ms.toFixed(0)} ms`);
+    scoreRace(t, order.map((p) => ({ key: p.human ? 'you' : `ai:${p.name}`, name: p.name, human: p.human, dnf: p.dnf })));
+  }
+  const v = standingsView(t);
+  console.log('  ' + v.table.map((e) => `${e.name} ${e.points} (${e.results.map((r) => (r.dnf ? 'out' : r.pos)).join('/')})`).join(', '));
+  check(v.table.length === 6 && v.table.every((e) => e.results.every(Boolean)), 'six drivers, three results each');
+  const maxTotal = 3 * POINTS.reduce((a, b) => a + b, 0);
+  check(v.table.reduce((n, e) => n + e.points, 0) <= maxTotal && v.table[0].points > 0, 'points add up');
+  return fails;
+}
+failures.push(...tournamentChecks());
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);

@@ -4,6 +4,7 @@
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef } from '../shared/tracks.js';
+import { standingsTableHtml, standingsSummary } from './standings.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
@@ -54,8 +55,13 @@ let onChange = () => {};
 let onReady = () => {};
 let myReady = false;
 
-/** Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button. trackPicked(id): track changed. */
-export function initLobby({ changed, readyToggled, trackPicked }) {
+/**
+ * Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button.
+ * trackPicked(id): track changed. modePicked(mode): single race or tournament.
+ */
+export function initLobby({ changed, readyToggled, trackPicked, modePicked }) {
+  const modeSelect = $('lobby-mode');
+  modeSelect.addEventListener('change', () => { modeSelect.blur(); modePicked(modeSelect.value); });
   onChange = changed;
   onReady = readyToggled;
   const trackSelect = $('lobby-track');
@@ -104,10 +110,23 @@ export function renderLobby(msg, myId, joinAt) {
   else status.textContent = 'The race starts when everyone is ready. AI fills the empty places.';
 
   // The host's track for the next race. Any seated player can change it, which un-readies everyone.
+  // In a tournament the series sets it.
+  const t = msg.tournament;
   const track = trackDef(msg.track);
   if (document.activeElement !== $('lobby-track')) $('lobby-track').value = track.id;
-  $('lobby-track-blurb').textContent = track.blurb;
-  $('lobby-track').disabled = msg.state === 'race' || !me?.seated;
+  $('lobby-track-blurb').textContent = t && !t.over ? `Race ${t.round + 1} of ${t.tracks.length}. ${track.blurb}` : track.blurb;
+  $('lobby-track').disabled = msg.state === 'race' || !me?.seated || !!t;
+  if (document.activeElement !== $('lobby-mode')) $('lobby-mode').value = msg.mode ?? 'race';
+  $('lobby-mode').disabled = msg.state === 'race' || !me?.seated;
+
+  // Tournament standings between races.
+  $('lobby-title').textContent = t ? t.name : 'LAN race';
+  $('lobby-standings-box').classList.toggle('show', !!t);
+  if (t) {
+    $('lobby-standings-summary').textContent = standingsSummary(t)
+      + (t.over && msg.state !== 'race' ? '. Ready up to start a new one.' : '');
+    $('lobby-standings').innerHTML = standingsTableHtml(t, me ? `p:${me.name}` : null);
+  }
 
   const button = $('lobby-ready');
   button.textContent = myReady ? 'Not ready' : 'Ready';

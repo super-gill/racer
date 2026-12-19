@@ -66,6 +66,7 @@ The race runs on the host. Every browser sends its keys to the host and shows th
 - **Leaving:** if a player closes their tab or loses the connection, the AI drives their pod. Reloading the same tab gets them their pod back.
 - **Window not focused:** while your game window isn't focused, the AI drives your pod. Click the window to take over again.
 - **No pause or restart** in a LAN race.
+- **Tournament:** pick "Canyon Cup" under Race in the lobby (any seated player can, which un-readies everyone) to race a series of three, one on each track, with points. The track is set by the series. Between races everyone comes back to the lobby, which shows the standings; ready up for the next race. Players who join halfway start on zero, and points follow your name, so a reloaded tab keeps them. After the last race, readying up starts a new Canyon Cup. Switching back to "Single race" ends the tournament, and so does everyone leaving the lobby.
 - **After updating the code, restart the host** (Ctrl+C, then `npm start`). The host only loads its code when it starts, but browsers always get the newest files, so a host left running would send snapshots the new page can't read. The lobby says so if the host and page versions differ, and won't join.
 - **Tuning:** handling sliders (engines, afterburner, handling, levers, heat, fuel, crashes) change the host's values, for everyone, straight away. Visual and camera sliders are each player's own. The host starts with the default tuning each time it starts, and LAN changes aren't saved into your solo tuning.
 
@@ -158,6 +159,13 @@ Pick the track on the title screen (Up / Down, or the list); the pick is remembe
 - **The Gully** is a shortcut. It forks off on the east side of the map, where the main track swings into the chicane, and rejoins it after the chicane. It is about 60 units shorter than the main track's chicane and avoids its slow corners, but it is only a little over half as wide, winds, and its ramp rubble covers almost the whole width (a slow way round on the right only). Clean through it gains about 2 to 3 s; a fumble costs more than that.
 - Laps count the same way through a shortcut. Recover (Backspace) in the Gully puts you back on the Gully's centreline (past the rubble if you were in it).
 - AI drivers take the Gully on some laps (each has its own appetite for it), carry speed for the ramps, and level the nose in the air.
+
+### 5.1.2 Tournaments (Canyon Cup)
+- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: press **T** on the title screen. LAN: pick it in the lobby (section 3.4).
+- Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
+- Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
+- Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
+- Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -316,6 +324,7 @@ pod-racer/
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers
     race.js               field setup, countdown, fixed sim step, laps, standings
+    tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     netState.js           LAN messages: snapshot packing, input and name checks
@@ -332,6 +341,7 @@ pod-racer/
     input.js              keyboard to raw input
     net.js                LAN connection: sends input, plays back the host's snapshots
     lobby.js              LAN lobby screen
+    standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
     workshop.js           the Pod Workshop page
   tests/sim.test.js       headless race test
@@ -368,7 +378,7 @@ The browser console has `__dev`:
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
-- No tournaments yet: each race is a one-off on the track you pick.
+- One tournament format: the Canyon Cup, three races in a fixed order. No saving: a tournament lasts as long as the page (solo) or the host (LAN).
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
@@ -393,7 +403,7 @@ The browser console has `__dev`:
 | 0.1.9 | Steadier engines: they stay pointed along their thrust and on a tighter leash. Done |
 | 0.4 | Parts and hulls changing stats, including a stabiliser part that sets how forgiving the pod is |
 | 0.5 | Race types and results flow |
-| 0.6 | Tournaments, special events, saving |
+| 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
 | 1.0 | First full release |
 

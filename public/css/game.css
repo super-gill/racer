@@ -114,3 +114,18 @@ canvas#view { display: block; }
 
 /* Straight into a solo race (?solo): no title screen while the game loads. */
 .solo-start #title-screen { display: none; }
+
+/* Tournament standings (solo standings screen and the LAN lobby) */
+.standings-table td { text-align: center; }
+.standings-table td:nth-child(2) { text-align: left; color: #fff2dc; }
+.standings-table td:first-child { color: var(--hud-dim); width: 2em; }
+.standings-table td span { color: var(--hud-dim); font-size: 11px; }
+.standings-table td.latest { background: rgba(255, 207, 138, 0.08); }
+.standings-table td.pts { color: var(--hud-fg); font-weight: bold; }
+.standings-table tr.head td { color: var(--hud-dim); font-size: 11px; letter-spacing: 0.1em; }
+.standings-table tr.ai td { opacity: 0.75; }
+.standings-table tr.me td:nth-child(2) { color: #ffcf8a; }
+.standings-table tr.champion td:nth-child(2)::after { content: '  CHAMPION'; color: var(--hud-ok); font-size: 11px; letter-spacing: 0.15em; }
+#lobby-standings-box { display: none; }
+#lobby-standings-box.show { display: block; }
+#lobby-screen .card { max-height: 96vh; overflow-y: auto; }

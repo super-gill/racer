@@ -9,7 +9,9 @@
  * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
 import { FIXED_DT, GAME_TITLE, LAPS, VERSION } from '../shared/config.js';
-import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, IDLE_INPUT } from '../shared/race.js';
+import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, finishField, IDLE_INPUT } from '../shared/race.js';
+import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../shared/tournament.js';
+import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { track, trackInfo, loadTrack } from '../shared/track.js';
 import { TRACKS, trackDef } from '../shared/tracks.js';
@@ -40,7 +42,9 @@ const client = {
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
+  tournament: null,          // solo Canyon Cup in progress (shared/tournament.js), or null
 };
+const SOLO_KEY = 'you';      // the solo player's row in the tournament table
 
 loadSavedTuning();
 buildTuningPanel();
@@ -93,7 +97,62 @@ function restart() {
 function startRace() {
   client.screen = 'race';
   $('title-screen').classList.remove('show');
+  $('standings-screen').classList.remove('show');
+  $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : 'Press Enter or R to race again';
+  $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
+  $('pause-quit').textContent = client.tournament ? `Q: quit the ${TOURNAMENT_NAME}` : '';
   restart();
+}
+
+// ---------------------------------------------------------------- solo tournament
+
+/** Title screen T: three races, one on each track, against the AI. */
+function startTournament() {
+  client.tournament = newTournament();
+  startTournamentRace();
+}
+
+function startTournamentRace() {
+  loadTrack(nextTrack(client.tournament));
+  rebuildSoloRace();
+  startRace();
+}
+
+/**
+ * After the results: race the rest of the field to the line, score it and show the standings.
+ * Nothing more happens in this race, so the field doesn't need drawing on the way.
+ */
+function scoreTournamentRace() {
+  finishField(FINISH_FIELD_LIMIT);
+  drainEvents();
+  scoreRace(client.tournament, standings().map((pod) => ({
+    key: pod === localPod ? SOLO_KEY : `ai:${pod.name}`, name: pod.name, human: pod === localPod, dnf: pod.dnf,
+  })));
+  $('results-screen').classList.remove('show');
+  client.resultsTimer = 0;
+  showStandings(standingsView(client.tournament));
+}
+
+function showStandings(view) {
+  client.screen = 'standings';
+  $('standings-title').textContent = view.name;
+  $('standings-summary').textContent = standingsSummary(view);
+  $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY);
+  $('standings-prompt').textContent = view.over ? 'Enter: back to the title screen' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
+  $('standings-screen').classList.add('show');
+}
+
+/** Leaves the tournament (finished or quit) for the title screen, on the solo track picked there. */
+function endTournament() {
+  client.tournament = null;
+  client.screen = 'title';
+  client.paused = false;
+  client.resultsTimer = 0;
+  for (const id of ['standings-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
+  $('title-screen').classList.add('show');
+  $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
+  loadTrack(savedTrack());
+  rebuildSoloRace();
 }
 
 // ---------------------------------------------------------------- LAN
@@ -109,6 +168,7 @@ function startLan() {
     changed: () => send({ type: 'setup', ...lobbyChoice() }),
     readyToggled: (ready) => send({ type: 'ready', ready }),
     trackPicked: (id) => send({ type: 'track', track: id }),
+    modePicked: (mode) => send({ type: 'mode', mode }),
   });
   setHostTuning((key, value) => send({ type: 'tuning', key, value }));
   buildTuningPanel();
@@ -119,6 +179,8 @@ function startLan() {
       applyTuning(hostTuning(msg.tuning));
       refreshTuningPanel();
       setupRaceFromRoster(msg.roster, msg.track);
+      $('results-prompt').textContent = net.lobby?.tournament
+        ? 'Standings in the lobby once everyone has finished' : 'Back to the lobby once everyone has finished';
       showWorld();
       buildViews();
       clearScorchMarks();
@@ -233,6 +295,7 @@ function handleCommands() {
   if (client.screen === 'title') {
     if (pressed.has('Enter')) startLan();
     else if (pressed.has('KeyS')) startRace();
+    else if (pressed.has('KeyT')) startTournament();
     else if (pressed.has('ArrowLeft')) cyclePod(-1);
     else if (pressed.has('ArrowRight')) cyclePod(1);
     else if (pressed.has('ArrowUp')) cycleTrack(-1);
@@ -243,7 +306,17 @@ function handleCommands() {
     if (pressed.has('Enter')) toggleReady();
     return;
   }
-  if (client.mode === 'solo') {
+  if (client.screen === 'standings') {
+    if (pressed.has('Enter')) { if (isOver(client.tournament)) endTournament(); else startTournamentRace(); }
+    return;
+  }
+  if (client.mode === 'solo' && client.tournament) {
+    // No restarts in a tournament: the result stands. Quit from the pause screen instead.
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
+    if (pressed.has('KeyR')) toast('No restarts in a tournament');
+    if (client.paused && pressed.has('KeyQ')) { endTournament(); return; }
+    if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
+  } else if (client.mode === 'solo') {
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
     if (pressed.has('KeyR')) { restart(); client.paused = false; $('pause-screen').classList.remove('show'); }
     if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }

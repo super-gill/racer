@@ -9,12 +9,17 @@
  * During a race the host steps the simulation at a fixed 120 steps per second, applies each player's
  * latest input to their pod, and sends everyone snapshots 60 times a second. A player who disconnects
  * mid-race is taken over by the AI, and gets their pod back if they reconnect from the same tab.
+ *
+ * The lobby can also run a tournament (shared/tournament.js): one race per track, with points. The
+ * room keeps the table between races and the lobby shows it. Players can join between races (they
+ * start on zero) and the next track is set by the series, not picked.
  */
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { FIXED_DT, VERSION, AI_DRIVERS, GRID } from '../src/shared/config.js';
-import { setupRace, simStep, pods, race, IDLE_INPUT } from '../src/shared/race.js';
+import { setupRace, simStep, finishField, standings, pods, race, IDLE_INPUT } from '../src/shared/race.js';
+import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../src/shared/tournament.js';
 import { drainEvents } from '../src/shared/events.js';
 import { tuning, TUNING_META } from '../src/shared/tuning.js';
 import { versionMismatchText } from '../src/shared/netState.js';
@@ -49,6 +54,8 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     roster: null,                     // what clients need to build the race's pods
     loop: null,
     track: DEFAULT_TRACK,             // track id for the next race (tracks.js), picked in the lobby
+    mode: 'race',                     // 'race' (single race) | 'tournament'
+    tournament: null,                 // the series in progress when mode is 'tournament'
   };
 
   const send = (ws, msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
@@ -71,6 +78,8 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
       type: 'lobby',
       state: room.state,
       track: room.track,
+      mode: room.mode,
+      tournament: room.tournament ? standingsView(room.tournament) : null,
       startIn: room.state === 'starting' ? room.startTimer : null,
       players: list.map((p) => ({
         id: p.id, name: p.name, pod: p.pod.name, ready: p.ready, connected: !!p.ws,
@@ -102,6 +111,8 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
   // ---------------------------------------------------------------- race
 
   function startRace() {
+    // Readying up after a finished series starts a new one.
+    if (room.mode === 'tournament' && isOver(room.tournament)) startTournament();
     const seats = seated();
     const humanPods = setupRace(seats.map((p) => ({ name: p.name, spec: p.pod.spec })), room.track);
     drainEvents();
@@ -121,15 +132,39 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
   }
 
   function endRace() {
+    if (room.mode === 'tournament') scoreTournamentRace();
     room.state = 'lobby';
     room.roster = null;
     for (const [token, p] of players) {
       if (!p.ws) players.delete(token);
       else { p.ready = false; p.podId = null; }
     }
+    if (room.tournament && !connected().length) startTournament();
     broadcast({ type: 'end' });
     sendLobby();
     log('LAN race over, back to the lobby');
+  }
+
+  function startTournament() {
+    room.tournament = newTournament();
+    room.track = nextTrack(room.tournament);
+  }
+
+  /**
+   * The race is over: race the AI (and anyone still out on track) to the line, score it, and set the
+   * next track. Takes a fraction of a second; the race is over, so nobody sees the pause.
+   */
+  function scoreTournamentRace() {
+    finishField(FINISH_FIELD_LIMIT);
+    drainEvents();
+    const t = room.tournament;
+    scoreRace(t, standings().map((pod) => {
+      // Players are scored by name, so a refreshed tab (a new player id) keeps its points.
+      return { key: `${pod.human ? 'p' : 'ai'}:${pod.name}`, name: pod.name, human: pod.human, dnf: pod.dnf };
+    }));
+    room.track = nextTrack(t) ?? t.tracks[0];
+    const leader = standingsView(t).table[0];
+    log(`${TOURNAMENT_NAME} after race ${t.round} of ${t.tracks.length}: ${leader?.name} leads on ${leader?.points}`);
   }
 
   function raceStep() {
@@ -254,10 +289,20 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         p.pod = sanitizeSavedPod(msg.pod);
         sendLobby();
         break;
+      case 'mode':
+        // Single race or tournament, picked like the track. Switching away from a tournament ends it.
+        if (room.state === 'race' || !seated().includes(p) || !['race', 'tournament'].includes(msg.mode) || msg.mode === room.mode) return;
+        room.mode = msg.mode;
+        if (room.mode === 'tournament') startTournament();
+        else room.tournament = null;
+        for (const other of players.values()) other.ready = false;
+        log(`${p.name} picked ${room.mode === 'tournament' ? `the ${TOURNAMENT_NAME}` : 'a single race'}`);
+        checkReady();
+        break;
       case 'track':
         // Any seated player can change the track before the race. Everyone has to ready up again,
-        // so nobody is started on a track they didn't see.
-        if (room.state === 'race' || !seated().includes(p) || !isTrackId(msg.track) || msg.track === room.track) return;
+        // so nobody is started on a track they didn't see. In a tournament the series sets the track.
+        if (room.state === 'race' || room.mode === 'tournament' || !seated().includes(p) || !isTrackId(msg.track) || msg.track === room.track) return;
         room.track = msg.track;
         for (const other of players.values()) other.ready = false;
         log(`${p.name} picked ${trackDef(room.track).name}`);
@@ -301,6 +346,8 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     const pod = podFor(p);
     if (room.state === 'race' && pod) pod.autodrive = true;   // the AI takes over until they come back
     else players.delete(p.token);
+    // Everyone has gone: a tournament in the lobby starts again from race 1 for whoever comes next.
+    if (room.state !== 'race' && room.tournament && !connected().length) startTournament();
     checkReady();
   }
 

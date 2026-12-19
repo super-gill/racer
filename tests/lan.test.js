@@ -167,6 +167,43 @@ try {
   for (const p of [a, b, c2]) p.ws.close();
   check(await waitFor(() => d.lobby?.state === 'lobby', 8000), 'empty race ends, back to the lobby');
   d.ws.close();
+  await sleep(100);
+
+  console.log('\n=== LAN tournament ===');
+  // Four seated players and a fifth who watches. The four pick the tournament, race, then all leave
+  // mid-race: the AI finishes it for them, it's scored, and the watcher sees the standings.
+  const tp = ['Ann', 'Ben', 'Cal', 'Dee', 'Eve'].map((n) => player(port, n));
+  await Promise.all(tp.map((p) => p.opened));
+  const [ta, tb, , , te] = tp;
+  await waitFor(() => tp.every((p) => p.lobby?.players.length === 5));
+  tb.send({ type: 'mode', mode: 'tournament' });
+  check(await waitFor(() => te.lobby.mode === 'tournament' && te.lobby.tournament?.round === 0),
+    'tournament picked: everyone sees it');
+  check(te.lobby.track === 'desert' && te.lobby.tournament.tracks.map((t) => t.id).join() === 'desert,foundry,flats',
+    'series runs desert, foundry, flats');
+  te.send({ type: 'mode', mode: 'race' });              // the watcher isn't seated, so can't change it
+  ta.send({ type: 'track', track: 'flats' });           // and the series sets the track
+  await sleep(200);
+  check(te.lobby.mode === 'tournament' && te.lobby.track === 'desert', 'watcher cannot change the mode; track is fixed in a tournament');
+  for (const p of tp.slice(0, 4)) p.send({ type: 'ready', ready: true });
+  check(await waitFor(() => te.start), 'tournament race 1 starts');
+  check(te.start.track === 'desert', 'race 1 is on the desert');
+  await waitFor(() => te.snaps > 5);
+  for (const p of tp.slice(0, 4)) p.ws.close();
+  const t0 = Date.now();
+  check(await waitFor(() => te.lobby?.state === 'lobby' && te.lobby.tournament?.round === 1, 15000), 'race scored when it ends');
+  const view = te.lobby.tournament;
+  console.log(`  (scored ${Date.now() - t0} ms after everyone left)`);
+  const total = view.table.reduce((n, e) => n + e.points, 0);
+  const outs = view.table.filter((e) => e.results[0]?.dnf).length;
+  check(view.table.length === GRID.length && view.table.filter((e) => e.human).length === 4, 'table has every driver of race 1');
+  check(view.table.every((e, i) => i === 0 || e.points <= view.table[i - 1].points), 'table sorted by points');
+  check(total > 0 && view.table.some((e) => e.key === 'p:Ann'), `points awarded (${view.table.map((e) => `${e.name} ${e.points}`).join(', ')})`);
+  check(outs > 0 || total === 10 + 8 + 6 + 5 + 4 + 3, 'every finisher scores 10-8-6-5-4-3');
+  check(te.lobby.track === 'foundry' && !view.over, 'next race is on Foundry Canyon');
+  te.send({ type: 'mode', mode: 'race' });              // now seated: switching back ends the tournament
+  check(await waitFor(() => te.lobby.mode === 'race' && te.lobby.tournament === null), 'single race again ends the tournament');
+  te.ws.close();
 } finally {
   server.close();
 }
