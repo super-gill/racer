@@ -1,9 +1,14 @@
 /**
- * Damage model. Each pod has three parts that wear down: the two engines and the cockpit.
+ * Damage model. Each pod has three parts that wear down on their own: the two engines and the cockpit.
  * Integrity runs from 1 (perfect) to 0 (gone). Damage comes from hard impacts with walls, rocks and
- * other pods, and from running engines past the heat red line. A damaged engine pushes less
- * (see updateEngine in physics.js) and cools more slowly. When any part reaches 0 the pod is
- * destroyed: it slams into the ground and is out of the race.
+ * other pods, and from running engines past the heat red line.
+ *
+ * - A worn engine cools more slowly. Dry thrust drops on both engines together, set by the worse one,
+ *   so damage never pulls the pod sideways (see updateEngine in physics.js). The afterburner isn't
+ *   affected, so a damaged pod leans on it more.
+ * - A crash ends the race: an impact above the wreck speed destroys the pod. Wear lowers the wreck
+ *   speed, so scraping walls and trading paint makes the next big hit fatal.
+ * - A part worn to 0 destroys the pod too. A destroyed pod slams into the ground and is out.
  *
  * Shared by the browser (solo) and the Node host (LAN), so damage is the same for everyone.
  */
@@ -33,6 +38,15 @@ export function partAt(pod, x, y) {
   return right >= 0 ? 'engineR' : 'engineL';
 }
 
+/** The pod's overall condition: its most worn part, 0 to 1. */
+export const podCondition = (pod) => Math.min(...DAMAGE_PARTS.map((p) => pod.components[p].integrity));
+
+/** Impact speed that destroys the pod: the full wreck speed when perfect, down to damagedWreckSpeed of it at 0. */
+export function wreckSpeed(pod) {
+  const T = tuning;
+  return T.crashSpeed * (T.damagedWreckSpeed + (1 - T.damagedWreckSpeed) * podCondition(pod));
+}
+
 /** Damage from an impact at a closing speed. Nothing below impactDamageSpeed, impactDamage at crashSpeed. */
 export function impactDamage(closing) {
   const T = tuning;
@@ -41,20 +55,14 @@ export function impactDamage(closing) {
 }
 
 /**
- * A hit. Below crashSpeed it only damages the part it lands on. At or above it the pod wrecks:
- * the part takes a heavy blow and the rest of the pod a lighter one, and if anything gives out
- * the pod is destroyed instead of respawning. Returns false if the pod wrecked or was destroyed.
+ * A hit. Up to the pod's wreck speed it damages the part it lands on. Above it the pod crashes,
+ * and a crash ends the race. Returns false if the pod was destroyed.
  */
 export function hitPod(pod, x, y, closing, cause, canWreck) {
   if (pod.state !== 'racing') return true;
-  const part = partAt(pod, x, y);
   if (!canWreck) return true;                             // no damage on the grid during the countdown
-  if (closing <= tuning.crashSpeed) return !damagePart(pod, part, impactDamage(closing), cause);
-  const heavy = tuning.wreckDamage + impactDamage(closing);
-  const light = tuning.wreckDamage * 0.3;
-  for (const p of DAMAGE_PARTS) if (damagePart(pod, p, p === part ? heavy : light, cause)) return false;
-  pod.crash();
-  return false;
+  if (closing > wreckSpeed(pod)) { destroyPod(pod, cause); return false; }
+  return !damagePart(pod, partAt(pod, x, y), impactDamage(closing), cause);
 }
 
 /**

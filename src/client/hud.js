@@ -7,6 +7,7 @@ import { FUEL_CAPACITY, LAPS, SPEED_DISPLAY } from '../shared/config.js';
 import { track } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
+import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -107,6 +108,7 @@ export function updateHud(dt, modes) {
     el.classList.toggle('worn', part.integrity < 0.75 && part.integrity >= 0.35);
     el.classList.toggle('bad', part.integrity < 0.35);
   }
+  setText('dmg-wreck', String(Math.round(wreckSpeed(me) * SPEED_DISPLAY)));
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;

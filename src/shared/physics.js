@@ -71,12 +71,12 @@ export function updateEngine(pod, engine, lever, dt) {
   const dry = T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5);
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
   const reverserLoss = direction < 0 ? T.reverseThrust : 1;
-  const health = 0.4 + 0.6 * engine.integrity;                     // damaged engines push less (damage.js)
-  // The afterburner adds a fixed push, the same on both engines (so it never turns the pod),
-  // scaled by the pod's average engine health rather than this engine's.
+  // Damage cuts dry thrust on both engines alike, set by the worse engine, so a damaged pod is
+  // slower but still tracks straight (damage.js). The afterburner adds a fixed push, the same on
+  // both engines (so it never turns the pod), and damage doesn't reduce it.
   const { engineL, engineR } = pod.components;
-  const podHealth = 0.4 + 0.6 * (engineL.integrity + engineR.integrity) / 2;
-  const afterburner = (T.afterburnerThrust - 1) * engine.afterburner * podHealth;
+  const health = 1 - T.damageThrustLoss * (1 - Math.min(engineL.integrity, engineR.integrity));
+  const afterburner = (T.afterburnerThrust - 1) * engine.afterburner;
   engine.thrust = dry * direction * reverserLoss * health + afterburner;
   return engine.thrust * T.engineThrust;
 }
@@ -202,7 +202,7 @@ export function collideWithObstacles(pod, canWreck) {
 
 /**
  * Pod-on-pod bumps. Equal mass. Hard hits damage the part of each pod that touched (damage.js),
- * and can destroy a badly damaged pod, but pod contact alone doesn't wreck a healthy one.
+ * and can destroy a worn pod, but pod contact alone doesn't wreck a healthy one.
  */
 export function collidePods(a, b, canDamage = true) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
@@ -226,8 +226,10 @@ export function collidePods(a, b, canDamage = true) {
         const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
         if (closing > 6) emit('impact', { pod: a, other: b, x: hx, y: hy, strength: closing, kind: 'pod' });
         if (canDamage) {
-          // Below the wreck speed, so only the part that touched takes damage, on each pod.
-          const hit = Math.min(closing, tuning.crashSpeed);
+          // Each pod feels the speed change it takes (the impulse), not the whole closing speed.
+          // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
+          // (with a lower wreck speed, see damage.js) can be knocked out.
+          const hit = Math.min(impulse, tuning.crashSpeed);
           hitPod(a, hx, hy, hit, `Hit by ${b.name}`, true);
           hitPod(b, hx, hy, hit, `Hit by ${a.name}`, true);
           if (a.state !== 'racing' || b.state !== 'racing') return;
