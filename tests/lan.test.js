@@ -102,6 +102,26 @@ try {
   await sleep(150);
   check(podState(b, podOf(b))[21] === 0, 'focused again: player drives');
 
+  // Leaving with the afterburner held must not leave it held on return. B holds full + boost, leaves
+  // (its tab stops sending), then comes back before sending any new input.
+  const boost = { ...full, boost: true };
+  b.send({ type: 'input', input: boost, away: false });
+  await sleep(300);
+  b.send({ type: 'away', away: true });
+  await sleep(300);
+  b.send({ type: 'away', away: false });
+  await sleep(600);
+  const idle = { ...full, throttle: 0, full: false };
+  const bs = podState(b, podOf(b));
+  check(bs[21] === 0 && bs[27] === 0 && bs[34] === 0, `back from away: player drives, afterburner out (${bs[27]}, ${bs[34]})`);
+  // The away flag in input messages corrects a missed focus change.
+  b.send({ type: 'input', input: idle, away: true });
+  await sleep(150);
+  check(podState(b, podOf(b))[21] === 1, 'away flag in input hands the pod to the AI');
+  b.send({ type: 'input', input: idle, away: false });
+  await sleep(150);
+  check(podState(b, podOf(b))[21] === 0, 'and back');
+
   // C leaves mid-race: AI takes over. C reconnects with its token and gets the pod back.
   const token = c.welcome.token;
   c.ws.close();

@@ -9,7 +9,7 @@
  * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
 import { FIXED_DT, GAME_TITLE, LAPS, VERSION } from '../shared/config.js';
-import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings } from '../shared/race.js';
+import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, IDLE_INPUT } from '../shared/race.js';
 import { drainEvents } from '../shared/events.js';
 import { track } from '../shared/track.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
@@ -21,7 +21,7 @@ import { view, followPod, snapCamera, updateCamera } from './camera.js';
 import { hudFollow, updateHud, showCentre, showWarning, toast } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
-import { onKeyPress, takePressed, readLocalInput } from './input.js';
+import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import { initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, loadWorkshopPod } from './lobby.js';
 
@@ -118,6 +118,7 @@ function startLan() {
       $('results-screen').classList.remove('show');
       showLobby(false);
       client.screen = 'race';
+      send({ type: 'away', away: isAway() });     // a new race starts with nobody away
     },
     end: () => {
       client.screen = 'lobby';
@@ -134,14 +135,20 @@ function startLan() {
     },
   }, lobbyChoice());
   // While this window isn't focused, the AI drives your pod (handy with several windows on one machine).
-  addEventListener('blur', () => send({ type: 'away', away: true }));
-  addEventListener('focus', () => send({ type: 'away', away: false }));
+  // Leaving sends idle input straight away: a hidden tab stops drawing frames, so otherwise the host
+  // would keep the last keys held (a held afterburner) for when you come back.
+  const leave = () => { net.lastInputText = ''; send({ type: 'input', input: IDLE_INPUT, away: true }); };
+  addEventListener('blur', leave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 }
+
+/** Away: the tab is hidden or the window isn't focused. A key being held proves you're here. */
+const isAway = () => document.hidden || (!document.hasFocus() && !anyKeyDown());
 
 /** LAN: sends input, plays back the host's race, and keeps the camera on the leader when watching. */
 function stepLan(now) {
   if (client.screen === 'race' && localPod) {
-    sendInput(readLocalInput(client.controlMode, client.recoverRequested), now);
+    sendInput(readLocalInput(client.controlMode, client.recoverRequested), isAway(), now);
     client.recoverRequested = false;
   }
   applySnapshots();

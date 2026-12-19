@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.2.1] - 2026-12-19
+
+Smoother LAN races and a clean handover when you come back to your window. Handling is unchanged.
+
+### Fixed
+- Stutter in LAN races. Playback followed snapshot arrival times, which are uneven (Node's timers on Windows only fire every 15.6 ms), so pods sped up and slowed down from frame to frame and the pod rig shook. Playback now runs on a clock that moves at real speed and drifts gently to stay 50 ms behind the host. In a timing simulation the frame-to-frame speed wobble drops from 7 to 13% to about 0.1%
+- Velocity, spin and acceleration are now smoothed between snapshots too, so bank, pitch and the pod rig move evenly
+- Coming back to your window could leave the AI fighting you, or the afterburner stuck on. Keys you held when you left (afterburner, throttle) are now dropped on the host when the AI takes over and when it hands back, and leaving a tab sends idle input straight away
+- Every input message now says whether you're away, so a missed focus change can't leave the AI driving, or your pod unattended. Holding a key counts as being here
+- A new race no longer starts with your pod unattended if your window wasn't focused
+- Shift can no longer get stuck down if its key-up is missed (for example with both Shift keys held)
+
 ## [0.2.0] - 2026-12-18
 
 Shared LAN races. Everyone on the network races on the same track, run on the host. Handling and visuals are unchanged.

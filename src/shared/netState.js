@@ -17,7 +17,7 @@
  *   hello     token, name, pod: { name, spec }
  *   setup     name, pod: { name, spec }
  *   ready     ready (true / false)
- *   input     input (raw input, see IDLE_INPUT in race.js)
+ *   input     input (raw input, see IDLE_INPUT in race.js), away (optional, as below)
  *   away      away (true while the player's window isn't focused: the AI drives their pod)
  *   tuning    key, value (one simulation tuning value)
  */
