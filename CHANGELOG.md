@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.7.1] - 2026-12-19
+## [0.7.2] - 2026-12-19
 
 A simpler main menu. Handling is unchanged.
 
@@ -15,6 +15,20 @@ A simpler main menu. Handling is unchanged.
 - Arrow keys and Enter move through the menu, Esc goes back. The old S, T and Enter shortcuts on the title screen are gone
 - LAN lobby: the race type is two buttons (Single race, Canyon Cup) instead of a list, the race HUD is hidden behind it, and "Practise alone instead" is now "Main menu"
 - Solo: Q on the pause screen goes back to the main menu (it already quit a Canyon Cup)
+- Version 0.7.2: restart the LAN host after pulling
+
+## [0.7.1] - 2026-12-19
+
+The game as one Windows program. Gameplay is unchanged.
+
+### Added
+- **PodRacer.exe:** double-click to start the host and open the game in your browser, for solo or hosting a LAN race. No Node.js or npm needed. Other players still join from their browsers. Uses port 8080, or the next free one; if the game is already running it just opens the browser on it. README section 3.0
+- `npm run build:exe` builds it (on Windows, macOS or Linux), and `node tools/smoke-exe.mjs` checks the built program serves the game and runs a LAN race
+- GitHub Actions builds and checks the .exe on Windows for each push and keeps it as a download
+
+### Changed
+- The host's web server moved to `server/host.js`, shared by `npm start` and the .exe. Request paths with a backslash are refused
+- Version 0.7.1: restart the LAN host after pulling
 
 ## [0.7.0] - 2026-12-19
 
