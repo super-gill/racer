@@ -1,5 +1,5 @@
 /**
- * HUD: lap, position, timers, speed, fuel, heat and lever displays, warnings, messages,
+ * HUD: lap, position, timers, speed, fuel, heat, damage and lever displays, warnings, messages,
  * minimap and the results table. Reads simulation state; never changes it.
  */
 import * as THREE from 'three';
@@ -99,6 +99,13 @@ export function updateHud(dt, modes) {
     const output = engine.power * (engine.reverser > 0.5 ? -1 : 1);
     $(outId).style.bottom = `calc(${(50 + output * 50).toFixed(1)}% - 1px)`;
   }
+  // Condition of each part: green, amber once worn, red when close to giving out.
+  for (const [id, part] of [['dmg-l', engineL], ['dmg-c', me.components.cockpit], ['dmg-r', engineR]]) {
+    const el = $(id);
+    el.style.width = `${(part.integrity * 100).toFixed(1)}%`;
+    el.classList.toggle('worn', part.integrity < 0.75 && part.integrity >= 0.35);
+    el.classList.toggle('bad', part.integrity < 0.35);
+  }
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
@@ -113,6 +120,7 @@ export function updateHud(dt, modes) {
     let warning = '';
     if (out.length) warning = `${out.join(' + ')} engine flameout`;
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
+    else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';
     else if (wrongWay) warning = 'Wrong way';
     else if (me.fuel / FUEL_CAPACITY < 0.15) warning = 'Low fuel';
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }

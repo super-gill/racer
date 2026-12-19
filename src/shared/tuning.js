@@ -42,6 +42,14 @@ export const TUNING_DEFAULTS = {
   // Crashes
   crashSpeed: 45,          // impact speed into a wall or rock that wrecks the pod
   wallBounce: 0.35,        // how much speed bounces back off a wall
+  // Damage (damage.js): integrity runs from 1 to 0 per part (engines, cockpit); at 0 the pod is destroyed
+  damageScale: 1,          // multiplies all damage; 0 turns damage off
+  impactDamageSpeed: 20,   // impacts slower than this do no damage
+  impactDamage: 0.2,       // damage to the part that hits, for an impact just under the wreck speed
+  wreckDamage: 0.3,        // extra damage to the part that hits in a wreck (the rest of the pod takes 30% of it)
+  overstressHeat: 0.85,    // engine heat above which the engine wears (the red line on the heat bars)
+  overstressWear: 0.03,    // wear per second at the heat red line
+  flameoutDamage: 0.08,    // damage from each overheat flameout
   // Visual
   hoverHeight: 1.6,
   bobAmount: 0.25,
@@ -85,6 +93,13 @@ export const TUNING_META = [
   ['Fuel', 'dryTankWreckSpeed', 'Dry tank wreck speed', 0, 80, 1],
   ['Crashes', 'crashSpeed', 'Wreck impact speed', 10, 150, 1],
   ['Crashes', 'wallBounce', 'Wall bounce', 0, 1, 0.05],
+  ['Damage', 'damageScale', 'Damage amount', 0, 3, 0.05],
+  ['Damage', 'impactDamageSpeed', 'Impact speed for damage', 0, 60, 1],
+  ['Damage', 'impactDamage', 'Damage from a hard hit', 0, 1, 0.01],
+  ['Damage', 'wreckDamage', 'Damage from a wreck', 0, 1, 0.01],
+  ['Damage', 'overstressHeat', 'Heat that wears engines', 0.5, 1, 0.01],
+  ['Damage', 'overstressWear', 'Wear per second at red line', 0, 0.2, 0.005],
+  ['Damage', 'flameoutDamage', 'Damage per overheat', 0, 0.5, 0.01],
   ['Visual', 'hoverHeight', 'Hover height', 0.5, 5, 0.1],
   ['Visual', 'bobAmount', 'Bob amount', 0, 1, 0.05],
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],

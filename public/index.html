@@ -42,6 +42,12 @@
   <div class="heat"><div class="heat-bar"><div class="redline"></div><div class="heat-fill" id="heat-r"></div></div><div class="label">R</div></div>
   <div class="label" style="writing-mode: vertical-rl; transform: rotate(180deg);">Engine heat</div>
 </div>
+<div id="hud-damage" class="hud panel">
+  <div class="label">Condition</div>
+  <div class="dmg"><span class="label">L</span><div class="dmg-bar"><div class="dmg-fill" id="dmg-l"></div></div></div>
+  <div class="dmg"><span class="label">C</span><div class="dmg-bar"><div class="dmg-fill" id="dmg-c"></div></div></div>
+  <div class="dmg"><span class="label">R</span><div class="dmg-bar"><div class="dmg-fill" id="dmg-r"></div></div></div>
+</div>
 <div id="hud-levers" class="hud panel">
   <div class="heat"><div class="heat-bar lever-bar"><div class="zero"></div><div class="lever-fill" id="lever-l"></div><div class="output" id="out-l"></div></div><div class="label">L</div></div>
   <div class="heat"><div class="heat-bar lever-bar"><div class="zero"></div><div class="lever-fill" id="lever-r"></div><div class="output" id="out-r"></div></div><div class="label">R</div></div>
@@ -87,6 +93,8 @@
     </table>
     <h2>Heat and fuel</h2>
     <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine flames out and has to relight. Everything burns fuel from one tank, the afterburner heavily, and a full tank makes the pod heavier. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+    <h2>Damage</h2>
+    <div class="sub">Hard hits on walls, rocks and other pods damage the engine or cockpit that takes them, and wrecks do much more. Running an engine past the red line wears it, and every overheat costs more. Damaged engines smoke, push less and run hotter. There are no repairs during a race: lose an engine or the cockpit and the pod is destroyed and out.</div>
     <div class="prompt blink">Enter: join the LAN race</div>
     <div class="prompt sub">S: practise alone</div>
   </div>

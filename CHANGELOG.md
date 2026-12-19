@@ -3,6 +3,24 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.3.0] - 2026-12-19
+
+Damage and crashes. Pods wear down, damaged engines smoke, and a destroyed pod slams into the ground and is out. Handling at full condition is unchanged.
+
+### Added
+- Damage model (`src/shared/damage.js`): the left engine, right engine and cockpit each have a condition from 100% to 0%
+- Hard hits on walls, rocks and other pods damage the part that took them. Wrecks do much more, to the part that hit and a little to the rest of the pod. Pod contact damages both pods
+- Engine overstress: running past the heat red line wears the engine, and each overheat flameout costs 8%
+- A damaged engine pushes less and cools more slowly. Damage stays through respawns: no repairs during a race
+- Destroyed pods: when any part reaches 0% the pod is out ("Out: Destroyed"). It slams into the ground with a fireball, a ring of dust, thrown dirt and black smoke, and the wreckage keeps burning. Running dry at speed gets the same splash
+- Smoke from damaged parts: light grey below 75%, thick and black with flickers of fire near 0%
+- Condition panel in the HUD, a "Critical damage" warning, and a Damage group in the tuning panel (Damage amount 0 turns it off)
+- LAN: part condition is in every snapshot, so everyone sees the same damage, smoke and wrecks
+- Damage checks in `tests/sim.test.js`
+
+### Changed
+- More particles in the effects pool (4000, was 2500) to make room for smoke
+
 ## [0.2.1] - 2026-12-19
 
 Smoother LAN races and a clean handover when you come back to your window. Handling is unchanged.

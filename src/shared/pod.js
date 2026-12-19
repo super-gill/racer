@@ -1,7 +1,7 @@
 /**
  * Pod simulation state. No graphics: the client draws a pod from this state (see client/podView.js).
- * A pod is two jet engines tethered to a cockpit. Components carry integrity so a damage model
- * can be added later.
+ * A pod is two jet engines tethered to a cockpit. The engines and cockpit carry integrity, worn down
+ * by the damage model (damage.js).
  */
 import { FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
 import { track, N } from './track.js';
@@ -12,7 +12,7 @@ import { emit } from './events.js';
 /** Fresh state for one jet engine. */
 export function newEngineState() {
   return {
-    integrity: 1,        // physical condition, 1 = perfect (used by the damage model later)
+    integrity: 1,        // physical condition, 1 = perfect, 0 = gone (see damage.js)
     heat: 0,             // 0 to 1; at 1 the engine flames out
     flameout: 0,         // seconds until relight
     spool: IDLE_SPOOL,   // revs, 0 to 1
@@ -74,10 +74,14 @@ export class Pod {
   /** Is this pod still running in the race (not finished and not out)? */
   get active() { return !this.finished && !this.dnf; }
 
-  /** Wrecks the pod. It respawns after a short delay, unless it is out of the race. */
+  /**
+   * Wrecks the pod. It respawns after a short delay, unless it is out of the race.
+   * Damage is kept through a respawn: there are no repairs during a race.
+   */
   crash() {
     if (this.state === 'crashed') return;
-    emit('crash', { pod: this, vx: this.vx, vy: this.vy });
+    // final: out of the race (destroyed, or a dry tank at speed), so it slams into the ground for good.
+    emit('crash', { pod: this, vx: this.vx, vy: this.vy, final: !!this.dnf });
     this.state = 'crashed';
     this.crashTimer = this.dnf ? Infinity : 2.4;
     this.crashCount++;

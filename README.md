@@ -1,6 +1,6 @@
 # Working Title: Pod Racer Prototype
 
-**Version:** 0.2.1 (prototype)
+**Version:** 0.3.0 (prototype)
 **Status:** Driving feel test with shared LAN races. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
@@ -166,9 +166,19 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 - Fuel is deliberately generous in this build: about half a tank is left after 3 laps of normal driving. Proper balancing comes in v0.2.
 
 ### 5.6 Crashes and recovery
-- **Wrecks:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck threshold destroys the pod. The pieces fly apart, land and leave scorch marks. After 2.4 s you respawn on the centreline with the engines at idle. You flicker for 1.2 s, with no pod collisions during that time. Fuel isn't refilled.
+- **Wrecks:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck threshold wrecks the pod. The pieces fly apart, land and leave scorch marks. After 2.4 s you respawn on the centreline with the engines at idle. You flicker for 1.2 s, with no pod collisions during that time. Fuel isn't refilled and damage isn't repaired.
 - **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss.
-- **Pod contact:** pods bump each other. Pod contact never wrecks in this build.
+- **Pod contact:** pods bump each other. Pod contact never wrecks a pod by itself, but hard hits do damage.
+
+### 5.7 Damage
+- Each pod has three parts with a condition from 100% to 0%: the left engine, the cockpit and the right engine (the **Condition** panel, bottom left).
+- **Impacts:** a wall, rock or pod hit faster than 20 sim units per second (about 140 km/h) damages the part that took it: the engine on that side, or the cockpit from behind. Just under the wreck speed it takes about 20%.
+- **Wrecks** do much more: the part that hit loses about 50 to 60%, and the rest of the pod about 9%.
+- **Overstress:** running an engine past the red line on its heat bar wears it, and each overheat flameout costs another 8%.
+- **Effects:** a damaged engine pushes less (60% thrust at 0% condition) and cools more slowly, so it overheats sooner. An engine pushing less than the other makes the pod pull to that side. At full condition handling is exactly as before.
+- **Smoke:** below 75% a part trails light smoke, getting thicker and blacker with flickers of fire as it nears 0%.
+- **Destroyed:** when any part reaches 0% the pod slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and the pod is out of the race ("Out: Destroyed"). There are no repairs during a race. Running dry at speed gets the same splash.
+- Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same wrecks. The Damage group in the tuning panel sets how much, and Damage amount 0 turns it off.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ## 6. Tuning panel
@@ -207,6 +217,13 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
 | Crashes | Wreck impact speed | 45 | Impact speed that wrecks the pod |
 | Crashes | Wall bounce | 0.35 | How springy walls are |
+| Damage | Damage amount | 1 | Multiplies all damage. 0 turns damage off |
+| Damage | Impact speed for damage | 20 | Impacts slower than this do no damage |
+| Damage | Damage from a hard hit | 0.2 | Damage to the part that hits, for an impact just under the wreck speed |
+| Damage | Damage from a wreck | 0.3 | Extra damage to the part that hits in a wreck; the rest of the pod takes 30% of it |
+| Damage | Heat that wears engines | 0.85 | Engine heat above which the engine wears (the red line) |
+| Damage | Wear per second at red line | 0.03 | Overstress wear at full heat |
+| Damage | Damage per overheat | 0.08 | Damage from each overheat flameout |
 | Visual | Hover height, bob, bank, pod sway, engine shake | 1.6 / 0.25 / 0.12 / 1 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. 0 turns either off |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -248,7 +265,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Clients play snapshots back 50 ms behind, on a clock that runs at real speed | Pods move evenly frame to frame even when snapshots arrive unevenly (Node timers on Windows fire only every 15.6 ms). On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
 | Snapshots are copied into ordinary Pod objects on the client | The HUD, results, effects and pod drawing work unchanged in both modes |
 | AI uses the same physics as the player | No cheating, and tuning changes affect everyone equally |
-| Components already have `integrity` | A damage model can be added in v0.2 without reworking pods. Engine thrust already scales with integrity |
+| Damage lives in its own module (`damage.js`) on top of component `integrity` | Physics only calls it on impacts and engine heat, so handling is untouched at full condition |
 
 ### 7.3 Project layout
 
@@ -269,6 +286,7 @@ pod-racer/
     levers.js             thrust levers, linked and manual modes, human input
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
+    damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers
     race.js               field setup, countdown, fixed sim step, laps, standings
     events.js             what happened this step, for the client to react to
@@ -332,7 +350,7 @@ The browser console has `__dev`:
 |---|---|
 | 0.1.x | Tune handling and lever feel until they're right. Pick the default scheme and camera. Optional gamepad (triggers as levers) |
 | 0.2 | LAN races: the race runs on the host, players join from their browsers over WebSockets, a lobby to pick pods and ready up, empty slots filled with AI. Done in 0.2.0 |
-| 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress), fuel balancing, engine shutdown and restart, more ground marks |
+| 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress): done in 0.3.0. Still to come: fuel balancing, engine shutdown and restart, more ground marks |
 | 0.1.4 | Project split into shared simulation and browser client, served by a Node host. Done |
 | 0.1.5 | Pod Factory models in the game. AI pods race the presets, the player races a saved workshop design, grid of 6. Done |
 | 0.1.6 | Shared afterburner: lights evenly on both engines, so boosting no longer changes the turn rate. Done |
