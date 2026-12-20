@@ -43,8 +43,8 @@
      Left to right: engine heat, speed + fuel, levers. HUD size [U] scales the whole HUD. -->
 <div id="hud-cluster" class="hud">
   <div id="hud-heat" class="hud panel">
-    <div class="heat"><div class="heat-bar"><div class="redline"></div><div class="heat-fill" id="heat-l"></div></div><div class="label">L</div></div>
-    <div class="heat"><div class="heat-bar"><div class="redline"></div><div class="heat-fill" id="heat-r"></div></div><div class="label">R</div></div>
+    <div class="heat"><div class="heat-bar"><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-l"></div><div class="target"></div></div><div class="label">L</div></div>
+    <div class="heat"><div class="heat-bar"><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-r"></div><div class="target"></div></div><div class="label">R</div></div>
     <div class="label" style="writing-mode: vertical-rl; transform: rotate(180deg);">Engine heat</div>
   </div>
   <div id="hud-speed" class="hud panel">
@@ -53,6 +53,7 @@
     <div id="boost-tag">Afterburner</div> <div id="heat-tag" title="Engines heat up faster here">Slag heat</div>
     <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
     <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span></div>
+    <div class="label"><span id="heat-flaps" title="Cooling flaps">Flaps closed</span> <span id="heat-bonus" title="Extra thrust from hot engines">+0%</span></div>
   </div>
   <div id="hud-levers" class="hud panel">
     <div class="heat"><div class="heat-bar lever-bar"><div class="zero"></div><div class="lever-fill" id="lever-l"></div><div class="output" id="out-l"></div></div><div class="label">L</div></div>
@@ -63,7 +64,7 @@
 <div id="hud-modes" class="hud panel">
   <div><span>Controls [M]</span> <b id="mode-ctrl">Linked levers</b></div>
   <div><span>Camera [C] height [V]</span> <b id="mode-cam">Chase (High)</b></div>
-  <div><span>Cooling flaps [F]</span> <b id="mode-flaps">Auto</b></div>
+  <div><span>Cooling flaps [hold F]</span> <b id="mode-flaps">Auto</b></div>
   <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
   <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]</span></div>
@@ -146,7 +147,7 @@
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
-          <tr><td>F</td><td>Cooling flaps: closed, half, open or auto</td></tr>
+          <tr><td>F (hold)</td><td>Cooling flaps: closes normally open flaps, opens normally closed ones (pick the system in the workshop)</td></tr>
           <tr><td>U</td><td>HUD size: small, big, bigger or huge</td></tr>
           <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
           <tr><td>H</td><td>All the keys, during a race</td></tr>
@@ -154,7 +155,7 @@
         </table>
       </div>
       <div class="menu-tab" data-tab-page="heat">
-        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so the cooling flaps (F) are a trade: closed runs the engines hot for more thrust and a touch less drag, open keeps them cool but costs power and adds a little drag, half is in between. Auto picks for you and plays it safe. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so the cooling flaps are a trade: closed runs the engines hot for more thrust and a touch less drag, open keeps them cool but costs power and adds a little drag. Your pod's flap system is part of its build (workshop): Auto holds a target heat for you but reacts late, Normally open is cool until you hold F to close, Normally closed is hot until you hold F to open. Aim for the green band on the heat gauge. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
       </div>
       <div class="menu-tab" data-tab-page="damage">
         <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
@@ -212,7 +213,7 @@
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
-      <tr><td>F</td><td>Cooling flaps: closed (hot, more power) / half / open (cool, a little drag) / auto</td></tr>
+      <tr><td>F (hold)</td><td>Cooling flaps: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
       <tr><td>M</td><td>Switch control scheme</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
