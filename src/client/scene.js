@@ -102,12 +102,17 @@ const trackTexture = () => makeSpeckleTexture({ ...look.surface, streaks: 40, ed
  * The driving surface of one route. A closed route gets one extra row to close the loop with continuous UVs.
  * rows: optional [from, to] sample range, to lay a patch (salt crust) over part of a route.
  */
-function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null, layer = 0 } = {}) {
+function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null, layer = 0, uScale = 0 } = {}) {
   // Across the route from one edge to the other: wall to wall, unless edges(i) gives [lo, hi] laterals.
   const across = edges ?? ((i) => [-route.edgeN[i], route.edgeP[i]]);
   const n = route.count;
   const [from, to] = range ?? [0, route.closed ? n : n - 1];
   const rows = to - from + 1;
+  // A wide surface (an open course's rough ground) is cut into columns about 8 units wide: one quad
+  // across 150 units as slivers 4 units long draws dark lines along their edges on some GPUs.
+  let widest = 0;
+  for (let r = 0; r < rows; r++) { const [lo, hi] = across((from + r) % n); widest = Math.max(widest, hi - lo); }
+  const cols = Math.max(1, Math.ceil(widest / 8));
   const positions = [], normals = [], uvs = [], indices = [];
   const y = (route.closed ? 0.03 : 0.035) + lift;   // shortcuts sit a hair above, so their mouths don't flicker
   for (let r = 0; r < rows; r++) {
@@ -115,12 +120,18 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
     const p = route.pts[i % n];
     const v = (p.dist + (i >= n ? route.length : 0)) / 16;
     const [lo, hi] = across(i % n);
-    positions.push(p.x + p.nx * lo, y, p.y + p.ny * lo, p.x + p.nx * hi, y, p.y + p.ny * hi);
-    normals.push(0, 1, 0, 0, 1, 0);
-    uvs.push(0, v, 1, v);
+    for (let c = 0; c <= cols; c++) {
+      const lat = lo + (hi - lo) * c / cols;
+      positions.push(p.x + p.nx * lat, y, p.y + p.ny * lat);
+      normals.push(0, 1, 0);
+      // uScale: texture repeats every 1 / uScale units across (so it isn't stretched); otherwise edge to edge.
+      uvs.push(uScale ? lat * uScale : c / cols, v);
+    }
     if (r < rows - 1) {
-      const a = r * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      for (let c = 0; c < cols; c++) {
+        const a = r * (cols + 1) + c, b = a + cols + 1;
+        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -845,7 +856,7 @@ function buildWreck(o) {
 function buildOpenGround(surfaceTexture) {
   const roughLook = look.rough ?? look.ground;
   const roughTex = makeSpeckleTexture({ ...roughLook, streaks: 0, repeat: 1 });
-  buildTrackSurface(track, roughTex);
+  buildTrackSurface(track, roughTex, { uScale: 1 / 24 });
   buildTrackSurface(track, surfaceTexture, { lift: 0.04, layer: 2, edges: (i) => [courseLo[i], courseHi[i]] });
   buildCourseEdges();
   // Stones and scrub out on the rough, never on the marked course.
@@ -879,6 +890,7 @@ function buildOpenGround(surfaceTexture) {
 /**
  * Painted kerbs along both edges of the marked course, red and white in 8 unit blocks, so the edge of
  * the road (where the rough starts) reads clearly from the cockpit. Left out where a wall is the edge.
+ * And a dashed centre line.
  */
 function buildCourseEdges() {
   const KERB = 1.8;
@@ -908,6 +920,16 @@ function buildCourseEdges() {
       pushPair(c);
       open = true;
     }
+  }
+  // A dashed white line down the middle of the course: 8 units painted, 8 left, to follow at a glance.
+  for (let k = 0; k < N; k += 4) {
+    const quad = [k, k + 2].map((j) => {
+      const p = track.pts[j % N], mid = (courseLo[j % N] + courseHi[j % N]) / 2;
+      return [-0.5, 0.5].map((d) => [p.x + p.nx * (mid + d), p.y + p.ny * (mid + d)]);
+    }).flat();
+    const a = positions.length / 3;
+    for (const [x, z] of quad) { positions.push(x, 0.06, z); colors.push(white.r, white.g, white.b); }
+    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

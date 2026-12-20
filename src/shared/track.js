@@ -259,11 +259,15 @@ export function locate(pod) {
   const m = nearestOnTrack(pod.x, pod.y, pod.trackIndex);
   // On an open course the walls are far out, so a shortcut's mouth runs a long way through the open
   // ground: off the marked course and inside the shortcut counts as on the shortcut.
+  // Nearer the shortcut's centreline than the course's middle counts too, so a pod turning in on a wide course
+  // follows the shortcut from its mouth rather than only once it is clear of the marked course.
+  const fromMiddle = openCourse ? Math.abs(m.lateral - (courseLo[m.index] + courseHi[m.index]) / 2) : 0;
   const offCourse = openCourse && (m.lateral < courseLo[m.index] || m.lateral > courseHi[m.index]);
-  if (!insideRoute(track, m) || offCourse) {
+  if (!insideRoute(track, m) || openCourse) {
     for (const s of shortcutsNear(m.index)) {
       const q = nearestOnRoute(s, pod.x, pod.y, 0, s.count);
-      if (insideRoute(s, q)) { pod.route = s.id; pod.routeIndex = q.index; return mainIndexFor(s, q.index); }
+      if (!insideRoute(s, q)) continue;
+      if (!insideRoute(track, m) || offCourse || (!s.pit && Math.abs(q.lateral) < fromMiddle)) { pod.route = s.id; pod.routeIndex = q.index; return mainIndexFor(s, q.index); }
     }
   }
   pod.route = 0;

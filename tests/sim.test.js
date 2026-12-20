@@ -1027,7 +1027,7 @@ function openCourseChecks() {
     drainEvents();
     return pod;
   };
-  const roughLat = courseHi[straight] + 12;
+  const roughLat = (courseHi[straight] + wallAt(track, straight, 1)) / 2;   // well out on the rough, clear of the wall
   const onCourse = run(0, 70), onRough = run(roughLat, 70);
   check(onRough.speed < onCourse.speed * 0.9 && onRough.rough > 0.9, `rough ground slows a pod (${onCourse.speed.toFixed(0)} on the course, ${onRough.speed.toFixed(0)} on the rough)`);
   const wear = (pod) => 1 - pod.components.engineL.integrity;

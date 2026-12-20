@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.2] - 2026-12-20
+
+Wreckers Basin, second playtest.
+
+### Changed
+- **A much wider marked course:** 44 units across (was 26), narrowing to 36 through the slalom. Spires, wrecks and jump rubble moved out to match. The Narrows are 34 wide (was 28), the Rattler Ravine 28 (was 24)
+- **Dashed centre line** down the marked course, along with the kerbs and posts
+- A pod turning into a shortcut on an open course follows it from the mouth (once it is nearer the shortcut's middle than the course's), so the AI no longer clips the ravine walls
+
+### Fixed
+- Dark lines across the open ground: the rough was one strip 150 units wide per row, which some GPUs draw with seams. It is now cut into 8 unit columns, and its texture is no longer stretched across the width
+
 ## [0.20.1] - 2026-12-20
 
 Wreckers Basin playtest fixes.
