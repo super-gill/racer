@@ -33,7 +33,7 @@ export const SNAPSHOT_RATE = 60;               // snapshots per second sent by t
  * everything else is the host's and is the same for everyone in a LAN race.
  */
 export const LOCAL_TUNING_KEYS = new Set(['hoverHeight', 'bobAmount', 'bankAmount', 'podSway', 'engineShake', 'cameraHeight', 'cameraZoomWithSpeed',
-  'mouseSensitivity', 'mouseSelfCentre']);
+  'mouseSensitivity', 'mouseDeadZone', 'mouseSelfCentre']);
 export const SIM_TUNING_KEYS = Object.keys(TUNING_DEFAULTS).filter((k) => !LOCAL_TUNING_KEYS.has(k));
 
 const STATES = ['racing', 'crashed', 'dead'];

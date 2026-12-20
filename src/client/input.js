@@ -4,7 +4,7 @@
  * Over the network, this raw input is what a player will send to the host.
  */
 
-import { mouse } from './mouse.js';
+import { mouse, wheelBalance } from './mouse.js';
 
 const keysDown = new Set();
 const keysPressed = new Set();
@@ -61,7 +61,7 @@ export function readLocalInput(mode, recover = false) {
     throttle: axis(['KeyW'], ['KeyS']),
     steer: axis(['KeyD'], ['KeyA']),
     // Rounded so an idle mouse doesn't make every LAN input look new.
-    balance: mode === 'mouse' ? Math.round(mouse.wheel * 1000) / 1000 : 0,
+    balance: mode === 'mouse' ? Math.round(wheelBalance() * 1000) / 1000 : 0,
     left: axis(['KeyW'], ['KeyS']),
     right: axis(['ArrowUp'], ['ArrowDown']),
     full: isDown('Space'),

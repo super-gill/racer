@@ -8,7 +8,8 @@
  * Click the game to capture the mouse, Esc frees it. While captured:
  *   left button (held)  afterburner
  *   right button        snap the wheel back to centre
- * Sensitivity and an optional self-centre are in the tuning panel (T) under "Mouse steering", and are
+ * A dead zone round the centre gives no turn at all, so the pod runs straight without the wheel
+ * having to sit exactly in the middle. Sensitivity, the dead zone and an optional self-centre are in the tuning panel (T) under "Mouse steering", and are
  * this player's own (never the LAN host's).
  */
 import { tuning } from '../shared/tuning.js';
@@ -65,6 +66,16 @@ export function updateMouse(dt, wanted) {
   mouse.wanted = wanted;
   if (!wanted && mouse.locked) releaseMouse();
   if (tuning.mouseSelfCentre > 0 && mouse.locked) mouse.wheel *= Math.exp(-tuning.mouseSelfCentre * dt);
+}
+
+/**
+ * The thrust balance the wheel asks for, after the dead zone: nothing while the wheel is within
+ * mouseDeadZone of centre, then rising from 0 so the far end is still full lock.
+ */
+export function wheelBalance(wheel = mouse.wheel) {
+  const dead = clamp(tuning.mouseDeadZone, 0, 0.9);
+  const amount = Math.abs(wheel);
+  return amount <= dead ? 0 : Math.sign(wheel) * (amount - dead) / (1 - dead);
 }
 
 /** Back to centre (a new race, or switching to mouse steering). */

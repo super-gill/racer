@@ -26,7 +26,7 @@ import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } 
 import { audio } from './audio.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
-import { mouse, updateMouse, centreWheel, captureMouse } from './mouse.js';
+import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance } from './mouse.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
@@ -492,7 +492,7 @@ function frame(now) {
   updateCamera(client.screen === 'race' ? dt : 0.016);
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
-    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, locked: mouse.locked, paused: client.paused } : null,
+    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
