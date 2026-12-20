@@ -32,7 +32,7 @@ export class Pod {
   /**
    * id: unique number in the race. spec: Pod Workshop spec: how the pod looks, and through its shape how it handles (podBuild.js).
    * color: base colour as a number, for the minimap. human: driven by a person's input (otherwise AI).
-   * ai: AI driving settings (lane, topSpeed, ...); humans get some too, used after they finish.
+   * ai: AI driving settings (difficulty, lane, pace, ...); humans get some too, used when the AI drives their pod.
    */
   constructor({ id, name, spec, color, human = false, ai }) {
     Object.assign(this, { id, name, spec, color, human, ai });

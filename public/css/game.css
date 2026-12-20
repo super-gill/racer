@@ -30,6 +30,20 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 #hud-cluster { bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; }
 #hud-cluster > .hud { position: static; }
 #hud-speed { text-align: center; min-width: 200px; }
+/* Speed with the mouse-steering wheel above it, in the gap the taller heat and lever gauges leave. */
+#hud-middle { display: flex; flex-direction: column; gap: 4px; }
+#hud-middle > .hud { position: static; }
+#hud-middle > #hud-balance { display: none; position: relative; padding: 1px 8px 3px; text-align: center; }
+#hud-middle > #hud-balance.show { display: block; }
+#balance-text { white-space: pre; font-size: 14px; line-height: 1.1; font-weight: bold; letter-spacing: 0; }
+#balance-text .on { color: var(--hud-fg); }
+#balance-text .off { color: rgba(255, 255, 255, 0.14); }
+#balance-text .hub { color: #fff2dc; }
+#balance-text.free { color: var(--hud-dim); letter-spacing: 0.08em; }
+/* Exact wheel position: a short red tick along the bottom edge, between the brackets. */
+/* The dead zone: a dim band along the bottom edge either side of centre. */
+#balance-dead { position: absolute; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.22); }
+#balance-mark { position: absolute; bottom: 0; height: 3px; width: 3px; margin-left: -1px; background: var(--hud-hot); left: 50%; }
 #hud-speed .big { font-size: 40px; }
 #boost-tag { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: var(--hud-fg); color: #20140a; }

@@ -11,7 +11,7 @@ import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './p
 import { N, wrapIndex, indexDelta, loadTrack, trackInfo } from './track.js';
 import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
-import { aiDrive, checkAiStuck } from './ai.js';
+import { aiDrive, checkAiStuck, DEFAULT_DIFFICULTY, sanitizeDifficulty } from './ai.js';
 import { stepPodPhysics, stepDeadPod, collideWithTrack, collideWithObstacles, collidePods } from './physics.js';
 import { emit } from './events.js';
 
@@ -29,15 +29,17 @@ export const pods = [];
  * Creates the field: AI drivers first, then the humans at the back of the grid.
  * humans: [{ name, spec }] where spec is a Pod Workshop spec (sanitised here).
  * trackId: which track (tracks.js) to race on; left out, the track already loaded.
+ * difficulty: how well the AI drives, 'easy' | 'normal' | 'hard' (ai.js).
  * Returns the human pods in the same order.
  */
-export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id) {
+export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY) {
+  difficulty = sanitizeDifficulty(difficulty);
   loadTrack(trackId);
   pods.length = 0;
   const aiCount = Math.max(0, GRID.length - humans.length);
   AI_DRIVERS.slice(0, aiCount).forEach((d, i) => {
     const spec = clone(PRESETS[d.pod]);
-    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, phase: i * 2.1 } }));
+    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty, phase: i * 2.1 } }));
   });
   const humanPods = humans.map((h) => {
     const spec = sanitizeSpec(h.spec);
@@ -131,7 +133,7 @@ export function simStep(dt, inputs = new Map()) {
     // Engines run on the grid during the countdown (rev up, light the afterburner) but the pod is held.
     let controls;
     if (aiDriven(pod)) {
-      controls = aiDrive(pod, race.time, dt, pod.finished ? 0.5 : 1);
+      controls = aiDrive(pod, race.time, dt, pod.finished ? 0.5 : 1, pods);
     } else {
       const input = inputs.get(pod.id) ?? IDLE_INPUT;
       if (input.recover && raceStarted()) pod.recover();
@@ -160,7 +162,7 @@ export function simStep(dt, inputs = new Map()) {
 
 /** Input for a human who is not pressing anything. */
 export const IDLE_INPUT = Object.freeze({
-  mode: 'linked', throttle: 0, steer: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapL: false, flapR: false,
+  mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapL: false, flapR: false,
 });
 
 /**

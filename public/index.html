@@ -47,6 +47,10 @@
     <div class="heat"><div class="heat-bar"><div class="flap-ind" id="flap-r" title="Cooling flaps: fills as they open"><div class="flap-fill"></div></div><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-r"></div><div class="target"></div></div><div class="label">R</div></div>
     <div class="label" style="writing-mode: vertical-rl; transform: rotate(180deg);">Engine heat</div>
   </div>
+  <div id="hud-middle">
+  <!-- Mouse steering only: where the "wheel" sits. Chevrons run out from the centre towards the side the
+       pod is turning; the thin red marker under them is the exact position. -->
+  <div id="hud-balance" class="hud panel"><div id="balance-text"></div><div id="balance-dead"></div><div id="balance-mark"></div></div>
   <div id="hud-speed" class="hud panel">
     <div class="big" id="hud-spd">0</div>
     <div class="label">km/h</div>
@@ -54,6 +58,7 @@
     <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
     <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span></div>
     <div class="label"><span id="heat-flaps" title="Cooling flaps">Flaps closed</span> <span id="heat-bonus" title="Extra thrust from hot engines">+0%</span></div>
+  </div>
   </div>
   <div id="hud-levers" class="hud panel">
     <div class="heat"><div class="heat-bar lever-bar"><div class="zero"></div><div class="lever-fill" id="lever-l"></div><div class="output" id="out-l"></div></div><div class="label">L</div></div>
@@ -113,6 +118,13 @@
       <div class="menu-buttons track-list" id="setup-tracks"></div>
       <h2>Your pod</h2>
       <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <h2>AI drivers</h2>
+      <div class="menu-tabs" id="setup-difficulty">
+        <button data-difficulty="easy">Easy</button>
+        <button data-difficulty="normal">Normal</button>
+        <button data-difficulty="hard">Hard</button>
+      </div>
+      <div class="sub" id="setup-difficulty-note"></div>
       <div class="menu-buttons">
         <button data-action="start" class="primary" id="setup-start">Start</button>
         <button data-back class="back">Back</button>
@@ -149,7 +161,13 @@
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
           <tr><td>Left / Right</td><td>Cooling flaps (hold): left engine / right engine</td></tr>
         </table>
-        <h2>Both schemes</h2>
+        <h2>Mouse steering [M again]</h2>
+        <table>
+          <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
+          <tr><td>Mouse left right</td><td>Steer like a wheel: how far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it. W S throttle as above</td></tr>
+          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right: wheel back to centre. Sensitivity and self-centre in tuning [T]</td></tr>
+        </table>
+        <h2>Every scheme</h2>
         <table>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
@@ -195,6 +213,14 @@
       <label><select id="lobby-track"></select></label>
       <span class="sub" id="lobby-track-blurb"></span>
     </div>
+    <div class="lobby-form" style="margin-top:8px; align-items:center">
+      <span class="sub">AI drivers</span>
+      <div class="menu-tabs" id="lobby-difficulty" style="margin:0">
+        <button data-difficulty="easy">Easy</button>
+        <button data-difficulty="normal">Normal</button>
+        <button data-difficulty="hard">Hard</button>
+      </div>
+    </div>
     <div id="lobby-standings-box">
       <h2>Standings</h2>
       <div class="sub" id="lobby-standings-summary"></div>
@@ -220,12 +246,13 @@
       <tr><td>Assisted steering</td><td>W and S move both levers, A D turn, and the levers catch the spin when you let go (default)</td></tr>
       <tr><td>Classic linked levers</td><td>Same keys, A D pull the inside lever all the way back: faster turns, you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
+      <tr><td>Mouse steering</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Sensitivity and self-centre in tuning [T]</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>Left / Right (hold)</td><td>Cooling flaps on the left / right engine: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
       <tr><td>F / Down (hold)</td><td>Cooling flaps on both engines (Down only with linked levers)</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: assisted, classic linked, manual</td></tr>
+      <tr><td>M</td><td>Switch control scheme: assisted, classic linked, manual, mouse</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Chase camera height (high / mid / low). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>
@@ -239,7 +266,7 @@
   </div>
 </div>
 
-<div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt">Press P or Esc to resume</div><div class="prompt sub" id="pause-quit"></div></div></div>
+<div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt" id="pause-resume">Press P or Esc to resume</div><div class="prompt sub" id="pause-quit"></div></div></div>
 
 <div id="results-screen" class="overlay">
   <div class="card">

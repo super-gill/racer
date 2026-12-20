@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -26,6 +26,8 @@ import { sanitizeInput } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
+import { DIFFICULTIES } from '../src/shared/ai.js';
+import { lineOf } from '../src/shared/aiLine.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -108,8 +110,35 @@ function steeringChecks() {
   for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(lv, keys('linked', 1), FIXED_DT);
   if (!(Math.abs(lv.right - (1 - tuning.splitDepth)) < 1e-9 && lv.left === 1)) errors.push(`classic linked levers changed (L ${lv.left}, R ${lv.right})`);
 
+  // Mouse steering: the wheel asks the assist for a turn rate, so a steady wheel gives a steady turn
+  // at that fraction of the full rate, and centring it stops the spin without a swing back.
+  const mouseIn = (balance) => ({ ...keys('mouse', 0), balance });
+  const mouseDrive = (balance, hold) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    let turned = 0;
+    const step = (b) => {
+      const before = pod.heading;
+      stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(b), FIXED_DT, pod), FIXED_DT);
+      turned += wrapAngle(pod.heading - before);
+    };
+    for (let t = 0; t < 4; t += FIXED_DT) step(0);
+    turned = 0;
+    for (let t = 0; t < hold; t += FIXED_DT) step(balance);
+    const rate = pod.angVel, atRelease = turned;
+    let back = 0;
+    for (let t = 0; t < 3; t += FIXED_DT) { step(0); if (pod.angVel < -0.15) back = Math.max(back, -pod.angVel); }
+    return { rate, coast: turned - atRelease, back, spin: Math.abs(pod.angVel) };
+  };
+  const gentle = mouseDrive(0.2, 2), fullWheel = mouseDrive(1, 2), flick = mouseDrive(1, 0.4);
+  console.log(`  mouse: 20% wheel turns at ${gentle.rate.toFixed(2)} rad/s, full ${fullWheel.rate.toFixed(2)} (asks ${(0.2 * tuning.assistTurnRate).toFixed(2)} / ${tuning.assistTurnRate}); 0.4 s flick coasts ${(flick.coast * 180 / Math.PI).toFixed(0)} deg`);
+  if (!(Math.abs(gentle.rate - 0.2 * tuning.assistTurnRate) < 0.1)) errors.push(`mouse: 20% wheel turns at ${gentle.rate.toFixed(2)} rad/s, not about ${(0.2 * tuning.assistTurnRate).toFixed(2)}`);
+  if (!(fullWheel.rate > gentle.rate * 3)) errors.push(`mouse: full wheel ${fullWheel.rate.toFixed(2)} rad/s barely more than 20% ${gentle.rate.toFixed(2)}`);
+  if (!(Math.abs(flick.coast) < 0.45) || flick.back > 0.25 || flick.spin > 0.05) errors.push(`mouse: centring after a flick coasts ${flick.coast.toFixed(2)} rad, swings back ${flick.back.toFixed(2)}, spin ${flick.spin.toFixed(2)}`);
+  const lan = sanitizeInput({ mode: 'mouse', balance: 3 });
+  if (lan.balance !== 1 || sanitizeInput({ mode: 'mouse', balance: 'x' }).balance !== 0) errors.push('LAN input does not clamp the mouse balance');
+
   // LAN: the host keeps each player's scheme.
-  for (const mode of ['assisted', 'linked', 'manual']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
+  for (const mode of ['assisted', 'linked', 'manual', 'mouse']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
   if (sanitizeInput({ mode: 'nonsense' }).mode !== 'linked') errors.push('LAN input accepts an unknown scheme');
   return errors;
 }
@@ -590,6 +619,38 @@ function presetChecks() {
   return bad.map(([name]) => `preset ${name} is not a valid spec`);
 }
 
+/**
+ * AI drivers: the racing line stays on the road and clear of the rocks, and each difficulty is quicker
+ * than the one below it. Each pod races alone (a time trial), so pods getting in each other's way
+ * don't blur the order.
+ */
+function aiChecks() {
+  const errors = [];
+  for (const route of routes) {
+    const line = lineOf(route.id);
+    const worst = Math.max(...line.offset.map((o) => Math.abs(o)));
+    if (worst > route.halfWidth - 4) errors.push(`${route.name}: racing line ${worst.toFixed(1)} from the centre, wall at ${route.halfWidth}`);
+    for (const o of obstacles.filter((r) => r.route === route.id && !r.jumpable)) {
+      if (Math.abs(line.offset[o.index] - o.lateral) < o.radius + 3) errors.push(`${route.name}: racing line runs into a rock`);
+    }
+  }
+  const times = {};
+  for (const difficulty of Object.keys(DIFFICULTIES)) {
+    const [pod] = setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], trackInfo.id, difficulty);
+    pods.splice(0, pods.length, pod);
+    pod.ai = { ...pod.ai, difficulty };
+    pod.autodrive = true;
+    while (pod.active && race.time < 400) simStep(FIXED_DT);
+    drainEvents();
+    times[difficulty] = pod.finishTime;
+    if (!pod.finished) errors.push(`${difficulty} AI didn't finish alone (${pod.dnf ?? 'timed out'})`);
+  }
+  console.log(`
+${trackInfo.name}, AI alone: ${Object.entries(times).map(([d, t]) => `${d} ${formatTime(t)}`).join(', ')}`);
+  if (!(times.hard < times.normal && times.normal < times.easy)) errors.push('difficulties not in order of pace');
+  return errors.map((e) => `${trackInfo.name} AI: ${e}`);
+}
+
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = [
   ...presetChecks(),
@@ -603,7 +664,7 @@ const failures = [
 ];
 for (const def of TRACKS) {
   loadTrack(def.id);
-  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks());
+  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));

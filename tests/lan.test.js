@@ -11,6 +11,7 @@ import { startLanRace } from '../server/lanRace.js';
 import { GRID, VERSION } from '../src/shared/config.js';
 import { NET_PATH, packPod, unpackPod } from '../src/shared/netState.js';
 import { Pod } from '../src/shared/pod.js';
+import { pods } from '../src/shared/race.js';
 import { PRESETS } from '../src/shared/podPresets.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { parseRange } from '../server/host.js';
@@ -101,6 +102,12 @@ try {
   b.send({ type: 'track', track: 'foundry' });
   await waitFor(() => c.lobby.track === 'foundry');
   check(c.lobby.track === 'foundry', 'unknown track ignored, real one taken');
+  // AI difficulty works the same way: starts on Normal, a pick reaches everyone, nonsense is ignored.
+  check(a.lobby.difficulty === 'normal', 'lobby starts with Normal AI');
+  a.send({ type: 'difficulty', difficulty: 'impossible' });
+  b.send({ type: 'difficulty', difficulty: 'hard' });
+  await waitFor(() => c.lobby.difficulty === 'hard');
+  check(c.lobby.difficulty === 'hard', 'AI difficulty pick reaches everyone, unknown one ignored');
   a.send({ type: 'ready', ready: true });
   b.send({ type: 'ready', ready: true });
   await sleep(200);
@@ -128,6 +135,7 @@ try {
   check(speedA > 30 && speedA > speedB * 2, `input drives the pod (A ${speedA.toFixed(1)}, idle B ${speedB.toFixed(1)})`);
   const aiId = roster.find((r) => !r.human).id;
   check(speed(a, aiId) > 20, 'AI pods race');
+  check(pods.filter((p) => !p.human).every((p) => p.ai.difficulty === 'hard'), 'AI drives at the difficulty picked in the lobby');
 
   // Away: the AI takes over B, then hands back.
   b.send({ type: 'away', away: true });

@@ -3,12 +3,57 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.12.4] - 2026-12-20
+## [0.14.1] - 2026-12-20
 
 Workshop stats always in view.
 
 ### Changed
 - **Pod Workshop:** the stat bars (handling, engines and fuel, top speed and the cooling flap note) moved out of the settings column into their own panel on the right, so you can see them change while you scroll through and adjust any setting. Toasts now show at the bottom centre
+
+## [0.14.0] - 2026-12-20
+
+Faster, smarter AI drivers, and a difficulty setting.
+
+### Added
+- **AI difficulty: Easy, Normal (default), Hard.** Solo: under "AI drivers" on the race setup page, remembered. LAN: in the lobby, picked like the track by any seated player (un-readies everyone, fixed once a Canyon Cup is under way). A human's pod driven by the AI (after finishing, window away, `?autodrive`) always drives at Normal
+- **Racing line** for every route of every track (src/shared/aiLine.js): the centreline pulled tight like an elastic band inside the walls and round the rocks, worked out once per track
+- **Speed plan** along the line: the speed each bend can be taken at a given turn rate, braked for backwards from each bend at a realistic braking rate
+- Tests: the racing line stays on the road and clear of the rocks on every route, and Hard beats Normal beats Easy alone on every track; LAN lobby difficulty pick reaches everyone and the AI races at it
+
+### Changed
+- **AI steering now goes through the steering assist**, asking for a turn rate exactly as mouse steering does (pure pursuit on its line). Same levers, same rates, no handling help a player can't have
+- **Afterburner and fuel:** the AI lights the afterburner only where there is room to use it before the next bend, and works out the fuel it needs from its own pace so far (it used to finish with 25 to 50% of its tank unused). Hard finishes with about 4%
+- **Heat:** Hard runs the engines up to about 80% heat for the heat bonus, still under the red line. Manual-flap thresholds now come from the difficulty
+- **Shortcuts:** Normal and Hard take a shortcut when it is quicker on their line. Measured: the Crust Cut saves about 2 to 3 s a lap, but with a good line the Gully costs about 1.5 s and the Mine Tunnel about 9 s, so they mostly skip those. Easy keeps each driver's old chance
+- **Passing:** Normal and Hard pull out round a slower pod in front, except near rocks
+- Pace, alone on Redline Special, 3 laps: Hard is 15 to 30% quicker than the old AI (Desert 2:39 to 2:09, Foundry 2:43 to 2:08, Salt Flats 3:04 to 2:18, Crossroads 2:12 to 1:40, Leapfrog 2:49 to 2:05). Normal is 3 to 6% behind Hard; Easy is about the old AI's pace on the canyon tracks and a little quicker on the stadium tracks
+- AI_DRIVERS (config.js): topSpeed, steerGain and boostHeatLimit replaced by pace (cornering, about 1); the difficulty sets the rest
+- Version 0.14.0: restart the LAN host after pulling (the lobby has a new message)
+
+## [0.13.2] - 2026-12-20
+
+### Changed
+- **Mouse steering now goes through assisted steering** (playtest: setting the levers straight from the mouse brought the fishtail back, because the engines lag and the mouse gives no feel). The wheel now asks for a turn rate: 20% of the wheel asks for 20% of the assist's full rate, and the assist works the levers to get it and catches the spin. Centring the wheel straightens the pod. The dead zone, sensitivity and self-centre are unchanged, and the assist's own tuning is untouched (retuning it is parked)
+- Tests: a steady 20% wheel turns at about 20% of the full rate; centring after a 0.4 s full flick coasts about 15 degrees with no swing back
+
+## [0.13.1] - 2026-12-20
+
+### Changed
+- **Mouse steering dead zone** (playtest: too easy to turn by accident). The middle 15% of the wheel each side (about 60 px at sensitivity 1) now gives no turn at all, and the turn builds from zero past it, so full lock is still at the end of the travel. New tuning slider Mouse steering, Dead zone (0 to 0.5), this player's own in LAN. The indicator's chevrons show the turn after the dead zone; a dim band under them marks the dead zone and the red tick still shows where the wheel is
+
+## [0.13.0] - 2026-12-20
+
+Mouse steering: analogue control of the thrust balance.
+
+### Added
+- **Mouse steering**, a fourth scheme on M (Assisted, Classic linked, Manual, Mouse). Click the game to capture the mouse, Esc frees it. Moving the mouse left and right turns a "wheel" that sets the lever split directly, anywhere from none to classic full lock, and it stays where you leave it. W / S throttle, Space / X full / cut, arrows and F on the flaps as before. Left mouse button: afterburner (Shift still works). Right mouse button: wheel back to centre
+- Freeing the mouse with Esc pauses a solo race; click, P or Esc carries on. In a LAN race (no pausing) the wheel goes back to centre instead. The mouse is let go automatically when you pause, open tuning or help, the race ends, or you switch scheme
+- **Wheel indicator** above the speed in the bottom-centre cluster, shown only on mouse steering: `[<<<<<<<< O ··········]`, chevrons running out from the centre, the last one fading in part way, and a red tick for the exact position. "Click to capture mouse" while the mouse is free
+- Tuning panel group **Mouse steering**: Sensitivity (1 = 400 px from centre to full lock) and Self-centre (0 = off, default). Both stay this player's own in a LAN race
+- Tests: the wheel sets the split exactly, a 20% wheel turns steadily at well under full lock, LAN keeps the scheme and clamps the wheel
+
+### Changed
+- Version 0.13.0: restart the LAN host after pulling (the host has to accept the new scheme)
 
 ## [0.12.3] - 2026-12-20
 

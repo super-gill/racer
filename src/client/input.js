@@ -4,6 +4,8 @@
  * Over the network, this raw input is what a player will send to the host.
  */
 
+import { mouse, wheelBalance } from './mouse.js';
+
 const keysDown = new Set();
 const keysPressed = new Set();
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'Backspace']);
@@ -45,7 +47,8 @@ export function takePressed() {
 /**
  * The local player's raw input for this frame.
  * mode: 'assisted' (default: like linked, with the split set by the steering assist, shared/steeringAssist.js),
- *       'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
+ *       'linked' (W/S both levers, A/D split), 'manual' (W/S left lever, Up/Down right lever)
+ *       or 'mouse' (W/S both levers, the captured mouse sets the split, left button afterburner: client/mouse.js).
  *
  * Cooling flaps (shared/flaps.js), held: Left arrow the left engine's, Right arrow the right's, F both.
  * In linked and assisted modes Down also works both, so the right hand covers all of them; the arrows don't drive
@@ -57,11 +60,13 @@ export function readLocalInput(mode, recover = false) {
     mode,
     throttle: axis(['KeyW'], ['KeyS']),
     steer: axis(['KeyD'], ['KeyA']),
+    // Rounded so an idle mouse doesn't make every LAN input look new.
+    balance: mode === 'mouse' ? Math.round(wheelBalance() * 1000) / 1000 : 0,
     left: axis(['KeyW'], ['KeyS']),
     right: axis(['ArrowUp'], ['ArrowDown']),
     full: isDown('Space'),
     cut: isDown('KeyX'),
-    boost: isDown('ShiftLeft', 'ShiftRight'),
+    boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
     recover,
     flapL: both || isDown('ArrowLeft'),
     flapR: both || isDown('ArrowRight'),

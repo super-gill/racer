@@ -75,7 +75,7 @@ Other machines join from the "Other machines" address, which the lobby also show
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
 1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
-2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets.
+2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or Canyon Cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a Canyon Cup is under way.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
 
@@ -100,7 +100,7 @@ The pod is flown the way a real pod is: with **two thrust levers, one per afterb
 
 The levers move almost instantly. The **engine** provides the lag: it takes a moment to spool up to what the lever asks for (see section 5).
 
-The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel, then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
+The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel (with the mouse-steering wheel above it in that scheme), then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
 
 The HUD's "Lever / output" panel shows both levers (white forward, blue reverse) and a red marker for what each engine is **actually** giving. The marker trails the lever while the engine spools.
 
@@ -144,6 +144,22 @@ Easy to pick up, and it behaves like levers. At full throttle a hard turn takes 
 
 Full control of each engine. Set a cruising thrust, then nudge one lever down to turn and back up to straighten. You have to remember where your levers are, so watch the lever display.
 
+### 4.2.1 Mouse steering
+
+A steering wheel made from the mouse, for analogue steering. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again.
+
+| Input | Action |
+|---|---|
+| Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
+| Right mouse button | Wheel back to centre |
+| Left mouse button (hold) | Afterburner (Shift works too) |
+| W / S | Both levers forward / back, as linked levers |
+| Space / X | Both levers full / cut |
+| Left / Right / Down (hold) | Cooling flaps, as linked levers |
+| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
+
+Mouse steering runs through assisted steering (section 4.1): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
+
 **On the grid:** the engines run during the countdown but the pod is held. Spool up before "Go".
 
 ### 4.3 Other keys
@@ -153,7 +169,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: assisted steering, classic linked levers, manual levers (saved in this browser) |
+| M | Switch control scheme: assisted steering, classic linked levers, manual levers, mouse steering (saved in this browser) |
 | C | Switch camera: chase (default) or north-up |
 | V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
@@ -190,7 +206,7 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - **Rubble:** a field of low rocks lies just past each ramp. A pod in the air flies over it and over other pods. Hit the ramp slower than about 56 units per second (about 390 km/h) and you come down in the rubble. Each field leaves a narrow way round on one side for anyone who has to take it slowly. Rock pillars are taller than any jump.
 - **The Gully** is a shortcut. It forks off on the east side of the map, where the main track swings into the chicane, and rejoins it after the chicane. It is about 60 units shorter than the main track's chicane and avoids its slow corners, but it is only a little over half as wide, winds, and its ramp rubble covers almost the whole width (a slow way round on the right only). Clean through it gains about 2 to 3 s; a fumble costs more than that.
 - Laps count the same way through a shortcut. Recover (Backspace) in the Gully puts you back on the Gully's centreline (past the rubble if you were in it).
-- AI drivers take the Gully on some laps (each has its own appetite for it), carry speed for the ramps, and level the nose in the air.
+- AI drivers carry speed for the ramps and level the nose in the air. Normal and Hard drivers take a shortcut when it is quicker on their racing line (the Crust Cut is; with a good line the twisty Gully and Mine Tunnel are not, so they mostly leave those alone). Easy drivers take them on some laps, each with its own appetite.
 
 ### 5.1.2 Tournaments (Canyon Cup)
 - Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Single player, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
@@ -198,6 +214,39 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
+
+### 5.1.3 AI drivers and difficulty
+Pick how well the AI drives on the race setup page (Single player, Practice or Canyon Cup), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
+
+All AI drivers:
+- follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks;
+- plan their speed along it: how fast each bend can be taken and where to start braking for it;
+- steer by asking the **steering assist for a turn rate**, exactly as mouse steering does, so they get no handling help a player can't have, and turn no faster than the assist's full rate;
+- pace the afterburner to finish with a small reserve, working out the fuel they need from their own pace so far, and light it only where there is room to use it;
+- run the engines hot for the heat bonus but keep them under the red line, and work whatever flaps their pod has;
+- pull out to pass a slower pod in front (Normal and Hard).
+
+| | Easy | Normal | Hard |
+|---|---|---|---|
+| Line | wanders, mostly its own lane | close to the racing line | on the racing line |
+| Bends | slow, brakes early | quick | as fast as the assist allows |
+| Throttle on straights | 85% | 96% | flat out |
+| Afterburner | only below 50% heat, keeps 12% fuel | below 66% heat, keeps 7% | below 80% heat, keeps 4% |
+| Shortcuts | by chance | when quicker (most laps) | when quicker |
+
+Each driver also has a little personality (config.js): its own lane and a cornering pace a few % either side.
+
+Measured alone on Redline Special, 3 laps (version 0.14.0):
+
+| Track | Old AI (0.13.2) | Easy | Normal | Hard |
+|---|---|---|---|---|
+| Desert Canyon | 2:39 | 2:46 | 2:18 | 2:09 |
+| Foundry Canyon | 2:43 | 2:46 | 2:12 | 2:08 |
+| Salt Flats | 3:04 | 2:56 | 2:24 | 2:18 |
+| Crossroads Stadium | 2:12 | 1:52 | 1:43 | 1:40 |
+| Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
+
+The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -224,7 +273,7 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - **Normally open:** cool and safe. Hold a flap key to close that engine's flaps (or F for both) for a heat-up burst, let go to cool. Without touching them the engines stay cold and you get no heat bonus.
 - **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Over each heat bar a small strip fills green as that engine's flaps open. Under the fuel bar in the centre cluster: each engine's flaps (shut, part or open) and the current power bonus. The bottom-right panel names your flap system.
-- **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has: each engine on its own: on normally closed they open an engine's flaps from 68% heat until 45%.
+- **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has, each engine on its own: on normally closed they open an engine's flaps once it is hot and close them again once it has cooled, at heats set by their difficulty (Hard 82% to 70%, Normal 72% to 55%, Easy 62% to 42%).
 - Roughly: 20 s at full dry, normally closed reaches about 43% heat and about 6% more top speed than normally open. Auto at 60% settles around 50%.
 
 ### 5.5 Fuel
@@ -234,7 +283,7 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - **Running dry** shuts everything down and you're out of the race (shown as "Out: Out of fuel"). Above 15 sim units per second (about 105 km/h) the pod drops and wrecks. Below that it settles to the ground and slides to a stop.
 - A race without afterburner takes a bit over half a tank. What's left buys roughly 30 s of afterburner across the whole race, so you can't just hold Shift on every straight: heavy use runs you dry on the last lap.
 - **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
-- The AI budgets its afterburner against the same estimate, keeping a small reserve.
+- The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
 - Running dry after you've crossed the line doesn't change your result; the pod just settles to the ground.
 
 ### 5.6 Crashes and recovery
@@ -318,7 +367,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Cooling flaps | Auto: sensor lag seconds | 1.2 | How late Auto's heat reading is. Why it overshoots on afterburner |
 | Cooling flaps | Auto: aims under target by | 0.05 | How much cooler than its target Auto runs |
 | Cooling flaps | Auto: response | 6 | How far Auto opens the flaps per unit of heat over its aim |
-| Cooling flaps | AI manual flaps: cool off at / heat up below | 0.68 / 0.45 | Heat levels at which AI drivers work normally closed or normally open flaps |
+| Cooling flaps | AI manual flaps: cool off at / heat up below | 0.68 / 0.45 | Heat levels at which AI drivers work normally closed or normally open flaps. Only used where no difficulty sets its own (each difficulty does, section 5.1.3) |
 | Cooling flaps | Gauge sweet spot from | 0.6 | Bottom of the green band on the heat gauge (its top is the red line) |
 | Fuel | Starting fuel % | 100 | Tank level at the start. Takes effect on restart |
 | Fuel | Burn at idle | 0.03 | Fuel per second per engine at idle (tank = 100) |
@@ -366,7 +415,8 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Keys move persistent levers instead of being the throttle | A held key is all-or-nothing. A lever that stays put gives the analogue feel of real throttle levers |
 | Steering only ever reduces thrust | Turning has to cost speed. A flat-out straight-line pod is always fastest |
 | Turn drag added on top | Represents a rotating pod not being aerodynamic. Tunable separately |
-| AI uses the same lever class and rates | No reaction-time advantage over the player |
+| AI steers through the steering assist, like mouse steering, with the same lever rates | No handling or reaction advantage over a mouse player, so Hard is a fair target for a skilled one |
+| AI follows a precomputed racing line and speed plan | Cheap at run time (worked out once per track), and the difficulty levels are just how closely and how hard it is followed |
 | Fast levers, lag from engine spool | Two layers of delay would feel mushy. The lag belongs to the engine, as on a real jet |
 | Reverser below idle instead of a separate brake | Jets can't run backwards. Reversers give braking and the tight spin turn |
 | Heat and fuel both limit the afterburner, on different time scales | Heat is the short-term limit (how long right now). Fuel is the race-long budget |
@@ -413,7 +463,8 @@ pod-racer/
     physics.js            jet engine model, movement, mass, collisions
     flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus
     damage.js             part condition, impact and overstress damage, destroyed pods
-    ai.js                 AI drivers
+    ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
+    aiLine.js             the AI's racing line and speed plan for each route of the loaded track
     race.js               field setup, countdown, fixed sim step, laps, standings
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
@@ -431,6 +482,7 @@ pod-racer/
     audio.js              synthesised engine, whine, afterburner, impacts
     music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
+    mouse.js              mouse steering: pointer lock, the wheel, afterburner button
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, single player, multiplayer, race setup, how to play)
     lobby.js              LAN lobby screen
