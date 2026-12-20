@@ -1,7 +1,7 @@
 /**
  * Damage model. Each pod has three parts that wear down on their own: the two engines and the cockpit.
  * Integrity runs from 1 (perfect) to 0 (gone). Damage comes from hard impacts with walls, rocks and
- * other pods, and from running engines past the heat red line.
+ * other pods, and from running engines past the heat red line (each pod's own, set by its parts).
  *
  * - A worn engine cools more slowly. Dry thrust drops on both engines together, set by the worse one,
  *   so damage never pulls the pod sideways (see updateEngine in physics.js). The afterburner isn't
@@ -15,7 +15,7 @@
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
 import { emit } from './events.js';
-import { buildOf } from './podBuild.js';
+import { buildOf, redLineOf } from './podBuild.js';
 
 export const DAMAGE_PARTS = ['engineL', 'engineR', 'cockpit'];
 
@@ -81,8 +81,10 @@ export function hitPod(pod, x, y, closing, cause, canWreck) {
 export function overstressEngine(pod, engine, dt, overheated) {
   const T = tuning;
   const part = engine === pod.components.engineL ? 'engineL' : 'engineR';
-  const over = clamp((engine.heat - T.overstressHeat) / Math.max(0.01, 1 - T.overstressHeat), 0, 1);
-  let wear = T.overstressWear * over * dt;
+  // Each pod's red line and wear rate come from its engine parts (podBuild.js, parts.js).
+  const redLine = redLineOf(pod);
+  const over = clamp((engine.heat - redLine) / Math.max(0.01, 1 - redLine), 0, 1);
+  let wear = T.overstressWear * buildOf(pod).wear * over * dt;
   if (overheated) wear += T.flameoutDamage;
   if (wear > 0) damagePart(pod, part, wear, 'Engine blew up');
 }

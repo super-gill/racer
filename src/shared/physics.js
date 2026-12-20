@@ -64,12 +64,13 @@ export function updateEngine(pod, engine, lever, dt) {
   const ambient = heatAt[pod.trackIndex] ?? 1;
   // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
   // Hot jet wash from a pod just ahead heats it too (aero.js).
-  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient
+  // Some engines and compressors make more heat than others (build.heat, parts.js).
+  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient * build.heat
     + (running ? washHeat(pod, engine) : 0);
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
-  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(engine);
+  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(engine, build);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
   if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }

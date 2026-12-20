@@ -8,6 +8,8 @@ import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STO
 import { PodFactory } from './podFactory.js';
 import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
 import { podStats } from '../shared/podBuild.js';
+import { SLOTS, PARTS, MAKERS, partIn, rolledStats, describeStats, rollQuality, newRollSeed, applyParts, TRIMS, TRIM_RANGE } from '../shared/parts.js';
+import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
@@ -98,6 +100,7 @@ const STAT_GROUPS = [
     ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],
   ['Engines and fuel', [['response', 'Spool-up'], ['cooling', 'Cooling'], ['reheat', 'Reheat push'],
     ['range', 'Reheat fuel']]],
+  ['Heat', [['redLine', 'Red line'], ['durability', 'Hard wearing']]],
 ];
 const STAT_RANGE = 0.3;        // a full half-bar is 30% better or worse than the reference
 
@@ -123,18 +126,21 @@ function showStats() {
       const row = document.createElement('div');
       row.className = 'stat';
       const pct = Math.round((v - 1) * 100);
+      // The red line reads as the heat itself (where the engines start to wear), the rest as a change.
+      const text = key === 'redLine' ? `${Math.round(st.redLineHeat * 100)}%` : `${pct > 0 ? '+' : ''}${pct}%`;
       row.innerHTML = `<label>${label}</label><div class="bar"><div class="fill${offset < 0 ? ' down' : ''}"
         style="left:${Math.min(50, 50 + offset)}%;width:${Math.abs(offset)}%"></div><div class="tick"></div></div>
-        <span class="val">${pct > 0 ? '+' : ''}${pct}%</span>`;
+        <span class="val">${text}</span>`;
       host.appendChild(row);
     }
   }
   const note = document.createElement('div');
   note.className = 'note';
   note.textContent = `About ${Math.round(st.topSpeed * SPEED_DISPLAY)} km/h flat out without afterburner. `
-    + 'Compared with the Redline Special. Every part counts: engine size, intake, nozzle, spacing, fins, cockpit size, '
-    + 'distance, armour and fuel tank, tethers and coupling. Acceleration and turning are with a full tank.';
+    + 'Compared with the Redline Special (stock parts). Acceleration and turning are with a full tank. '
+    + 'Hard wearing: how slowly the engines wear once past the red line.';
   host.appendChild(note);
+  showPartTradeOffs(host);
   // The flap system changes how you drive the pod rather than its numbers, so it gets words, not a bar.
   const flaps = document.createElement('div');
   flaps.className = 'note';
@@ -142,6 +148,35 @@ function showStats() {
   host.appendChild(flaps);
 }
 
+
+/** Each fitted part with what it gains and costs, against the stock part (shared/parts.js). */
+function showPartTradeOffs(host) {
+  const h = document.createElement('h3');
+  h.textContent = 'Fitted parts';
+  host.appendChild(h);
+  for (const [slot, label] of SLOTS) {
+    const part = partIn(spec, slot), seed = spec.rolls?.[slot];
+    const { gains, costs } = describeStats(rolledStats(part, seed), TUNING_DEFAULTS.overstressHeat);
+    const roll = rollQuality(part, seed);
+    const row = document.createElement('div');
+    row.className = 'part-stat';
+    row.innerHTML = `<div><span class="slot">${label}</span> ${escapeHtml(part.name)} <span class="maker">${MAKERS[part.maker].short}</span></div>`
+      + (roll ? `<div class="roll">Rolled ${roll.word} (#${seed})</div>` : '')
+      + (gains.length ? `<div class="gain">Gains: ${gains.join(', ')}</div>` : '')
+      + (costs.length ? `<div class="cost">Costs: ${costs.join(', ')}</div>` : '')
+      + (!gains.length && !costs.length ? '<div class="even">Baseline</div>' : '');
+    host.appendChild(row);
+  }
+  const trims = TRIMS.filter(([key]) => spec.trim?.[key]).map(([key, label]) => `${label} ${fmtTrim(spec.trim[key])}`);
+  if (trims.length) {
+    const t = document.createElement('div');
+    t.className = 'note';
+    t.textContent = `Trim: ${trims.join(', ')}.`;
+    host.appendChild(t);
+  }
+}
+const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmtTrim = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
 function rebuild() {
   showStats();
@@ -253,20 +288,55 @@ function queueRebuild() {
   requestAnimationFrame(() => { rebuildQueued = false; rebuild(); });
 }
 
+/** Fits a part in a slot. A Backyard part rolls its stats once, now (shared/parts.js). */
+function fitPart(slot, id) {
+  spec.parts[slot] = id;
+  if (PARTS[slot][id].roll) spec.rolls[slot] = newRollSeed();
+  else delete spec.rolls[slot];
+  spec = sanitizeSpec(spec);
+  document.getElementById('preset').value = '';
+  buildControls();
+  queueRebuild();
+}
+
 function buildControls() {
   const host = document.getElementById('controls');
   host.innerHTML = '';
+  const heading = (text) => {
+    const h = document.createElement('h3');
+    h.textContent = text;
+    host.appendChild(h);
+  };
+
+  // Parts: one per slot, each from a maker. The stats panel shows what each one gains and costs.
+  heading('Parts');
+  for (const [slot, label] of SLOTS) {
+    const row = document.createElement('div');
+    row.className = 'part';
+    const select = document.createElement('select');
+    select.dataset.slot = slot;
+    for (const [id, part] of Object.entries(PARTS[slot])) {
+      select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
+    }
+    select.value = spec.parts[slot];
+    select.addEventListener('change', () => fitPart(slot, select.value));
+    const labelEl = document.createElement('label');
+    labelEl.textContent = label;
+    const blurb = document.createElement('div');
+    blurb.className = 'blurb';
+    blurb.textContent = partIn(spec, slot).blurb;
+    row.append(labelEl, select, blurb);
+    host.appendChild(row);
+  }
+
   let group = '';
   for (const [g, path, label, type, opts] of CONTROLS) {
-    if (g !== group) {
-      group = g;
-      const h = document.createElement('h3');
-      h.textContent = g;
-      host.appendChild(h);
-    }
+    if (path === 'flaps.target' && spec.flaps.system !== 'auto') continue;   // only the thermostat has a target
+    if (g !== group) { group = g; heading(g); }
     const row = document.createElement('div');
     row.className = 'row';
     const value = getPath(spec, path);
+    const isTrim = path.startsWith('trim.');
     let input;
     if (type === 'range') {
       input = Object.assign(document.createElement('input'), { type: 'range', min: opts[0], max: opts[1], step: opts[2], value });
@@ -281,15 +351,18 @@ function buildControls() {
     }
     const val = document.createElement('span');
     val.className = 'val';
-    if (type === 'range') val.textContent = Number(value).toFixed(2);
+    const show = (v) => { val.textContent = isTrim ? fmtTrim(v) : Number(v).toFixed(2); };
+    if (type === 'range') show(value);
     const labelEl = document.createElement('label');
     labelEl.textContent = label;
+    if (isTrim) labelEl.title = TRIMS.find(([k]) => `trim.${k}` === path)[2];
     row.append(labelEl, input, val);
     input.addEventListener('input', () => {
       let v = input.value;
-      if (type === 'range') { v = parseFloat(v); val.textContent = v.toFixed(2); }
+      if (type === 'range') { v = parseFloat(v); show(v); }
       if (type === 'number') v = clampInt(parseInt(v, 10), opts[0], opts[1]);
       setPath(spec, path, v);
+      applyParts(spec);                      // trims change the model (fin size, rigging length)
       document.getElementById('preset').value = '';
       queueRebuild();
     });
@@ -310,22 +383,23 @@ function randomSpec() {
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const r = (a, b) => Math.round((a + Math.random() * (b - a)) * 100) / 100;
   const hue = () => `#${new THREE.Color().setHSL(Math.random(), r(0.35, 0.8), r(0.3, 0.55)).getHexString()}`;
-  return {
-    engine: { length: r(4, 6.4), bodyRadius: r(0.48, 0.75), intakeRadius: r(0.55, 0.95), bulge: r(0, 0.25),
-              intake: pick(['open', 'shock cone', 'screen']), nozzle: pick(['afterburner', 'plain']), nozzleLength: r(0.7, 1.3), spacing: r(1.6, 2.3) },
-    fins: { layout: pick(['none', 'vertical', 'outboard', 'both']), shape: pick(['swept', 'delta', 'square']), size: r(0.7, 1.3) },
-    cockpit: { shape: pick(['teardrop', 'needle', 'tub']), length: r(2.8, 4.2), width: r(0.8, 1.25), distance: r(6.2, 8),
-               armour: pick(['light', 'standard', 'heavy']), tank: pick(['small', 'standard', 'long range']) },
-    links: { tether: pick(['cables', 'struts']), coupling: pick(['cable', 'bar', 'none']) },
-    flaps: { system: pick(['auto', 'normally open', 'normally closed']), target: pick([0.5, 0.55, 0.6, 0.65, 0.7]) },
+  const parts = {}, rolls = {};
+  for (const [slot] of SLOTS) {
+    parts[slot] = pick(Object.keys(PARTS[slot]));
+    if (PARTS[slot][parts[slot]].roll) rolls[slot] = newRollSeed();
+  }
+  return sanitizeSpec({
+    parts, rolls,
+    trim: Object.fromEntries(TRIMS.map(([key]) => [key, r(-TRIM_RANGE, TRIM_RANGE)])),
+    flaps: { target: pick([0.5, 0.55, 0.6, 0.65, 0.7]) },
     livery: { base: hue(), accent: pick(['#f2e6d0', '#151210', '#e8c27a', '#f4f1ea']), trim: pick(['#1a1410', '#2a2a20', '#e8c27a']),
               pattern: pick(['plain', 'flames', 'stripes', 'checker', 'split']), number: Math.floor(Math.random() * 99) + 1,
               font: pick(['race', 'stencil']), metal: r(0.1, 0.85), wear: r(0, 0.8) },
-  };
+  });
 }
 
 function loadSpec(next) {
-  spec = clone(next);
+  spec = sanitizeSpec(next);
   buildControls();
   rebuild();
 }
@@ -345,7 +419,7 @@ document.getElementById('btn-copy').onclick = async () => {
 document.getElementById('btn-paste').onclick = async () => {
   try {
     const parsed = JSON.parse(await navigator.clipboard.readText());
-    if (!parsed?.engine || !parsed?.livery) throw new Error('not a pod spec');
+    if (!(parsed?.parts || parsed?.engine) || !parsed?.livery) throw new Error('not a pod spec');
     presetSelect.value = '';
     loadSpec(sanitizeSpec(parsed));             // missing or out-of-range fields fall back to safe values
     toast('Pod spec loaded');

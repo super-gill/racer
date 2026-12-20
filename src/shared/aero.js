@@ -157,7 +157,8 @@ export const stallThrust = (engine) => ((engine.stall ?? 0) > 0 ? 1 - tuning.sta
  */
 export function updateAirBrakes(pod, controls, dt) {
   const want = clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
-  const rate = want > (pod.airBrake ?? 0) ? tuning.airBrakeOpen : tuning.airBrakeClose;
+  // Heavy slab or clamshell brakes swing slower than light petals (build.airBrakeRate, parts.js).
+  const rate = (want > (pod.airBrake ?? 0) ? tuning.airBrakeOpen : tuning.airBrakeClose) * buildOf(pod).airBrakeRate;
   pod.airBrake = clamp((pod.airBrake ?? 0) + clamp(want - (pod.airBrake ?? 0), -rate * dt, rate * dt), 0, 1);
 }
 
