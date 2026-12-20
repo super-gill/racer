@@ -8,7 +8,9 @@
  */
 import { AI_DRIVERS, GRID, HUMAN_AI, FIXED_DT } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
-import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps } from './track.js';
+import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps, gates } from './track.js';
+import { updatePit, inService } from './pits.js';
+import { tuning } from './tuning.js';
 import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
 import { aiDrive, checkAiStuck, DEFAULT_DIFFICULTY, sanitizeDifficulty } from './ai.js';
@@ -83,6 +85,7 @@ const raceStarted = () => race.phase !== 'countdown';
 
 /** Tracks how far round the lap a pod is and records lap times when it crosses the line. */
 function updateProgress(pod, index) {
+  if (gates.length && pod.route === 0) checkGates(pod, pod.trackIndex, index);
   pod.progress += indexDelta(pod.trackIndex, index);
   pod.trackIndex = index;
   const line = Math.floor(pod.progress / lapSamples);
@@ -101,6 +104,26 @@ function updateProgress(pod, index) {
     pod.trapSpeed = pod.speed;                     // the speed trap at the line (a sprint's headline number)
     race.finishOrder.push(pod);
     emit('finish', { pod });
+  }
+}
+
+/**
+ * Checkpoint gates (open courses): a pod on the main track that goes past a gate's sample outside its
+ * posts has cut the course. Its engines are held back for a few seconds (physics.js), which costs more
+ * than any corner it could cut. Going past a gate the right way after the start of the race only.
+ */
+function checkGates(pod, from, to) {
+  const step = indexDelta(from, to);
+  if (step <= 0 || pod.state !== 'racing' || race.phase === 'countdown' || pod.finished) return;
+  for (const g of gates) {
+    const past = indexDelta(from, g.index);
+    if (past <= 0 || past > step) continue;
+    const p = track.pts[g.index];
+    const lateral = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+    if (lateral >= g.lo && lateral <= g.hi) continue;
+    pod.penalty = tuning.gatePenalty;
+    pod.gatesMissed = (pod.gatesMissed ?? 0) + 1;
+    emit('gate', { pod, missed: true });
   }
 }
 
@@ -140,6 +163,7 @@ export function simStep(dt, inputs = new Map()) {
     }
     if (pod.state === 'dead') { stepDeadPod(pod, dt); continue; }
     pod.ghostTimer = Math.max(0, pod.ghostTimer - dt);
+    pod.penalty = Math.max(0, pod.penalty - dt);
     pod.recoverCooldown = Math.max(0, pod.recoverCooldown - dt);
 
     // Engines run on the grid during the countdown (rev up, light the afterburner) but the pod is held.
@@ -155,7 +179,9 @@ export function simStep(dt, inputs = new Map()) {
       controls = applyHumanInput(pod.levers, input, dt, pod);
     }
     pod.controls = controls;
-    stepPodPhysics(pod, controls, dt, race.phase === 'countdown');
+    // Held still on the grid during the countdown, and in the pit box while the crew works (pits.js).
+    stepPodPhysics(pod, controls, dt, race.phase === 'countdown' || inService(pod));
+    updatePit(pod, dt);
     if (pod.active && raceStarted()) pod.topSpeed = Math.max(pod.topSpeed, pod.speed);
     if (pod.finished && !track.closed && pod.state === 'racing' && pod.speed < 8) pod.park();
     else if (pod.fuel <= 0 && pod.active) pod.runOutOfFuel();
@@ -170,7 +196,7 @@ export function simStep(dt, inputs = new Map()) {
   for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j], raceStarted());
 
   if (raceStarted()) {
-    for (const pod of pods) if (pod.state === 'racing' && aiDriven(pod)) checkAiStuck(pod, dt);
+    for (const pod of pods) if (pod.state === 'racing' && aiDriven(pod) && !pod.pit) checkAiStuck(pod, dt);   // not while the pit crew has it
     // The race is over once every human has finished or is out. The AI keeps going regardless.
     const humans = pods.filter((p) => p.human);
     if (race.phase === 'racing' && humans.length && humans.every((p) => !p.active)) race.phase = 'finished';

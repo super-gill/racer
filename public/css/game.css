@@ -49,6 +49,11 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
              background: var(--hud-fg); color: #20140a; }
 #heat-tag  { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: #ff6a1a; color: #20140a; }
+/* Open courses: on the rough (sand), pit limiter (blue), held back for a missed gate (red). */
+#course-tag { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
+              background: #c8a050; color: #20140a; }
+#course-tag.pit { background: #5aa8ff; }
+#course-tag.penalty { background: var(--hud-hot); color: #fff; }
 /* Aero row: tow strength (blue fills in as it gets stronger), hot wash / smoke warning, air brakes. */
 #aero-row  { white-space: nowrap; margin-top: 2px; }
 #draft-tag { display: inline-block; padding: 0 6px; min-width: 8em; color: var(--hud-dim);

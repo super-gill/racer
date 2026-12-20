@@ -6,15 +6,16 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction } from './track.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
-import { hitPod, overstressEngine, fullWreckSpeed } from './damage.js';
+import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.js';
 import { buildOf } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes } from './aero.js';
+import { limiterOn } from './pits.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -30,7 +31,8 @@ export function updateAfterburner(pod, controls, dt) {
   const lead = controls.left >= controls.right ? engineL : engineR;
   const canLight = controls.boost && Math.max(controls.left, controls.right) >= 0.98 && lead.spool >= 0.95
     && engineRunning(pod, engineL) && engineRunning(pod, engineR)
-    && engineL.reverser === 0 && engineR.reverser === 0;
+    && engineL.reverser === 0 && engineR.reverser === 0
+    && !limiterOn(pod);                       // a gate penalty or the pit lane speed limit holds it off
   const lit = Math.min(engineL.afterburner, engineR.afterburner);
   engineL.afterburner = engineR.afterburner = canLight ? Math.min(1, lit + dt / T.afterburnerLightTime)
     : Math.max(0, lit - dt * 6);
@@ -115,9 +117,14 @@ export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fue
  */
 export function fuelToFinish(pod, map = pod.fuelMap) {
   const lapsLeft = raceLaps * (1 - raceFraction(pod));
+  return lapsLeft * dryLapFuel(pod, map);
+}
+
+/** Fuel for one lap without the afterburner, at the track's rough dry lap time (see fuelToFinish). */
+export function dryLapFuel(pod, map = pod.fuelMap) {
   // Big engines are thirstier (a sprint is flat out all the way, dryPower in tracks.js); the fuel map changes the dry burn too (on the map it runs now, unless asked about another).
   const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * (trackInfo.dryPower ?? DRY_CRUISE_POWER)) * buildOf(pod).fuel * fuelMapEffect(map).burn;
-  return lapsLeft * trackInfo.dryLapSeconds * dryBurn;
+  return trackInfo.dryLapSeconds * dryBurn;
 }
 
 /** held: on the grid during the countdown, engines run but the pod is clamped in place. */
@@ -137,20 +144,25 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const extra = hot * T.engineThrust * buildOf(pod).thrust;
   thrustL += extra; thrustR += extra;
   if (held) { pod.vx = pod.vy = pod.angVel = 0; return; }
+  // A missed gate on an open course: the engines are held back for a few seconds (race.js).
+  if (pod.penalty > 0) { thrustL *= T.gatePenaltyThrust; thrustR *= T.gatePenaltyThrust; }
   const mass = podMass(pod);
   const build = buildOf(pod);
+  // Off the marked course on an open course: rough ground drags at the pod and gives less grip.
+  const rough = roughness(pod);
+  pod.rough = rough;
 
   // Linear motion: thrust along heading, minus drag, divided by mass. Air drag is cut in another
   // pod's slipstream and raised by open air brakes (aero.js); both act along the travel, so neither turns the pod.
   const speed = pod.speed;
   const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod);
-  const drag = (T.linearDrag + T.quadDrag * speed) * air + T.turnDrag * Math.abs(pod.angVel);
+  const drag = (T.linearDrag + T.quadDrag * speed) * air * (1 + T.roughDrag * rough) + T.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
   // In the air there is almost no grip: the pod carries on the way it left the ramp.
-  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? T.airGrip : 1);
+  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? T.airGrip : 1) * (1 - (1 - T.roughGrip) * rough);
   const forward = pod.vx * fx + pod.vy * fy;
   const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
@@ -168,6 +180,28 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;
   updateHeight(pod, ox, oy, dt);
+  if (rough > 0) clatter(pod, rough, dt);
+}
+
+/**
+ * Clatter: stones and scrub thrown up off the rough hammer the engines (and a little the cockpit) once
+ * a pod is going fast over it. A slow pod picks its way through unharmed. A debris screen on the
+ * intakes and cockpit armour keep some of it off (podBuild.js). Now and then it makes a 'clatter' event,
+ * for the rattle and the stones flying.
+ */
+function clatter(pod, rough, dt) {
+  const T = tuning;
+  const over = (pod.speed - T.clatterSpeed) / 40;
+  if (over <= 0) return;
+  const wear = T.clatterWear * rough * over * dt;
+  const build = buildOf(pod);
+  for (const part of ['engineL', 'engineR']) if (damagePart(pod, part, wear * build.engineDamage, 'Shaken apart on the rough')) return;
+  if (damagePart(pod, 'cockpit', wear * 0.4 * build.cockpitDamage, 'Shaken apart on the rough')) return;
+  pod.clatterCarry = (pod.clatterCarry ?? 0) + dt * (4 + 10 * over) * rough;
+  if (pod.clatterCarry >= 1) {
+    pod.clatterCarry -= 1;
+    emit('clatter', { pod, x: pod.x, y: pod.y, strength: Math.min(1, over * rough) });
+  }
 }
 
 /** Lowest forward speed that launches off a ramp. Slower than this and the pod just rolls over it. */
@@ -291,10 +325,10 @@ export function collideWithTrack(pod, canWreck) {
         continue;
       }
     }
-    const limit = own.halfWidth - c.r;
+    const side = Math.sign(q.lateral);
+    const limit = wallAt(own, q.index, side) - c.r;
     if (Math.abs(q.lateral) <= limit) continue;              // only past the open end of a shortcut
     const p = own.pts[q.index];
-    const side = Math.sign(q.lateral);
     const nx = -p.nx * side, ny = -p.ny * side;              // points back towards the centre
     const wallX = c.x - nx * c.r, wallY = c.y - ny * c.r;
     if (!resolveImpact(pod, nx, ny, Math.abs(q.lateral) - limit, wallX, wallY, 'wall', canWreck)) break;
@@ -324,6 +358,7 @@ export function collideWithObstacles(pod, canWreck) {
 export function collidePods(a, b, canDamage = true) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
   if (Math.abs(a.z - b.z) > 2) return;                       // one is flying over the other
+  if (pitLane && (a.route === pitLane.id || b.route === pitLane.id)) return;   // the crews keep the pit lane clear
   for (const ca of collisionCircles(a)) {
     for (const cb of collisionCircles(b)) {
       const dx = ca.x - cb.x, dy = ca.y - cb.y;

@@ -44,8 +44,71 @@ function buildMainTrack(def) {
   if (closed) raw.pop();                       // closed curve: last point repeats the first
   const pts = raw.map((p) => ({ x: p.x, y: p.z }));
   const length = frame(pts, closed);
-  return { id: 0, name: 'Main', pts, count: pts.length, length, closed, halfWidth: def.halfWidth };
+  const route = { id: 0, name: 'Main', pts, count: pts.length, length, closed, halfWidth: def.halfWidth };
+  setWalls(route, def.walls ? keyframes(def.walls, route.count, closed).map(([neg, pos]) => [neg, pos]) : null);
+  return route;
 }
+
+/**
+ * Values that change along a closed or open route, from keyframes [fraction, ...values]: each sample
+ * eases (smoothstep) from the keyframe before it to the one after, wrapping round a closed route.
+ * Returns one array of values per sample.
+ */
+function keyframes(keys, n, closed) {
+  const sorted = [...keys].sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const f = i / (closed ? n : n - 1);
+    let k1 = sorted.findIndex((k) => k[0] > f);
+    let k0;
+    if (k1 === -1) { k0 = sorted.length - 1; k1 = closed ? 0 : k0; }
+    else if (k1 === 0) { k0 = closed ? sorted.length - 1 : 0; }
+    else k0 = k1 - 1;
+    const a = sorted[k0], b = sorted[k1];
+    let span = b[0] - a[0], t = f - a[0];
+    if (span <= 0) span += 1;
+    if (t < 0) t += 1;
+    const u = span > 0 && a !== b ? Math.min(1, t / span) : 0;
+    const s = u * u * (3 - 2 * u);
+    out.push(a.slice(1).map((v, j) => v + (b[j + 1] - v) * s));
+  }
+  return out;
+}
+
+/**
+ * The walls either side of a route, per sample: edgeN on the negative lateral side, edgeP on the
+ * positive. Most routes are one width all the way (halfWidth); an open course (tracks.js walls) opens
+ * out and closes in along the lap. On the inside of a bend a wall is never let out past the bend's
+ * own radius (it would fold back on itself), so a wide course is pulled in round its tighter bends.
+ */
+function setWalls(route, widths) {
+  const n = route.count;
+  route.edgeN = new Float64Array(n).fill(route.halfWidth);
+  route.edgeP = new Float64Array(n).fill(route.halfWidth);
+  if (!widths) return;
+  const pts = route.pts, wrap = (i) => (route.closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i)));
+  const curve = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = pts[wrap(i - 4)], b = pts[wrap(i + 4)];
+    let turn = b.angle - a.angle;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    curve[i] = turn / Math.max(1, b.dist - a.dist + (b.dist < a.dist ? route.length : 0));
+  }
+  for (let i = 0; i < n; i++) {
+    let [neg, pos] = widths[i];
+    // The tightest bend near this sample on each side (curvature > 0 bends towards the positive side).
+    for (let k = -10; k <= 10; k++) {
+      const c = curve[wrap(i + k)];
+      if (c > 0) pos = Math.min(pos, 0.8 / c);
+      else if (c < 0) neg = Math.min(neg, 0.8 / -c);
+    }
+    route.edgeN[i] = neg; route.edgeP[i] = pos;
+  }
+  route.halfWidth = Math.max(...route.edgeN, ...route.edgeP);
+}
+
+/** Wall distance on one side of a route at a sample: side > 0 the positive lateral side, otherwise the negative. */
+export const wallAt = (route, i, side) => (side > 0 ? route.edgeP[i] : route.edgeN[i]);
 
 /** The loaded track's definition (tracks.js), its main track route, and the main track's sample count. */
 export let trackInfo, track, N;
@@ -68,6 +131,17 @@ export let crossings;
  * lapSamples: samples from the line round to the line again, or from start to finish.
  */
 export let startIndex, finishIndex, lapSamples, raceLaps;
+/**
+ * Open courses (tracks.js course): the walls stand well out, and a marked course runs between them.
+ * openCourse: whether the loaded track is one. courseLo, courseHi: per main track sample, the
+ * lateral edges of the marked course (on any other track, the walls). Off it is rough ground.
+ * gates: checkpoint gates on the main track, { index, lo, hi } (the opening, as laterals), that
+ * every pod must pass between. pitLane: the pit lane route, or null; pitBox and pitLimiter: the
+ * stretches of it [first, last sample] where the crew works and where the speed limit holds.
+ */
+export let openCourse, courseLo, courseHi, gates, pitLane, pitBox, pitLimiter;
+/** How far either side of the marked course a gate's posts stand. */
+export const GATE_SLACK = 3;
 
 /** A main track sample. On a circuit it wraps round the loop; on a sprint it stops at either end. */
 export const wrapIndex = (i) => (track.closed ? ((i % N) + N) % N : Math.max(0, Math.min(N - 1, i)));
@@ -98,7 +172,9 @@ function buildShortcut(def, id) {
   const count = Math.round(curve.getLength() / SAMPLE_SPACING) + 1;
   const pts = curve.getSpacedPoints(count - 1).map((p) => ({ x: p.x, y: p.z }));
   const length = frame(pts, false);
-  return { id, name: def.name, pts, count, length, closed: false, halfWidth: def.halfWidth, covered: !!def.covered, crust: !!def.crust, entry, exit, span: indexDelta(entry, exit) };
+  const route = { id, name: def.name, pts, count, length, closed: false, halfWidth: def.halfWidth, covered: !!def.covered, crust: !!def.crust, pit: !!def.pit, entry, exit, span: indexDelta(entry, exit) };
+  setWalls(route, def.walls ? keyframes(def.walls, count, false) : null);
+  return route;
 }
 
 
@@ -154,7 +230,7 @@ export const nearestOnTrack = (x, y, hint, window = 30) => nearestOnRoute(track,
 
 /** Is a nearest-sample result inside the route's corridor, with margin to spare from its walls? */
 export function insideRoute(route, q, margin = 0) {
-  if (Math.abs(q.lateral) > route.halfWidth - margin) return false;
+  if (q.lateral > route.edgeP[q.index] - margin || -q.lateral > route.edgeN[q.index] - margin) return false;
   if (route.closed) return true;
   return !(q.index === 0 && q.along < 0) && !(q.index === route.count - 1 && q.along > 0);
 }
@@ -181,7 +257,10 @@ export function locate(pod) {
     return mainIndexFor(s, q.index);
   }
   const m = nearestOnTrack(pod.x, pod.y, pod.trackIndex);
-  if (!insideRoute(track, m)) {
+  // On an open course the walls are far out, so a shortcut's mouth runs a long way through the open
+  // ground: off the marked course and inside the shortcut counts as on the shortcut.
+  const offCourse = openCourse && (m.lateral < courseLo[m.index] || m.lateral > courseHi[m.index]);
+  if (!insideRoute(track, m) || offCourse) {
     for (const s of shortcutsNear(m.index)) {
       const q = nearestOnRoute(s, pod.x, pod.y, 0, s.count);
       if (insideRoute(s, q)) { pod.route = s.id; pod.routeIndex = q.index; return mainIndexFor(s, q.index); }
@@ -197,6 +276,8 @@ export function locate(pod) {
  * in which case just beyond the rubble, so it doesn't restart among the rocks.
  */
 export function respawnIndex(routeId, index) {
+  // On an open course, not in the middle of a gate's posts either: just past it.
+  if (routeId === 0) for (const g of gates) if (indexDelta(g.index - 1, index) >= 0 && indexDelta(index, g.index + 1) >= 0) index = wrapIndex(g.index + 2);
   const route = routes[routeId];
   for (const r of ramps) {
     if (r.route !== routeId || !r.rubble) continue;
@@ -205,6 +286,36 @@ export function respawnIndex(routeId, index) {
     if (past >= -1 && past <= end) return route.closed ? wrapIndex(r.index + end + 1) : Math.min(route.count - 1, r.index + end + 1);
   }
   return index;
+}
+
+/**
+ * The part of a route meant to be driven at a sample, as lateral edges { lo, hi }: the marked course
+ * on an open course's main track, otherwise wall to wall. The AI keeps its line inside it.
+ */
+export function roadAt(routeId, i) {
+  if (routeId === 0) return { lo: courseLo[i], hi: courseHi[i] };
+  const r = routes[routeId];
+  return { lo: -r.edgeN[i], hi: r.edgeP[i] };
+}
+
+/** Lateral offset of the middle of the road at a sample (0 except where an open course's marking swings aside). */
+export const roadCentre = (routeId, i) => (routeId === 0 ? (courseLo[i] + courseHi[i]) / 2 : 0);
+
+/**
+ * How far onto the rough a pod is, 0 on the marked course to 1 a few units off it. Only on an open
+ * course's main track, and only on the ground: a pod in the air isn't touching anything.
+ */
+export function roughness(pod) {
+  if (!openCourse || pod.route !== 0 || pod.z > 0) return 0;
+  const p = track.pts[pod.routeIndex];
+  const lateral = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+  const out = Math.max(courseLo[pod.routeIndex] - lateral, lateral - courseHi[pod.routeIndex], 0);
+  if (out <= 0) return 0;
+  // In the mouth of a shortcut or the pit lane (inside the open ground's walls), it's on that road, not the rough.
+  for (const sc of shortcutsNear(pod.trackIndex)) {
+    if (insideRoute(sc, nearestOnRoute(sc, pod.x, pod.y, 0, sc.count))) return 0;
+  }
+  return Math.min(1, out / 3);
 }
 
 /** Is a pod over salt crust (kicks up spray)? */
@@ -317,8 +428,12 @@ function buildRamps(defs) {
     const index = Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
     const p = route.pts[index];
     const launch = def.launch ?? 1;
+    // Across the road: wall to wall, or on an open course the marked course and a little either side.
+    const { lo, hi } = roadAt(route.id, index);
+    const centre = (lo + hi) / 2;
+    const halfWidth = openCourse && route.id === 0 ? (hi - lo) / 2 + 2 : route.halfWidth;
     return {
-      route: route.id, index, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth: route.halfWidth, rubble: def.rubble,
+      route: route.id, index, x: p.x + p.nx * centre, y: p.y + p.ny * centre, centre, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth, rubble: def.rubble,
       launch, length: RAMP_LENGTH * launch, rise: RAMP_RISE * launch * launch,
     };
   });
@@ -330,20 +445,25 @@ function buildRamps(defs) {
  * jumpable: rubble meant to be jumped (the AI doesn't steer round it when it is going fast enough).
  */
 const rock = (route, index, lateral, radius, extra = {}) => ({
-  route: route.id, index, lateral, radius, height: radius * 3, jumpable: false, ...placeOn(route, index, lateral), ...extra,
+  route: route.id, index, lateral, radius, height: radius * 3, jumpable: false, kind: 'rock', ...placeOn(route, index, lateral), ...extra,
 });
 
-function buildObstacles(def) {
+/**
+ * kind: 'rock' (a pillar or a spire), 'rubble' (low, past a ramp) or 'wreck' (the hulk of an old pod,
+ * lying low enough for a pod in the air to clear, but solid enough to wreck one that hits it).
+ */
+function buildObstacles(def, routeDefs) {
   return [
     ...def.obstacles.map(([frac, lateral, radius]) => rock(track, wrapIndex(Math.round(frac * N)), lateral, radius)),
-    ...shortcuts.flatMap((s, i) => (def.shortcuts[i].rocks ?? []).map(([frac, lateral, radius]) =>
+    ...(def.wrecks ?? []).map(([frac, lateral, radius]) => rock(track, wrapIndex(Math.round(frac * N)), lateral, radius, { height: 2.4, kind: 'wreck', heading: frac * 977 % (Math.PI * 2) })),
+    ...shortcuts.flatMap((s, i) => (routeDefs[i].rocks ?? []).map(([frac, lateral, radius]) =>
       rock(s, Math.round(frac * (s.count - 1)), lateral, radius))),
     // Rubble: low rocks in rows a little past the ramp lip (see ramps in tracks.js).
     ...ramps.filter((r) => r.rubble).flatMap((r) => {
       const route = routes[r.route];
       return r.rubble.flatMap(([ahead, laterals]) => {
         const index = route.closed ? wrapIndex(r.index + ahead) : Math.min(route.count - 1, r.index + ahead);
-        return laterals.map((lat) => rock(route, index, lat, 2.2, { height: 1.4, jumpable: true }));
+        return laterals.map((lat) => rock(route, index, lat + r.centre, 2.2, { height: 1.4, jumpable: true, kind: 'rubble' }));
       });
     }),
   ];
@@ -399,10 +519,28 @@ export function loadTrack(id = DEFAULT_TRACK) {
   startIndex = track.closed ? 0 : Math.round(def.startAt / SAMPLE_SPACING);
   finishIndex = track.closed ? 0 : N - 1 - Math.round(def.runOff / SAMPLE_SPACING);
   lapSamples = track.closed ? N : finishIndex - startIndex;
-  shortcuts = def.shortcuts.map((s, i) => buildShortcut(s, i + 1));
+  // The pit lane is built like a shortcut (it leaves the main track and rejoins it), flagged pit.
+  const routeDefs = [...def.shortcuts, ...(def.pit ? [{ name: 'Pit lane', ...def.pit, pit: true }] : [])];
+  shortcuts = routeDefs.map((s, i) => buildShortcut(s, i + 1));
   routes = [track, ...shortcuts];
+  openCourse = !!def.course;
+  courseLo = new Float64Array(N); courseHi = new Float64Array(N);
+  const band = openCourse ? keyframes(def.course, N, track.closed) : null;
+  for (let i = 0; i < N; i++) {
+    const [shift, half] = band ? band[i] : [0, Infinity];
+    courseLo[i] = Math.max(-track.edgeN[i] + (band ? 1 : 0), shift - half);
+    courseHi[i] = Math.min(track.edgeP[i] - (band ? 1 : 0), shift + half);
+  }
+  gates = (def.gates ?? []).map((f) => {
+    const index = wrapIndex(Math.round(f * N));
+    return { index, lo: courseLo[index] - GATE_SLACK, hi: courseHi[index] + GATE_SLACK };
+  });
+  pitLane = shortcuts.find((s) => s.pit) ?? null;
+  const along = (f) => Math.round(f * (pitLane.count - 1));
+  pitBox = pitLane ? def.pit.box.map(along) : null;
+  pitLimiter = pitLane ? def.pit.limiter.map(along) : null;
   ramps = buildRamps(def.ramps);
-  obstacles = buildObstacles(def);
+  obstacles = buildObstacles(def, routeDefs);
   heatAt = zoneMap(def.hotZones ?? [], def.heatMult ?? 1, 1);
   crustAt = zoneMap(def.crust ?? [], true, false);
   return def;

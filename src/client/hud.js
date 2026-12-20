@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { SAMPLE_SPACING, SPEED_DISPLAY } from '../shared/config.js';
 import { isSprint } from '../shared/tracks.js';
 import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
-import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex } from '../shared/track.js';
+import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt } from '../shared/track.js';
+import { inPitLimiter } from '../shared/pits.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
@@ -98,10 +99,23 @@ function drawMapImage() {
   const g = mapImage.getContext('2d');
   g.setTransform(MAP_RES, 0, 0, MAP_RES, 0, 0);
   g.clearRect(0, 0, 180, 180);
+  if (openCourse) {
+    // An open course: the open ground between the walls, faint, with the marked course drawn on it.
+    g.fillStyle = 'rgba(255, 207, 138, 0.16)';
+    g.beginPath();
+    const edge = (side) => track.pts.map((p, i) => toMap(p.x + p.nx * side * wallAt(track, i, side), p.y + p.ny * side * wallAt(track, i, side)));
+    [...edge(1), ...edge(-1).reverse()].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill('evenodd');
+  }
   g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
-  g.lineWidth = 5;
+  g.lineWidth = openCourse ? 3.5 : 5;
   g.beginPath();
-  track.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  track.pts.forEach((p, i) => {
+    const mid = openCourse ? (courseLo[i] + courseHi[i]) / 2 : 0;    // the marked course, where it swings aside
+    const [x, y] = toMap(p.x + p.nx * mid, p.y + p.ny * mid);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
   if (track.closed) g.closePath();
   g.stroke();
   // Hot zones in orange over the track.
@@ -117,7 +131,8 @@ function drawMapImage() {
   g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
   g.lineWidth = 3;
   for (const s of shortcuts) {
-    g.setLineDash(s.covered ? [3, 3] : []);
+    g.setLineDash(s.covered || s.pit ? [3, 3] : []);
+    g.strokeStyle = s.pit ? 'rgba(90, 168, 255, 0.8)' : 'rgba(255, 207, 138, 0.55)';
     g.beginPath();
     s.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
     g.stroke();
@@ -126,9 +141,23 @@ function drawMapImage() {
   g.strokeStyle = '#e8b02a';
   g.lineWidth = 2;
   for (const r of ramps) {
-    const w = routes[r.route].halfWidth + 6;
+    const w = r.halfWidth + 6;
     const [ax, ay] = toMap(r.x - r.nx * w, r.y - r.ny * w), [bx, by] = toMap(r.x + r.nx * w, r.y + r.ny * w);
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  }
+  // Checkpoint gates: a white tick across the course at each.
+  g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  g.lineWidth = 1.5;
+  for (const gate of gates) {
+    const p = track.pts[gate.index];
+    const [ax, ay] = toMap(p.x + p.nx * gate.lo, p.y + p.ny * gate.lo), [bx, by] = toMap(p.x + p.nx * gate.hi, p.y + p.ny * gate.hi);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  }
+  if (pitLane) {                                     // the pit boxes, in blue
+    const p = pitLane.pts[Math.round((pitBox[0] + pitBox[1]) / 2)];
+    const [px, py] = toMap(p.x, p.y);
+    g.fillStyle = '#5aa8ff';
+    g.fillRect(px - 2.5, py - 2.5, 5, 5);
   }
   const [sx, sy] = toMap(track.pts[startIndex].x, track.pts[startIndex].y);
   g.fillStyle = '#fff2dc';
@@ -286,6 +315,7 @@ export function updateHud(dt, modes) {
   updateAeroRow(me, dt);
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   $('heat-tag').style.visibility = me.state === 'racing' && heatAt[me.trackIndex] > 1 ? 'visible' : 'hidden';
+  updateCourseTag(me);
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const tank = fuelCapacity(me);                    // percent of this pod's own tank (podBuild.js)
   const fuelPct = (me.fuel / tank) * 100;
@@ -297,7 +327,7 @@ export function updateHud(dt, modes) {
   $('fuel-need').style.visibility = me.active ? 'visible' : 'hidden';
   setText('fuel-pct', String(Math.ceil(fuelPct)));
   const spare = Math.round(fuelPct - needPct);
-  setText('fuel-spare', !me.active ? '' : short ? 'short to finish' : `${spare} spare`);
+  setText('fuel-spare', !me.active ? '' : short ? (pitLane ? 'pit for fuel' : 'short to finish') : `${spare} spare`);
   $('fuel-spare').classList.toggle('short', short);
 
   // Warnings: flameouts, overheating, wrong way, low fuel.
@@ -311,13 +341,17 @@ export function updateHud(dt, modes) {
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
     else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';
     else if (wrongWay) warning = 'Wrong way';
-    else if (short && race.phase === 'racing') warning = 'Not enough fuel to finish';
+    else if (me.penalty > 0) warning = `Missed a gate: held back ${me.penalty.toFixed(1)} s`;
+    else if (short && race.phase === 'racing' && !me.pit) warning = pitLane ? 'Not enough fuel to finish: pit lane before the line' : 'Not enough fuel to finish';
     else if (fuelPct < 15) warning = 'Low fuel';
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }
   }
 
   if (modes.onGrid) {
     setText('center-msg', String(Math.max(1, Math.ceil(race.countdown))));
+  } else if (me.pit && me.pit.phase !== 'done' && me.state === 'racing') {
+    // In the pit box: the crew's countdown.
+    setText('center-msg', me.pit.phase === 'service' ? `Pit crew ${Math.max(0, me.pit.total - me.pit.time).toFixed(1)}` : 'Pit stop');
   } else if (centreTimer > 0) {
     centreTimer -= dt;
     if (centreTimer <= 0) setText('center-msg', '');
@@ -329,6 +363,17 @@ export function updateHud(dt, modes) {
 
   if ($('results-screen').classList.contains('show')) renderResults();
   updateMinimap();
+}
+
+/** Open courses: on the rough, held to the pit lane limit, or held back after missing a gate. */
+function updateCourseTag(me) {
+  const racing = me.state === 'racing';
+  const kind = !racing ? '' : me.penalty > 0 ? 'penalty' : inPitLimiter(me) || me.pit ? 'pit' : (me.rough ?? 0) > 0.3 ? 'rough' : '';
+  const tag = $('course-tag');
+  tag.style.visibility = kind ? 'visible' : 'hidden';
+  if (!kind) return;
+  setText('course-tag', kind === 'penalty' ? 'Gate missed' : kind === 'pit' ? 'Pit limiter' : 'Rough ground');
+  if (hudCache.courseTag !== kind) { hudCache.courseTag = kind; tag.className = kind === 'rough' ? '' : kind; }
 }
 
 /**
@@ -368,7 +413,8 @@ function renderResults() {
     const total = pod.finished ? formatTime(pod.finishTime) : pod.dnf ? `Out: ${escapeHtml(pod.dnf)}` : 'Racing';
     const style = pod === localPod ? ' style="color:#ffcf8a"' : '';
     const third = sprint ? `Trap ${pod.trapSpeed == null ? '--' : Math.round(pod.trapSpeed * SPEED_DISPLAY)} km/h` : `Best ${formatTime(pod.bestLap)}`;
-    const fourth = sprint ? `Top ${Math.round(pod.topSpeed * SPEED_DISPLAY)}` : `Wrecks ${pod.crashCount}`;
+    const fourth = sprint ? `Top ${Math.round(pod.topSpeed * SPEED_DISPLAY)}`
+      : pitLane ? `Stops ${pod.pitStops ?? 0} · Wrecks ${pod.crashCount}` : `Wrecks ${pod.crashCount}`;
     return `<tr${style}><td>${i + 1}. ${escapeHtml(pod.name)}</td><td>${total}</td><td>${third}</td><td>${fourth}</td></tr>`;
   }).join('');
   const table = $('results-table');

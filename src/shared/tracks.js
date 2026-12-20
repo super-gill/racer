@@ -35,6 +35,19 @@
  *   dryPower               average revs for the fuel estimate: 1, flat out all the way (circuits use DRY_CRUISE_POWER)
  *   The finish line is the speed trap: every pod's speed across it is recorded (race.js).
  *
+ * Open courses (Wreckers Basin): wide walled ground with a marked course through it.
+ *   walls                  [lap fraction, negative side, positive side] keyframes: wall distances eased between
+ *                          them (and pulled in round tight bends). Shortcuts may have their own walls too
+ *   course                 [lap fraction, sideways shift, half width] keyframes: the marked course (marker posts).
+ *                          Off it is rough ground: slower, less grip, and it shakes a fast pod apart (clatter)
+ *   gates                  lap fractions of checkpoint gates on the marked course. Missing one costs a short
+ *                          power penalty (tuning: gatePenalty)
+ *   wrecks                 [lap fraction, lateral, radius]: old pod hulks, solid like rock pillars
+ *   arches                 lap fractions of stone arches over the course (visual only)
+ *   pit                    a pit lane, built like a shortcut (from, to, halfWidth, via). box / limiter: fractions
+ *                          along the lane of the crew's box and the speed-limited stretch. The crew works on its own
+ *   look.rough             colours of the rough ground
+ *
  * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
  * across them: no walls, and pods can drive straight over. Ramps just before one let pods jump it.
  */
@@ -252,6 +265,73 @@ export const TRACKS = [
     hotZones: [],
     crust: [],
     look: STADIUM_LOOK,
+  },
+
+  {
+    // The open course: a marked route across a wide basin, walled far out, with rough ground between.
+    // Fast sweepers in the open, a tight canyon set piece, a hairpin through an old wreck field, two jumps,
+    // a ravine shortcut that pays if you get it right, checkpoint gates, and a pit lane for fuel and repairs.
+    id: 'basin',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'Wreckers Basin',
+    blurb: 'Open course across a wide basin: follow the marker posts, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
+    halfWidth: 24,
+    laps: 4,
+    dryLapSeconds: 64,
+    controlPoints: [
+      [0, -500], [200, -500], [400, -500], [600, -460], [770, -340], [860, -170], [875, 0], [870, 130],
+      [840, 215], [770, 250], [738, 320], [770, 390], [850, 430],
+      [905, 540], [840, 650], [690, 680], [560, 610], [470, 500], [300, 440], [50, 420],
+      [-200, 440], [-480, 470], [-700, 430], [-820, 260], [-800, 60], [-680, -130], [-500, -330], [-350, -470], [-200, -500],
+    ],
+    // Walls either side [lap fraction, negative side, positive side]: far out in the open, close in at the Narrows.
+    walls: [
+      [0, 24, 30], [0.07, 24, 30], [0.11, 90, 60], [0.21, 90, 60], [0.25, 34, 34], [0.272, 14, 14], [0.345, 14, 14],
+      [0.372, 85, 50], [0.47, 85, 50], [0.51, 40, 40], [0.61, 40, 40], [0.65, 85, 80], [0.84, 85, 80], [0.89, 50, 50], [0.95, 24, 30],
+    ],
+    // The marked course [lap fraction, sideways shift, half width]: weaving between the spires on the west plains.
+    course: [[0, 0, 13], [0.665, 0, 13], [0.695, -15, 11], [0.725, 14, 11], [0.755, -14, 11], [0.785, 14, 11], [0.815, 0, 12], [0.84, 0, 13]],
+    gates: [0.17, 0.395, 0.43, 0.505, 0.695, 0.725, 0.755, 0.785, 0.9],
+    // Spires: tall rocks [lap fraction, lateral, radius], some marking the course, most out on the rough.
+    obstacles: [
+      [0.125, -40, 5], [0.15, 30, 4], [0.165, -62, 6], [0.19, -24, 4], [0.205, 35, 5],
+      [0.695, 2, 4], [0.725, -3, 4], [0.755, 3, 4], [0.785, -3, 4], [0.70, -50, 6], [0.76, 42, 5], [0.82, -55, 7],
+      [0.88, 28, 4], [0.92, -30, 5],
+    ],
+    // Old pod wrecks [lap fraction, lateral, radius]: low hulks, mostly round the outside of the Boneyard hairpin.
+    wrecks: [
+      [0.385, -30, 3.5], [0.40, -48, 4], [0.41, -22, 3.5], [0.42, -60, 4], [0.435, -36, 3.5], [0.45, -26, 3],
+      [0.14, -22, 3.5], [0.56, -24, 3.5], [0.6, 22, 3.5], [0.735, -38, 3.5], [0.86, 24, 3.5],
+    ],
+    shortcuts: [
+      // The Rattler Ravine: a narrow slot across the inside of the west loop, with a jump over a rock fall.
+      { name: 'Rattler Ravine', from: 0.62, to: 0.865, halfWidth: 12,
+        // Flared on the main-course side where the ravine leaves the open ground, so a pod running wide there isn't caught on a corner.
+        walls: [[0, 12, 12], [0.17, 12, 12], [0.24, 24, 12], [0.3, 24, 12], [0.36, 12, 12], [1, 12, 12]],
+        via: [[-390, 438], [-465, 375], [-520, 255], [-560, 115], [-590, -25], [-608, -120]] },
+    ],
+    ramps: [
+      { route: 0, at: 0.215, rubble: [[5, [-9, -4.5, 0, 4.5]], [6, [-6.5, -2, 2.5, 7]]] },
+      { route: 0, at: 0.555, launch: 1.3, rubble: [[5, [-11, -6.5, -2, 2.5, 7]], [6, [-9, -4.5, 0, 4.5, 9]], [8, [-6.5, -2, 2.5, 7]]] },
+      { route: 1, at: 0.55, rubble: [[5, [-6, -1.5, 3]], [6, [-3.5, 1]]] },
+    ],
+    // Natural rock arches over the Narrows (scenery only).
+    arches: [0.279],
+    pit: { from: 0.93, to: 0.085, halfWidth: 8, via: [[-200, -546], [250, -546]], box: [0.45, 0.6], limiter: [0.25, 0.8] },
+    hotZones: [],
+    crust: [],
+    look: {
+      sky: 0xe9c9a0, fogNear: 300, fogFar: 1100,
+      hemiSky: 0xfff1dc, hemiGround: 0x9a6a40, hemiIntensity: 1.0, sunColor: 0xffe2b8, sunIntensity: 2.4,
+      ground: { base: '#c89a6a', speckles: [['#a77a4f', 900, 1.6], ['#e0b88a', 500, 1.2], ['#8a5f3c', 160, 2.2]] },
+      surface: { base: '#a8805a', streak: '#5a3a22', band: '#5b3b22', speckles: [['#7d5a3a', 700, 1.4], ['#c79f75', 400, 1.1]] },
+      rough: { base: '#d2a878', speckles: [['#8a5f3c', 1600, 2.2], ['#efcc9c', 700, 1.8], ['#5c3e26', 500, 3.4]] },
+      walls: 'canyon',
+      wallLow: [0.62, 0.32, 0.19], wallHigh: [0.80, 0.46, 0.27], wallTop: [0.86, 0.62, 0.40],
+      scenery: 'mesas', sceneryColor: 0xb8714a,
+      rock: 0x8a5a3c,
+      dust: [0.84, 0.69, 0.50],
+    },
   },
 
   {

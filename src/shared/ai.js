@@ -14,9 +14,10 @@
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
-import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
+import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps, roadAt, pitLane, startIndex } from './track.js';
+import { podCondition } from './damage.js';
 import { clamp, wrapAngle } from './utils.js';
-import { fuelToFinish } from './physics.js';
+import { dryLapFuel } from './physics.js';
 import { fuelCapacity, buildOf, redLineOf } from './podBuild.js';
 import { aiFlapKeys } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
@@ -39,13 +40,14 @@ import { assistedSplit } from './steeringAssist.js';
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
  *   pass        pulls out to pass slower pods
  *   draft       tucks into the slipstream of a pod ahead on a straight (aero.js)
+ *   pitEager    stops for fuel to race hard rather than stretching it on the lean map (pits.js, planPit)
  *   draftSide   how far to one side of the leader it sits: far enough keeps its intakes out of the hot
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5 },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5 },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3 },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3, pitEager: true },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
@@ -95,6 +97,7 @@ function lapHash(pod, shortcut) {
  * main track; the Crust Cut is quicker.)
  */
 export function takesShortcut(pod, shortcut) {
+  if (shortcut.pit) return wantsPit(pod);
   const skill = DIFFICULTIES[sanitizeDifficulty(pod.ai.difficulty)];
   if (skill.shortcuts !== 'smart') return lapHash(pod, shortcut) < (pod.ai.shortcut ?? 0);
   pod.ai.shortcutGains ??= new Map();
@@ -110,6 +113,42 @@ export function takesShortcut(pod, shortcut) {
   return lapHash(pod, shortcut) < chance;
 }
 
+/**
+ * Pit stops (pits.js), on a track with a pit lane. Normal and Hard drivers that can't finish on the fuel
+ * they have (dry, on the normal map) plan a stop: as late as they can make with fuel to burn on the way, so
+ * they race hard until then and the crew has less to put in. Easy drivers, and anyone who has already
+ * stopped, only come in if they can't make it even on the lean map. A badly damaged pod with a lap or more
+ * to go comes in too. The plan is the lap it comes in at the end of (pod.ai.pitLap), or null for no stop.
+ */
+function planPit(pod, time, skill) {
+  if (!pitLane || pod.finished) return null;
+  const done = Math.max(0, pod.progress);
+  const left = raceLaps * lapSamples - done;
+  const lapNow = Math.floor(done / lapSamples) + 1;
+  // Progress at the pit entry on a given lap (the entry is near the end of the lap, before the line).
+  const entryAt = (lap) => (lap - 1) * lapSamples + ((indexDelta(startIndex, pitLane.entry) % lapSamples) + lapSamples) % lapSamples;
+  const lapsAhead = (lap) => entryAt(lap) - done;
+  if (pod.ai.pitDoneLap === lapNow) return null;                      // just been in
+  if (podCondition(pod) < 0.4 && left > lapSamples * 1.2 && lapsAhead(lapNow) > 0) return lapNow;
+  const stretch = skill.pitEager && !pod.pitStops ? 'normal' : 'lean';
+  if (pod.fuel >= aiFuelFor(pod, time, left, stretch)) return null;     // enough to finish: no stop
+  // The last lap whose pit entry it can reach burning a third over the dry rate (some afterburner on the way).
+  let lap = null;
+  for (let l = lapNow; l < raceLaps; l++) {
+    const ahead = lapsAhead(l);
+    if (ahead <= 0) continue;
+    if (aiFuelFor(pod, time, ahead, 'normal') * 1.33 <= pod.fuel) lap = l; else break;
+  }
+  // Can't reach any pit entry with fuel to burn: come in at the next one regardless.
+  return lap ?? (lapsAhead(lapNow) > 0 ? lapNow : Math.min(lapNow + 1, raceLaps - 1));
+}
+
+/** Does this AI pit on this pass of the pit lane? */
+function wantsPit(pod) {
+  const lapNow = Math.floor(Math.max(0, pod.progress) / lapSamples) + 1;
+  return pod.ai.pitLap != null && pod.ai.pitLap === lapNow;
+}
+
 /** Roughly a pod's top speed on a straight, where the shortcut comparison caps the plan. */
 const STRAIGHT_SPEED = 90;
 
@@ -120,6 +159,12 @@ const SAFE_JUMP_SPEED = 64;
 export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), field = []) {
   const ai = pod.ai;
   const speed = pod.speed;
+  // Pit plan: rethought as the race goes (fuel and damage change); fixed once in the pit lane.
+  if (pitLane) {
+    if (pod.route === pitLane.id) ai.pitDoneLap = Math.floor(Math.max(0, pod.progress) / lapSamples) + 1;
+    // Coming up to the pit lane, or in its mouth, the decision holds, so it doesn't swerve in or out at the last moment.
+    else if (Math.abs(indexDelta(pod.trackIndex, pitLane.entry)) > 40) ai.pitLap = planPit(pod, time, skill);
+  }
   const takes = (s) => takesShortcut(pod, s);
 
   // Where it is: on the main track or a shortcut. Still in the mouth of a shortcut it means to take
@@ -128,9 +173,10 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   if (pod.route === 0) {
     for (const s of shortcuts) {
       const past = indexDelta(s.entry, pod.trackIndex);
-      if (!takes(s) || past < 0 || past >= 25) continue;
-      const q = nearestOnRoute(s, pod.x, pod.y, 0, 30);
-      if (Math.abs(q.lateral) < s.halfWidth + 4) { from = { route: s.id, index: q.index }; break; }
+      // The pit lane peels away gently, so its mouth runs further.
+      if (!takes(s) || past < 0 || past >= (s.pit ? 60 : 25)) continue;
+      const q = nearestOnRoute(s, pod.x, pod.y, 0, s.pit ? 70 : 30);
+      if (Math.abs(q.lateral) < s.halfWidth + (s.pit ? 10 : 4)) { from = { route: s.id, index: q.index }; break; }
     }
   }
   const path = pathAhead(from.route, from.index, 70, takes);
@@ -138,18 +184,22 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   // The lane: mostly the racing line, partly the driver's own lane, drifting about a little.
   const laneAt = (step, extra) => {
     if (ai.sprintLane != null) return ai.sprintLane + extra;   // a sprint: its own lane, pulling out only to pass
-    const width = routes[step.route].halfWidth;
-    const narrow = width / LANE_WIDTH_REFERENCE;
-    const own = ai.lane * narrow;
+    const road = roadAt(step.route, step.index);
+    const narrow = (road.hi - road.lo) / 2 / LANE_WIDTH_REFERENCE;
+    const own = (road.lo + road.hi) / 2 + ai.lane * narrow;
     const line = lineOf(step.route).offset[step.index];
     const wander = Math.sin(time * 0.3 + (ai.phase ?? 0)) * skill.wander * narrow;
+    // Heading for the pit lane: lined up on the middle of the road, where the pit lane leaves it.
+    if (pitting && step.route === 0) return clamp(0, road.lo + 4, road.hi - 4);
     return line * lineWeight + own * (1 - lineWeight) + (rocksAhead ? 0 : wander) + extra;
   };
   // Rocks coming up: the racing line already threads past them, so every driver keeps to it there
   // (and doesn't pull out to pass).
   const rocksAhead = path.slice(0, 30).some((step) => obstacles.some((o) => !o.jumpable && o.route === step.route && Math.abs(o.index - step.index) <= 2));
   const lineWeight = rocksAhead ? 1 : skill.line;
-  const passing = skill.pass && !rocksAhead ? passOffset(pod, from, field) : 0;
+  const toPit = pitLane && pod.route === 0 ? indexDelta(pod.trackIndex, pitLane.entry) : -1;
+  const pitting = toPit >= 0 && toPit < 60 && wantsPit(pod);
+  const passing = skill.pass && !rocksAhead && !pitting ? passOffset(pod, from, field) : 0;
 
   // Steering: pure pursuit. Aim at a point on the lane a little way ahead (further the faster it goes)
   // and ask for the spin rate that arcs onto it.
@@ -163,9 +213,10 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const straight = roomAhead > speed + 12;
   let lane = laneAt(aim, passing);
   // A pod ahead on a straight: tuck into its slipstream (unless already pulling out to pass it).
-  const tow = skill.draft && straight && !rocksAhead && passing === 0 ? draftLane(pod, aim.p, field, skill, routes[aim.route].halfWidth) : null;
+  const aimRoad = roadAt(aim.route, aim.index);
+  const tow = skill.draft && straight && !rocksAhead && !pitting && passing === 0 ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
   if (tow != null) lane = tow;
-  lane = dodgeRocks(path.slice(0, k + 20), lane, speed, routes[aim.route].halfWidth);
+  lane = dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
   const dx = tx - pod.x, dy = ty - pod.y;
@@ -214,11 +265,20 @@ const boostHeat = (pod, skill) => skill.boostHeat + redLineOf(pod) - tuning.over
  * map: on that fuel map (fuelMap.js), its current one by default.
  */
 function aiFuelToFinish(pod, time, map = pod.fuelMap) {
+  // With a pit stop planned it only has to get to the pit lane: the crew fuels it for the rest (pits.js).
+  if (pitLane && pod.ai.pitLap != null) {
+    const entry = (pod.ai.pitLap - 1) * lapSamples + ((indexDelta(startIndex, pitLane.entry) % lapSamples) + lapSamples) % lapSamples;
+    return aiFuelFor(pod, time, Math.max(0, entry - Math.max(0, pod.progress)) + 20, map);
+  }
+  return aiFuelFor(pod, time, Math.max(0, raceLaps * lapSamples - pod.progress), map);
+}
+
+/** Fuel to cover so many more samples of the main track without the afterburner, at its own pace (see aiFuelToFinish). */
+function aiFuelFor(pod, time, samples, map = pod.fuelMap) {
   const covered = Math.max(0, pod.progress) * SAMPLE_SPACING;   // from the start line (the grid is just behind it)
-  if (time < 10 || covered < 200) return fuelToFinish(pod, map) * 1.2;
-  const left = Math.max(0, raceLaps * lapSamples - pod.progress) * SAMPLE_SPACING;
+  if (time < 10 || covered < 200) return dryLapFuel(pod, map) * (samples / lapSamples) * 1.2;
   // Without the afterburner it will go a little slower than its average so far.
-  const secondsLeft = left / Math.max(20, 0.9 * covered / time);
+  const secondsLeft = samples * SAMPLE_SPACING / Math.max(20, 0.9 * covered / time);
   return secondsLeft * 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry) * buildOf(pod).fuel * fuelMapEffect(map).burn;
 }
 
@@ -257,9 +317,10 @@ function passOffset(pod, from, field) {
     // Go round on the side away from it, unless that is into the wall.
     const p = routes[from.route].pts[from.index];
     const myLat = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
-    const room = routes[from.route].halfWidth - 5;
+    const road = roadAt(from.route, from.index);
     let dir = side > 0 ? -1 : 1;
-    if (Math.abs(myLat + dir * 8) > room) dir = -dir;
+    const to = myLat + dir * 8;
+    if (to > road.hi - 5 || to < road.lo + 5) dir = -dir;
     shift = dir * (9 - Math.abs(side)) * clamp((32 - ahead) / 16, 0, 1);
   }
   return shift;
@@ -270,9 +331,9 @@ function passOffset(pod, from, field) {
  * little way ahead, or null if there is none worth chasing. It sits a little to one side (the side it
  * is already on) so its intakes stay out of the leader's hot jet core: right in the core it would gain
  * a bit more tow but cook its engines, and up close stall them (aero.js). With cool engines it edges in
- * closer for more tow; hot ones, or a smoking leader, it sits wider. width: the road's half width.
+ * closer for more tow; hot ones, or a smoking leader, it sits wider. road: the road's edges there (roadAt).
  */
-function draftLane(pod, p, field, skill, width) {
+function draftLane(pod, p, field, skill, road) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   let lead = null, best = Infinity, leadSide = 0;
   for (const other of field) {
@@ -289,12 +350,13 @@ function draftLane(pod, p, field, skill, width) {
   const offset = skill.draftSide * (hottest > boostHeat(pod, skill) - 0.08 || smoky ? 1.6 : 1);
   const leadLat = (lead.x - p.x) * p.nx + (lead.y - p.y) * p.ny;
   const dir = leadSide > 0 ? -1 : 1;                                // stay on the side it is already on
-  return clamp(leadLat + dir * offset, -(width - 5), width - 5);
+  return clamp(leadLat + dir * offset, road.lo + 5, road.hi - 5);
 }
 
 /** Steers the aim point round any rock on the way (or rubble, when going too slowly to jump it). */
-function dodgeRocks(steps, lane, speed, width) {
-  const narrow = width / LANE_WIDTH_REFERENCE;
+function dodgeRocks(steps, lane, speed, road) {
+  const narrow = (road.hi - road.lo) / 2 / LANE_WIDTH_REFERENCE;
+  const lo = road.lo + 4, hi = road.hi - 4;
   for (const step of steps) {
     for (const o of obstacles) {
       if (o.route !== step.route || o.index !== step.index) continue;
@@ -303,12 +365,12 @@ function dodgeRocks(steps, lane, speed, width) {
       const gap = lane - o.lateral;
       if (Math.abs(gap) < needed) {
         let dodge = o.lateral + (gap >= 0 ? needed : -needed);
-        if (Math.abs(dodge) > width - 4) dodge = o.lateral + (gap >= 0 ? -needed : needed);
+        if (dodge > hi || dodge < lo) dodge = o.lateral + (gap >= 0 ? -needed : needed);
         lane = dodge;
       }
     }
   }
-  return clamp(lane, -(width - 4), width - 4);
+  return clamp(lane, lo, hi);
 }
 
 /** Respawns AI pods that are stuck or facing the wrong way. */
