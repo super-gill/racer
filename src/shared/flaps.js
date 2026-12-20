@@ -3,7 +3,8 @@
  * closed, the engines cool slowly and run hot (more push, a touch less drag, but closer to the red
  * line, where they wear and then flame out); open, they cool fast (safe, a little more drag).
  *
- * How the flaps are worked is part of the pod's build (spec.flaps.system, chosen in the workshop):
+ * How the flaps are worked comes with the cooling flap part fitted in the workshop (parts.js), which
+ * sets spec.flaps.system. The part also sets how fast they move and how well they cool and drag open:
  *
  *   auto             a thermostat holds the engines near a target heat (spec.flaps.target). Easy, but
  *                    its sensor lags, so it overshoots when you light the afterburner, and it aims
@@ -24,6 +25,7 @@
  */
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
+import { buildOf, redLineOf } from './podBuild.js';
 
 export const FLAP_SYSTEMS = ['auto', 'normally open', 'normally closed'];
 export const FLAP_SYSTEM_NAMES = { auto: 'Auto', 'normally open': 'Normally open', 'normally closed': 'Normally closed' };
@@ -53,9 +55,12 @@ export const sanitizeHeatTarget = (t) => (validTarget(t) ? clamp(t, HEAT_TARGET_
  */
 const ENGINES = ['engineL', 'engineR'];
 
-/** Where the thermostat wants an engine's flaps: shut while under its aim, opening further the hotter it reads. */
-function thermostat(engine, target) {
-  const aim = target - tuning.flapAutoMargin;
+/**
+ * Where the thermostat wants an engine's flaps: shut while under its aim, opening further the hotter it reads.
+ * It never aims above the engine's red line (a sprint engine's red line is low), though it can still overshoot.
+ */
+function thermostat(engine, target, redLine) {
+  const aim = Math.min(target, redLine - 0.05) - tuning.flapAutoMargin;
   return clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
 }
 
@@ -66,30 +71,35 @@ function thermostat(engine, target) {
  */
 export function updateFlaps(pod, heldL, heldR, dt) {
   const { system, target } = flapSystem(pod);
-  const step = dt / Math.max(0.01, tuning.flapMoveTime);
+  const step = dt * buildOf(pod).flapSpeed / Math.max(0.01, tuning.flapMoveTime);
+  const redLine = redLineOf(pod);
   const sense = 1 - Math.exp(-dt / Math.max(0.01, tuning.flapAutoLag));
   ENGINES.forEach((key, i) => {
     const engine = pod.components[key];
     const held = i === 0 ? heldL : heldR;
     engine.flapSensed += (engine.heat - engine.flapSensed) * sense;
-    const want = system === 'auto' ? thermostat(engine, target)
+    const want = system === 'auto' ? thermostat(engine, target, redLine)
       : system === 'normally open' ? (held ? 0 : 1)
         : (held ? 1 : 0);
     engine.flapPos += clamp(want - engine.flapPos, -step, step);
   });
 }
 
-/** How well an engine sheds heat at its flap position: 1 at half open, less closed, more open. */
-export function flapCooling(engine) {
+/**
+ * How well an engine sheds heat at its flap position: 1 at half open, less closed, more open.
+ * build: the pod's build, whose flapOpen scales the extra cooling when open (big louvres cool more).
+ */
+export function flapCooling(engine, build = null) {
   const p = engine.flapPos;
   return p < 0.5 ? tuning.flapCoolClosed + (1 - tuning.flapCoolClosed) * (p / 0.5)
-    : 1 + (tuning.flapCoolOpen - 1) * ((p - 0.5) / 0.5);
+    : 1 + (tuning.flapCoolOpen - 1) * (build?.flapOpen ?? 1) * ((p - 0.5) / 0.5);
 }
 
 /** Drag multiplier from both engines' flaps: 1 at half open, a little less closed, a little more open. */
 export function flapDrag(pod) {
   const { engineL, engineR } = pod.components;
-  return 1 + tuning.flapDrag * ((engineL.flapPos + engineR.flapPos) / 2 - 0.5) * 2;
+  const open = ((engineL.flapPos + engineR.flapPos) / 2 - 0.5) * 2;     // -1 closed to 1 open
+  return 1 + tuning.flapDrag * open * (open > 0 ? buildOf(pod).flapDrag : 1);   // big louvres drag more open
 }
 
 /**
@@ -112,6 +122,9 @@ export function heatPush(pod) {
  */
 export function aiFlapKeys(pod, hot = tuning.flapAiHot, cool = tuning.flapAiCool) {
   const { system } = flapSystem(pod);
+  // Those heats are for the standard red line: move them with this pod's (parts.js).
+  const shift = redLineOf(pod) - tuning.overstressHeat;
+  hot += shift; cool += shift;
   const { engineL, engineR } = pod.components;
   const lit = Math.max(engineL.afterburner, engineR.afterburner) > 0.5;
   for (const engine of [engineL, engineR]) {

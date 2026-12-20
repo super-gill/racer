@@ -17,7 +17,7 @@ import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
 import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
-import { fuelCapacity, buildOf } from './podBuild.js';
+import { fuelCapacity, buildOf, redLineOf } from './podBuild.js';
 import { aiFlapKeys } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { tuning } from './tuning.js';
@@ -198,11 +198,14 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   // Afterburner: room ahead, engines below its heat limit, and fuel to spare for the rest of the race.
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   const fuelToSpare = pod.fuel > aiFuelToFinish(pod, time) + fuelCapacity(pod) * skill.fuelSpare;
-  const boost = throttle === 1 && throttleCap === 1 && fuelToSpare && hottest < skill.boostHeat
+  const boost = throttle === 1 && throttleCap === 1 && fuelToSpare && hottest < boostHeat(pod, skill)
     && speed > 30 && straight && pod.z <= 0;
   if (!boost) throttle = Math.min(throttle, skill.cruise);
   return { throttle, steer, boost };
 }
+
+/** The heat up to which the AI lights the afterburner, moved with the pod's own red line (parts.js). */
+const boostHeat = (pod, skill) => skill.boostHeat + redLineOf(pod) - tuning.overstressHeat;
 
 /**
  * Fuel the AI needs to finish without the afterburner, at its own pace: the time it has left at a
@@ -233,7 +236,7 @@ function aiFuelMap(pod, time, skill) {
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   if (spareOn('normal') < (current === 'lean' ? 0.02 : 0)) return 'lean';
   const richMargin = current === 'rich' ? 0 : 0.02;
-  if (skill.richMaps && spareOn('rich') > skill.fuelSpare + richMargin && hottest < skill.boostHeat + 0.05 - richMargin) return 'rich';
+  if (skill.richMaps && spareOn('rich') > skill.fuelSpare + richMargin && hottest < boostHeat(pod, skill) + 0.05 - richMargin) return 'rich';
   return 'normal';
 }
 
@@ -283,7 +286,7 @@ function draftLane(pod, p, field, skill, width) {
   if (!lead) return null;
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   const smoky = Math.min(lead.components.engineL.integrity, lead.components.engineR.integrity) < 0.75;
-  const offset = skill.draftSide * (hottest > skill.boostHeat - 0.08 || smoky ? 1.6 : 1);
+  const offset = skill.draftSide * (hottest > boostHeat(pod, skill) - 0.08 || smoky ? 1.6 : 1);
   const leadLat = (lead.x - p.x) * p.nx + (lead.y - p.y) * p.ny;
   const dir = leadSide > 0 ? -1 : 1;                                // stay on the side it is already on
   return clamp(leadLat + dir * offset, -(width - 5), width - 5);

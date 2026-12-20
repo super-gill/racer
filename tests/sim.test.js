@@ -21,6 +21,7 @@ import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
 import { podBuild, podStats } from '../src/shared/podBuild.js';
+import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { sanitizeInput } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
@@ -655,7 +656,8 @@ function flapChecks() {
 function buildChecks() {
   const errors = [];
   const ref = PRESETS['Redline Special'];
-  const variant = (group, field, value) => ({ ...ref, [group]: { ...ref[group], [field]: value } });
+  // The reference pod with some parts swapped (and trims or Backyard rolls set), made safe like a saved pod.
+  const fit = (parts, extra = {}) => sanitizeSpec({ ...clone(ref), ...extra, parts: { ...ref.parts, ...parts } });
   const turnRate = (spec) => holdLevers(1, 0.4, false, 3, spec).angVel;
   const slide = (spec) => {
     // Sideways speed left after a short slide: lower means more grip.
@@ -669,46 +671,86 @@ function buildChecks() {
   if (Object.values(b).some((v) => Math.abs(v - 1) > 1e-9)) errors.push(`Redline Special is not neutral (${JSON.stringify(b)})`);
   const allOne = Object.values(PRESETS).every((s) => Object.values(podBuild(s, 0)).every((v) => v === 1));
   if (!allOne) errors.push('build effect 0 still changes handling');
+  // Every part names a known maker and stat, and every slot has a stock (neutral) part on the reference pod.
+  for (const [slot, table] of Object.entries(PARTS)) {
+    if (Object.keys(table).length < 3 || Object.keys(table).length > 6) errors.push(`${slot} has ${Object.keys(table).length} parts, not 3 to 6`);
+    for (const [id, part] of Object.entries(table)) {
+      if (!MAKERS[part.maker]) errors.push(`${slot} ${id}: unknown maker ${part.maker}`);
+      for (const key of [...Object.keys(part.stats), ...Object.keys(part.roll ?? {})]) if (!STAT_WORDS[key]) errors.push(`${slot} ${id}: unknown stat ${key}`);
+    }
+  }
+  // Rigging: a short rig turns faster than the stock one, a long strut frame slower; the length trim moves it a little.
   const base = turnRate(ref);
-  const wide = turnRate(variant('engine', 'spacing', 2.6)), narrow = turnRate(variant('engine', 'spacing', 1.5));
-  const long = turnRate(variant('cockpit', 'distance', 8.8)), short = turnRate(variant('cockpit', 'distance', 5.6));
-  if (!(wide > base && base > narrow)) errors.push(`wider engines don't turn faster (${narrow.toFixed(3)} / ${base.toFixed(3)} / ${wide.toFixed(3)})`);
-  if (!(short > base && base > long)) errors.push(`a longer tether doesn't turn slower (${short.toFixed(3)} / ${base.toFixed(3)} / ${long.toFixed(3)})`);
-  const finless = variant('fins', 'layout', 'none'), finned = variant('fins', 'layout', 'both');
+  const short = turnRate(fit({ rigging: 'short' })), long = turnRate(fit({ rigging: 'struts' }));
+  if (!(short > base && base > long)) errors.push(`rigging doesn't change turning (${short.toFixed(3)} / ${base.toFixed(3)} / ${long.toFixed(3)})`);
+  const trimmedLong = turnRate(fit({}, { trim: { fins: 0, rigging: 0.1 } }));
+  if (!(trimmedLong < base && trimmedLong > long)) errors.push(`rigging trim isn't a small step (${trimmedLong.toFixed(3)})`);
+  if (fit({}, { trim: { fins: 0, rigging: 0.1 } }).cockpit.distance <= ref.cockpit.distance) errors.push('longer rigging trim does not move the cockpit back');
+  // Fins: more grip, less top speed.
+  const finless = fit({ fins: 'none' }), finned = fit({ fins: 'quad' });
   if (!(slide(finned) < slide(ref) && slide(ref) < slide(finless))) errors.push('more fins do not grip harder');
   const top = (spec) => holdLevers(1, 1, false, 20, spec).speed;
   if (!(top(finless) > top(ref) && top(ref) > top(finned))) errors.push('more fins do not cost top speed');
-  const big = variant('engine', 'bodyRadius', 0.8);
-  if (!(top(big) > top(ref))) errors.push('bigger engines are not faster');
-  if (!(holdLevers(1, 1, false, 1.5, big).speed < holdLevers(1, 1, false, 1.5, ref).speed * 1.05)) errors.push('bigger engines accelerate much harder off the line');
-  // Parts: intake, nozzle, armour and fuel tank each trade one thing for another.
-  const statOf = (group, field, value) => podStats(variant(group, field, value));
-  const cone = statOf('engine', 'intake', 'shock cone'), screen = statOf('engine', 'intake', 'screen');
+  // Engines: the sprint engine is faster but hot, with a low red line and fast wear; the Deepcut one cool and slow.
+  const sprint = fit({ engines: 'strada' }), hauler = fit({ engines: 'haulmaster' });
+  if (!(top(sprint) > top(ref) && top(ref) > top(hauler))) errors.push('sprint engines are not faster than stock, or the Haulmaster not slower');
+  const sprintStats = podStats(sprint), haulStats = podStats(hauler);
+  if (!(sprintStats.redLineHeat < 0.85 && sprintStats.durability < 1 && sprintStats.cooling < 1)) errors.push('the sprint engine should run hot with a low red line');
+  if (!(haulStats.cooling > 1 && haulStats.response < 1)) errors.push('the Haulmaster should run cool and spool slowly');
+  // A sprint engine left on closed flaps cooks itself; the stock engine wears far less in the same minute.
+  const cook = (spec) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: { ...spec, flaps: { system: 'normally closed', target: 0.6 } }, color: 0, ai: {} });
+    pod.state = 'racing';
+    for (let t = 0; t < 40; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
+    return 1 - Math.min(pod.components.engineL.integrity, pod.components.engineR.integrity);
+  };
+  const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
+  if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
+  // Intakes, nozzles, plating and fuel tanks each trade one thing for another.
+  const statOf = (parts) => podStats(fit(parts));
+  const cone = statOf({ intakes: 'cone' }), screen = statOf({ intakes: 'screen' }), scoop = statOf({ intakes: 'scoop' });
   if (!(cone.response < 1 && cone.speed > 1)) errors.push('a shock cone should push harder but spool slower');
   if (!(screen.armour > 1 && screen.speed < 1 && screen.cooling < 1)) errors.push('a debris screen should shield the engines but cost push and cooling');
-  const wideMouth = statOf('engine', 'intakeRadius', 0.9);
-  if (!(wideMouth.cooling > 1 && wideMouth.speed < 1)) errors.push('a bigger intake should cool better but drag more');
-  const plain = statOf('engine', 'nozzle', 'plain');
+  if (!(scoop.cooling > 1 && scoop.speed < 1)) errors.push('a scoop should cool better but drag more');
+  const plain = statOf({ nozzle: 'plain' });
   if (!(plain.reheat < 1 && plain.range > 1 && plain.cooling > 1)) errors.push('a plain nozzle should trade afterburner push for fuel and heat');
-  const heavy = statOf('cockpit', 'armour', 'heavy'), light = statOf('cockpit', 'armour', 'light');
-  if (!(heavy.toughness > 1 && heavy.armour > 1 && heavy.accel < 1)) errors.push('heavy armour should be tougher but slower');
-  if (!(light.toughness < 1 && light.accel > 1)) errors.push('light armour should be quicker but weaker');
-  const longTank = statOf('cockpit', 'tank', 'long range'), smallTank = statOf('cockpit', 'tank', 'small');
+  const heavy = statOf({ plating: 'mine' }), light = statOf({ plating: 'bare' });
+  if (!(heavy.toughness > 1 && heavy.armour > 1 && heavy.accel < 1)) errors.push('mine-grade plate should be tougher but slower');
+  if (!(light.toughness < 1 && light.accel > 1)) errors.push('a bare frame should be quicker but weaker');
+  const longTank = statOf({ tank: 'long' }), smallTank = statOf({ tank: 'small' });
   if (!(longTank.range > 1 && longTank.accel < 1 && smallTank.range < 1 && smallTank.accel > 1)) errors.push('tank size should trade afterburner fuel for weight');
   const fuelled = (spec) => new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }).fuel;
-  if (!(fuelled(variant('cockpit', 'tank', 'long range')) > fuelled(ref))) errors.push('a long-range tank does not start with more fuel');
-  // A screen takes less engine damage from the same hit; heavy armour survives a harder crash.
+  if (!(fuelled(fit({ tank: 'long' })) > fuelled(ref))) errors.push('a long-range tank does not start with more fuel');
+  // Air brakes: none means no braking drag at all; slabs brake harder than petals.
+  if (podBuild(fit({ airBrakes: 'none' })).airBrake !== 0) errors.push('no air brakes still brake');
+  if (!(podBuild(fit({ airBrakes: 'slab' })).airBrake > 1)) errors.push('slab brakes are not stronger than petals');
+  // A screen takes less engine damage from the same hit; heavy plating survives a harder crash.
   const hitOnEngine = (spec) => {
     const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
     hitPod(pod, pod.x + fx * 2 - fy * 2, pod.y + fy * 2 + fx * 2, 40, 'test', true);
     return 1 - Math.min(pod.components.engineL.integrity, pod.components.engineR.integrity);
   };
-  if (!(hitOnEngine(variant('engine', 'intake', 'screen')) < hitOnEngine(ref))) errors.push('a debris screen does not cut engine damage');
+  if (!(hitOnEngine(fit({ intakes: 'screen' })) < hitOnEngine(ref))) errors.push('a debris screen does not cut engine damage');
   const wreckAt = (spec) => wreckSpeed(new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }));
-  if (!(wreckAt(variant('cockpit', 'armour', 'heavy')) > wreckAt(ref))) errors.push('heavy armour does not raise the wreck speed');
+  if (!(wreckAt(fit({ plating: 'mine' })) > wreckAt(ref))) errors.push('mine-grade plate does not raise the wreck speed');
+  // Backyard parts: the same seed always rolls the same stats, inside the part's range; different seeds differ.
+  const junk = PARTS.engines.frankenjet;
+  const rollA = rolledStats(junk, 1234), rollB = rolledStats(junk, 1234), rollC = rolledStats(junk, 98765);
+  if (JSON.stringify(rollA) !== JSON.stringify(rollB)) errors.push('a Backyard roll is not repeatable');
+  if (JSON.stringify(rollA) === JSON.stringify(rollC)) errors.push('different Backyard seeds roll the same stats');
+  for (const [key, [lo, hi]] of Object.entries(junk.roll)) if (!(rollA[key] >= lo - 1e-9 && rollA[key] <= hi + 1e-9)) errors.push(`Backyard roll ${key} out of range`);
+  const rolled = fit({ engines: 'frankenjet' }, { rolls: { engines: 1234 } });
+  if (rolled.rolls.engines !== 1234 || JSON.stringify(podBuild(rolled)) === JSON.stringify(podBuild(fit({ engines: 'frankenjet' }, { rolls: { engines: 98765 } })))) errors.push('a pod does not keep its Backyard roll');
+  // A spec saved before the catalogue (shape fields, no parts) gets the nearest parts.
+  const old = { engine: { length: 6.2, bodyRadius: 0.56, intakeRadius: 0.7, bulge: 0.1, intake: 'shock cone', nozzle: 'plain', nozzleLength: 0.8, spacing: 1.9 },
+    fins: { layout: 'none', shape: 'swept', size: 1 }, cockpit: { shape: 'needle', length: 4, width: 0.85, distance: 7, armour: 'heavy', tank: 'small' },
+    links: { tether: 'cables', coupling: 'cable' }, flaps: { system: 'normally closed', target: 0.6 }, livery: ref.livery };
+  const mapped = sanitizeSpec(old).parts;
+  const want = { engines: 'strada', intakes: 'cone', nozzle: 'plain', fins: 'none', cockpit: 'needle', plating: 'mine', tank: 'small', flaps: 'shutters' };
+  for (const [slot, id] of Object.entries(want)) if (mapped[slot] !== id) errors.push(`an old spec maps ${slot} to ${mapped[slot]}, not ${id}`);
   // No preset beats every other on every stat.
-  const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness', 'armour', 'response', 'cooling', 'reheat', 'range'];
+  const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness', 'armour', 'response', 'cooling', 'reheat', 'range', 'redLine', 'durability'];
   const stats = Object.entries(PRESETS).map(([name, s]) => [name, podStats(s)]);
   for (const [name, st] of stats) {
     const dominates = stats.some(([other, o]) => other !== name && keys.every((k) => o[k] >= st[k] - 1e-9) && keys.some((k) => o[k] > st[k] + 1e-9));
@@ -716,8 +758,9 @@ function buildChecks() {
   }
   const best = stats.filter(([name, st]) => stats.every(([other, o]) => other === name || keys.every((k) => st[k] >= o[k])));
   if (best.length) errors.push(`${best[0][0]} is best at everything`);
-  console.log(`\n=== Pod build ===\n  turn rate: narrow ${narrow.toFixed(3)}, ref ${base.toFixed(3)}, wide ${wide.toFixed(3)}; short tether ${short.toFixed(3)}, long ${long.toFixed(3)}`);
-  console.log(`  top speed: no fins ${top(finless).toFixed(1)}, ref ${top(ref).toFixed(1)}, four fins ${top(finned).toFixed(1)}, big engines ${top(big).toFixed(1)}`);
+  console.log(`\n=== Pod build ===\n  turn rate: short rig ${short.toFixed(3)}, stock ${base.toFixed(3)}, +10% rigging ${trimmedLong.toFixed(3)}, strut frame ${long.toFixed(3)}`);
+  console.log(`  top speed: no fins ${top(finless).toFixed(1)}, stock ${top(ref).toFixed(1)}, square quad ${top(finned).toFixed(1)}, Strada ${top(sprint).toFixed(1)}, Haulmaster ${top(hauler).toFixed(1)}`);
+  console.log(`  engine wear, 40 s flat out on closed flaps: Strada ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Warden ${cookedGarrison.toFixed(3)}`);
   for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join(' ')}`);
   return errors.map((e) => `pod build: ${e}`);
 }

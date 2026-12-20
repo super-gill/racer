@@ -281,7 +281,7 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 ### 5.4.1 Cooling flaps
 - **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
 - **Each engine has its own flaps.** Most tracks turn one way more than the other, so one engine works harder and runs hotter: you can vent just that one without cooling the other. With mouse steering hold **A** for the left engine's flaps and **D** for the right's. In every scheme **Left arrow** works the left engine's, **Right arrow** the right's, **F** both (and **Down** both, except with manual levers).
-- **The flap system is part of the build:** pick it in the workshop (Cooling flaps group). The flaps take 0.6 s to move. Closed: engines cool at 55% of normal, so even full dry revs warm them, and 2% less drag. Open: cooling 60% faster, 2% more drag.
+- **The flap system is part of the build:** it comes with the cooling flaps part you fit in the workshop (Thermostat = auto, Manual gills and Big louvres = normally open, Quick shutters and Rattle flaps = normally closed). Big louvres cool more open but drag more; Quick shutters move faster. The flaps take 0.6 s to move. Closed: engines cool at 55% of normal, so even full dry revs warm them, and 2% less drag. Open: cooling 60% faster, 2% more drag.
 - **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). During a race **Q** and **E** move that target down and up 5% a press (tuning "Auto: Q / E target step"), within the same 30% to 80%; the green marker on the gauge and the bottom-right panel ("Auto 65% [Q E]") follow it, and the next race starts from the workshop value again. It runs a separate thermostat for each engine, so it never chills a cool engine because the other is hot. Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. The flap keys do nothing.
 - **Normally open:** cool and safe. Hold a flap key to close that engine's flaps (or F for both) for a heat-up burst, let go to cool. Without touching them the engines stay cold and you get no heat bonus.
 - **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
@@ -328,26 +328,16 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race. Running dry at speed gets the same splash into the ground.
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
-### 5.8 Pod build: shape changes handling
-Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. Changes are modest (a few percent to about 25%) and every gain costs something, so no pod is best at everything. The Pod Workshop shows the result as bars (section 10.3).
+### 5.8 Pod build: parts change handling
+A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. Every part is unlocked for now (prices, the junk shop and used/new condition come later).
 
-| Part | Gains | Costs |
-|---|---|---|
-| Engine size (length and body radius) | More thrust and top speed | Heavier, slower to spool up, burns more fuel, a little more drag |
-| Engine spacing | Wider: turns harder from the thrust split | Less settled: spins damp out more slowly |
-| Cockpit distance (tether length) | Longer: steadier, spins settle quickly | Lazier to turn. Shorter is nimble but twitchy |
-| Fins (layout, size, shape) | More fin area: more grip, less sliding | More drag, so a lower top speed. No fins is fast and slidy |
-| Weight (engines, cockpit size, fins, struts) | Tougher: survives harder hits, gets shoved less by lighter pods | Slower to accelerate and turn |
-| Intake: shock cone | About 4% more push | Spools up about 12% slower, stalls 30% more readily in wash and smoke |
-| Intake: screen | Engines take about a third less damage from hits, stall 20% less in wash | About 3% less push, 8% less cooling |
-| Intake radius (against the body) | Bigger mouth: cools better | A little more drag, swallows more hot wash |
-| Nozzle: plain (instead of afterburner) | Afterburner burns 30% less fuel and 20% less heat; slightly lighter | Afterburner pushes 25% less |
-| Nozzle length | Longer: more afterburner push | A little heavier |
-| Engine coupling | Bar: spins settle quicker | Heavier. None is lighter but looser |
-| Cockpit armour | Heavy: survives a crash about 10% harder, cockpit takes 30% less damage | Heavier. Light is the reverse |
-| Fuel tank | Long range: holds 20% more, so more afterburner | It and its fuel weigh more at the start. Small holds 15% less and is lighter |
+Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
 
-The aero multipliers (drag, slipstream, wash heat, stall, air brakes) live with the rest in `podBuild.js`, so parts can change them; today only engine size, intake and fins touch them.
+Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the auto thermostat never aims above it, and the AI's heat limits move with it.
+
+Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
+
+Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
@@ -619,7 +609,8 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
-| 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0. Next: a parts catalogue that changes the aero values |
+| 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
+| 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
 
 ## 10. Pod Workshop (`/workshop.html`)
@@ -636,7 +627,9 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Control | Action |
 |---|---|
 | Preset | Load one of the 12 presets. The first six (Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead) are the AI drivers' pods. The salvage-yard six (Sharktooth, Cone Ranger, Scrapjack, Hazard Pay, Grey Ghost, Boneyard) show off the scrapped-warplane parts: shock cones, debris screens, shark's mouths, camouflage and hazard stripes |
-| Randomise | Random parts and paint |
+| Parts | One picker per slot, with the part's maker and a line on what it is. The stats panel lists every fitted part's gains and costs. A Backyard part rolls its stats when you pick it (shown as a gem, fair or a dud) |
+| Trim | Fin size and rigging length, plus or minus 10% |
+| Randomise | Random parts, trims and paint |
 | Copy JSON / Paste JSON | Export or import a pod spec through the clipboard. Pasted specs are checked, and missing or out-of-range values are replaced with safe ones |
 | Race this pod | Saves the current design as your pod for the game, then reload the game. Saved in this browser, per host address |
 | Load my pod | Brings your saved pod back into the workshop to edit |
@@ -646,28 +639,14 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Auto-rotate | Toggle the turntable spin |
 
 ### 10.4 Pod spec
-A pod is described entirely by a spec object. Every visual difference comes from these values, so the same spec can carry gameplay stats later. The fields, their ranges and the workshop labels are defined once in `SPEC_SCHEMA` (`src/shared/podPresets.js`). `sanitizeSpec()` uses the same schema to clean any spec from storage or, later, the network.
+A pod is described entirely by a spec object: `parts` (one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.target` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`, `flaps.system`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts.
 
 | Group | Field | Range / options | Meaning |
 |---|---|---|---|
-| engine | length | 3.5 to 7 | Engine length |
-| engine | bodyRadius | 0.4 to 0.9 | Main body radius |
-| engine | intakeRadius | 0.4 to 1.1 | Intake mouth radius |
-| engine | bulge | 0 to 0.35 | Compressor bulge |
-| engine | intake | open, shock cone, screen | Open has a small spinner; shock cone is a big centre cone from a supersonic intake; screen is a bolted-on debris grid. Saved pods without it get open |
-| engine | nozzle | afterburner, plain | Afterburner nozzles have iris petals |
-| engine | nozzleLength | 0.5 to 1.6 | Length of the tapered nozzle section |
-| engine | spacing | 1.4 to 2.8 | Distance of each engine from the centre line |
-| fins | layout | none, vertical, outboard, both | Outboard fins are horizontal and show clearly from above |
-| fins | shape | swept, delta, square | Fin outline |
-| fins | size | 0.5 to 1.6 | Fin scale |
-| cockpit | shape | teardrop, needle, tub | Hull profile |
-| cockpit | length, width | 2.4 to 4.6, 0.7 to 1.4 | Hull size |
-| cockpit | distance | 5.5 to 9 | Engine centre to cockpit centre |
-| cockpit | armour | light, standard, heavy | Heavy shows bolted-on side slabs and a nose plate. Saved pods without it get standard |
-| cockpit | tank | small, standard, long range | Long range shows a pannier tank on each side. Saved pods without it get standard |
-| links | tether | cables, struts | Struts are thicker, with chrome joints |
-| links | coupling | cable, bar, none | Link between the engines |
+| parts | engines ... tank | part ids | One per slot. Unknown ids fall back to the stock part |
+| rolls | slot | 1 to 99999 | Seed for a Backyard part's rolled stats, set when it is fitted |
+| trim | fins, rigging | -0.1 to 0.1 | Fin size and rigging length, plus or minus 10% |
+| flaps | target | 0.3 to 0.8 | Auto flaps target heat (Thermostat only) |
 | livery | base, accent, trim | Colours | Paint colours |
 | livery | pattern | plain, flames, stripes, checker, split, sharkmouth, camo, hazard | Paint scheme. Sharkmouth paints jaws and eyes round each nose (corners show from above); camo uses accent and trim blobs; hazard paints accent chevron bands edged in trim |
 | livery | number | 0 to 99 | Racing number, shown in a roundel on top of each engine and the cockpit |
@@ -685,9 +664,9 @@ A pod is described entirely by a spec object. Every visual difference comes from
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. With all six pods on screen, a frame is about 115 draw calls and 29,000 triangles.
 
 ### 10.6 Known limitations
-- Engine size, intake, intake radius, nozzle, nozzle length, engine spacing, cockpit distance, cockpit size, armour, fuel tank, fins, tethers and coupling change handling (section 5.8). Bulge and cockpit shape are looks only.
+- Every part changes handling (section 5.8). Maker styles show on the air brakes; the other parts' looks come from their shape (engine size, bulge, intake, nozzle, fins, rigging, cockpit, plating, tank), not yet a full maker style.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
-- Fins are placed by formula, so extreme slider combinations can look odd.
+- Fins are placed by formula, so some part combinations can look odd.
 
 ## 11. Version history
 

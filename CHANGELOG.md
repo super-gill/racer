@@ -3,6 +3,25 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.18.0] - 2026-12-20
+
+The parts catalogue (step 1 of the parts plan): every part unlocked, no credits or shop yet.
+
+### Added
+- **11 part slots** in the Pod Workshop: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging, cockpit, plating, fuel tank. 3 to 6 parts each, 50 in all (`src/shared/parts.js`)
+- **Four makers** (working names): Garrison Works, Vellani Corsa, Deepcut Mining Co. and Backyard, plus stock baseline parts
+- **Backyard parts roll their stats once** when fitted (a seed saved in the spec), within a wide range: a gem or a dud. No random faults in a race
+- **Heat, red line and wear** as part stats, so a sprint build can cook itself: the Strada 9 sprint engine pushes 8% harder but makes 25% more heat, red-lines at 75% and wears 80% faster past it. HUD heat gauge, auto thermostat and AI heat limits follow each pod's red line
+- **Air brake styles** per maker: Vellani petals, Garrison slabs, Deepcut striped clamshells, Backyard odd door panels, or none (lightest, no air braking)
+- **Trims:** fin size and rigging length, plus or minus 10%
+- Workshop stats panel: a Heat group (red line, hard wearing) and a Fitted parts list with each part's gains and costs
+- Tests: parts swap the right stats, rigging and trims change turning, sprint engines wear past their lower red line, Backyard rolls repeat, old specs map to the nearest parts
+
+### Changed
+- Shape sliders (engine size, spacing, fins, cockpit size, distance, intake, nozzle, tethers, coupling, armour, tank, flap system) are replaced by part pickers. The model is worked out from the parts
+- The 12 presets are rebuilt from parts, so some look and handle a little differently. AI pace spread is wider than before: on Desert Canyon, Normal AI alone, the presets run from about 3% faster to about 4% slower than the Redline Special
+- Old saved and pasted specs load with the nearest parts
+
 ## [0.17.0] - 2026-12-20
 
 Aero: slipstream, hot jet wash, compressor stalls and air brakes.

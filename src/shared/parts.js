@@ -1,0 +1,351 @@
+/**
+ * Parts catalogue. A pod is built from one part in each of 11 slots, and the parts decide both how
+ * it looks and how it handles: you no longer dial in a perfect all-rounder with sliders, you pick a
+ * package of strengths and weaknesses. Livery stays free and cosmetic.
+ *
+ * Every part comes from one of four makers, each with a personality (working names):
+ *   Garrison Works      Old Empire surplus. Tough, reliable, forgiving red line, heavy.
+ *   Vellani Corsa       racing house. Fast and light, but hot, fragile (and pricey, once there is a shop).
+ *   Deepcut Mining Co.  industrial. Runs cool and shrugs off hits; low top speed, slow to spool.
+ *   Backyard            scrap. Stats rolled once within a wide range when you fit the part, so one is
+ *                       a gem and the next a dud. No random faults in a race: the roll is the gamble.
+ * Plus a few stock parts (the Redline Special's), which are the baseline every number is measured from.
+ *
+ * A part carries:
+ *   look   spec fields it sets on the model (engine size, fin layout, cockpit shape and so on).
+ *   stats  changes to the build multipliers (podBuild.js), as amounts added to 1, except the *Damage
+ *          ones, which multiply. Three of them are about heat, for builds that can cook themselves:
+ *            heat     how fast the engines make heat
+ *            redLine  moves the heat where wear starts (tuning.overstressHeat, 0.85), e.g. -0.1 = 0.75
+ *            wear     how fast an engine wears once it is past its red line
+ *   roll   Backyard parts only: { stat: [low, high] }, each rolled once from the part's seed (spec.rolls).
+ *
+ * Two trims sit on top, plus or minus 10%: fin size (grip against drag) and rigging length (the
+ * cockpit's distance behind the engines: steadier against nimbler). They fine-tune a build without
+ * undoing its parts.
+ *
+ * Used/new condition and prices belong with the junk shop, later. For now every part is unlocked.
+ * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
+ */
+
+export const MAKERS = {
+  stock: { name: 'Stock', short: 'Stock' },
+  garrison: { name: 'Garrison Works', short: 'Garrison' },
+  vellani: { name: 'Vellani Corsa', short: 'Vellani' },
+  deepcut: { name: 'Deepcut Mining Co.', short: 'Deepcut' },
+  backyard: { name: 'Backyard', short: 'Backyard' },
+};
+
+/** The slots in workshop order: [key, label]. */
+export const SLOTS = [
+  ['engines', 'Engines'],
+  ['compressor', 'Compressor'],
+  ['intakes', 'Intakes'],
+  ['nozzle', 'Nozzle and reheat'],
+  ['flaps', 'Cooling flaps'],
+  ['airBrakes', 'Air brakes'],
+  ['fins', 'Fins'],
+  ['rigging', 'Rigging'],
+  ['cockpit', 'Cockpit'],
+  ['plating', 'Plating'],
+  ['tank', 'Fuel tank'],
+];
+export const SLOT_KEYS = SLOTS.map(([k]) => k);
+
+/**
+ * Every part, by slot then id. Engine looks are length and body radius; an intake's radius is a
+ * multiple of the body radius (intakeScale), so it fits whatever engine it is on.
+ */
+export const PARTS = {
+  engines: {
+    kestrel: { name: 'Kestrel 5', maker: 'stock', blurb: 'The all-round baseline.',
+      look: { length: 5.0, bodyRadius: 0.6 }, stats: {} },
+    warden: { name: 'Warden J4', maker: 'garrison', blurb: 'Old Empire workhorse. Hard to hurt, slow to wear, heavy and thirsty.',
+      look: { length: 5.6, bodyRadius: 0.66 },
+      stats: { thrust: 0.06, spool: -0.05, fuel: 0.06, mass: 0.04, drag: 0.01, toughness: 0.05, heat: -0.05, redLine: 0.05, wear: -0.5 } },
+    strada: { name: 'Strada 9 "sprint"', maker: 'vellani', blurb: 'Built for one thing. Huge push, runs hot, low red line, wears fast once past it.',
+      look: { length: 6.2, bodyRadius: 0.56 },
+      stats: { thrust: 0.08, spool: 0.03, fuel: 0.15, mass: -0.04, heat: 0.25, redLine: -0.1, wear: 0.8, toughness: -0.04 } },
+    circuito: { name: 'Circuito 6', maker: 'vellani', blurb: 'Punchy and quick to spool, cools well, but a lower top speed.',
+      look: { length: 4.6, bodyRadius: 0.6 },
+      stats: { spool: 0.14, thrust: 0.01, drag: 0.05, mass: -0.03, cooling: 0.08, wear: 0.2 } },
+    haulmaster: { name: 'Haulmaster', maker: 'deepcut', blurb: 'Mining-rig turbine. Runs very cool and shrugs off hits; slow to spool, slow on top.',
+      look: { length: 5.4, bodyRadius: 0.76 },
+      stats: { thrust: 0.08, spool: -0.12, drag: 0.04, mass: 0.05, heat: -0.25, cooling: 0.1, engineDamage: 0.8, toughness: 0.06, fuel: 0.04 } },
+    frankenjet: { name: 'Frankenjet', maker: 'backyard', blurb: 'Bits of three engines. Could be anything.',
+      look: { length: 5.2, bodyRadius: 0.68 },
+      stats: { mass: 0.03 },
+      roll: { thrust: [-0.06, 0.12], spool: [-0.15, 0.1], fuel: [-0.04, 0.14], heat: [-0.1, 0.25], redLine: [-0.08, 0.04], wear: [-0.2, 0.6] } },
+  },
+  compressor: {
+    stock: { name: 'Stock stage', maker: 'stock', blurb: 'The baseline.', look: { bulge: 0.12 }, stats: {} },
+    low: { name: 'Low-pressure stage', maker: 'garrison', blurb: 'Gentle squeeze. Rarely stalls and runs cooler, less push.',
+      look: { bulge: 0.04 }, stats: { thrust: -0.01, heat: -0.1, stall: -0.35, mass: 0.01 } },
+    high: { name: 'High-pressure stage', maker: 'vellani', blurb: 'More push, more heat, and it coughs easily in another pod\'s wash.',
+      look: { bulge: 0.22 }, stats: { thrust: 0.06, heat: 0.15, stall: 0.5 } },
+    overboost: { name: 'Overboost', maker: 'backyard', blurb: 'A home-made blower bolted on. Big push, big heat, touchy in wash.',
+      look: { bulge: 0.3 }, stats: { mass: 0.01 },
+      roll: { thrust: [0.04, 0.12], heat: [0.12, 0.35], stall: [0.3, 0.9] } },
+  },
+  intakes: {
+    bellmouth: { name: 'Bellmouth', maker: 'garrison', blurb: 'Steady airflow. The baseline.',
+      look: { intake: 'open', intakeScale: 1.2 }, stats: {} },
+    cone: { name: 'Shock cone', maker: 'vellani', blurb: 'Packs in more air for more push; slower to spool and stalls more.',
+      look: { intake: 'shock cone', intakeScale: 1.2 }, stats: { thrust: 0.04, spool: -0.12, stall: 0.3 } },
+    screen: { name: 'Debris screen', maker: 'garrison', blurb: 'Engines take far less damage and stall less; a little less push and cooling.',
+      look: { intake: 'screen', intakeScale: 1.25 }, stats: { thrust: -0.03, cooling: -0.08, engineDamage: 0.65, stall: -0.2 } },
+    scoop: { name: 'Scoop', maker: 'deepcut', blurb: 'A big mouth. Lots of cooling, but more drag and it swallows more hot wash.',
+      look: { intake: 'open', intakeScale: 1.5 }, stats: { cooling: 0.15, drag: 0.02, washHeat: 0.3, mass: 0.01 } },
+  },
+  nozzle: {
+    standard: { name: 'Standard reheat', maker: 'stock', blurb: 'The baseline afterburner.',
+      look: { nozzle: 'afterburner', nozzleLength: 1.0 }, stats: {} },
+    plain: { name: 'Plain nozzle', maker: 'garrison', blurb: 'Light. Its reheat is weak but sips fuel and runs cool.',
+      look: { nozzle: 'plain', nozzleLength: 0.8 }, stats: { reheat: -0.25, reheatFuel: -0.3, reheatHeat: -0.2, mass: -0.02 } },
+    longburn: { name: 'Long-burn reheat', maker: 'vellani', blurb: 'Big reheat push, at a big cost in fuel and heat.',
+      look: { nozzle: 'afterburner', nozzleLength: 1.4 }, stats: { reheat: 0.15, reheatFuel: 0.2, reheatHeat: 0.2, mass: 0.02 } },
+    cooled: { name: 'Cooled nozzle', maker: 'deepcut', blurb: 'Reheat makes much less heat; slightly weaker, heavier.',
+      look: { nozzle: 'afterburner', nozzleLength: 1.1 }, stats: { reheat: -0.06, reheatHeat: -0.35, mass: 0.02 } },
+    stovepipe: { name: 'Stovepipe', maker: 'backyard', blurb: 'A length of pipe and a fuel line. Who knows.',
+      look: { nozzle: 'plain', nozzleLength: 1.2 }, stats: {},
+      roll: { reheat: [-0.2, 0.1], reheatFuel: [-0.2, 0.2], reheatHeat: [-0.1, 0.3] } },
+  },
+  flaps: {
+    thermostat: { name: 'Thermostat', maker: 'stock', blurb: 'Auto: holds the engines near a target heat for you.',
+      look: { system: 'auto' }, stats: {} },
+    gills: { name: 'Manual gills', maker: 'garrison', blurb: 'Normally open, light and simple: hold F to close them for a heat-up burst.',
+      look: { system: 'normally open' }, stats: { mass: -0.01 } },
+    shutters: { name: 'Quick shutters', maker: 'vellani', blurb: 'Normally closed and fast-moving: hold F to dump heat. The expert pick.',
+      look: { system: 'normally closed' }, stats: { flapSpeed: 0.8, mass: -0.01 } },
+    louvres: { name: 'Big louvres', maker: 'deepcut', blurb: 'Normally open. Strong cooling when open, but more drag.',
+      look: { system: 'normally open' }, stats: { flapOpen: 0.25, flapDrag: 1, mass: 0.01 } },
+    rattle: { name: 'Rattle flaps', maker: 'backyard', blurb: 'Normally closed, cut from a drum. Cooling varies.',
+      look: { system: 'normally closed' }, stats: {},
+      roll: { flapOpen: [-0.3, 0.2], flapSpeed: [-0.4, 0.2] } },
+  },
+  airBrakes: {
+    petals: { name: 'Petal brakes', maker: 'vellani', blurb: 'Thin fanned petals. Quick to open, light, medium drag.',
+      look: { airBrake: 'petals' }, stats: {} },
+    slab: { name: 'Slab brakes', maker: 'garrison', blurb: 'Two big riveted plates. Strong, slow to open, heavy.',
+      look: { airBrake: 'slab' }, stats: { airBrake: 0.35, airBrakeRate: -0.4, mass: 0.01 } },
+    clamshell: { name: 'Clamshell', maker: 'deepcut', blurb: 'Chunky striped doors. The strongest and heaviest.',
+      look: { airBrake: 'clamshell' }, stats: { airBrake: 0.6, airBrakeRate: -0.2, mass: 0.02 } },
+    doors: { name: 'Door panels', maker: 'backyard', blurb: 'Mismatched hinged panels.',
+      look: { airBrake: 'doors' }, stats: {},
+      roll: { airBrake: [-0.2, 0.4], airBrakeRate: [-0.4, 0.1], mass: [-0.01, 0.02] } },
+    none: { name: 'None', maker: 'stock', blurb: 'Bare engines: lightest, no air braking. For sprint builds.',
+      look: { airBrake: 'none' }, stats: { airBrake: -1, mass: -0.02 } },
+  },
+  fins: {
+    swept: { name: 'Swept pair', maker: 'vellani', blurb: 'Light, low drag, modest grip. The baseline.',
+      look: { layout: 'outboard', shape: 'swept', size: 1.0 }, stats: {} },
+    none: { name: 'None', maker: 'stock', blurb: 'Least drag, best top speed, slides a lot.',
+      look: { layout: 'none', shape: 'swept', size: 1.0 }, stats: { grip: -0.22, drag: -0.06, mass: -0.03 } },
+    quad: { name: 'Square quad', maker: 'garrison', blurb: 'Lots of grip, at a cost in drag and weight.',
+      look: { layout: 'both', shape: 'square', size: 1.0 }, stats: { grip: 0.26, drag: 0.04, mass: 0.02 } },
+    delta: { name: 'Delta pair', maker: 'deepcut', blurb: 'Good grip and tough, some drag.',
+      look: { layout: 'outboard', shape: 'delta', size: 1.1 }, stats: { grip: 0.14, drag: 0.03, toughness: 0.03, mass: 0.02 } },
+    scrap: { name: 'Scrap fins', maker: 'backyard', blurb: 'Four odd fins off a crop duster.',
+      look: { layout: 'both', shape: 'swept', size: 0.8 }, stats: {},
+      roll: { grip: [-0.05, 0.25], drag: [0, 0.08], mass: [0, 0.03] } },
+  },
+  rigging: {
+    cables: { name: 'Cable rig', maker: 'stock', blurb: 'Cables and a cable coupling. The baseline.',
+      look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable' }, stats: {} },
+    struts: { name: 'Long strut frame', maker: 'garrison', blurb: 'Very stable and tougher; slow to turn, heavier.',
+      look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar' }, stats: { turn: -0.05, damping: 0.1, toughness: 0.05, mass: 0.03 } },
+    short: { name: 'Short cable rig', maker: 'vellani', blurb: 'Sharp, nimble turning; twitchy and fragile.',
+      look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none' }, stats: { turn: 0.08, damping: -0.1, toughness: -0.04, mass: -0.02 } },
+    wide: { name: 'Wide bar frame', maker: 'deepcut', blurb: 'Stable and grippy in turns, heavy.',
+      look: { spacing: 2.5, distance: 7.0, tether: 'struts', coupling: 'bar' }, stats: { turn: 0.08, damping: 0.04, grip: 0.05, mass: 0.03, drag: 0.01 } },
+    bungee: { name: 'Bungee job', maker: 'backyard', blurb: 'Cheap and light, loose and wobbly.',
+      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none' }, stats: { mass: -0.03 },
+      roll: { turn: [-0.05, 0.12], damping: [-0.2, 0] } },
+  },
+  cockpit: {
+    teardrop: { name: 'Teardrop', maker: 'garrison', blurb: 'The baseline.',
+      look: { shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
+    needle: { name: 'Needle', maker: 'vellani', blurb: 'Least drag and light, but the cockpit takes more damage.',
+      look: { shape: 'needle', length: 4.0, width: 0.85 }, stats: { drag: -0.03, mass: -0.03, cockpitDamage: 1.15 } },
+    tub: { name: 'Tub', maker: 'deepcut', blurb: 'Tough and roomy; draggy and heavy.',
+      look: { shape: 'tub', length: 3.2, width: 1.25 }, stats: { drag: 0.02, mass: 0.02, cockpitDamage: 0.85, toughness: 0.03 } },
+    bucket: { name: 'Bucket seat', maker: 'backyard', blurb: 'A seat in a tub in a hope.',
+      look: { shape: 'tub', length: 2.8, width: 1.1 }, stats: {},
+      roll: { drag: [-0.03, 0.04], mass: [-0.04, 0], cockpitDamage: [1, 1.3] } },
+  },
+  plating: {
+    service: { name: 'Service plate', maker: 'garrison', blurb: 'The baseline.', look: { armour: 'standard' }, stats: {} },
+    bare: { name: 'Bare frame', maker: 'vellani', blurb: 'Lightest, fragile.',
+      look: { armour: 'light' }, stats: { toughness: -0.08, cockpitDamage: 1.3, mass: -0.04 } },
+    mine: { name: 'Mine-grade plate', maker: 'deepcut', blurb: 'Survives harder hits and takes less damage. Heavy.',
+      look: { armour: 'heavy' }, stats: { toughness: 0.12, cockpitDamage: 0.65, engineDamage: 0.9, mass: 0.04 } },
+    scrap: { name: 'Scrap plate', maker: 'backyard', blurb: 'Whatever was lying about, welded on.',
+      look: { armour: 'heavy' }, stats: {},
+      roll: { toughness: [-0.02, 0.1], cockpitDamage: [0.7, 1.1], mass: [0.02, 0.06] } },
+  },
+  tank: {
+    standard: { name: 'Standard tank', maker: 'garrison', blurb: 'The baseline.', look: { tank: 'standard' }, stats: {} },
+    small: { name: 'Small tank', maker: 'vellani', blurb: 'Light, but little to spare for reheat.',
+      look: { tank: 'small' }, stats: { tank: -0.15, mass: -0.02 } },
+    long: { name: 'Long-range tank', maker: 'deepcut', blurb: 'More fuel, more reheat, but heavier at the start.',
+      look: { tank: 'long range' }, stats: { tank: 0.2, mass: 0.03 } },
+  },
+};
+
+/** The Redline Special's parts: the baseline, every stat at 1. Also what anything unknown falls back to. */
+export const BASE_PARTS = { engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat',
+  airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' };
+
+/** Trims: [key, label, what it changes]. Each is a fraction, -TRIM_RANGE to TRIM_RANGE. */
+export const TRIM_RANGE = 0.1;
+export const TRIMS = [
+  ['fins', 'Fin size', 'bigger fins grip harder but drag more'],
+  ['rigging', 'Rigging length', 'longer is steadier, shorter is nimbler'],
+];
+
+/** Backyard roll seeds are whole numbers in this range. */
+export const ROLL_MAX = 99999;
+export const newRollSeed = () => 1 + Math.floor(Math.random() * ROLL_MAX);
+
+/** The part fitted in a slot (falls back to the baseline). */
+export function partIn(spec, slot) {
+  const table = PARTS[slot];
+  return table[spec?.parts?.[slot]] ?? table[BASE_PARTS[slot]];
+}
+
+/** A repeatable 0 to 1 number from a seed and an index (which stat of the part). */
+function rollUnit(seed, i) {
+  let h = Math.imul((seed | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(i + 1, 0xc2b2ae35);
+  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a4d6b); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+/** A part's stats with its roll applied (seed: spec.rolls[slot]). */
+export function rolledStats(part, seed = 1) {
+  const out = { ...part.stats };
+  Object.entries(part.roll ?? {}).forEach(([key, [lo, hi]], i) => {
+    out[key] = Math.round((lo + (hi - lo) * rollUnit(seed, i)) * 1000) / 1000;
+  });
+  return out;
+}
+
+/**
+ * How each stat reads in the workshop: [words, good] where good is 1 if more is better, -1 if less is.
+ * Multiplying stats (the *Damage ones) are stored as a factor; the rest as an amount added to 1.
+ */
+export const STAT_WORDS = {
+  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1],
+  draft: ['tow', 1], washHeat: ['heat from wash', -1], stall: ['stall risk', -1],
+  airBrake: ['air brake drag', 1], airBrakeRate: ['air brake speed', 1],
+  grip: ['grip', 1], turn: ['turning', 1], damping: ['stability', 1], toughness: ['crash toughness', 1],
+  cooling: ['cooling', 1], reheat: ['reheat push', 1], reheatFuel: ['reheat fuel', -1], reheatHeat: ['reheat heat', -1],
+  tank: ['tank size', 1], engineDamage: ['engine damage', -1], cockpitDamage: ['cockpit damage', -1],
+  heat: ['heat', -1], redLine: ['red line', 1], wear: ['wear past red line', -1],
+  flapOpen: ['open-flap cooling', 1], flapDrag: ['open-flap drag', -1], flapSpeed: ['flap speed', 1],
+};
+export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
+
+/** A stat's change as a signed fraction (0.1 = 10% more), whichever way it is stored. */
+const change = (key, v) => (MULTIPLY_STATS.has(key) ? v - 1 : v);
+
+/**
+ * A part's trade-offs in words: { gains: ['+16% push', ...], costs: ['red line 75%', ...] }.
+ * redLineAt: the red line heat with no parts (tuning.overstressHeat).
+ */
+export function describeStats(stats, redLineAt = 0.85) {
+  const gains = [], costs = [];
+  for (const [key, v] of Object.entries(stats)) {
+    const words = STAT_WORDS[key];
+    const d = change(key, v);
+    if (!words || Math.abs(d) < 0.005) continue;
+    let text;
+    if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
+    else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
+    else text = `${d > 0 ? '+' : ''}${Math.round(d * 100)}% ${words[0]}`;
+    (d * words[1] > 0 ? gains : costs).push(text);
+  }
+  return { gains, costs };
+}
+
+/**
+ * How a Backyard part's roll turned out, 0 (every stat at its worst) to 1 (every stat at its best),
+ * and a word for it. null for parts that aren't rolled.
+ */
+export function rollQuality(part, seed) {
+  if (!part.roll) return null;
+  const stats = rolledStats(part, seed);
+  const keys = Object.keys(part.roll);
+  const score = keys.reduce((sum, key) => {
+    const [lo, hi] = part.roll[key];
+    const u = hi > lo ? (stats[key] - lo) / (hi - lo) : 0.5;
+    return sum + (STAT_WORDS[key][1] > 0 ? u : 1 - u);
+  }, 0) / keys.length;
+  return { score, word: score > 0.62 ? 'a gem' : score < 0.38 ? 'a dud' : 'fair' };
+}
+
+/**
+ * Writes the look of a spec's parts and trims onto its model fields (engine, fins, cockpit, links,
+ * flaps.system), so the Pod Factory draws what the parts are. Changes spec in place and returns it.
+ */
+export function applyParts(spec) {
+  const look = (slot) => partIn(spec, slot).look;
+  const trim = (key) => 1 + (spec.trim?.[key] ?? 0);
+  const eng = look('engines'), inl = look('intakes'), noz = look('nozzle'), fin = look('fins'), rig = look('rigging');
+  const cock = look('cockpit');
+  spec.engine = {
+    length: eng.length, bodyRadius: eng.bodyRadius,
+    intakeRadius: round2(eng.bodyRadius * inl.intakeScale), bulge: look('compressor').bulge,
+    intake: inl.intake, nozzle: noz.nozzle, nozzleLength: noz.nozzleLength, spacing: rig.spacing,
+    airBrake: look('airBrakes').airBrake,
+  };
+  spec.fins = { layout: fin.layout, shape: fin.shape, size: round2(fin.size * trim('fins')) };
+  spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),
+    armour: look('plating').armour, tank: look('tank').tank };
+  spec.links = { tether: rig.tether, coupling: rig.coupling };
+  spec.flaps = { system: look('flaps').system, target: spec.flaps?.target ?? 0.6 };
+  return spec;
+}
+const round2 = (v) => Math.round(v * 100) / 100;
+
+/**
+ * Every stat change on a spec: one entry per part (rolled where it is a Backyard part), then the trims.
+ * podBuild.js adds these up into the build multipliers.
+ */
+export function specStats(spec) {
+  const list = SLOT_KEYS.map((slot) => rolledStats(partIn(spec, slot), spec?.rolls?.[slot]));
+  const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
+  // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
+  const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;
+  if (fins) list.push({ grip: 0.6 * fins * finShare, drag: 0.2 * fins * finShare });
+  // Rigging length trim: 10% longer tethers turn 5% lazier but settle 6% quicker.
+  if (rigging) list.push({ turn: -0.5 * rigging, damping: 0.6 * rigging });
+  return list;
+}
+
+/**
+ * Best-guess parts for a spec saved before the catalogue (it has shape fields but no parts), so old
+ * workshop pods and pasted specs still load close to how they were.
+ */
+export function legacyParts(spec) {
+  const e = spec?.engine ?? {}, f = spec?.fins ?? {}, c = spec?.cockpit ?? {}, l = spec?.links ?? {};
+  const nearest = (slot, score) => Object.entries(PARTS[slot]).reduce((best, [id, part]) => {
+    const s = score(part.look, part);
+    return s < best[1] ? [id, s] : best;
+  }, [BASE_PARTS[slot], Infinity])[0];
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const length = num(e.length, 5), radius = num(e.bodyRadius, 0.6), ratio = num(e.intakeRadius, 0.72) / radius;
+  return {
+    engines: nearest('engines', (lk, p) => (p.roll ? Infinity : ((lk.length - length) / 1.5) ** 2 + ((lk.bodyRadius - radius) / 0.15) ** 2)),
+    compressor: nearest('compressor', (lk, p) => (p.roll ? Infinity : Math.abs(lk.bulge - num(e.bulge, 0.12)))),
+    intakes: e.intake === 'shock cone' ? 'cone' : e.intake === 'screen' ? 'screen' : ratio > 1.4 ? 'scoop' : 'bellmouth',
+    nozzle: e.nozzle === 'plain' ? 'plain' : num(e.nozzleLength, 1) >= 1.25 ? 'longburn' : 'standard',
+    flaps: { 'normally open': 'gills', 'normally closed': 'shutters' }[spec?.flaps?.system] ?? 'thermostat',
+    airBrakes: 'petals',
+    fins: f.layout === 'none' ? 'none' : f.shape === 'square' ? 'quad' : f.shape === 'delta' ? 'delta' : f.layout === 'both' ? 'quad' : 'swept',
+    rigging: l.tether === 'struts' ? (num(e.spacing, 1.9) > 2.3 ? 'wide' : 'struts')
+      : l.coupling === 'none' && num(c.distance, 7) < 6.8 ? 'short' : 'cables',
+    cockpit: c.shape === 'needle' ? 'needle' : c.shape === 'tub' ? 'tub' : 'teardrop',
+    plating: { light: 'bare', heavy: 'mine' }[c.armour] ?? 'service',
+    tank: { small: 'small', 'long range': 'long' }[c.tank] ?? 'standard',
+  };
+}

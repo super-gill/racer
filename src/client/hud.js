@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { SAMPLE_SPACING, SPEED_DISPLAY } from '../shared/config.js';
 import { isSprint } from '../shared/tracks.js';
-import { fuelCapacity } from '../shared/podBuild.js';
+import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
 import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -235,6 +235,7 @@ export function updateHud(dt, modes) {
   if (hudCache.fuelMapClass !== fuelMap) { hudCache.fuelMapClass = fuelMap; $('fuel-map').className = fuelMap; }
   setText('heat-flaps', `Flaps L ${flapWord(engineL)} R ${flapWord(engineR)}`);
 
+  const redLine = redLineOf(me);                     // this pod's own red line (its engine parts, parts.js)
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {
     // Each heat bar shows its engine's flaps: the vent cap on top fills from the middle as they open,
     // and the bar's outline goes green while they are mostly open.
@@ -246,17 +247,17 @@ export function updateHud(dt, modes) {
     vent.parentElement.classList.toggle('stalling', (engine.stall ?? 0) > 0);
     const el = $(id);
     el.style.height = `${(engine.flameout > 0 ? 100 : engine.heat * 100).toFixed(1)}%`;
-    el.classList.toggle('hot', engine.heat > tuning.overstressHeat || engine.flameout > 0);
+    el.classList.toggle('hot', engine.heat > redLine || engine.flameout > 0);
   }
   // Heat gauge: the green sweet spot runs up to the red line; on auto flaps a marker shows its target.
-  const gauge = `${tuning.heatSweetSpot}|${tuning.overstressHeat}|${flapSys.system}|${flapSys.target}`;
+  const gauge = `${tuning.heatSweetSpot}|${redLine}|${flapSys.system}|${flapSys.target}`;
   if (hudCache.gauge !== gauge) {
     hudCache.gauge = gauge;
     for (const bar of document.querySelectorAll('#hud-heat .heat-bar')) {
       const sweet = bar.querySelector('.sweet'), target = bar.querySelector('.target');
-      sweet.style.bottom = `${tuning.heatSweetSpot * 100}%`;
-      sweet.style.top = `${(1 - tuning.overstressHeat) * 100}%`;
-      bar.querySelector('.redline').style.top = `${(1 - tuning.overstressHeat) * 100}%`;
+      sweet.style.bottom = `${Math.min(tuning.heatSweetSpot, redLine - 0.05) * 100}%`;
+      sweet.style.top = `${(1 - redLine) * 100}%`;
+      bar.querySelector('.redline').style.top = `${(1 - redLine) * 100}%`;
       target.style.display = flapSys.system === 'auto' ? 'block' : 'none';
       target.style.bottom = `${flapSys.target * 100}%`;
     }

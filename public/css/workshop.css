@@ -38,3 +38,15 @@ button:hover, button.on { background: rgba(255, 207, 138, 0.18); }
 #stats .fill.down { background: #b8613a; }
 #stats .tick { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #fff2dc; }
 #stats .note { color: var(--dim); margin-top: 4px; line-height: 1.4; }
+/* Parts: a label, a full-width picker and a one-line description of the part. */
+.part { margin: 4px 0 8px; }
+.part label { display: block; color: var(--dim); margin-bottom: 2px; }
+.part select { width: 100%; background: #2a1d12; color: var(--fg); border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; }
+.part .blurb { color: var(--dim); margin-top: 2px; line-height: 1.35; }
+/* Fitted parts in the stats panel: what each one gains and costs against the stock part. */
+#stats .part-stat { margin: 5px 0; line-height: 1.35; }
+#stats .part-stat .slot { color: var(--dim); }
+#stats .part-stat .maker { color: var(--dim); font-size: 10px; border: 1px solid var(--line); padding: 0 3px; }
+#stats .part-stat .gain { color: #ffb347; }
+#stats .part-stat .cost { color: #e07a52; }
+#stats .part-stat .even, #stats .part-stat .roll { color: var(--dim); }

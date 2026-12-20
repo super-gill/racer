@@ -22,7 +22,7 @@ export const TUNING_DEFAULTS = {
   linearDrag: 0.25,
   quadDrag: 0.004,         // drag that grows with speed, sets top speed
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
-  buildEffect: 1,          // how much a pod's shape (engines, spacing, tethers, fins) changes its handling; 0 = all the same (podBuild.js)
+  buildEffect: 1,          // how much a pod's parts change its handling; 0 = all the same (podBuild.js, parts.js)
   // Aero (aero.js): slipstream, jet wash, compressor stalls, air brakes
   draftDrag: 0.2,          // drag taken off right in the slipstream of a fast pod (0.2 = 20% less)
   slipLength: 60,          // how far back the slipstream reaches
@@ -92,7 +92,7 @@ export const TUNING_DEFAULTS = {
   impactDamage: 0.15,      // damage to the part that hits, for an impact just under the wreck speed
   damagedWreckSpeed: 0.6,  // wreck speed of a pod worn to 0, as a fraction of the full wreck speed
   damageThrustLoss: 0.35,  // dry thrust lost on both engines when the worse engine is worn to 0
-  overstressHeat: 0.85,    // engine heat above which the engine wears (the red line on the heat bars)
+  overstressHeat: 0.85,    // engine heat above which the engine wears (the red line on the heat bars), for stock engines; parts move it (parts.js)
   overstressWear: 0.03,    // wear per second at the heat red line
   flameoutDamage: 0.08,    // damage from each overheat flameout
   // Jumps
@@ -205,7 +205,7 @@ export const TUNING_META = [
   ['Damage', 'impactDamage', 'Damage from a hard hit', 0, 1, 0.01],
   ['Damage', 'damagedWreckSpeed', 'Wreck speed when worn out', 0.2, 1, 0.05],
   ['Damage', 'damageThrustLoss', 'Thrust lost when worn out', 0, 0.8, 0.05],
-  ['Damage', 'overstressHeat', 'Heat that wears engines', 0.5, 1, 0.01],
+  ['Damage', 'overstressHeat', 'Red line (stock engines)', 0.5, 1, 0.01],
   ['Damage', 'overstressWear', 'Wear per second at red line', 0, 0.2, 0.005],
   ['Damage', 'flameoutDamage', 'Damage per overheat', 0, 0.5, 0.01],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],

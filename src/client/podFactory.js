@@ -20,6 +20,20 @@ export const PodFactory = (() => {
   // Air brake petals: bare metal outside, painted warning red inside (only seen when they open).
   const brakeInner = new THREE.MeshStandardMaterial({ color: 0xc8281e, metalness: 0.2, roughness: 0.55 });
   const UP = new THREE.Vector3(0, 1, 0);
+  // Air brake styles, one per maker (parts.js): see buildEngine.
+  const garrisonPlate = new THREE.MeshStandardMaterial({ color: 0x5b5e48, metalness: 0.5, roughness: 0.6 });
+  const hazardYellow = new THREE.MeshStandardMaterial({ color: 0xd9a21b, metalness: 0.3, roughness: 0.5 });
+  const hazardBlack = new THREE.MeshStandardMaterial({ color: 0x1a1814, metalness: 0.2, roughness: 0.7 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x8a4b2a, metalness: 0.4, roughness: 0.8 });
+  const Q = Math.PI / 4;
+  const AIR_BRAKE_STYLES = {
+    petals: [0, 1, 2, 3].map((k) => [Q + k * 2 * Q, 1, 1, 0.05, coneMetal, brakeInner]),          // Vellani: four thin petals
+    slab: [[Q, 1.25, 1.5, 0.1, garrisonPlate, brakeInner], [5 * Q, 1.25, 1.5, 0.1, garrisonPlate, brakeInner]],   // Garrison: two big plates
+    clamshell: [[3 * Q, 1.1, 1.8, 0.14, hazardYellow, hazardBlack], [7 * Q, 1.1, 1.8, 0.14, hazardYellow, hazardBlack]], // Deepcut: chunky doors
+    doors: [[Q, 1.1, 1.1, 0.06, coneMetal, brakeInner], [3 * Q + 0.3, 0.8, 1.4, 0.08, rust, null],
+      [5 * Q + 0.15, 1.2, 0.8, 0.05, darkMetal, null]],                                            // Backyard: odd panels
+    none: [],
+  };
 
   /** Small seeded random so a pod's flames and wear marks look the same every time it is built. */
   function seeded(seed) {
@@ -364,23 +378,24 @@ export const PodFactory = (() => {
       return pivot;
     });
 
-    // Air brakes: four big petals round the engine body, on the diagonals (clear of the fins), hinged at
-    // their front edge. Shut, they lie along the body; open, they fan out into the airflow showing their
-    // red insides. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
+    // Air brakes, in the style of the part fitted (parts.js): plates round the engine body, on the
+    // diagonals (clear of the fins), hinged at their front edge. Shut, they lie along the body; open,
+    // they fan out into the airflow. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
     const airBrakes = [];
     {
-      const length = e.length * 0.34, width = e.bodyRadius * 1.25;
-      const hingeX = back + e.nozzleLength + 0.45 + length;
       const radius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
-      const outerGeo = new THREE.BoxGeometry(length, 0.05, width).translate(-length / 2, 0.025, 0);
-      const innerGeo = new THREE.BoxGeometry(length * 0.92, 0.02, width * 0.86).translate(-length / 2, -0.005, 0);
-      for (let k = 0; k < 4; k++) {
+      // [angle round the body, length and width as fractions of the petal size, thickness, outside, inside]
+      const plates = AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals;
+      const baseLength = e.length * 0.34, baseWidth = e.bodyRadius * 1.25;
+      for (const [angle, l, w, thick, outside, inside] of plates) {
+        const length = baseLength * l, width = baseWidth * w;
         const around = new THREE.Group();
-        around.rotation.x = Math.PI / 4 + (k * Math.PI) / 2;
-        around.position.x = hingeX;
+        around.rotation.x = angle;
+        around.position.x = back + e.nozzleLength + 0.45 + baseLength;
         const hinge = new THREE.Group();
         hinge.position.y = radius;
-        hinge.add(new THREE.Mesh(k ? outerGeo.clone() : outerGeo, coneMetal), new THREE.Mesh(k ? innerGeo.clone() : innerGeo, brakeInner));
+        hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length, thick, width).translate(-length / 2, thick / 2, 0), outside));
+        if (inside) hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length * 0.92, 0.02, width * 0.86).translate(-length / 2, -0.005, 0), inside));
         around.add(hinge);
         group.add(around);
         airBrakes.push(hinge);
@@ -637,7 +652,7 @@ export const PodFactory = (() => {
       root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
       linkList: links.list, updateLinks: links.update,
       dispose() {
-        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner];
+        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust];
         root.traverse((o) => {
           if (!o.isMesh) return;
           o.geometry.dispose();
