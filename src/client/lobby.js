@@ -4,11 +4,13 @@
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef } from '../shared/tracks.js';
+import { DEFAULT_DIFFICULTY, sanitizeDifficulty } from '../shared/ai.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
 const TRACK_KEY = 'pod-proto.track';
+const DIFFICULTY_KEY = 'pod-proto.difficulty';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
@@ -51,6 +53,10 @@ export function savedTrack() {
 }
 export const saveTrack = (id) => save(TRACK_KEY, id);
 
+/** The AI difficulty picked last time for a solo race ('easy' | 'normal' | 'hard'). */
+export const savedDifficulty = () => sanitizeDifficulty(load(DIFFICULTY_KEY, DEFAULT_DIFFICULTY));
+export const saveDifficulty = (d) => save(DIFFICULTY_KEY, sanitizeDifficulty(d));
+
 let onChange = () => {};
 let onReady = () => {};
 let myReady = false;
@@ -58,11 +64,15 @@ let myReady = false;
 /**
  * Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button.
  * trackPicked(id): track changed. modePicked(mode): single race or tournament.
+ * difficultyPicked(difficulty): how well the AI drives.
  */
-export function initLobby({ changed, readyToggled, trackPicked, modePicked }) {
+export function initLobby({ changed, readyToggled, trackPicked, modePicked, difficultyPicked }) {
   // Race type: two buttons, Single race | Canyon Cup. The host's choice lights one up (renderLobby).
   for (const b of $('lobby-mode').querySelectorAll('button')) {
     b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) modePicked(b.dataset.mode); });
+  }
+  for (const b of $('lobby-difficulty').querySelectorAll('button')) {
+    b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) difficultyPicked(b.dataset.difficulty); });
   }
   onChange = changed;
   onReady = readyToggled;
@@ -121,6 +131,11 @@ export function renderLobby(msg, myId, joinAt) {
   for (const b of $('lobby-mode').querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.mode === (msg.mode ?? 'race'));
     b.disabled = msg.state === 'race' || !me?.seated;
+  }
+  // AI difficulty, picked like the track. Fixed once a tournament is under way.
+  for (const b of $('lobby-difficulty').querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.difficulty === sanitizeDifficulty(msg.difficulty));
+    b.disabled = msg.state === 'race' || !me?.seated || (!!t && t.round > 0 && !t.over);
   }
 
   // Tournament standings between races.

@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { FIXED_DT, VERSION, AI_DRIVERS, GRID } from '../src/shared/config.js';
 import { setupRace, simStep, finishField, standings, pods, race, IDLE_INPUT } from '../src/shared/race.js';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_NAMES } from '../src/shared/ai.js';
 import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../src/shared/tournament.js';
 import { drainEvents } from '../src/shared/events.js';
 import { tuning, TUNING_META } from '../src/shared/tuning.js';
@@ -55,6 +56,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     loop: null,
     track: DEFAULT_TRACK,             // track id for the next race (tracks.js), picked in the lobby
     mode: 'race',                     // 'race' (single race) | 'tournament'
+    difficulty: DEFAULT_DIFFICULTY,   // how well the AI drives: 'easy' | 'normal' | 'hard' (shared/ai.js)
     tournament: null,                 // the series in progress when mode is 'tournament'
   };
 
@@ -79,6 +81,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
       state: room.state,
       track: room.track,
       mode: room.mode,
+      difficulty: room.difficulty,
       tournament: room.tournament ? standingsView(room.tournament) : null,
       startIn: room.state === 'starting' ? room.startTimer : null,
       players: list.map((p) => ({
@@ -114,7 +117,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     // Readying up after a finished series starts a new one.
     if (room.mode === 'tournament' && isOver(room.tournament)) startTournament();
     const seats = seated();
-    const humanPods = setupRace(seats.map((p) => ({ name: p.name, spec: p.pod.spec })), room.track);
+    const humanPods = setupRace(seats.map((p) => ({ name: p.name, spec: p.pod.spec })), room.track, room.difficulty);
     drainEvents();
     for (const p of players.values()) { p.podId = null; p.input = IDLE_INPUT; p.recoverPending = false; }
     seats.forEach((p, i) => { p.podId = humanPods[i].id; });
@@ -128,7 +131,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     room.stepCount = 0;
     broadcast({ type: 'start', roster: room.roster, track: room.track, tuning: simTuning() });
     sendLobby();
-    log(`LAN race started on ${trackDef(room.track).name}: ${seats.map((p) => p.name).join(', ')} + ${pods.length - seats.length} AI`);
+    log(`LAN race started on ${trackDef(room.track).name} (AI ${DIFFICULTY_NAMES[room.difficulty]}): ${seats.map((p) => p.name).join(', ')} + ${pods.length - seats.length} AI`);
   }
 
   function endRace() {
@@ -308,6 +311,17 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         log(`${p.name} picked ${trackDef(room.track).name}`);
         checkReady();
         break;
+      case 'difficulty': {
+        // AI difficulty, picked like the track: everyone readies up again. Fixed once a tournament is under way.
+        const t = room.tournament;
+        const midSeries = !!t && t.round > 0 && !isOver(t);
+        if (room.state === 'race' || midSeries || !seated().includes(p) || !Object.hasOwn(DIFFICULTIES, msg.difficulty) || msg.difficulty === room.difficulty) return;
+        room.difficulty = msg.difficulty;
+        for (const other of players.values()) other.ready = false;
+        log(`${p.name} picked ${DIFFICULTY_NAMES[room.difficulty]} AI`);
+        checkReady();
+        break;
+      }
       case 'ready':
         if (room.state === 'race') return;
         p.ready = msg.ready === true;

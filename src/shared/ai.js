@@ -1,49 +1,124 @@
 /**
- * AI drivers. Follow the centreline with a lane offset, slow for bends they can see coming,
- * steer round rocks (or jump the rubble when fast enough), take shortcuts on some laps, and use
- * the afterburner on straights when cool with fuel to spare.
- * They drive through the same levers, at the same lever speeds, as a human.
+ * AI drivers.
+ *
+ * They follow a racing line worked out for each track (aiLine.js): out wide into a bend, across to the
+ * inside, out wide again. A speed plan along that line tells them how fast each bend can be taken and
+ * when to start braking for it. They steer by asking the steering assist for a spin rate, exactly the
+ * way a mouse player does (levers.js, steeringAssist.js), so they get no handling help a player can't
+ * have. They light the afterburner where there is room to use it, pace their fuel to the finish, run
+ * the engines hot for the heat bonus without crossing the red line, jump the rubble, take a shortcut
+ * when it is quicker, and pull out to pass a slower pod.
+ *
+ * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
+ * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
-import { LANE_WIDTH_REFERENCE } from './config.js';
-import { routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
+import { LANE_WIDTH_REFERENCE, LAPS, SAMPLE_SPACING } from './config.js';
+import { N, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
-import { speedRatio, fuelCapacity } from './podBuild.js';
+import { fuelCapacity, buildOf } from './podBuild.js';
 import { aiFlapKeys } from './flaps.js';
+import { tuning } from './tuning.js';
+import { lineOf, speedPlan, shortcutGain } from './aiLine.js';
+import { assistedSplit } from './steeringAssist.js';
 
-/** Drives a pod's levers like a player would, at the same lever speeds. Returns engine commands. */
-export function aiDrive(pod, time, dt, throttleCap = 1) {
-  const target = aiTargets(pod, time, throttleCap);
-  pod.levers.linkedTowards(dt, target.throttle, target.steer);
-  const flaps = aiFlapKeys(pod);   // works its pod's flap system, each engine on its own (flaps.js)
-  return { left: pod.levers.left, right: pod.levers.right, boost: target.boost, flapL: flaps.left, flapR: flaps.right };
+/**
+ * How well the AI drives at each difficulty.
+ *   cruise      furthest it pushes the throttle on a straight without the afterburner (1 = flat out)
+ *   corner      spin rate (rad/s) it holds through a bend: higher takes bends faster. The assist's
+ *               full turn rate is the most anyone can ask for (tuning.assistTurnRate).
+ *   brake       how hard it plans to brake into a bend (units/s²)
+ *   line        how closely it follows the racing line: 1 on it, 0 on its own lane down the middle
+ *   wander      how far its lane drifts about (units, on a standard-width road)
+ *   boostHeat   hottest engine at which it will light the afterburner
+ *   fuelSpare   fuel it keeps back at the finish, as a fraction of its tank
+ *   flapHot / flapCool   manual flaps: opens them above flapHot, closes them again below flapCool
+ *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
+ *   pass        pulls out to pass slower pods
+ */
+export const DIFFICULTIES = {
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, shortcuts: 'chance', pass: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, shortcuts: 'smart', pass: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, shortcuts: 'smart', pass: true },
+};
+export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+export const DIFFICULTY_BLURBS = {
+  easy: 'Relaxed: they wander about the road, brake early and hardly use the afterburner.',
+  normal: 'Quick: good racing lines and shortcuts, afterburner where it pays.',
+  hard: 'Flat out: as fast as mouse steering allows, engines run hot, every drop of fuel used.',
+};
+export const DEFAULT_DIFFICULTY = 'normal';
+export const sanitizeDifficulty = (d) => (Object.hasOwn(DIFFICULTIES, d) ? d : DEFAULT_DIFFICULTY);
+
+/** A driver's difficulty settings, with its personal pace (ai.pace, about 1) applied to the cornering. */
+function skillOf(pod) {
+  const base = DIFFICULTIES[sanitizeDifficulty(pod.ai.difficulty)];
+  const pace = pod.ai.pace ?? 1;
+  // Never ask the assist for more than it can give, or the plan and the pod disagree.
+  return { ...base, corner: Math.min(base.corner * pace, tuning.assistTurnRate * 0.95) };
 }
 
 /**
- * Does this AI take this shortcut on its current lap? Decided by a fixed hash of pod, shortcut and lap
- * against the driver's shortcut chance, so the same pod makes the same choice every step of a lap.
+ * Drives a pod's levers like a mouse player would, at the same lever speeds. Returns engine commands.
+ * field: every pod in the race, so it can see who to pass.
  */
-export function takesShortcut(pod, shortcut) {
-  const chance = pod.ai.shortcut ?? 0;
+export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
+  const skill = skillOf(pod);
+  const target = aiTargets(pod, time, throttleCap, skill, field);
+  const levers = pod.levers;
+  const step = tuning.leverRate * dt;
+  levers.base += clamp(target.throttle - levers.base, -step, step);
+  levers.moveSplit(dt, assistedSplit(levers, pod, target.steer, dt, true));
+  levers.applySplit();
+  const flaps = aiFlapKeys(pod, skill.flapHot, skill.flapCool);   // each engine on its own (flaps.js)
+  return { left: levers.left, right: levers.right, boost: target.boost, flapL: flaps.left, flapR: flaps.right };
+}
+
+/** A fixed pseudo-random number (0 to 1) for this pod, shortcut and lap, so a choice holds for the whole lap. */
+function lapHash(pod, shortcut) {
   const lap = Math.max(0, pod.highestLine + 1);
   const h = Math.sin(pod.id * 12.9898 + shortcut.id * 78.233 + lap * 37.719) * 43758.5453;
-  return h - Math.floor(h) < chance;
+  return h - Math.floor(h);
 }
+
+/**
+ * Does this AI take this shortcut on its current lap? Smart drivers (Normal, Hard) take it when it is
+ * quicker for them on their racing line (Normal not quite every lap); Easy drivers go by their own
+ * shortcut chance. (With a good line, the twisty, narrow Gully and Mine Tunnel are slower than the
+ * main track; the Crust Cut is quicker.)
+ */
+export function takesShortcut(pod, shortcut) {
+  const skill = DIFFICULTIES[sanitizeDifficulty(pod.ai.difficulty)];
+  if (skill.shortcuts !== 'smart') return lapHash(pod, shortcut) < (pod.ai.shortcut ?? 0);
+  pod.ai.shortcutGains ??= new Map();
+  let gain = pod.ai.shortcutGains.get(shortcut);
+  if (gain === undefined) {
+    const s = skillOf(pod);
+    gain = shortcutGain(shortcut, s.corner, s.brake, STRAIGHT_SPEED);
+    pod.ai.shortcutGains.set(shortcut, gain);
+  }
+  // A shortcut that doesn't pay is still tried now and then (it looks tempting); Hard hardly ever falls for it.
+  const hard = skill === DIFFICULTIES.hard;
+  const chance = gain > 0.5 ? (hard ? 1 : 0.8) : hard ? 0.05 : 0.2;
+  return lapHash(pod, shortcut) < chance;
+}
+
+/** Roughly a pod's top speed on a straight, where the shortcut comparison caps the plan. */
+const STRAIGHT_SPEED = 90;
 
 /** Speed fast enough to clear ramp rubble, with some to spare. Slower than this the AI steers round it. */
 const SAFE_JUMP_SPEED = 64;
 
-/** Decides where the AI wants its throttle and steering. */
-export function aiTargets(pod, time, throttleCap = 1) {
+/** Decides where the AI wants its throttle, steering (a spin-rate demand, -1 to 1) and afterburner. */
+export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), field = []) {
   const ai = pod.ai;
   const speed = pod.speed;
-  const look = Math.round(5 + speed * 0.12);
-  // The way ahead, along the main track or into a shortcut if it has decided to take it this lap.
   const takes = (s) => takesShortcut(pod, s);
+
+  // Where it is: on the main track or a shortcut. Still in the mouth of a shortcut it means to take
+  // (both corridors overlap there): head on into it, unless it has already run wide past the mouth.
   let from = { route: pod.route, index: pod.routeIndex };
   if (pod.route === 0) {
-    // Still in the mouth of a shortcut it means to take (both corridors overlap there): head on into it.
-    // Unless it has already run wide past the mouth: then it carries on round the main track.
     for (const s of shortcuts) {
       const past = indexDelta(s.entry, pod.trackIndex);
       if (!takes(s) || past < 0 || past >= 25) continue;
@@ -51,13 +126,115 @@ export function aiTargets(pod, time, throttleCap = 1) {
       if (Math.abs(q.lateral) < s.halfWidth + 4) { from = { route: s.id, index: q.index }; break; }
     }
   }
-  const path = pathAhead(from.route, from.index, Math.max(look + 25, 46), takes);
-  const target = path[look - 1];
-  const width = routes[target.route].halfWidth;
-  const narrow = width / LANE_WIDTH_REFERENCE; // lanes squeeze in proportion on a narrower road, spread on a wider one
+  const path = pathAhead(from.route, from.index, 70, takes);
 
-  let lane = (ai.lane + Math.sin(time * 0.3 + ai.phase) * 3) * narrow;
-  path.slice(0, look + 25).forEach((step, k) => {
+  // The lane: mostly the racing line, partly the driver's own lane, drifting about a little.
+  const laneAt = (step, extra) => {
+    const width = routes[step.route].halfWidth;
+    const narrow = width / LANE_WIDTH_REFERENCE;
+    const own = ai.lane * narrow;
+    const line = lineOf(step.route).offset[step.index];
+    const wander = Math.sin(time * 0.3 + (ai.phase ?? 0)) * skill.wander * narrow;
+    return line * lineWeight + own * (1 - lineWeight) + (rocksAhead ? 0 : wander) + extra;
+  };
+  // Rocks coming up: the racing line already threads past them, so every driver keeps to it there
+  // (and doesn't pull out to pass).
+  const rocksAhead = path.slice(0, 30).some((step) => obstacles.some((o) => !o.jumpable && o.route === step.route && Math.abs(o.index - step.index) <= 2));
+  const lineWeight = rocksAhead ? 1 : skill.line;
+  const passing = skill.pass && !rocksAhead ? passOffset(pod, from, field) : 0;
+
+  // Steering: pure pursuit. Aim at a point on the lane a little way ahead (further the faster it goes)
+  // and ask for the spin rate that arcs onto it.
+  const lookDist = clamp(10 + speed * 0.55, 14, 60);
+  const k = clamp(Math.round(lookDist / 4), 2, path.length - 1);
+  const aim = path[k - 1];
+  let lane = laneAt(aim, passing);
+  lane = dodgeRocks(path.slice(0, k + 20), lane, speed, routes[aim.route].halfWidth);
+  const tp = aim.p;
+  const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
+  const dx = tx - pod.x, dy = ty - pod.y;
+  const error = wrapAngle(Math.atan2(dy, dx) - pod.heading);
+  const dist = Math.max(8, Math.hypot(dx, dy));
+  let want = (2 * Math.max(speed, 15) * Math.sin(error)) / dist;   // spin rate (rad/s) that arcs onto the aim point
+  // Pointed well away from the road (after a spin or a respawn): turn round at full rate.
+  if (Math.abs(error) > 1.2) want = Math.sign(error) * tuning.assistTurnRate;
+  let steer = clamp(want / tuning.assistTurnRate, -1, 1);
+  // In the air there is no grip to steer with: leave the assist to line the nose up with the travel.
+  if (pod.z > 0) steer = 0;
+
+  // Speed: the plan for its line, a moment ahead (it reacts a fraction late, like a person).
+  const lead = Math.max(1, Math.round(speed * 0.1 / 4));
+  let targetSpeed = Infinity;
+  for (let i = 0; i < lead + 2; i++) {
+    const s = path[Math.min(path.length - 1, i)];
+    targetSpeed = Math.min(targetSpeed, speedPlan(s.route, skill.corner, skill.brake)[s.index]);
+  }
+  // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
+  const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
+  if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
+
+  // Room to use the afterburner: no bend needing much less speed in the next second and a half.
+  let roomAhead = Infinity;
+  const far = clamp(Math.round(speed * 1.5 / 4), 8, path.length);
+  for (let i = 0; i < far; i++) roomAhead = Math.min(roomAhead, speedPlan(path[i].route, skill.corner, skill.brake)[path[i].index]);
+
+  const over = speed - targetSpeed;
+  let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
+  if (Math.abs(error) > 1.2) throttle = Math.min(throttle, 0.4);
+  throttle = Math.min(throttle, throttleCap);
+
+  // Afterburner: room ahead, engines below its heat limit, and fuel to spare for the rest of the race.
+  const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
+  const fuelToSpare = pod.fuel > aiFuelToFinish(pod, time) + fuelCapacity(pod) * skill.fuelSpare;
+  const boost = throttle === 1 && throttleCap === 1 && fuelToSpare && hottest < skill.boostHeat
+    && speed > 30 && roomAhead > speed + 12 && pod.z <= 0;
+  if (!boost) throttle = Math.min(throttle, skill.cruise);
+  return { throttle, steer, boost };
+}
+
+/**
+ * Fuel the AI needs to finish without the afterburner, at its own pace: the time it has left at a
+ * little under the average speed it has managed so far, burning flat out (it runs at full throttle
+ * most of the way). Early on, before that average means much, the HUD's estimate (physics.js) with a fifth added.
+ */
+function aiFuelToFinish(pod, time) {
+  const covered = Math.max(0, pod.progress) * SAMPLE_SPACING;   // from the start line (the grid is just behind it)
+  if (time < 10 || covered < 200) return fuelToFinish(pod) * 1.2;
+  const left = Math.max(0, LAPS * N - pod.progress) * SAMPLE_SPACING;
+  // Without the afterburner it will go a little slower than its average so far.
+  const secondsLeft = left / Math.max(20, 0.9 * covered / time);
+  return secondsLeft * 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry) * buildOf(pod).fuel;
+}
+
+/**
+ * Pulling out to pass: a slower pod just ahead and roughly in the way moves this driver's lane to
+ * whichever side has more room. Returns the lane shift (units, positive to the right).
+ */
+function passOffset(pod, from, field) {
+  const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+  let shift = 0;
+  for (const other of field) {
+    if (other === pod || other.state !== 'racing' || other.z > 0 !== pod.z > 0) continue;
+    const dx = other.x - pod.x, dy = other.y - pod.y;
+    const ahead = dx * fx + dy * fy, side = dx * -fy + dy * fx;
+    if (ahead < 3 || ahead > 32 || Math.abs(side) > 9) continue;
+    const closing = pod.speed - (other.vx * fx + other.vy * fy);
+    if (closing < 2) continue;
+    // Go round on the side away from it, unless that is into the wall.
+    const p = routes[from.route].pts[from.index];
+    const myLat = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+    const room = routes[from.route].halfWidth - 5;
+    let dir = side > 0 ? -1 : 1;
+    if (Math.abs(myLat + dir * 8) > room) dir = -dir;
+    shift = dir * (9 - Math.abs(side)) * clamp((32 - ahead) / 16, 0, 1);
+  }
+  return shift;
+}
+
+/** Steers the aim point round any rock on the way (or rubble, when going too slowly to jump it). */
+function dodgeRocks(steps, lane, speed, width) {
+  const narrow = width / LANE_WIDTH_REFERENCE;
+  for (const step of steps) {
     for (const o of obstacles) {
       if (o.route !== step.route || o.index !== step.index) continue;
       if (o.jumpable && speed > SAFE_JUMP_SPEED) continue;     // going to fly over it
@@ -69,40 +246,8 @@ export function aiTargets(pod, time, throttleCap = 1) {
         lane = dodge;
       }
     }
-  });
-  lane = clamp(lane, -(width - 4), width - 4);
-
-  const tp = target.p;
-  const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
-  const error = wrapAngle(Math.atan2(ty - pod.y, tx - pod.x) - pod.heading);
-  // Damped against current rotation (the engines lag), with a small dead zone so tiny corrections
-  // don't keep nudging a lever.
-  let steer = clamp(error * ai.steerGain - pod.angVel * 0.45, -1, 1);
-  // In the air, line the nose up with the way it is travelling, so it lands straight.
-  if (pod.z > 0 && speed > 5) {
-    const slip = wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading);
-    steer = clamp(slip * ai.steerGain - pod.angVel * 0.45, -1, 1);
   }
-  if (Math.abs(steer) < 0.1) steer = 0;
-
-  // How much the track turns in the next stretch decides the safe speed.
-  const here = routePoint(pod).angle;
-  let bend = 0;
-  for (const k of [15, 30, 45]) bend = Math.max(bend, Math.abs(wrapAngle(path[k - 1].p.angle - here)));
-  // Afterburner on straights, if the engines are cool enough and there is fuel to spare for the rest of the race.
-  const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
-  const fuelToSpare = pod.fuel > fuelToFinish(pod) + fuelCapacity(pod) * 0.08;
-  const wantsAfterburner = bend < 0.6 && hottest < ai.boostHeatLimit && fuelToSpare;
-  let targetSpeed = ai.topSpeed * speedRatio(pod) * clamp(1.08 - bend * 0.42, 0.5, 1.08) * (wantsAfterburner ? 1.25 : 1);
-  // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
-  const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
-  if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
-
-  let throttle = speed < targetSpeed ? 1 : speed > targetSpeed + 10 ? -0.7 : 0.25;
-  if (Math.abs(error) > 0.9) throttle = Math.min(throttle, 0.4);
-  throttle = Math.min(throttle, throttleCap);
-  const boost = throttle === 1 && wantsAfterburner && speed > 40;
-  return { throttle, steer, boost };
+  return clamp(lane, -(width - 4), width - 4);
 }
 
 /** Respawns AI pods that are stuck or facing the wrong way. */

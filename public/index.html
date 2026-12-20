@@ -118,6 +118,13 @@
       <div class="menu-buttons track-list" id="setup-tracks"></div>
       <h2>Your pod</h2>
       <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <h2>AI drivers</h2>
+      <div class="menu-tabs" id="setup-difficulty">
+        <button data-difficulty="easy">Easy</button>
+        <button data-difficulty="normal">Normal</button>
+        <button data-difficulty="hard">Hard</button>
+      </div>
+      <div class="sub" id="setup-difficulty-note"></div>
       <div class="menu-buttons">
         <button data-action="start" class="primary" id="setup-start">Start</button>
         <button data-back class="back">Back</button>
@@ -205,6 +212,14 @@
     <div class="lobby-form" style="margin-top:8px">
       <label><select id="lobby-track"></select></label>
       <span class="sub" id="lobby-track-blurb"></span>
+    </div>
+    <div class="lobby-form" style="margin-top:8px; align-items:center">
+      <span class="sub">AI drivers</span>
+      <div class="menu-tabs" id="lobby-difficulty" style="margin:0">
+        <button data-difficulty="easy">Easy</button>
+        <button data-difficulty="normal">Normal</button>
+        <button data-difficulty="hard">Hard</button>
+      </div>
     </div>
     <div id="lobby-standings-box">
       <h2>Standings</h2>

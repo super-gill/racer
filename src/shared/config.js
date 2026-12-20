@@ -5,7 +5,7 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.13.2';
+export const VERSION = '0.14.0';
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD
@@ -19,19 +19,24 @@ export const DRY_CRUISE_POWER = 0.7;           // average revs over a lap withou
 
 // Tracks (centrelines, rocks, shortcuts, ramps) are in tracks.js.
 
-// AI opponents. pod: which Pod Workshop preset they race. lane: preferred lateral offset.
-// topSpeed: in sim units per second. The field is filled from the top of this list.
-// shortcut: chance (0 to 1) of taking each shortcut on a given lap.
+// AI opponents. pod: which Pod Workshop preset they race. The field is filled from the top of this list.
+// How well they all drive is the race's difficulty (Easy / Normal / Hard, see DIFFICULTIES in ai.js);
+// these are each driver's own quirks on top:
+// lane: lateral offset they drift towards when not on the racing line (Easy drivers mostly).
+// pace: how hard they push through bends, about 1 (1.02 = 2% faster cornering than the difficulty's).
+// shortcut: Easy only, chance (0 to 1) of taking each shortcut on a given lap. Normal and Hard
+// drivers take a shortcut when it is quicker.
 export const AI_DRIVERS = [
-  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, topSpeed: 93, steerGain: 2.4, boostHeatLimit: 0.55, shortcut: 0.5 },
-  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, topSpeed: 97, steerGain: 2.2, boostHeatLimit: 0.70, shortcut: 0.6 },
-  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, topSpeed: 90, steerGain: 2.6, boostHeatLimit: 0.45, shortcut: 0.2 },
-  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, topSpeed: 91, steerGain: 2.5, boostHeatLimit: 0.60, shortcut: 0.4 },
-  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, topSpeed: 95, steerGain: 2.3, boostHeatLimit: 0.50, shortcut: 0.6 },
+  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, pace: 0.98, shortcut: 0.5 },
+  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, pace: 1.02, shortcut: 0.6 },
+  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, pace: 0.95, shortcut: 0.2 },
+  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, pace: 0.96, shortcut: 0.4 },
+  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, pace: 1.00, shortcut: 0.6 },
 ];
 
-// AI settings used to drive a human's pod after they finish, or in autodrive.
-export const HUMAN_AI = { lane: 0, topSpeed: 90, steerGain: 2.4, boostHeatLimit: 0.5, phase: 0, shortcut: 0.5 };
+// AI settings used to drive a human's pod after they finish, while their window is away, or in autodrive.
+// Normal difficulty, whatever the race's: it should hold the place, not win it for them.
+export const HUMAN_AI = { lane: 0, pace: 1, phase: 0, shortcut: 0.5, difficulty: 'normal' };
 
 // Starting grid behind the line: [samples behind the line, lateral offset]. Three rows of two.
 // Its length is the field size: 2 to 4 humans plus AI to fill.
