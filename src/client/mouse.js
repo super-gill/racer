@@ -2,7 +2,7 @@
  * Mouse steering: a captured mouse (Pointer Lock, like a shooter) turned into a steering wheel.
  *
  * Moving the mouse left and right turns the wheel between -1 (full left) and 1 (full right), and the
- * wheel IS the thrust balance (Levers.mouse in shared/levers.js): it stays where you leave it, so you
+ * wheel asks the steering assist for that fraction of its full turn rate (Levers.mouse in shared/levers.js): it stays where you leave it, so you
  * can hold a gentle 20% for a long sweeper instead of tapping a key on and off.
  *
  * Click the game to capture the mouse, Esc frees it. While captured:
@@ -69,7 +69,7 @@ export function updateMouse(dt, wanted) {
 }
 
 /**
- * The thrust balance the wheel asks for, after the dead zone: nothing while the wheel is within
+ * The steering demand the wheel asks for, after the dead zone: nothing while the wheel is within
  * mouseDeadZone of centre, then rising from 0 so the far end is still full lock.
  */
 export function wheelBalance(wheel = mouse.wheel) {

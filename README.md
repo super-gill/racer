@@ -146,11 +146,11 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 4.2.1 Mouse steering
 
-A steering wheel made from the mouse, for analogue control of the thrust balance. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again.
+A steering wheel made from the mouse, for analogue steering. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again.
 
 | Input | Action |
 |---|---|
-| Mouse left / right | Turn the "wheel": sets how far the inside lever is pulled back, anywhere from none to classic full lock. It stays where you leave it |
+| Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
 | Right mouse button | Wheel back to centre |
 | Left mouse button (hold) | Afterburner (Shift works too) |
 | W / S | Both levers forward / back, as linked levers |
@@ -158,7 +158,7 @@ A steering wheel made from the mouse, for analogue control of the thrust balance
 | Left / Right / Down (hold) | Cooling flaps, as linked levers |
 | Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
 
-The wheel is the lever split itself, with no assist: it is classic linked levers with a dial instead of an on/off key, so you can hold a gentle 20% through a long sweeper. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). Both are this player's own, even in a LAN race.
+Mouse steering runs through assisted steering (section 4.1): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
 
 **On the grid:** the engines run during the countdown but the pod is held. Spool up before "Go".
 
