@@ -99,6 +99,17 @@ export const TUNING_DEFAULTS = {
   jumpLaunch: 0.3,         // climb speed off a ramp per unit of forward speed (the ramp's slope)
   gravity: 50,             // how fast a pod in the air falls back
   airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
+  // Open courses (tracks.js course): rough ground off the marked course, checkpoint gates, pit stops (pits.js)
+  roughDrag: 0.9,          // extra drag on the rough (0.9 = 90% more), so top speed drops by about a quarter
+  roughGrip: 0.65,         // grip on the rough, as a fraction of grip on the marked course
+  clatterSpeed: 35,        // stones thrown up off the rough start knocking the engines above this speed
+  clatterWear: 0.02,       // engine wear per second on the rough, per 40 units/s over clatterSpeed
+  gatePenalty: 3,          // seconds the engines are held back after missing a checkpoint gate
+  gatePenaltyThrust: 0.45, // thrust while held back, as a fraction (no afterburner)
+  pitSpeed: 40,            // pit lane speed limit (units/s, 280 km/h on the HUD)
+  pitJackTime: 2,          // seconds the crew takes to get the pod up and set down again, whatever the work
+  pitFuelRate: 12,         // fuel units a second into the tank
+  pitRepairRate: 0.22,     // integrity a second the crew puts back, part after part
   // Visual
   hoverHeight: 1.6,
   bobAmount: 0.25,
@@ -208,6 +219,16 @@ export const TUNING_META = [
   ['Damage', 'overstressHeat', 'Red line (stock engines)', 0.5, 1, 0.01],
   ['Damage', 'overstressWear', 'Wear per second at red line', 0, 0.2, 0.005],
   ['Damage', 'flameoutDamage', 'Damage per overheat', 0, 0.5, 0.01],
+  ['Open courses', 'roughDrag', 'Rough ground: extra drag', 0, 4, 0.05],
+  ['Open courses', 'roughGrip', 'Rough ground: grip', 0.1, 1, 0.05],
+  ['Open courses', 'clatterSpeed', 'Clatter from speed', 0, 120, 1],
+  ['Open courses', 'clatterWear', 'Clatter wear', 0, 0.2, 0.005],
+  ['Open courses', 'gatePenalty', 'Missed gate: seconds held back', 0, 10, 0.5],
+  ['Open courses', 'gatePenaltyThrust', 'Missed gate: thrust held to', 0, 1, 0.05],
+  ['Open courses', 'pitSpeed', 'Pit lane speed limit', 10, 80, 1],
+  ['Open courses', 'pitJackTime', 'Pit stop: jack time', 0, 10, 0.5],
+  ['Open courses', 'pitFuelRate', 'Pit stop: fuel per second', 1, 50, 1],
+  ['Open courses', 'pitRepairRate', 'Pit stop: repair per second', 0.02, 2, 0.01],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],

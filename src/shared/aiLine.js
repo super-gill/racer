@@ -12,11 +12,14 @@
  *
  * Pure geometry: no pods, no physics state. ai.js steers along the line and throttles to the plan.
  */
-import { routes, shortcuts, obstacles, trackInfo } from './track.js';
+import { routes, shortcuts, obstacles, trackInfo, roadAt, wallAt, openCourse, pitLane, pitLimiter } from './track.js';
+import { tuning } from './tuning.js';
 import { clamp, wrapAngle } from './utils.js';
 
 /** Room kept between the line and a wall: about a pod's half width plus a little. */
 const WALL_MARGIN = 5;
+/** Room kept between the line and the edge of an open course's marking (rough beyond it, not a wall). */
+const COURSE_MARGIN = 4;
 /** Room kept between the line and a rock, beyond its radius. */
 const ROCK_MARGIN = 5.5;
 /** Samples either side of a rock that the line keeps clear of it. */
@@ -46,19 +49,30 @@ export function lineOf(routeId) { return linesForTrack()[routeId]; }
  */
 function limitsFor(route, free) {
   const n = route.count;
-  const room = Math.max(1, route.halfWidth - WALL_MARGIN);
-  const lo = new Float64Array(n).fill(-room), hi = new Float64Array(n).fill(room);
+  // Inside the walls, or on an open course's main track inside the marked course (roadAt).
+  const margin = openCourse && route.id === 0 ? COURSE_MARGIN : WALL_MARGIN;
+  const edgeLo = new Float64Array(n), edgeHi = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const road = roadAt(route.id, i);
+    const mid = (road.lo + road.hi) / 2;
+    let lo = road.lo + margin, hi = road.hi - margin;
+    // Where an open course's walls close in (the Narrows), keep the full wall margin as well.
+    if (margin !== WALL_MARGIN) { lo = Math.max(lo, -wallAt(route, i, -1) + WALL_MARGIN + 1); hi = Math.min(hi, wallAt(route, i, 1) - WALL_MARGIN - 1); }
+    edgeLo[i] = Math.min(mid - 1, lo); edgeHi[i] = Math.max(mid + 1, hi);
+  }
+  const lo = edgeLo.slice(), hi = edgeHi.slice();
   for (const o of obstacles) {
     if (o.route !== route.id || o.jumpable) continue;
     const clear = o.radius + ROCK_MARGIN;
-    const passRight = free ? free[o.index] >= o.lateral : o.lateral < 0;
+    if (o.lateral - o.radius > edgeHi[o.index] + 2 || o.lateral + o.radius < edgeLo[o.index] - 2) continue;   // out on the rough, nowhere near the line
+    const passRight = free ? free[o.index] >= o.lateral : o.lateral < (edgeLo[o.index] + edgeHi[o.index]) / 2;
     // If the gap on the chosen side is too tight, take the other side.
-    const right = passRight ? (o.lateral + clear <= room) : !(o.lateral - clear >= -room);
+    const right = passRight ? (o.lateral + clear <= edgeHi[o.index]) : !(o.lateral - clear >= edgeLo[o.index]);
     for (let k = -ROCK_REACH; k <= ROCK_REACH; k++) {
       let i = o.index + k;
       if (route.closed) i = ((i % n) + n) % n; else if (i < 0 || i >= n) continue;
-      if (right) lo[i] = Math.max(lo[i], Math.min(room, o.lateral + clear));
-      else hi[i] = Math.min(hi[i], Math.max(-room, o.lateral - clear));
+      if (right) lo[i] = Math.max(lo[i], Math.min(edgeHi[i], o.lateral + clear));
+      else hi[i] = Math.min(hi[i], Math.max(edgeLo[i], o.lateral - clear));
     }
   }
   return { lo, hi };
@@ -134,6 +148,8 @@ export function speedPlan(routeId, rate, brake) {
   const line = lines[routeId], n = line.n;
   plan = new Float64Array(n);
   for (let i = 0; i < n; i++) plan[i] = Math.min(PLAN_TOP_SPEED, rate / Math.max(1e-4, line.curve[i]));
+  // The pit lane: its speed limit, from a little before the limiter line (the crew stops the pod in its box).
+  if (pitLane && routeId === pitLane.id) for (let i = Math.max(0, pitLimiter[0] - 2); i <= pitLimiter[1]; i++) plan[i] = Math.min(plan[i], tuning.pitSpeed - 1);
   const step = (i, j) => Math.hypot(line.x[j] - line.x[i], line.y[j] - line.y[i]);
   if (line.closed) {
     // Twice round, so a bend just after the start line is braked for at the end of the lap.

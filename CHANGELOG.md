@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.0] - 2026-12-20
+
+Open courses, tried on one new showcase track. The other tracks are unchanged.
+
+### Added
+- **Wreckers Basin:** a wide walled basin with a marked course through it. Fast sweepers, two jumps, a spire slalom, the Narrows, the Boneyard hairpin among pod wrecks and the Rattler Ravine shortcut (worth about 3 s clean). 4 laps
+- **Rough ground:** off the marked course pods slow down and lose grip, and at speed the ground shakes them apart (clatter wear on engines and cockpit, dust and stones). Tuning group "Open courses"
+- **Checkpoint gates:** miss one and you lose about half your power for 3 s (HUD tag "Gate missed")
+- **Pit lane and automatic pit crew:** speed limiter (no afterburner), stop in the box and the crew refuels for the rest of the race, repairs and cools the engines. No player input beyond driving in. AI plans its own stops (one-stop on Normal and Hard, Easy only when it must). Pods don't collide in the pit lane
+- Minimap shows the open ground, marked course, gates and pit lane; results show pit stops on pit tracks
+- Per-side walls and shortcut walls as keyframes (track data), wrecks and arches as obstacles and set dressing
+- LAN snapshots carry rough, penalty, gates missed and pit state
+- Tests: walls, rough ground, clatter, gates, the ravine is worth it, a full pit stop, LAN round trip
+
 ## [0.19.0] - 2026-12-20
 
 Credits and the junk shop (step 2 of the parts plan). Free play keeps every part unlocked.

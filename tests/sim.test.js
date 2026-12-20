@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -23,12 +23,12 @@ import { finishField } from '../src/shared/race.js';
 import { podBuild, podStats } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
-import { sanitizeInput } from '../src/shared/netState.js';
+import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
-import { lineOf } from '../src/shared/aiLine.js';
+import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
@@ -166,9 +166,11 @@ function fuelChecks() {
     const need = fuelToFinish(pod);
     // A sprint starts part full (fuelLoad), so it is measured against what's in the tank at the start.
     const load = pod.fuel;
-    if (!(need > load * 0.35 && need < load * 0.8)) errors.push(`${def.name}: a dry race needs ${(need / load * 100).toFixed(0)}% of the starting fuel (want 35 to 80)`);
+    // With a pit lane (pits.js) the race is meant to be tight: a dry run just makes it, anything more means a stop.
+    const [lo, hi] = def.pit ? [0.6, 1] : [0.35, 0.8];
+    if (!(need > load * lo && need < load * hi)) errors.push(`${def.name}: a dry race needs ${(need / load * 100).toFixed(0)}% of the starting fuel (want ${lo * 100} to ${hi * 100})`);
     const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
-    if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
+    if (!def.pit && !(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
     console.log(`  ${def.name}: dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
     // A small tank still finishes dry with a little to spare, even on the thirstiest preset engines.
     const boneyard = PRESETS['Boneyard'];
@@ -469,7 +471,8 @@ function crossingChecks() {
 function bigJumpChecks() {
   const errors = [];
   const results = [];
-  for (const ramp of ramps.filter((r) => r.launch > 1)) {
+  // Big ramps over crossroads (the stadiums); elsewhere a big ramp just throws you further.
+  for (const ramp of ramps.filter((r) => r.launch > 1 && crossings.length)) {
     const c = crossings.find((x) => [x.a, x.b].some((i) => indexDelta(ramp.index, i) > 0 && indexDelta(ramp.index, i) < 30));
     if (!c) { errors.push(`ramp at sample ${ramp.index} has no crossroads just past it`); continue; }
     const at = [c.a, c.b].find((i) => indexDelta(ramp.index, i) > 0 && indexDelta(ramp.index, i) < 30);
@@ -847,8 +850,10 @@ function aiChecks() {
   const errors = [];
   for (const route of routes) {
     const line = lineOf(route.id);
-    const worst = Math.max(...line.offset.map((o) => Math.abs(o)));
-    if (worst > route.halfWidth - 4) errors.push(`${route.name}: racing line ${worst.toFixed(1)} from the centre, wall at ${route.halfWidth}`);
+    // Inside the road at every sample: wall to wall, or an open course's marked course (roadAt).
+    let worst = -Infinity, at = 0;
+    line.offset.forEach((o, i) => { const road = roadAt(route.id, i); const over = Math.max(o - road.hi, road.lo - o); if (over > worst) { worst = over; at = i; } });
+    if (worst > -2) errors.push(`${route.name}: racing line within ${(-worst).toFixed(1)} of the road's edge at sample ${at}`);
     for (const o of obstacles.filter((r) => r.route === route.id && !r.jumpable)) {
       if (Math.abs(line.offset[o.index] - o.lateral) < o.radius + 3) errors.push(`${route.name}: racing line runs into a rock`);
     }
@@ -983,10 +988,107 @@ function sprintChecks() {
   return errors.map((e) => `sprint: ${e}`);
 }
 
+/**
+ * Open courses (Wreckers Basin): the walls never fold over another part of the course, rough ground
+ * slows a pod and its stones wear the engines (only at speed), a missed gate holds the engines back,
+ * the pit crew refuels and repairs, the pit lane limiter holds, the ravine shortcut pays, and the
+ * new state survives a LAN snapshot.
+ */
+function openCourseChecks() {
+  if (!openCourse) return [];
+  console.log(`\n=== Open course: ${trackInfo.name} ===`);
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`open course (${trackInfo.name}): ${what}`); };
+
+  // Walls: a point on one wall must not be inside the corridor of another part of the course.
+  let overlaps = 0;
+  for (let i = 0; i < N; i += 3) for (const side of [-1, 1]) {
+    const p = track.pts[i], w = wallAt(track, i, side) * side, x = p.x + p.nx * w, y = p.y + p.ny * w;
+    for (let j = 0; j < N; j += 2) {
+      if (Math.abs(indexDelta(i, j)) < 40) continue;
+      const q = nearestOnRoute(track, x, y, j, 0);
+      if (Math.abs(q.along) < 2.5 && insideRoute(track, q, -1)) { overlaps++; break; }
+    }
+  }
+  check(overlaps === 0, `walls clear of the rest of the course (${overlaps} overlaps)`);
+  check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
+
+  /** A pod on a straight bit, at a lateral offset, at speed, flat out for some seconds. */
+  const straight = gates.length ? wrapIndex(Math.round(0.505 * N) + 6) : 0;
+  const run = (lateral, speed, seconds = 2, lever = 1) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const p = track.pts[straight];
+    Object.assign(pod, { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral, heading: p.angle, vx: p.tx * speed, vy: p.ty * speed, trackIndex: straight, routeIndex: straight });
+    pod.components.engineL.spool = pod.components.engineR.spool = 0.3 + 0.7 * lever;
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      stepPodPhysics(pod, { left: lever, right: lever, boost: false }, FIXED_DT);
+      collideWithTrack(pod, true);
+    }
+    drainEvents();
+    return pod;
+  };
+  const roughLat = courseHi[straight] + 12;
+  const onCourse = run(0, 70), onRough = run(roughLat, 70);
+  check(onRough.speed < onCourse.speed * 0.9 && onRough.rough > 0.9, `rough ground slows a pod (${onCourse.speed.toFixed(0)} on the course, ${onRough.speed.toFixed(0)} on the rough)`);
+  const wear = (pod) => 1 - pod.components.engineL.integrity;
+  const slowRough = run(roughLat, 20, 2, 0.2);
+  // (A sliver of wear on the course is the engines running hot flat out, not stones.)
+  check(wear(onRough) > 0.005 && wear(onCourse) < 0.001, `stones wear the engines at speed on the rough (${(wear(onRough) * 100).toFixed(1)}% in 2 s), not on the course`);
+  check(wear(slowRough) === 0, `a slow pod picks its way over the rough unharmed (${slowRough.speed.toFixed(0)} units/s)`);
+
+  // Gates: driving past one outside its posts holds the engines back; through it, nothing happens.
+  const gate = gates[0];
+  const pastGate = (lateral) => {
+    const [pod] = setupRace([{ name: 'Gate', spec: PRESETS['Redline Special'] }]);
+    pods.splice(0, pods.length, pod);
+    race.phase = 'racing'; race.countdown = 0;
+    const start = wrapIndex(gate.index - 12), p = track.pts[start];
+    Object.assign(pod, { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral, heading: p.angle, vx: p.tx * 60, vy: p.ty * 60, trackIndex: start, routeIndex: start, progress: start });
+    pod.levers.left = pod.levers.right = 1;
+    for (let t = 0; t < 1.5; t += FIXED_DT) simStep(FIXED_DT, new Map([[pod.id, { ...IDLE_INPUT, mode: 'manual', left: 1, right: 1 }]]));
+    const events = drainEvents().filter((e) => e.type === 'gate').length;
+    return { pod, events };
+  };
+  const through = pastGate((gate.lo + gate.hi) / 2), missed = pastGate(gate.hi + 15);
+  check(through.events === 0 && through.pod.penalty === 0, 'through the gate: no penalty');
+  check(missed.events === 1 && missed.pod.penalty > 0 && missed.pod.gatesMissed === 1, `round the gate: missed, engines held back (${missed.pod.penalty.toFixed(1)} s left)`);
+
+  // The ravine shortcut is quicker for good drivers on their racing line.
+  for (const s of shortcuts.filter((r) => !r.pit)) {
+    const gain = (d) => shortcutGain(s, DIFFICULTIES[d].corner, DIFFICULTIES[d].brake, 90);
+    check(gain('normal') > 1 && gain('hard') > 1, `${s.name} saves time on a good line (Normal ${gain('normal').toFixed(1)} s, Hard ${gain('hard').toFixed(1)} s)`);
+  }
+
+  // Pit stop: a thirsty, battered pod comes in, the limiter holds, the crew fills it and fixes it.
+  if (pitLane) {
+    const [pod] = setupRace([{ name: 'Pit', spec: PRESETS['Redline Special'] }], trackInfo.id, 'hard');
+    pods.splice(0, pods.length, pod);
+    pod.autodrive = true;
+    pod.fuel = 30;
+    pod.components.engineL.integrity = 0.55; pod.components.cockpit.integrity = 0.7;
+    let limiterTop = 0, served = null;
+    for (let t = 0; t < 150 && !served; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      if (pod.route === pitLane.id && pod.routeIndex > pitLimiter[0] + 8 && pod.routeIndex < pitBox[0]) limiterTop = Math.max(limiterTop, pod.speed);
+      for (const e of drainEvents()) if (e.type === 'pitOut') served = e;
+    }
+    check(!!served && pod.pitStops === 1, `came in for fuel and repairs (stop of ${served?.total.toFixed(1)} s)`);
+    check(pod.fuel > 60 && Math.min(pod.components.engineL.integrity, pod.components.cockpit.integrity) === 1, `refuelled to ${pod.fuel.toFixed(0)} and repaired`);
+    check(limiterTop > 0 && limiterTop <= tuning.pitSpeed + 0.5, `pit lane limiter holds (${limiterTop.toFixed(1)} against ${tuning.pitSpeed})`);
+    // The new state goes over the LAN.
+    pod.pit = { phase: 'service', time: 1.5, total: 6 }; pod.penalty = 2; pod.rough = 0.5; pod.gatesMissed = 2;
+    const copy = new Pod({ id: pod.id, name: 'copy', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    unpackPod(copy, JSON.parse(JSON.stringify(packPod(pod))));
+    check(copy.pit?.phase === 'service' && copy.pit.total === 6 && copy.penalty === 2 && copy.rough === 0.5 && copy.gatesMissed === 2 && copy.pitStops === 1, 'pit stop, penalty and rough ground survive a LAN snapshot');
+  }
+  drainEvents();
+  return fails;
+}
+
 for (const def of TRACKS) {
   loadTrack(def.id);
   failures.push(...sprintChecks());
-  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks());
+  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks(), ...openCourseChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));

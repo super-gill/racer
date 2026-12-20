@@ -199,14 +199,22 @@ export class PodView {
     // Dust kicked up under the engines, more with speed. None when it is high in the air.
     // Over salt crust the jet wash breaks it up: a much bigger, brighter spray thrown higher.
     const crust = pod.z <= 2 && onCrust(pod);
-    this.dustCarry += pod.z > 2 ? 0 : speed * dt * (crust ? 0.7 : 0.22);
+    // Off the marked course on an open course: the rough throws up a thick cloud and stones.
+    const rough = pod.z <= 2 && pod.state === 'racing' ? pod.rough ?? 0 : 0;
+    const thick = crust || rough > 0.5;
+    this.dustCarry += pod.z > 2 ? 0 : speed * dt * (crust ? 0.7 : 0.22 + 0.5 * rough);
     while (this.dustCarry >= 1) {
       this.dustCarry -= 1;
       const [visual] = engines[Math.random() < 0.5 ? 0 : 1];
       visual.exhaust.getWorldPosition(_world);
       particles.spawn(_world.x + randRange(-0.8, 0.8), 0.4, _world.z + randRange(-0.8, 0.8),
-        pod.vx * 0.12 + randRange(-2, 2), randRange(0.5, 2) * (crust ? 3 : 1), pod.vy * 0.12 + randRange(-2, 2),
-        { size: randRange(1, 1.8), grow: crust ? 6 : 4.5, life: randRange(0.9, 1.6), color: COLORS.dust, alpha: crust ? 0.5 : 0.32 });
+        pod.vx * 0.12 + randRange(-2, 2), randRange(0.5, 2) * (thick ? 3 : 1), pod.vy * 0.12 + randRange(-2, 2),
+        { size: randRange(1, 1.8), grow: thick ? 6 : 4.5, life: randRange(0.9, 1.6), color: COLORS.dust, alpha: thick ? 0.5 : 0.32 });
+      if (rough > 0.5 && speed > 30 && Math.random() < 0.5) {
+        // A stone flicked up from under the engines.
+        particles.spawn(_world.x, 0.6, _world.z, pod.vx * 0.4 + randRange(-6, 6), randRange(4, 9), pod.vy * 0.4 + randRange(-6, 6),
+          { size: randRange(0.25, 0.45), grow: 0, life: randRange(0.4, 0.7), color: COLORS.dirt, alpha: 0.95, drag: 0.5 });
+      }
     }
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
     for (const [visual, engine] of engines) {

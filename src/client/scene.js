@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, obstacles, ramps, heatAt, N, startIndex, finishIndex } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -102,8 +102,9 @@ const trackTexture = () => makeSpeckleTexture({ ...look.surface, streaks: 40, ed
  * The driving surface of one route. A closed route gets one extra row to close the loop with continuous UVs.
  * rows: optional [from, to] sample range, to lay a patch (salt crust) over part of a route.
  */
-function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null } = {}) {
-  const hw = route.halfWidth;
+function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null } = {}) {
+  // Across the route from one edge to the other: wall to wall, unless edges(i) gives [lo, hi] laterals.
+  const across = edges ?? ((i) => [-route.edgeN[i], route.edgeP[i]]);
   const n = route.count;
   const [from, to] = range ?? [0, route.closed ? n : n - 1];
   const rows = to - from + 1;
@@ -113,7 +114,8 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
     const i = from + r;
     const p = route.pts[i % n];
     const v = (p.dist + (i >= n ? route.length : 0)) / 16;
-    positions.push(p.x - p.nx * hw, y, p.y - p.ny * hw, p.x + p.nx * hw, y, p.y + p.ny * hw);
+    const [lo, hi] = across(i % n);
+    positions.push(p.x + p.nx * lo, y, p.y + p.ny * lo, p.x + p.nx * hi, y, p.y + p.ny * hi);
     normals.push(0, 1, 0, 0, 1, 0);
     uvs.push(0, v, 1, v);
     if (r < rows - 1) {
@@ -173,7 +175,7 @@ const RIM_WIDTH = 9 + WALL_PLATEAU;
 function rimReach(route, i, side, width = RIM_WIDTH) {
   const p = route.pts[i];
   for (let d = 0; d <= width; d += 1.5) {
-    const off = route.halfWidth + d;
+    const off = wallAt(route, i, side) + d;
     const x = p.x + p.nx * side * off, y = p.y + p.ny * side * off;
     if (onOtherRoute(x, y, route, 0.5)) return d;
     if (route === track && crossings.length && onCrossingRoad(x, y, i, -0.5, 30)) return d;
@@ -189,8 +191,7 @@ function strata(v, col, out) {
   else out.setRGB(lerp(lr, hr, band), lerp(lg, hg, band), lerp(lb, hb, band), THREE.SRGBColorSpace);
 }
 
-function buildCanyonWalls(route) {
-  const hw = route.halfWidth;
+function buildCanyonWalls(route, { keep = () => true } = {}) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide });
   const n = route.count;
   const last = route.closed ? n : n - 1;
@@ -207,7 +208,8 @@ function buildCanyonWalls(route) {
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
-      const reach = rimReach(route, i % n, side);
+      const hw = wallAt(route, i % n, side);
+      const reach = keep(i % n, side) ? rimReach(route, i % n, side) : 0;
       if (reach < 3) { flush(); continue; }
       const h = wallHeight(route, i % n, side) * Math.min(1, 0.4 + reach / RIM_WIDTH);
       const rim = h + 2 * Math.sin((i / n) * Math.PI * 2 * 41);
@@ -290,6 +292,7 @@ function buildScenery() {
 function buildObstacles() {
   const material = new THREE.MeshStandardMaterial({ color: look.rock, flatShading: true, roughness: 0.9 });
   for (const o of obstacles) {
+    if (o.kind === 'wreck') { buildWreck(o); continue; }
     const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(o.radius, 0), material);
     // Pillars stand tall; ramp rubble is low and squat, about as high as a pod can clear in a jump.
     const low = o.height < o.radius * 2;
@@ -352,7 +355,11 @@ function buildEndBarrier(p) {
 
 /** A chequered line across the track with a gantry over it. trap: the finish, with speed trap lamps. */
 function buildGate(p, bannerColor, trap = false) {
-  const hw = track.halfWidth;
+  // Wall to wall (an open course's walls can stand further out on one side than the other).
+  const index = track.pts.indexOf(p);
+  const lo = -wallAt(track, index, -1), hi = wallAt(track, index, 1);
+  const hw = (hi - lo) / 2, mid = (hi + lo) / 2;
+  p = { ...p, x: p.x + p.nx * mid, y: p.y + p.ny * mid };
   // Chequered line
   const canvas = document.createElement('canvas');
   canvas.width = 32; canvas.height = 256;
@@ -437,7 +444,6 @@ function buildRamps() {
  * posts along it so you can read the edge at speed. Still a wall to the physics.
  */
 function buildBerms(route) {
-  const hw = route.halfWidth;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, side: THREE.DoubleSide });
   const shade = (v, col, out) => out.setRGB(...(col === 1 ? look.wallTop : col === 0 ? look.wallLow : look.wallHigh), THREE.SRGBColorSpace);
   const posts = [];
@@ -451,6 +457,7 @@ function buildBerms(route) {
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
+      const hw = wallAt(route, i % n, side);
       const reach = rimReach(route, i % n, side, 7);
       if (reach < 3) { flush(); continue; }
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
@@ -618,10 +625,10 @@ function buildCrust() {
  * Stadium edges: a concrete barrier with red and white kerb blocks along the top, instead of canyon
  * walls. It stops where another branch of the track crosses. Still just a wall to the physics.
  */
-function buildBarriers(route) {
-  const hw = route.halfWidth, h = 2.4, thick = 1.1;
+function buildBarriers(route, { keep = () => true, colours = look } = {}) {
+  const h = 2.4, thick = 1.1;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide });
-  const shade = (v, col, out) => out.setRGB(...(col === 0 || col === 3 ? look.wallLow : col === 1 ? look.wallHigh : look.wallTop), THREE.SRGBColorSpace);
+  const shade = (v, col, out) => out.setRGB(...(col === 0 || col === 3 ? colours.wallLow : col === 1 ? colours.wallHigh : colours.wallTop), THREE.SRGBColorSpace);
   const kerbs = [];
   const n = route.count;
   const last = route.closed ? n : n - 1;
@@ -633,7 +640,8 @@ function buildBarriers(route) {
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
-      if (rimReach(route, i % n, side, 4) < 1.5) { flush(); continue; }
+      const hw = wallAt(route, i % n, side);
+      if (!keep(i % n, side) || rimReach(route, i % n, side, 4) < 1.5) { flush(); continue; }
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
       rows.push([at(hw, 0), at(hw, h), at(hw + thick, h), at(hw + thick, 0)]);
       if (i < n) kerbs.push({ x: p.x + p.nx * side * (hw + thick / 2), z: p.y + p.ny * side * (hw + thick / 2), angle: p.angle, red: i % 2 === 0 });
@@ -783,6 +791,221 @@ function buildJunctions() {
   }
 }
 
+
+/**
+ * The hulk of an old pod lying where it crashed (an open course's wrecks): two burnt-out engines, one on
+ * its side, a crumpled cockpit and a scorch mark. About as tall as the sim's wreck height, so it looks
+ * like something a pod in the air would clear.
+ */
+const wreckMaterials = () => ({
+  hull: new THREE.MeshStandardMaterial({ color: 0x4a4038, metalness: 0.4, roughness: 0.75, flatShading: true }),
+  rust: new THREE.MeshStandardMaterial({ color: 0x7a3e22, metalness: 0.2, roughness: 0.9, flatShading: true }),
+  soot: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+});
+let wreckMat = null;
+function buildWreck(o) {
+  wreckMat ??= wreckMaterials();
+  const { hull, rust, soot } = wreckMat;
+  const r = o.radius;
+  const group = new THREE.Group();
+  const engine = (x, z, roll, mat) => {
+    const e = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.32, r * 0.38, r * 1.5, 8), mat);
+    e.rotation.z = Math.PI / 2;
+    e.rotation.x = roll;
+    e.position.set(x, r * 0.33, z);
+    group.add(e);
+  };
+  engine(r * 0.1, -r * 0.45, 0.3, hull);
+  engine(-r * 0.25, r * 0.55, 1.2, rust);
+  const cockpit = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.38, 0), hull);
+  cockpit.scale.set(1.6, 0.6, 0.9);
+  cockpit.position.set(-r * 0.95, r * 0.22, r * 0.05);
+  group.add(cockpit);
+  const strut = new THREE.Mesh(new THREE.BoxGeometry(r * 1.2, 0.25, 0.25), rust);
+  strut.position.set(-r * 0.5, r * 0.3, 0.1);
+  strut.rotation.y = 0.5;
+  group.add(strut);
+  group.traverse((m) => { m.castShadow = m.receiveShadow = true; });
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(r * 1.4, 14).rotateX(-Math.PI / 2), soot);
+  scorch.position.y = 0.05;
+  scorch.castShadow = false;
+  group.add(scorch);
+  group.position.set(o.x, 0, o.y);
+  group.rotation.y = o.heading ?? 0;
+  add(group);
+}
+
+/**
+ * Open course ground: the open ground between the walls is rough (stones, scrub, darker sand), and the
+ * marked course is laid over it in the track's own surface. Scattered stones and dry scrub dress the rough.
+ */
+function buildOpenGround(surfaceTexture) {
+  const roughLook = look.rough ?? look.ground;
+  const roughTex = makeSpeckleTexture({ ...roughLook, streaks: 0, repeat: 1 });
+  buildTrackSurface(track, roughTex);
+  buildTrackSurface(track, surfaceTexture, { lift: 0.012, edges: (i) => [courseLo[i], courseHi[i]] });
+  // Stones and scrub out on the rough, never on the marked course.
+  const stones = [], scrub = [];
+  for (let i = 0; i < N; i += 2) {
+    const p = track.pts[i];
+    for (const side of [-1, 1]) {
+      const edge = side > 0 ? courseHi[i] : courseLo[i];
+      const wall = wallAt(track, i, side) * side;
+      const room = Math.abs(wall - edge);
+      if (room < 8) continue;
+      for (let k = 0; k < Math.ceil(room / 14); k++) {
+        const lat = edge + side * worldRange(3, room - 2);
+        const at = { x: p.x + p.nx * lat + p.tx * worldRange(-4, 4), z: p.y + p.ny * lat + p.ty * worldRange(-4, 4) };
+        if (worldRandom() < 0.6) stones.push({ ...at, s: worldRange(0.4, 1.4), r: worldRange(0, Math.PI) });
+        else scrub.push({ ...at, s: worldRange(0.8, 1.8), r: worldRange(0, Math.PI) });
+      }
+    }
+  }
+  const scatter = (list, geo, material, height) => {
+    const mesh = new THREE.InstancedMesh(geo, material, list.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach((o, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(o.x, height * o.s, o.z), q.setFromAxisAngle(up, o.r), new THREE.Vector3(o.s, o.s * 0.7, o.s))));
+    mesh.castShadow = mesh.receiveShadow = true;
+    add(mesh);
+  };
+  scatter(stones, new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: look.rock, flatShading: true, roughness: 0.95 }), 0.3);
+  scatter(scrub, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8a7a4a, flatShading: true, roughness: 1 }), 0.5);
+}
+
+/**
+ * Marker posts down both edges of the marked course (red and white, like the salt flats' berm posts),
+ * so the way is easy to read at speed. Left out where the course fills the road between the walls.
+ */
+function buildCourseMarkers() {
+  const posts = [];
+  for (let i = 0; i < N; i += 5) {
+    const p = track.pts[i];
+    for (const [lat, side] of [[courseLo[i], -1], [courseHi[i], 1]]) {
+      if (Math.abs(wallAt(track, i, side) * side - lat) < 4) continue;      // the wall is the edge here
+      posts.push({ x: p.x + p.nx * (lat + side * 0.8), z: p.y + p.ny * (lat + side * 0.8), red: (i / 5) % 2 === 0 });
+    }
+  }
+  const geo = new THREE.CylinderGeometry(0.45, 0.6, 4.5, 6).translate(0, 2.25, 0);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), posts.length);
+  const m = new THREE.Matrix4(), red = new THREE.Color(0xd8402a), white = new THREE.Color(0xf4f1ea);
+  posts.forEach((post, k) => {
+    mesh.setMatrixAt(k, m.makeTranslation(post.x, 0, post.z));
+    mesh.setColorAt(k, post.red ? red : white);
+  });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
+/**
+ * Checkpoint gates: a tall beacon tower either side of the opening, with a yellow and black banner across
+ * high overhead, so you can see the next one coming from a long way off.
+ */
+function buildCheckpointGates() {
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3b302b, metalness: 0.5, roughness: 0.6, flatShading: true });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xffa010, emissiveIntensity: 1.1 });
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 16;
+  const g = canvas.getContext('2d');
+  for (let x = 0; x < 256; x += 16) { g.fillStyle = (x / 16) % 2 ? '#1d140c' : '#e8b02a'; g.fillRect(x, 0, 16, 16); }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  const banner = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+  const h = 13;
+  for (const gate of gates) {
+    const p = track.pts[gate.index];
+    const mid = (gate.lo + gate.hi) / 2, half = (gate.hi - gate.lo) / 2;
+    const group = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, 1.2), metal);
+      tower.position.set(0, h / 2, side * half);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.8), lamp);
+      head.position.set(0, h + 0.9, side * half);
+      group.add(tower, head);
+    }
+    const tape = banner.clone();
+    tape.map = tex.clone();
+    tape.map.repeat.set(half / 4, 1);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, half * 2), tape);
+    beam.position.set(0, h - 1.2, 0);
+    group.add(beam);
+    group.traverse((o) => { o.castShadow = true; });
+    group.position.set(p.x + p.nx * mid, 0, p.y + p.ny * mid);
+    group.rotation.y = -p.angle;
+    add(group);
+  }
+}
+
+/**
+ * The pit lane: a row of garages along its outer side, the boxes painted on the lane, and white lines
+ * across it where the speed limit starts and ends.
+ */
+function buildPits() {
+  if (!pitLane) return;
+  // Which side of the lane is away from the track.
+  const mid = pitLane.pts[Math.round(pitLane.count / 2)];
+  const m0 = track.pts.reduce((best, p) => (Math.hypot(p.x - mid.x, p.y - mid.y) < Math.hypot(best.x - mid.x, best.y - mid.y) ? p : best), track.pts[0]);
+  const out = ((mid.x - m0.x) * mid.nx + (mid.y - m0.y) * mid.ny) > 0 ? 1 : -1;
+  const hw = pitLane.halfWidth;
+  // Box markings: yellow outlines on the lane, one per crew.
+  const paint = new THREE.MeshStandardMaterial({ color: 0xe8b02a, roughness: 0.8 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8 });
+  for (let i = pitBox[0]; i <= pitBox[1]; i += 6) {
+    const p = pitLane.pts[i];
+    const box = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.5).rotateX(-Math.PI / 2), paint);
+    box.position.set(p.x + p.nx * out * 2, 0.06, p.y + p.ny * out * 2);
+    box.rotation.y = -p.angle + Math.PI / 2;
+    add(box);
+  }
+  for (const i of pitLimiter) {
+    const p = pitLane.pts[i];
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(1.2, hw * 2).rotateX(-Math.PI / 2), white);
+    line.position.set(p.x, 0.06, p.y);
+    line.rotation.y = -p.angle;
+    add(line);
+  }
+  // Garages: a long low building with open bays and a striped awning, behind the lane's outer wall.
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xb8a48a, roughness: 0.9, flatShading: true });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xd8572a, roughness: 0.7, side: THREE.DoubleSide });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 1 });
+  for (let i = pitBox[0] - 6; i <= pitBox[1] + 6; i += 4) {
+    const p = pitLane.pts[Math.max(0, Math.min(pitLane.count - 1, i))];
+    const back = hw + 8;
+    const bay = new THREE.Group();
+    const block = new THREE.Mesh(new THREE.BoxGeometry(3.9, 7, 12), wallMat);
+    block.position.set(0, 3.5, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), darkMat);
+    door.position.set(0, 2.5, -6.1);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 4), roofMat);
+    awning.position.set(0, 6, -7.8);
+    bay.add(block, door, awning);
+    bay.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    bay.position.set(p.x + p.nx * out * back, 0, p.y + p.ny * out * back);
+    bay.rotation.y = -p.angle + (out > 0 ? 0 : Math.PI);
+    add(bay);
+  }
+}
+
+/** Natural rock arches over the course (tracks.js arches, lap fractions), wall top to wall top. Scenery only. */
+function buildArches() {
+  const material = new THREE.MeshStandardMaterial({ color: look.sceneryColor, flatShading: true, roughness: 0.95 });
+  for (const f of trackInfo.arches ?? []) {
+    const i = Math.round(f * N) % N;
+    const p = track.pts[i];
+    const lo = -wallAt(track, i, -1), hi = wallAt(track, i, 1);
+    const span = hi - lo + 10, mid = (hi + lo) / 2;
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 3, 5, 12, Math.PI), material);
+    arch.scale.set(1, 1.1, 1.4);
+    arch.position.set(p.x + p.nx * mid, 0, p.y + p.ny * mid);
+    arch.rotation.y = -p.angle + Math.PI / 2;
+    arch.castShadow = arch.receiveShadow = true;
+    add(arch);
+  }
+}
+
+/** Concrete for the pit lane walls. */
+const PIT_CONCRETE = { wallLow: [0.55, 0.53, 0.50], wallHigh: [0.72, 0.70, 0.66], wallTop: [0.82, 0.80, 0.76] };
+
 /** Frees the GPU memory of everything in the world group and empties it. */
 function clearWorld() {
   world.traverse((o) => {
@@ -813,11 +1036,25 @@ export function ensureWorld() {
 
   buildGround();
   const surfaceTexture = trackTexture();
-  for (const route of routes) buildTrackSurface(route, surfaceTexture);
+  wreckMat = null;
+  for (const route of routes) {
+    if (route === track && openCourse) buildOpenGround(surfaceTexture);
+    else buildTrackSurface(route, surfaceTexture);
+  }
   buildCrust();
   buildJunctions();
   const walls = { berm: buildBerms, stadium: buildBarriers }[look.walls] ?? buildCanyonWalls;
-  for (const route of routes) walls(route);
+  // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
+  // so the pits can be seen from the track. Everything else gets the track's own walls.
+  const byPits = (i, side) => {
+    const p = track.pts[i], off = wallAt(track, i, side) + 6;
+    return !!pitLane && insideRoute(pitLane, nearestOnRoute(pitLane, p.x + p.nx * side * off, p.y + p.ny * side * off, 0, pitLane.count), -4);
+  };
+  for (const route of routes) {
+    if (route.pit) buildBarriers(route, { colours: PIT_CONCRETE });
+    else if (route === track && pitLane) { walls(route, { keep: (i, side) => !byPits(i, side) }); buildBarriers(route, { keep: byPits, colours: PIT_CONCRETE }); }
+    else walls(route);
+  }
   if (look.walls === 'stadium') { buildStands(); buildFloodlights(); }
   buildRamps();
   buildScenery();
@@ -826,6 +1063,8 @@ export function ensureWorld() {
   buildBridges();
   buildTunnels();
   buildHotZones();
+  if (openCourse) { buildCourseMarkers(); buildCheckpointGates(); buildArches(); }
+  buildPits();
   return true;
 }
 ensureWorld();

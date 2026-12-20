@@ -43,6 +43,7 @@ const PHASES = ['countdown', 'racing', 'finished'];
 const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust', 'integrity'];
 const FLAP_FIELDS = ['flapPos', 'flapSensed'];   // per engine, packed last so the older fields keep their places
 const AERO_FIELDS = ['wash', 'smoke', 'stall'];   // per engine (aero.js), packed after everything older
+const PIT_PHASES = ['stopping', 'service', 'done'];   // pod.pit.phase (pits.js)
 
 /** Rounds to 3 decimals, enough for drawing, and keeps the JSON short. Infinity (crash timers) becomes null. */
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
@@ -74,6 +75,9 @@ export function packPod(pod) {
     r3(pod.draft), r3(pod.airBrake),
     ...AERO_FIELDS.map((f) => r3(engineL[f])),
     ...AERO_FIELDS.map((f) => r3(engineR[f])),
+    // Open courses: rough ground, a missed gate's penalty, the pit stop (pits.js).
+    r3(pod.rough ?? 0), r3(pod.penalty ?? 0), pod.gatesMissed ?? 0, pod.pitStops ?? 0,
+    pod.pit ? PIT_PHASES.indexOf(pod.pit.phase) : -1, r3(pod.pit?.time ?? 0), r3(pod.pit?.total ?? 0),
   ];
 }
 
@@ -107,6 +111,10 @@ export function unpackPod(pod, a) {
   for (const engine of [pod.components.engineL, pod.components.engineR]) {
     for (const f of AERO_FIELDS) engine[f] = a[i++] ?? 0;
   }
+  pod.rough = a[i++] ?? 0; pod.penalty = a[i++] ?? 0; pod.gatesMissed = a[i++] ?? 0; pod.pitStops = a[i++] ?? 0;
+  const phase = PIT_PHASES[a[i++]];
+  const time = a[i++] ?? 0, total = a[i++] ?? 0;
+  pod.pit = phase ? { phase, time, total } : null;
 }
 
 /** A simulation event with pod references replaced by pod ids. */

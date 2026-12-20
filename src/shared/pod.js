@@ -5,7 +5,7 @@
  */
 import { IDLE_SPOOL } from './config.js';
 import { fuelCapacity } from './podBuild.js';
-import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo } from './track.js';
+import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCentre } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
@@ -88,6 +88,14 @@ export class Pod {
     // the target heat (flaps.js; null means the one set in the workshop).
     this.fuelMap = 'normal';
     this.heatTarget = null;
+    // Open courses: how far onto the rough it is (0 to 1, physics.js), seconds its engines are still held
+    // back for a missed gate, gates missed, the pit stop under way (pits.js) and stops made.
+    this.rough = 0;
+    this.clatterCarry = 0;
+    this.penalty = 0;
+    this.gatesMissed = 0;
+    this.pit = null;
+    this.pitStops = 0;
   }
 
   get speed() { return Math.hypot(this.vx, this.vy); }
@@ -120,7 +128,8 @@ export class Pod {
   respawn(afterWreck = true) {
     this.routeIndex = respawnIndex(this.route, this.routeIndex);
     const p = routes[this.route].pts[this.routeIndex];
-    this.x = p.x; this.y = p.y;
+    const centre = roadCentre(this.route, this.routeIndex);   // the middle of the marked course on an open course
+    this.x = p.x + p.nx * centre; this.y = p.y + p.ny * centre;
     this.heading = p.angle;
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;

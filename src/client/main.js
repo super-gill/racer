@@ -340,6 +340,23 @@ function handleEvents() {
         if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); }
         else if (followed === e.pod) audio.bang(0.15);
         break;
+      case 'clatter':
+        // Stones off the rough: a puff of grit, and a rattle on your own pod.
+        effects.dustBurst(e.x, e.y, 3);
+        if (mine) audio.bang(0.04 + 0.1 * e.strength);
+        break;
+      case 'gate':
+        if (mine) showWarning('Missed a gate: engines held back', 2);
+        break;
+      case 'pitIn':
+        if (mine) {
+          const work = [e.fuel > 0.01 && `fuel +${Math.round(e.fuel * 100)}%`, e.repair > 0.01 && 'repairs'].filter(Boolean).join(', ');
+          toast(`Pit crew: ${work || 'check over'} (${e.total.toFixed(1)} s)`);
+        }
+        break;
+      case 'pitOut':
+        if (mine) toast('Go go go');
+        break;
       case 'land':
         // A hard or crooked landing throws up more dust and thumps louder.
         effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
