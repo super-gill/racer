@@ -24,7 +24,8 @@
  * cockpit's distance behind the engines: steadier against nimbler). They fine-tune a build without
  * undoing its parts.
  *
- * Used/new condition and prices belong with the junk shop, later. For now every part is unlocked.
+ * Condition (spec.cond, by slot): a used part from the junk shop (garage.js) is already worn, 0 to 1,
+ * and wear takes a little off what the part is for (WEAR below). Free play parts are always new.
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
 
@@ -220,6 +221,27 @@ function rollUnit(seed, i) {
   return (h >>> 0) / 4294967296;
 }
 
+/**
+ * What a worn-out part (condition 0) loses, by slot: amounts added to its stats, except the *Damage
+ * ones, which multiply. A part at condition c loses (1 - c) of this, so a used engine at 60% has
+ * 3% less push and makes 5% more heat. Each slot loses what it is for.
+ */
+export const WEAR = {
+  engines: { thrust: -0.08, heat: 0.12 },
+  compressor: { thrust: -0.04, stall: 0.3 },
+  intakes: { thrust: -0.03, cooling: -0.08 },
+  nozzle: { reheat: -0.12, reheatFuel: 0.1 },
+  flaps: { flapOpen: -0.15, flapSpeed: -0.4 },
+  airBrakes: { airBrake: -0.2, airBrakeRate: -0.4 },
+  fins: { grip: -0.1, drag: 0.02 },
+  rigging: { damping: -0.12, turn: -0.03 },
+  cockpit: { cockpitDamage: 1.25 },
+  plating: { toughness: -0.1, cockpitDamage: 1.1 },
+  tank: { fuel: 0.08 },
+};
+/** The worst condition a part can be in (sanitizeSpec clamps to it). */
+export const COND_MIN = 0.3;
+
 /** A part's stats with its roll applied (seed: spec.rolls[slot]). */
 export function rolledStats(part, seed = 1) {
   const out = { ...part.stats };
@@ -228,6 +250,23 @@ export function rolledStats(part, seed = 1) {
   });
   return out;
 }
+
+/**
+ * A fitted part's stats: its own, rolled (Backyard), then worn to its condition (1 = new).
+ * A part with nothing to wear ("None") stays as it is.
+ */
+export function partStats(slot, part, seed, cond = 1) {
+  const out = rolledStats(part, seed);
+  const wear = 1 - cond;
+  if (!(wear > 0) || part.look?.airBrake === 'none' || part.look?.layout === 'none') return out;
+  for (const [key, v] of Object.entries(WEAR[slot] ?? {})) {
+    out[key] = MULTIPLY_STATS.has(key)
+      ? round3((out[key] ?? 1) * (1 + (v - 1) * wear))
+      : round3((out[key] ?? 0) + v * wear);
+  }
+  return out;
+}
+const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /**
  * How each stat reads in the workshop: [words, good] where good is 1 if more is better, -1 if less is.
@@ -308,11 +347,12 @@ export function applyParts(spec) {
 const round2 = (v) => Math.round(v * 100) / 100;
 
 /**
- * Every stat change on a spec: one entry per part (rolled where it is a Backyard part), then the trims.
+ * Every stat change on a spec: one entry per part (rolled where it is a Backyard part, worn where it
+ * is used), then the trims.
  * podBuild.js adds these up into the build multipliers.
  */
 export function specStats(spec) {
-  const list = SLOT_KEYS.map((slot) => rolledStats(partIn(spec, slot), spec?.rolls?.[slot]));
+  const list = SLOT_KEYS.map((slot) => partStats(slot, partIn(spec, slot), spec?.rolls?.[slot], spec?.cond?.[slot] ?? 1));
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
   // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;

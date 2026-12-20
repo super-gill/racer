@@ -22,13 +22,22 @@
 <div id="panel">
   <h1>Pod Workshop</h1>
   <div class="sub">Prototype</div>
-  <div class="row"><label>Preset</label><select id="preset"></select><span></span></div>
+  <!-- Free build: every part, no money (free play). My garage: only parts you own, bought in the junk shop. -->
+  <div id="mode-bar">
+    <button id="btn-mode-free">Free build</button>
+    <button id="btn-mode-garage">My garage</button>
+  </div>
+  <div id="garage-bar" class="free-hide">
+    <div class="credits"><span id="credits"></span> <button id="btn-shop">Junk shop</button></div>
+    <div class="sub">Only parts you own. Race this pod to earn credits.</div>
+  </div>
+  <div class="row garage-hide"><label>Preset</label><select id="preset"></select><span></span></div>
   <div>
-    <button id="btn-random">Randomise</button>
+    <button id="btn-random" class="garage-hide">Randomise</button>
     <button id="btn-copy">Copy JSON</button>
-    <button id="btn-paste">Paste JSON</button>
+    <button id="btn-paste" class="garage-hide">Paste JSON</button>
     <button id="btn-mine">Race this pod</button>
-    <button id="btn-load-mine">Load my pod</button>
+    <button id="btn-load-mine" class="garage-hide">Load my pod</button>
   </div>
   <div class="sub" style="margin-top:6px">Racing in the game: <span id="my-pod" style="color:#fff2dc"></span> &nbsp;<a href="/" style="color:#ffcf8a">Back to the game</a></div>
   <div id="controls"></div>
@@ -44,6 +53,11 @@
   <button id="btn-brakes">Air brakes</button>
   <button id="btn-spin" class="on">Auto-rotate</button>
   <button id="btn-music">Music</button>
+</div>
+<!-- The junk shop (garage mode): one hub with a rotating mix of parts from every maker. -->
+<div id="shop-panel">
+  <div class="shop-head"><h2>Junk shop</h2><button id="btn-shop-close">Close</button></div>
+  <div id="shop"></div>
 </div>
 <div id="hint">Drag to orbit, scroll to zoom</div>
 <div id="toast"></div>

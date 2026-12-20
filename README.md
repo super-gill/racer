@@ -189,7 +189,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your pod:** pick it on the menu's race setup page (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
+- **Your pod:** pick it on the menu's race setup page (Left / Right, or the list): your **garage pod** (the only one that earns credits, section 5.8.1), any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you to the pod you saved (garage or free build). Each AI driver races one of the original six presets.
 - **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
@@ -329,7 +329,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Pod build: parts change handling
-A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. Every part is unlocked for now (prices, the junk shop and used/new condition come later).
+A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play every part is unlocked; your **garage pod** can only fit parts you own (section 5.8.1).
 
 Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
 
@@ -338,6 +338,20 @@ Three part stats are about heat, so a build can cook itself: **heat** (how fast 
 Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
 
 Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
+
+### 5.8.1 Credits, the garage and the junk shop
+Two ways to build, picked at the top of the Pod Workshop:
+
+- **Free build** (free play): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
+- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it ("Race this pod" in garage mode, or "My garage pod" on the setup page or in the LAN lobby) to earn credits.
+
+**Prize money** is paid when you finish or are out, in any race (practice, sprint, Canyon Cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
+
+The **junk shop** (garage mode, "Junk shop") is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
+
+A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). Condition doesn't change after you buy a part yet. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
+
+Credits and parts are kept in this browser (`pod-proto.garage.v1`). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/garage.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
@@ -513,6 +527,7 @@ pod-racer/
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
+    garage.js             credits, owned parts, prices, prize money and the junk shop
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: loop, keys, events to effects and messages
@@ -532,7 +547,8 @@ pod-racer/
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
-    workshop.js           the Pod Workshop page
+    workshop.js           the Pod Workshop page (free build, garage and junk shop)
+    garageStore.js        keeps the garage in the browser; the garage pod
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
 ```

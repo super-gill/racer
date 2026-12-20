@@ -5,7 +5,7 @@
  * Data only, so the host can use it too (a player's chosen pod in the lobby). Units match the game:
  * 1 unit is roughly 1 metre.
  */
-import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, applyParts, legacyParts } from './parts.js';
+import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
 
 /** Presets as parts, rolls (for Backyard parts), trims, flap target and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
@@ -106,21 +106,24 @@ const DEFAULT_LIVERY = { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pa
 
 /**
  * Returns a safe, complete spec: known parts (anything else falls back to the stock part), a roll
- * seed for every Backyard part, numbers clamped to their range, colours in #rrggbb form, and the
- * model fields worked out from the parts. A spec saved before the parts catalogue (shape fields,
+ * seed for every Backyard part, the condition of any used part (0.3 to 1), numbers clamped to their
+ * range, colours in #rrggbb form, and the model fields worked out from the parts. A spec saved before the parts catalogue (shape fields,
  * no parts) gets the nearest parts. Used for saved pods and pods sent over the network.
  */
 export function sanitizeSpec(input) {
   const picked = input?.parts && typeof input.parts === 'object' ? input.parts : legacyParts(input);
-  const parts = {}, rolls = {};
+  const parts = {}, rolls = {}, cond = {};
   for (const slot of SLOT_KEYS) {
     parts[slot] = Object.hasOwn(PARTS[slot], picked[slot]) ? picked[slot] : BASE_PARTS[slot];
     if (PARTS[slot][parts[slot]].roll) {
       const seed = input?.rolls?.[slot];
       rolls[slot] = Number.isInteger(seed) ? Math.min(ROLL_MAX, Math.max(1, seed)) : 1;
     }
+    // Condition of a used part (garage pods only): kept only when below new.
+    const c = input?.cond?.[slot];
+    if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[slot] = Math.round(Math.max(COND_MIN, c) * 100) / 100;
   }
-  const out = { parts, rolls, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
+  const out = { parts, rolls, cond, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
     flaps: { system: 'auto', target: 0.6 }, livery: { ...DEFAULT_LIVERY } };
   for (const [key] of TRIMS) out.trim[key] = 0;
   for (const [, path, , type, opts] of SPEC_SCHEMA) {

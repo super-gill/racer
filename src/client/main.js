@@ -34,6 +34,9 @@ import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
+import { loadGarage, saveGarage } from './garageStore.js';
+import { awardRace } from '../shared/garage.js';
+import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,6 +58,7 @@ const client = {
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
   tournament: null,          // solo Canyon Cup in progress (shared/tournament.js), or null
+  paid: false,               // this race's prize money is in the garage (or it wasn't the garage pod)
 };
 const SOLO_KEY = 'you';      // the solo player's row in the tournament table
 
@@ -102,11 +106,36 @@ function restart() {
   clearScorchMarks();
   drainEvents();
   client.resultsTimer = 0;
+  client.paid = false;
+  $('results-pay').textContent = '';
   $('results-screen').classList.remove('show');
   centreWheel();
   resetSystems();
   snapCamera();
 }
+
+/** Is the local player racing their garage pod (the one that earns credits)? */
+const racingGaragePod = () => (client.mode === 'lan' ? !!lobbyChoice().pod.garage : !!myPod.garage);
+
+/**
+ * Prize money once the local pod has finished or is out: by place, scaled by the AI difficulty, paid
+ * into the garage (shared/garage.js). Only the garage pod earns; free-build pods and presets don't.
+ */
+function payRace(out) {
+  if (client.paid || !localPod) return;
+  client.paid = true;
+  const el = $('results-pay');
+  if (!racingGaragePod()) { el.textContent = 'Free play: race your garage pod to earn credits.'; return; }
+  const place = standings().indexOf(localPod) + 1;
+  const difficulty = client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty();
+  const g = loadGarage();
+  const { prize, restocked } = awardRace(g, { place, out, difficulty });
+  saveGarage(g);
+  el.textContent = `+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[difficulty] ?? 'Normal'} AI). `
+    + `You have ${g.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${g.shop.racesLeft} race${g.shop.racesLeft === 1 ? '' : 's'}.`}`;
+  toast(`+${prize} cr`);
+}
+const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 
 function startRace() {
   client.screen = 'race';
@@ -206,6 +235,8 @@ function startLan() {
       followed = null;
       setFollowed(localPod ?? pods[0]);
       client.resultsTimer = 0;
+      client.paid = false;
+      $('results-pay').textContent = '';
       client.recoverRequested = false;
       centreWheel();
       resetSystems();
@@ -291,10 +322,11 @@ function handleEvents() {
           // A sprint's finish is a speed trap: show what you crossed it at.
           showCentre(track.closed ? 'Finish' : `Trap ${Math.round(e.pod.trapSpeed * SPEED_DISPLAY)} km/h`, 2.5);
           client.resultsTimer = 1.5;
+          payRace(false);
         }
         break;
       case 'out':
-        if (mine) { showWarning(e.reason, 3); client.resultsTimer = 1.5; }
+        if (mine) { showWarning(e.reason, 3); client.resultsTimer = 1.5; payRace(true); }
         break;
       case 'grounded':
         effects.dustBurst(e.pod.x, e.pod.y, 25);

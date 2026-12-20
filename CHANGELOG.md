@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.19.0] - 2026-12-20
+
+Credits and the junk shop (step 2 of the parts plan). Free play keeps every part unlocked.
+
+### Added
+- **Garage pod:** the Pod Workshop has two modes, Free build (every part, as before) and My garage (only parts you own). You start with 600 cr and the Redline Special's stock parts
+- **Credits:** prize money by place when your garage pod finishes or is out, in every race type, solo and LAN (300 for a win down to 60, 40 if out). Easy AI pays 60%, Hard 140%. Free builds and presets earn nothing
+- **Junk shop:** one hub with 8 parts from every maker, mostly used, some new, restocking every 3 races. Buy parts, sell spares back for half
+- **Used parts:** condition 45% to 90%, cheaper, and a little off their best in what that slot is for (`WEAR` in `parts.js`). Condition is part of the spec, so a LAN race sees it too
+- Backyard parts in the shop show their roll, and keep it once bought
+- Results screen shows what you earned; the pod lists offer "My garage pod (earns credits)"
+- Tests: shop stock, prices, buying, selling, fitting, prizes, restocking, worn parts, a tampered save made safe, the garage pod reaching the LAN host unchanged
+
+### Changed
+- "My workshop pod" in the pod lists is now "Free build"
+
 ## [0.18.0] - 2026-12-20
 
 The parts catalogue (step 1 of the parts plan): every part unlocked, no credits or shop yet.
