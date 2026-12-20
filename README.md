@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu has four buttons: **Single player** (Practice or the Canyon Cup, then pick a track and pod), **Multiplayer** (the LAN race lobby), **Pod workshop** and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page.
+3. Open the address in a browser. The main menu has four buttons: **Single player** (Practice, Sprint or the Canyon Cup, then pick a track and pod), **Multiplayer** (the LAN race lobby), **Pod workshop** and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -218,6 +218,15 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
+
+### 5.1.2.1 Sprint
+Our drag race. Single player, then Sprint on the main menu; in the LAN lobby pick a track starting "Sprint:".
+- **Salt Flat Sprint:** one run, point to point, about 9 km down the lake bed with a few gentle kinks. Six abreast on the grid, one painted lane each. A barrier at each end.
+- Everyone starts on a **60% tank** (fuel is weight, and it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
+- The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
+- Past the finish both reversers deploy and the pod stops in the run-off.
+- AI drivers keep to their own lane and pull out only to pass.
+- Not in the Canyon Cup.
 
 ### 5.1.3 AI drivers and difficulty
 Pick how well the AI drives on the race setup page (Single player, Practice or Canyon Cup), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.

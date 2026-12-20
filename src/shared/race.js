@@ -6,9 +6,9 @@
  * Human pods are driven by raw input passed to simStep (see applyHumanInput in levers.js);
  * everything else is driven by the AI.
  */
-import { AI_DRIVERS, GRID, HUMAN_AI, LAPS, FIXED_DT } from './config.js';
+import { AI_DRIVERS, GRID, HUMAN_AI, FIXED_DT } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
-import { N, wrapIndex, indexDelta, loadTrack, trackInfo } from './track.js';
+import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps } from './track.js';
 import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
 import { aiDrive, checkAiStuck, DEFAULT_DIFFICULTY, sanitizeDifficulty } from './ai.js';
@@ -69,7 +69,12 @@ export function setupRaceFromRoster(roster, trackId) {
 }
 
 export function resetRace() {
-  pods.forEach((pod, i) => pod.reset(wrapIndex(GRID[i][0]), GRID[i][1]));
+  // A sprint lines the field up abreast, one pod to a lane (tracks.js grid); a circuit uses rows of two.
+  const grid = trackInfo.grid ?? GRID;
+  pods.forEach((pod, i) => {
+    pod.reset(wrapIndex(startIndex + grid[i][0]), grid[i][1]);
+    pod.ai.sprintLane = track.closed ? null : grid[i][1];   // on a sprint the AI keeps to the lane it started in
+  });
   Object.assign(race, { phase: 'countdown', countdown: 3.2, time: 0, finishOrder: [] });
 }
 
@@ -79,7 +84,7 @@ const raceStarted = () => race.phase !== 'countdown';
 function updateProgress(pod, index) {
   pod.progress += indexDelta(pod.trackIndex, index);
   pod.trackIndex = index;
-  const line = Math.floor(pod.progress / N);
+  const line = Math.floor(pod.progress / lapSamples);
   if (line <= pod.highestLine) return;            // only count each line crossing once, going forwards
   pod.highestLine = line;
   if (pod.dnf) return;
@@ -89,9 +94,10 @@ function updateProgress(pod, index) {
   pod.lapStart = race.time;
   if (pod.bestLap == null || lapTime < pod.bestLap) pod.bestLap = lapTime;
   emit('lap', { pod, lap: line, time: lapTime });
-  if (line >= LAPS && !pod.finished) {
+  if (line >= raceLaps && !pod.finished) {
     pod.finished = true;
     pod.finishTime = race.time;
+    pod.trapSpeed = pod.speed;                     // the speed trap at the line (a sprint's headline number)
     race.finishOrder.push(pod);
     emit('finish', { pod });
   }
@@ -135,7 +141,9 @@ export function simStep(dt, inputs = new Map()) {
     // Engines run on the grid during the countdown (rev up, light the afterburner) but the pod is held.
     let controls;
     if (aiDriven(pod)) {
-      controls = aiDrive(pod, race.time, dt, pod.finished ? 0.5 : 1, pods);
+      // Past the line it eases off for a cool-down lap; after a sprint it shuts down and brakes in the run-off.
+      controls = aiDrive(pod, race.time, dt, !pod.finished ? 1 : track.closed ? 0.5 : 0, pods);
+      if (pod.finished && !track.closed) controls = { ...controls, left: -1, right: -1, boost: false };   // both reversers to stop
     } else {
       const input = inputs.get(pod.id) ?? IDLE_INPUT;
       if (input.recover && raceStarted()) pod.recover();
@@ -144,7 +152,9 @@ export function simStep(dt, inputs = new Map()) {
     }
     pod.controls = controls;
     stepPodPhysics(pod, controls, dt, race.phase === 'countdown');
-    if (pod.fuel <= 0 && pod.active) pod.runOutOfFuel();
+    if (pod.active && raceStarted()) pod.topSpeed = Math.max(pod.topSpeed, pod.speed);
+    if (pod.finished && !track.closed && pod.state === 'racing' && pod.speed < 8) pod.park();
+    else if (pod.fuel <= 0 && pod.active) pod.runOutOfFuel();
     else if (pod.fuel <= 0 && pod.finished && pod.state === 'racing') pod.settleAfterFinish();
   }
 

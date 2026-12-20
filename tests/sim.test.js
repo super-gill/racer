@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -160,7 +160,9 @@ function fuelChecks() {
     loadTrack(def.id);
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
     const need = fuelToFinish(pod);
-    if (!(need > 35 && need < 80)) errors.push(`${def.name}: a dry race needs ${need.toFixed(0)}% of the tank (want 35 to 80)`);
+    // A sprint starts part full (fuelLoad), so it is measured against what's in the tank at the start.
+    const load = pod.fuel;
+    if (!(need > load * 0.35 && need < load * 0.8)) errors.push(`${def.name}: a dry race needs ${(need / load * 100).toFixed(0)}% of the starting fuel (want 35 to 80)`);
     const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
     if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
     console.log(`  ${def.name}: dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
@@ -729,8 +731,45 @@ const failures = [
   ...flapChecks(),
   ...steeringChecks(),
 ];
+/**
+ * Sprints: point to point, one run. The grid is abreast behind the start line, the finish records a
+ * speed trap, and everyone stops in the run-off without reaching the barrier at the end.
+ */
+function sprintChecks() {
+  const errors = [];
+  if (trackInfo.kind !== 'sprint') return errors;
+  if (track.closed || raceLaps !== 1) errors.push('not an open, one-run track');
+  setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }]);
+  if (!pods.every((p) => p.progress < 0 && p.progress > -12)) errors.push('grid is not just behind the start line');
+  const lanes = pods.map((p) => Math.round(p.y * 10)).sort();
+  if (new Set(lanes).size !== pods.length) errors.push('two pods share a lane on the grid');
+  for (const p of pods) p.autodrive = true;
+  let t = 0;
+  while (pods.some((p) => p.state === 'racing' || p.state === 'crashed') && t < 120) { simStep(FIXED_DT); t += FIXED_DT; }
+  drainEvents();
+  for (const p of pods) {
+    if (!p.finished) { errors.push(`${p.name} did not finish`); continue; }
+    if (!(p.trapSpeed > 70)) errors.push(`${p.name}: trap speed ${p.trapSpeed?.toFixed(0)} too low`);
+    if (!(p.topSpeed >= p.trapSpeed)) errors.push(`${p.name}: top speed below trap speed`);
+    if (p.state !== 'dead') errors.push(`${p.name} never stopped after the finish (${p.state})`);
+    if (p.trackIndex > track.count - 15) errors.push(`${p.name} ran into the barrier at the end`);
+  }
+  const fastest = Math.max(...pods.map((p) => p.trapSpeed ?? 0));
+  console.log(`  ${trackInfo.name}: everyone stopped after ${t.toFixed(1)} s, best trap ${fastest.toFixed(0)} u/s`);
+  // A pod driven at the end barrier is stopped by it.
+  const pod = pods[0];
+  pod.reset(track.count - 3, 0);
+  pod.vx = Math.cos(pod.heading) * 20; pod.vy = Math.sin(pod.heading) * 20;
+  for (let k = 0; k < 120; k++) { stepPodPhysics(pod, { left: 0, right: 0 }, FIXED_DT); collideWithTrack(pod, true); }
+  const end = track.pts[track.count - 1];
+  if ((pod.x - end.x) * end.tx + (pod.y - end.y) * end.ty > 3) errors.push('the barrier at the end lets a pod through');
+  drainEvents();
+  return errors.map((e) => `sprint: ${e}`);
+}
+
 for (const def of TRACKS) {
   loadTrack(def.id);
+  failures.push(...sprintChecks());
   failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));

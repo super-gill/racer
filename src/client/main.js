@@ -8,12 +8,12 @@
  *         snapshots (net.js). The lobby (lobby.js) picks pods and readies up between races.
  * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
-import { FIXED_DT, GAME_TITLE, LAPS, VERSION } from '../shared/config.js';
+import { FIXED_DT, GAME_TITLE, SPEED_DISPLAY, VERSION } from '../shared/config.js';
 import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, finishField, IDLE_INPUT } from '../shared/race.js';
 import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../shared/tournament.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
-import { track, trackInfo, loadTrack } from '../shared/track.js';
+import { track, trackInfo, loadTrack, raceLaps } from '../shared/track.js';
 import { trackDef } from '../shared/tracks.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -284,10 +284,14 @@ function handleEvents() {
         }
         break;
       case 'lap':
-        if (mine && e.lap < LAPS) toast(`Lap ${e.lap}: ${formatTime(e.time)}`);
+        if (mine && e.lap < raceLaps) toast(`Lap ${e.lap}: ${formatTime(e.time)}`);
         break;
       case 'finish':
-        if (mine) { showCentre('Finish', 2); client.resultsTimer = 1.5; }
+        if (mine) {
+          // A sprint's finish is a speed trap: show what you crossed it at.
+          showCentre(track.closed ? 'Finish' : `Trap ${Math.round(e.pod.trapSpeed * SPEED_DISPLAY)} km/h`, 2.5);
+          client.resultsTimer = 1.5;
+        }
         break;
       case 'out':
         if (mine) { showWarning(e.reason, 3); client.resultsTimer = 1.5; }

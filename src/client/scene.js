@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, obstacles, ramps, heatAt, N } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, obstacles, ramps, heatAt, N, startIndex, finishIndex } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -83,11 +83,15 @@ function makeSpeckleTexture({ size = 256, base, speckles, streaks = 0, streak = 
 }
 
 function buildGround() {
-  const tex = makeSpeckleTexture({ ...look.ground, repeat: 300 });
+  // Big enough for the whole track with room to spare all round (a sprint runs for kilometres).
+  const xs = track.pts.map((p) => p.x), ys = track.pts.map((p) => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const size = Math.max(4000, maxX - minX + 2400, maxY - minY + 2400);
+  const tex = makeSpeckleTexture({ ...look.ground, repeat: 300 * size / 4000 });
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  mesh.position.y = -0.02;
+  mesh.position.set((minX + maxX) / 2, -0.02, (minY + maxY) / 2);
   mesh.receiveShadow = true;
   add(mesh);
 }
@@ -226,6 +230,21 @@ function buildCanyonWalls(route) {
  */
 function buildScenery() {
   const material = new THREE.MeshStandardMaterial({ color: look.sceneryColor, flatShading: true, roughness: 0.95 });
+  if (look.scenery === 'mountains' && !track.closed) {
+    // A sprint: ranges of hazy peaks along both sides of the lake bed, all the way down.
+    for (let i = 0; i < track.count; i += 18) {
+      const p = track.pts[i];
+      for (const side of [-1, 1]) {
+        const d = worldRange(1100, 1500);
+        const radius = worldRange(120, 260), height = worldRange(90, 260);
+        const mesh = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6, 1), material);
+        mesh.position.set(p.x + p.nx * side * d + worldRange(-60, 60), height / 2 - 4, p.y + p.ny * side * d);
+        mesh.rotation.y = worldRange(0, Math.PI);
+        add(mesh);
+      }
+    }
+    return;
+  }
   if (look.scenery === 'mountains') {
     for (let k = 0; k < 46; k++) {
       const a = (k / 46) * Math.PI * 2 + worldRange(-0.04, 0.04);
@@ -282,8 +301,57 @@ function buildObstacles() {
   }
 }
 
-function buildStartGate() {
-  const p = track.pts[0];
+/**
+ * The start gantry over the line, and on a sprint a second one over the finish (the speed trap), plus
+ * the painted lanes and the barriers at each end.
+ */
+function buildGates() {
+  buildGate(track.pts[startIndex], 0xd8572a);
+  if (track.closed) return;
+  buildGate(track.pts[finishIndex], 0x2a7bd8, true);
+  buildLanes();
+  for (const i of [0, track.count - 1]) buildEndBarrier(track.pts[i]);
+}
+
+/** Lane lines down a sprint, dashed, from the grid to the finish (tracks.js lanes). */
+function buildLanes() {
+  const lanes = trackInfo.lanes ?? 0;
+  if (lanes < 2) return;
+  const hw = track.halfWidth, width = (hw * 2) / lanes;
+  const geo = new THREE.PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2);
+  const dashes = [];
+  for (let i = Math.max(0, startIndex - 14); i <= finishIndex; i += 3) {
+    for (let k = 1; k < lanes; k++) dashes.push({ p: track.pts[i], lat: -hw + k * width });
+  }
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8 }), dashes.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  dashes.forEach(({ p, lat }, k) => {
+    q.setFromAxisAngle(up, -p.angle + Math.PI / 2);
+    m.compose(new THREE.Vector3(p.x + p.nx * lat, 0.05, p.y + p.ny * lat), q, one);
+    mesh.setMatrixAt(k, m);
+  });
+  mesh.receiveShadow = true;
+  add(mesh);
+}
+
+/** A wall of hazard-striped blocks across the end of a sprint. */
+function buildEndBarrier(p) {
+  const hw = track.halfWidth;
+  const material = new THREE.MeshStandardMaterial({ color: 0xe8b02a, roughness: 0.7, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.8, flatShading: true });
+  const blocks = Math.ceil((hw * 2 + 10) / 4);
+  for (let k = 0; k < blocks; k++) {
+    const lat = -hw - 5 + (k + 0.5) * ((hw * 2 + 10) / blocks);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 3.6), k % 2 ? dark : material);
+    block.position.set(p.x + p.nx * lat, 1.6, p.y + p.ny * lat);
+    block.rotation.y = -p.angle;
+    block.castShadow = block.receiveShadow = true;
+    add(block);
+  }
+}
+
+/** A chequered line across the track with a gantry over it. trap: the finish, with speed trap lamps. */
+function buildGate(p, bannerColor, trap = false) {
   const hw = track.halfWidth;
   // Chequered line
   const canvas = document.createElement('canvas');
@@ -303,7 +371,7 @@ function buildStartGate() {
   add(line);
   // Gantry
   const metal = new THREE.MeshStandardMaterial({ color: 0x4a3a30, metalness: 0.5, roughness: 0.6, flatShading: true });
-  const banner = new THREE.MeshStandardMaterial({ color: 0xd8572a, roughness: 0.7 });
+  const banner = new THREE.MeshStandardMaterial({ color: bannerColor, roughness: 0.7 });
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(1.2, 16, 1.2), metal);
     post.position.set(p.x + p.nx * side * (hw + 1), 8, p.y + p.ny * side * (hw + 1));
@@ -315,6 +383,20 @@ function buildStartGate() {
   beam.rotation.y = -p.angle;
   beam.castShadow = true;
   add(beam);
+  if (!trap) return;
+  // Speed trap: timing lamps on posts either side of the line, just before it.
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xff3a2a, emissive: 0xff3a2a, emissiveIntensity: 1.2 });
+  for (const side of [-1, 1]) {
+    for (const back of [6, 24]) {
+      const x = p.x - p.tx * back + p.nx * side * (hw + 3), z = p.y - p.ty * back + p.ny * side * (hw + 3);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5, 0.8), metal);
+      post.position.set(x, 2.5, z);
+      add(post);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), lamp);
+      head.position.set(x, 5.4, z);
+      add(head);
+    }
+  }
 }
 
 /**
@@ -740,7 +822,7 @@ export function ensureWorld() {
   buildRamps();
   buildScenery();
   buildObstacles();
-  buildStartGate();
+  buildGates();
   buildBridges();
   buildTunnels();
   buildHotZones();

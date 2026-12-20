@@ -12,8 +12,8 @@
  * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
-import { LANE_WIDTH_REFERENCE, LAPS, SAMPLE_SPACING } from './config.js';
-import { N, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
+import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
+import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps } from './track.js';
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
 import { fuelCapacity, buildOf } from './podBuild.js';
@@ -133,6 +133,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
 
   // The lane: mostly the racing line, partly the driver's own lane, drifting about a little.
   const laneAt = (step, extra) => {
+    if (ai.sprintLane != null) return ai.sprintLane + extra;   // a sprint: its own lane, pulling out only to pass
     const width = routes[step.route].halfWidth;
     const narrow = width / LANE_WIDTH_REFERENCE;
     const own = ai.lane * narrow;
@@ -204,7 +205,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
 function aiFuelToFinish(pod, time, map = pod.fuelMap) {
   const covered = Math.max(0, pod.progress) * SAMPLE_SPACING;   // from the start line (the grid is just behind it)
   if (time < 10 || covered < 200) return fuelToFinish(pod, map) * 1.2;
-  const left = Math.max(0, LAPS * N - pod.progress) * SAMPLE_SPACING;
+  const left = Math.max(0, raceLaps * lapSamples - pod.progress) * SAMPLE_SPACING;
   // Without the afterburner it will go a little slower than its average so far.
   const secondsLeft = left / Math.max(20, 0.9 * covered / time);
   return secondsLeft * 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry) * buildOf(pod).fuel * fuelMapEffect(map).burn;

@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.16.0] - 2026-12-20
+
+The Sprint: a point-to-point race type, our version of drag racing.
+
+### Added
+- **Sprint race type** (Single player, Sprint; or a "Sprint:" track in the LAN lobby). One run from the start line to the finish on **Salt Flat Sprint**: about 9 km down the lake bed with a few gentle kinks, six abreast with painted lanes, a barrier at each end
+- **Speed trap** at the finish: your speed across the line shows as you cross ("Trap 812 km/h"). On a sprint the HUD shows distance to go, top speed and trap speed instead of laps, and the results list trap and top speed for everyone (also over LAN)
+- **Part-full tank:** a sprint starts on 60% fuel (tracks.js fuelLoad), so a full-afterburner run isn't possible and the race is about managing heat, flaps, fuel map and reheat
+- After the finish both reversers deploy and the pod stops in the run-off
+- AI drivers keep to their grid lane on a sprint and pull out only to pass
+- How to play: Sprint tab. README section 5.1.2.1
+- Tests: sprint grid, finish, trap speed, everyone stopping before the end barrier, the barrier holding
+
+### Changed
+- Tracks can be open (point to point) as well as circuits: track.js handles an open main track (start and finish lines, end barriers, no wrap-round), and race length comes from the track (laps, start and finish) instead of the fixed 3 laps
+
 ## [0.15.0] - 2026-12-20
 
 Mouse steering is the main control scheme, and the left hand runs the engines.

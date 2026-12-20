@@ -2,16 +2,16 @@
  * Main menu: small pages shown one at a time inside the title screen (index.html, .menu-page).
  *
  *   home    Single player, Multiplayer, Pod workshop, How to play
- *   single  Practice or the Canyon Cup, then setup
+ *   single  Practice, Sprint or the Canyon Cup, then setup
  *   multi   LAN race (mode and track are picked in the lobby, shared with everyone)
- *   setup   track (practice only), pod and AI difficulty, then Start
+ *   setup   track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
  *   howto   the rules, in tabs
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
  * along), data-back goes back, data-href leaves for another page of the site, data-action="name"
  * calls the action handler. Pure navigation: main.js does the racing.
  */
-import { TRACKS } from '../shared/tracks.js';
+import { TRACKS, isSprint } from '../shared/tracks.js';
 import { TOURNAMENT_NAME, TOURNAMENT_TRACKS } from '../shared/tournament.js';
 import { DIFFICULTY_BLURBS } from '../shared/ai.js';
 
@@ -22,12 +22,13 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&a
 const menu = {
   page: 'home',
   history: [],      // pages to go back to
-  mode: 'practice', // setup page: 'practice' | 'cup'
-  track: null,      // the practice track shown as picked
+  mode: 'practice', // setup page: 'practice' | 'sprint' | 'cup'
+  track: null,      // the track shown as picked
+  lastTrack: {},    // per mode, the track picked last time on its setup page
 };
 let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {} };
 
-/** Which kind of race the setup page is for: 'practice' or 'cup'. */
+/** Which kind of race the setup page is for: 'practice', 'sprint' or 'cup'. */
 export const setupMode = () => menu.mode;
 export const menuPage = () => menu.page;
 
@@ -96,6 +97,7 @@ function showTab(name) {
 /** Marks the picked practice track. */
 export function setMenuTrack(id) {
   menu.track = id;
+  if (menu.page === 'setup' && menu.mode !== 'cup') menu.lastTrack[menu.mode] = id;
   for (const b of root().querySelectorAll('#setup-tracks button')) b.classList.toggle('on', b.dataset.track === id);
 }
 
@@ -107,16 +109,21 @@ export function setMenuDifficulty(d) {
 
 /** Setup page: every track to pick from for practice, or the cup's fixed running order. */
 function renderSetup() {
-  const cup = menu.mode === 'cup';
-  $('setup-title').textContent = cup ? TOURNAMENT_NAME : 'Practice';
+  const cup = menu.mode === 'cup', sprint = menu.mode === 'sprint';
+  $('setup-title').textContent = cup ? TOURNAMENT_NAME : sprint ? 'Sprint' : 'Practice';
   $('setup-note').textContent = cup
     ? 'Three races, one on each track, in this order. Points for 1st to 6th (10, 8, 6, 5, 4, 3), none if you are out. No restarts.'
-    : 'Pick a track. R restarts the race any time.';
-  const list = cup ? TOURNAMENT_TRACKS.map((id) => TRACKS.find((t) => t.id === id)) : TRACKS;
+    : sprint
+      ? 'One flat-out run, point to point, on a part-full tank. Manage heat, flaps, fuel map and afterburner for the best time and trap speed. R restarts.'
+      : 'Pick a track. R restarts the race any time.';
+  const list = cup ? TOURNAMENT_TRACKS.map((id) => TRACKS.find((t) => t.id === id)) : TRACKS.filter((t) => isSprint(t) === sprint);
   $('setup-tracks').innerHTML = list.map((t, i) => cup
     ? `<div class="track-row"><b>${i + 1}. ${escapeHtml(t.name)}</b><span>${escapeHtml(t.blurb)}</span></div>`
     : `<button data-track="${t.id}">${escapeHtml(t.name)}<span>${escapeHtml(t.blurb)}</span></button>`).join('');
-  if (!cup) setMenuTrack(menu.track);
+  if (cup) return;
+  // The loaded track has to be one of this page's: otherwise the one picked here last time, or the first.
+  if (list.some((t) => t.id === menu.track)) setMenuTrack(menu.track);
+  else handlers.trackPicked(list.find((t) => t.id === menu.lastTrack[menu.mode])?.id ?? list[0].id);
 }
 
 /**

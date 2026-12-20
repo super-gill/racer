@@ -5,8 +5,8 @@
  * clears low rocks and other pods, and lands again under gravity (updateHeight).
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL, LAPS } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, N, trackInfo, heatAt } from './track.js';
+import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -107,9 +107,9 @@ export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fue
  * map: the fuel map to work it out for (fuelMap.js), the pod's current one by default.
  */
 export function fuelToFinish(pod, map = pod.fuelMap) {
-  const lapsLeft = LAPS * clamp(1 - pod.progress / (LAPS * N), 0, 1);
-  // Big engines are thirstier; the fuel map changes the dry burn too (on the map it runs now, unless asked about another).
-  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER) * buildOf(pod).fuel * fuelMapEffect(map).burn;
+  const lapsLeft = raceLaps * (1 - raceFraction(pod));
+  // Big engines are thirstier (a sprint is flat out all the way, dryPower in tracks.js); the fuel map changes the dry burn too (on the map it runs now, unless asked about another).
+  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * (trackInfo.dryPower ?? DRY_CRUISE_POWER)) * buildOf(pod).fuel * fuelMapEffect(map).burn;
   return lapsLeft * trackInfo.dryLapSeconds * dryBurn;
 }
 
@@ -271,6 +271,16 @@ export function collideWithTrack(pod, canWreck) {
     if (pod.route === 0 && onCrossingRoad(c.x, c.y, mainIndex, c.r)) continue;
     const own = routes[pod.route];
     const q = nearest(own);
+    // A sprint's main track ends in a barrier at each end (behind the grid, and past the run-off).
+    if (own.id === 0 && !own.closed && (q.index === 0 || q.index === own.count - 1)) {
+      const p = own.pts[q.index];
+      const back = q.index === 0 ? 1 : -1;                 // points back along the track
+      if (q.along * back < 0) {
+        const nx = p.tx * back, ny = p.ty * back;
+        if (!resolveImpact(pod, nx, ny, Math.abs(q.along), c.x - nx * c.r, c.y - ny * c.r, 'wall', canWreck)) break;
+        continue;
+      }
+    }
     const limit = own.halfWidth - c.r;
     if (Math.abs(q.lateral) <= limit) continue;              // only past the open end of a shortcut
     const p = own.pts[q.index];
