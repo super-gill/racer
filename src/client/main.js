@@ -21,7 +21,7 @@ import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName } from './camera.js';
-import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } from './hud.js';
+import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
 import { music, settingForTrack } from './music.js';
@@ -301,6 +301,12 @@ function handleEvents() {
         break;
       case 'jump':
         effects.dustBurst(e.x, e.y, 8);
+        break;
+      case 'stall':
+        // A compressor stall: a bang and a belch of flame from that engine (aero.js).
+        views.get(e.pod.id)?.onStall(e.engine, e.smoke);
+        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); }
+        else if (followed === e.pod) audio.bang(0.15);
         break;
       case 'land':
         // A hard or crooked landing throws up more dust and thumps louder.

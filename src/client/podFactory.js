@@ -17,6 +17,8 @@ export const PodFactory = (() => {
   const coneMetal = new THREE.MeshStandardMaterial({ color: 0x8d8b84, metalness: 0.75, roughness: 0.35 });
   const glass =new THREE.MeshStandardMaterial({ color: 0x14232c, metalness: 0.9, roughness: 0.08 });
   const cable = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6 });
+  // Air brake petals: bare metal outside, painted warning red inside (only seen when they open).
+  const brakeInner = new THREE.MeshStandardMaterial({ color: 0xc8281e, metalness: 0.2, roughness: 0.55 });
   const UP = new THREE.Vector3(0, 1, 0);
 
   /** Small seeded random so a pod's flames and wear marks look the same every time it is built. */
@@ -362,6 +364,29 @@ export const PodFactory = (() => {
       return pivot;
     });
 
+    // Air brakes: four big petals round the engine body, on the diagonals (clear of the fins), hinged at
+    // their front edge. Shut, they lie along the body; open, they fan out into the airflow showing their
+    // red insides. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
+    const airBrakes = [];
+    {
+      const length = e.length * 0.34, width = e.bodyRadius * 1.25;
+      const hingeX = back + e.nozzleLength + 0.45 + length;
+      const radius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
+      const outerGeo = new THREE.BoxGeometry(length, 0.05, width).translate(-length / 2, 0.025, 0);
+      const innerGeo = new THREE.BoxGeometry(length * 0.92, 0.02, width * 0.86).translate(-length / 2, -0.005, 0);
+      for (let k = 0; k < 4; k++) {
+        const around = new THREE.Group();
+        around.rotation.x = Math.PI / 4 + (k * Math.PI) / 2;
+        around.position.x = hingeX;
+        const hinge = new THREE.Group();
+        hinge.position.y = radius;
+        hinge.add(new THREE.Mesh(k ? outerGeo.clone() : outerGeo, coneMetal), new THREE.Mesh(k ? innerGeo.clone() : innerGeo, brakeInner));
+        around.add(hinge);
+        group.add(around);
+        airBrakes.push(hinge);
+      }
+    }
+
     // Exhaust glow and afterburner plume (both animated by the caller).
     const exhaustMaterial = additive(0xff9a3c, 0.9);
     const exhaust = new THREE.Mesh(new THREE.SphereGeometry(exit * 0.75, 12, 8), exhaustMaterial);
@@ -399,7 +424,7 @@ export const PodFactory = (() => {
         group.add(fin);
       }
     }
-    return { group, exhaust, exhaustMaterial, flame, material, reverserPivots };
+    return { group, exhaust, exhaustMaterial, flame, material, reverserPivots, airBrakes };
   }
 
   function finGeometry(shape, size) {
@@ -571,7 +596,7 @@ export const PodFactory = (() => {
    *
    * Returns handles for animating it:
    *   root, body            position/heading group, and the bank/pitch group inside it
-   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, material, reverserPivots }, left then right
+   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, material, reverserPivots, airBrakes }, left then right
    *   cockpit, cockpitBase  cockpit group and its rest position
    *   links                 group holding the cables or struts (hide it when the pod breaks up)
    *   linkList              the individual links, for the game's pod rig to bend (see buildLinks)
@@ -612,7 +637,7 @@ export const PodFactory = (() => {
       root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
       linkList: links.list, updateLinks: links.update,
       dispose() {
-        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable];
+        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner];
         root.traverse((o) => {
           if (!o.isMesh) return;
           o.geometry.dispose();
@@ -624,5 +649,8 @@ export const PodFactory = (() => {
     };
   }
 
-  return { buildPod };
+  /** How far the air brake petals swing out when fully open (radians). */
+  const AIR_BRAKE_SWING = 1.15;
+
+  return { buildPod, AIR_BRAKE_SWING };
 })();

@@ -31,6 +31,7 @@ import { lineOf } from '../src/shared/aiLine.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
+import { updateAero } from '../src/shared/aero.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -266,6 +267,110 @@ function damageChecks() {
   console.log(`\n=== Damage ===\n  wreck speed ${tuning.crashSpeed} perfect, ${wornWreck.toFixed(1)} at 30% condition, overstress wear in 0.5 s ${(1 - worn).toFixed(3)}`);
   console.log(`  straight speed healthy ${healthy.toFixed(1)}, left engine at 30% ${damagedSpeed.toFixed(1)}, with afterburner +${abGain.toFixed(1)}`);
   return errors.map((e) => `damage: ${e}`);
+}
+
+/**
+ * Aero (aero.js). A follower is held a set distance behind a leader on a straight, both flat out, so
+ * only the air between them differs. The slipstream must add speed, most dead behind; the hot jet core
+ * must heat the engines dead behind but not a little to one side; compressor stalls must happen only
+ * very close (further back behind a smoking pod); air brakes must slow the pod without turning it.
+ */
+function aeroChecks() {
+  const errors = [];
+  const track0 = trackInfo.id;
+  loadTrack('salt-mile');
+  const tow = ({ gap, lateral = 0, seconds = 20, smoky = false, leaderBoost = false }) => {
+    const lead = new Pod({ id: 0, name: 'lead', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const pod = new Pod({ id: 1, name: 'tow', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    for (const p of [lead, pod]) { p.x = p.y = p.heading = 0; p.vx = 60; }
+    if (smoky) lead.components.engineL.integrity = lead.components.engineR.integrity = 0.2;
+    let stalls = 0, wash = 0, draft = 0, heat = 0, n = 0;
+    drainEvents();
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      Object.assign(lead, { x: pod.x + gap, y: lateral, vx: pod.vx, vy: 0, heading: 0, angVel: 0 });
+      updateAero([lead, pod], FIXED_DT, true);
+      stepPodPhysics(lead, { left: 1, right: 1, boost: leaderBoost }, FIXED_DT);
+      stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
+      Object.assign(pod, { y: 0, vy: 0, heading: 0, angVel: 0 });   // held on its line: only the air acts on it
+      for (const e of drainEvents()) if (e.type === 'stall' && e.pod === pod) stalls++;
+      if (t > seconds - 5) { wash += pod.components.engineL.wash + pod.components.engineR.wash; draft += pod.draft; heat += pod.components.engineL.heat; n++; }
+    }
+    return { speed: pod.vx, stalls, wash: wash / n / 2, draft: draft / n, heat: heat / n, airBrake: pod.airBrake };
+  };
+  const alone = tow({ gap: 2000 });
+  const behind = tow({ gap: 22 });
+  const aside = tow({ gap: 22, lateral: 4.5 });
+  const wide = tow({ gap: 22, lateral: 12 });
+  const far = tow({ gap: 58 });
+  if (!(behind.speed > alone.speed * 1.05)) errors.push(`slipstream dead behind adds too little speed (${behind.speed.toFixed(1)} vs ${alone.speed.toFixed(1)} alone)`);
+  if (!(aside.speed > alone.speed * 1.02 && aside.speed < behind.speed)) errors.push(`slipstream a little to one side: ${aside.speed.toFixed(1)} (alone ${alone.speed.toFixed(1)}, dead behind ${behind.speed.toFixed(1)})`);
+  if (!(wide.draft < 0.05 && far.draft < behind.draft * 0.3)) errors.push(`slipstream reaches too far (wide ${wide.draft.toFixed(2)}, 58 back ${far.draft.toFixed(2)})`);
+  if (!(behind.wash > 0.25 && aside.wash < behind.wash * 0.6 && wide.wash < 0.01)) errors.push(`jet core wash: dead behind ${behind.wash.toFixed(2)}, aside ${aside.wash.toFixed(2)}, wide ${wide.wash.toFixed(2)}`);
+  if (!(behind.heat > alone.heat + 0.1 && aside.heat < behind.heat)) errors.push(`hot wash doesn't heat the engines (alone ${alone.heat.toFixed(2)}, dead behind ${behind.heat.toFixed(2)}, aside ${aside.heat.toFixed(2)})`);
+  const touching = tow({ gap: 12, seconds: 30 });
+  const clean20 = tow({ gap: 20, seconds: 30 });
+  const smoky20 = tow({ gap: 20, seconds: 30, smoky: true });
+  const smokyFar = tow({ gap: 34, seconds: 30, smoky: true });
+  const offsetClose = tow({ gap: 12, lateral: 7, seconds: 30 });
+  if (!(touching.stalls > 0)) errors.push('no compressor stalls right up behind another pod');
+  if (clean20.stalls > 0 || offsetClose.stalls > 0) errors.push(`stalls too far out (${clean20.stalls} at 20 back, ${offsetClose.stalls} close but out of the jet core)`);
+  if (!(smoky20.stalls > 0) || smokyFar.stalls > 0) errors.push(`smoke stalls: ${smoky20.stalls} at 20 back (want some), ${smokyFar.stalls} at 34 (want none)`);
+  if (!(touching.speed < behind.speed)) errors.push(`stalling right up close doesn't cost speed (${touching.speed.toFixed(1)} vs ${behind.speed.toFixed(1)} further back)`);
+
+  // No stalls on the grid.
+  const a = new Pod({ id: 0, name: 'a', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const b = new Pod({ id: 1, name: 'b', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  Object.assign(a, { x: 12, y: 0, heading: 0 }); Object.assign(b, { x: 0, y: 0, heading: 0 });
+  a.components.engineL.power = a.components.engineR.power = 1;
+  a.components.engineL.afterburner = a.components.engineR.afterburner = 1;
+  for (let t = 0; t < 5; t += FIXED_DT) updateAero([a, b], FIXED_DT, false);
+  if (b.components.engineL.stall > 0 || b.components.engineR.stall > 0) errors.push('an engine stalled on the grid');
+
+  // Air brakes: open on the reversers, shut on forward levers, slow the pod more, never turn it.
+  const brakeDrag = tuning.airBrakeDrag;
+  const brake = (drag) => {
+    tuning.airBrakeDrag = drag;
+    const pod = new Pod({ id: 0, name: 'b', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    Object.assign(pod, { x: 0, y: 0, heading: 0, vx: 80 });
+    for (let t = 0; t < 1.5; t += FIXED_DT) stepPodPhysics(pod, { left: -1, right: -1, boost: false }, FIXED_DT);
+    tuning.airBrakeDrag = brakeDrag;
+    return pod;
+  };
+  const withBrakes = brake(brakeDrag), without = brake(0);
+  const braked = withBrakes.speed;
+  if (!(withBrakes.airBrake > 0.99)) errors.push(`air brakes not open when braking (${withBrakes.airBrake.toFixed(2)})`);
+  if (!(withBrakes.speed < without.speed - 1)) errors.push(`air brakes don't slow the pod (${withBrakes.speed.toFixed(1)} vs ${without.speed.toFixed(1)} without)`);
+  if (!(withBrakes.speed > without.speed * 0.6)) errors.push('air brakes are far too strong');
+  if (Math.abs(withBrakes.angVel) > 1e-9) errors.push(`air brakes turn the pod (spin ${withBrakes.angVel})`);
+  for (let t = 0; t < 1.5; t += FIXED_DT) stepPodPhysics(withBrakes, { left: 1, right: 1, boost: false }, FIXED_DT);
+  if (withBrakes.airBrake > 0.01) errors.push('air brakes stay open on forward levers');
+
+  // AI drivers (Normal and Hard) tuck into the slipstream of pods ahead; Easy ones don't go looking for it.
+  const towTime = (difficulty) => {
+    setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], 'flats', difficulty)[0].autodrive = true;
+    let towed = 0, steps = 0;
+    while (race.time < 60) {
+      simStep(FIXED_DT);
+      if (race.phase === 'countdown') continue;
+      for (const p of pods) if (p.active) { steps++; if (p.draft > 0.3) towed++; }
+    }
+    drainEvents();
+    return towed / steps;
+  };
+  const towNormal = towTime('normal'), towEasy = towTime('easy');
+  if (!(towNormal > 0.03)) errors.push(`Normal AI hardly drafts (${(towNormal * 100).toFixed(1)}% of the time in a tow)`);
+
+  // The reference pod's aero is unchanged by the build (every multiplier 1).
+  const ref = podBuild(null);
+  for (const k of ['drag', 'draft', 'washHeat', 'stall', 'airBrake']) if (ref[k] !== 1) errors.push(`reference pod ${k} is ${ref[k]}, not 1`);
+
+  console.log(`\n=== Aero ===\n  flat out: alone ${alone.speed.toFixed(1)}, towed dead behind ${behind.speed.toFixed(1)} (wash ${behind.wash.toFixed(2)}, heat ${behind.heat.toFixed(2)}), `
+    + `4.5 to the side ${aside.speed.toFixed(1)} (wash ${aside.wash.toFixed(2)}, heat ${aside.heat.toFixed(2)}), alone heat ${alone.heat.toFixed(2)}`);
+  console.log(`  stalls in 30 s: touching ${touching.stalls}, 20 back ${clean20.stalls}, 20 back of a smoking pod ${smoky20.stalls}, 34 back of it ${smokyFar.stalls}`);
+  console.log(`  braking from 80 for 1.5 s: ${braked.toFixed(1)} with air brakes, ${without.speed.toFixed(1)} without`);
+  console.log(`  time in a tow, first minute on Salt Flats: Normal AI ${(towNormal * 100).toFixed(1)}%, Easy ${(towEasy * 100).toFixed(1)}%`);
+  loadTrack(track0);
+  return errors.map((e) => `aero: ${e}`);
 }
 
 /**
@@ -727,6 +832,7 @@ const failures = [
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),
+  ...aeroChecks(),
   ...hotZoneChecks(),
   ...flapChecks(),
   ...steeringChecks(),

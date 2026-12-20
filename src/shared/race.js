@@ -16,6 +16,7 @@ import { stepPodPhysics, stepDeadPod, collideWithTrack, collideWithObstacles, co
 import { emit } from './events.js';
 import { FUEL_MAPS } from './fuelMap.js';
 import { sanitizeHeatTarget } from './flaps.js';
+import { updateAero } from './aero.js';
 
 export const race = {
   phase: 'countdown',   // 'countdown' | 'racing' | 'finished' (every human finished or out; AI may still be going)
@@ -127,6 +128,9 @@ export function simStep(dt, inputs = new Map()) {
   } else {
     race.time += dt;
   }
+
+  // Slipstream, jet wash and stalls from the pods ahead, for every pod at once (aero.js).
+  updateAero(pods, dt, raceStarted());
 
   for (const pod of pods) {
     if (pod.state === 'crashed') {

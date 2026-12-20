@@ -1,7 +1,7 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
  * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
- * heat glow, trail effects, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
+ * air brakes, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene } from './scene.js';
@@ -24,6 +24,8 @@ export class PodView {
     this.dustCarry = 0;
     this.debris = null;
     this.smokeCarry = [0, 0, 0];     // left engine, right engine, cockpit
+    this.brakeOpen = [0, 0];         // air brake petals as drawn, left and right engine (0 shut to 1 open)
+    this.streakCarry = 0;
     this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE });
     this.root = this.model.root;
     this.body = this.model.body;
@@ -52,6 +54,7 @@ export class PodView {
     this.rig.reset();
     this.debris = null;
     this.final = false;
+    this.brakeOpen = [0, 0];
     this.root.visible = true;
     this.hover = tuning.hoverHeight;
   }
@@ -132,8 +135,56 @@ export class PodView {
       visual.material.emissive.setRGB(heatGlow * 0.8, heatGlow * 0.12, 0);
     }
 
+    this.updateAirBrakes(dt, time, speed);
+
     this.root.updateMatrixWorld(true);
     this.spawnTrailEffects(dt, speed);
+  }
+
+  /**
+   * Air brakes: the petals fan out when the pod brakes (pod.airBrake, which the simulation uses for
+   * drag), and flick open on the inside engine in a hard turn at speed, for show only. They buffet
+   * in the airflow while open.
+   */
+  updateAirBrakes(dt, time, speed) {
+    const pod = this.pod;
+    const braking = pod.state === 'racing' ? pod.airBrake ?? 0 : 0;
+    const hardTurn = pod.state === 'racing' && speed > 25 ? clamp((Math.abs(pod.angVel) - 0.9) / 0.6, 0, 1) * 0.75 : 0;
+    const inside = pod.angVel > 0 ? 1 : 0;            // spinning right: the right engine is on the inside
+    this.model.engines.forEach((visual, i) => {
+      const want = Math.max(braking, i === inside ? hardTurn : 0);
+      this.brakeOpen[i] = damp(this.brakeOpen[i], want, want > this.brakeOpen[i] ? 14 : 6, dt);
+      const open = this.brakeOpen[i];
+      visual.airBrakes.forEach((hinge, k) => {
+        const buffet = open > 0.05 ? 0.06 * open * clamp(speed / 80, 0, 1) * Math.sin(time * 37 + k * 1.7 + i) : 0;
+        hinge.rotation.z = -(open * PodFactory.AIR_BRAKE_SWING + buffet);
+      });
+    });
+  }
+
+  /**
+   * A compressor stall on one engine (engineKey 'engineL' or 'engineR'): it bangs, belches flame out of
+   * the intake and the nozzle, and puffs smoke (black if it choked on another pod's smoke).
+   */
+  onStall(engineKey, smoke) {
+    if (this.pod.state !== 'racing') return;
+    const visual = this.model.engines[engineKey === 'engineL' ? 0 : 1];
+    const pod = this.pod;
+    const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    visual.exhaust.getWorldPosition(_world);
+    const length = pod.spec.engine.length;
+    const ix = _world.x + fx * length, iz = _world.z + fy * length;    // the intake, an engine length ahead of the nozzle
+    for (let n = 0; n < 7; n++) {
+      // Flame out of the intake (forwards), and a gout out of the back.
+      particles.spawn(ix, _world.y, iz, pod.vx + fx * randRange(6, 14) + randRange(-3, 3), randRange(0, 2), pod.vy + fy * randRange(6, 14) + randRange(-3, 3),
+        { size: randRange(0.6, 1.1), grow: 2, life: randRange(0.15, 0.3), color: COLORS.fire, alpha: 0.95, drag: 4 });
+      particles.spawn(_world.x, _world.y, _world.z, pod.vx * 0.5 - fx * randRange(8, 16), randRange(0, 2), pod.vy * 0.5 - fy * randRange(8, 16),
+        { size: randRange(0.8, 1.4), grow: 2, life: randRange(0.2, 0.35), color: COLORS.fire, alpha: 0.9, drag: 3 });
+    }
+    for (let n = 0; n < 4; n++) {
+      particles.spawn(ix, _world.y + 0.3, iz, pod.vx * 0.6 + randRange(-2, 2), randRange(1, 3), pod.vy * 0.6 + randRange(-2, 2),
+        { size: 1, grow: 3, life: 0.9, color: smoke ? COLORS.blackSmoke : COLORS.smoke, alpha: 0.5, drag: 1.5 });
+    }
   }
 
   /** Pairs of [model engine, simulation engine state], left then right. */
@@ -174,6 +225,16 @@ export class PodView {
         particles.spawn(_world.x, _world.y + 0.3, _world.z, pod.vx * 0.3, randRange(1, 3), pod.vy * 0.3,
           { size: 1, grow: 3, life: 1.2, color: COLORS.smoke, alpha: 0.45, drag: 1.2 });
       }
+    }
+    // Slipstream: faint streaks of air peel back past the nose while the pod sits in a tow.
+    const draft = pod.state === 'racing' ? pod.draft ?? 0 : 0;
+    this.streakCarry += draft > 0.2 ? dt * 40 * draft : 0;
+    while (this.streakCarry >= 1) {
+      this.streakCarry -= 1;
+      const side = randRange(-1, 1) * 3, ahead = randRange(4, 7);
+      particles.spawn(pod.x + fx * ahead - fy * side, randRange(1, 2.5), pod.y + fy * ahead + fx * side,
+        pod.vx * 0.55, 0, pod.vy * 0.55,
+        { size: randRange(0.25, 0.45), grow: 0.5, life: randRange(0.25, 0.4), color: COLORS.boost, alpha: 0.35, drag: 0 });
     }
     this.spawnDamageSmoke(dt);
   }

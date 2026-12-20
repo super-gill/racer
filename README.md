@@ -333,21 +333,34 @@ Every pod is measured against the **Redline Special**, which handles exactly as 
 
 | Part | Gains | Costs |
 |---|---|---|
-| Engine size (length and body radius) | More thrust and top speed | Heavier, slower to spool up, burns more fuel |
+| Engine size (length and body radius) | More thrust and top speed | Heavier, slower to spool up, burns more fuel, a little more drag |
 | Engine spacing | Wider: turns harder from the thrust split | Less settled: spins damp out more slowly |
 | Cockpit distance (tether length) | Longer: steadier, spins settle quickly | Lazier to turn. Shorter is nimble but twitchy |
 | Fins (layout, size, shape) | More fin area: more grip, less sliding | More drag, so a lower top speed. No fins is fast and slidy |
 | Weight (engines, cockpit size, fins, struts) | Tougher: survives harder hits, gets shoved less by lighter pods | Slower to accelerate and turn |
-| Intake: shock cone | About 4% more push | Spools up about 12% slower |
-| Intake: screen | Engines take about a third less damage from hits | About 3% less push, 8% less cooling |
-| Intake radius (against the body) | Bigger mouth: cools better | A little more drag |
+| Intake: shock cone | About 4% more push | Spools up about 12% slower, stalls 30% more readily in wash and smoke |
+| Intake: screen | Engines take about a third less damage from hits, stall 20% less in wash | About 3% less push, 8% less cooling |
+| Intake radius (against the body) | Bigger mouth: cools better | A little more drag, swallows more hot wash |
 | Nozzle: plain (instead of afterburner) | Afterburner burns 30% less fuel and 20% less heat; slightly lighter | Afterburner pushes 25% less |
 | Nozzle length | Longer: more afterburner push | A little heavier |
 | Engine coupling | Bar: spins settle quicker | Heavier. None is lighter but looser |
 | Cockpit armour | Heavy: survives a crash about 10% harder, cockpit takes 30% less damage | Heavier. Light is the reverse |
 | Fuel tank | Long range: holds 20% more, so more afterburner | It and its fuel weigh more at the start. Small holds 15% less and is lighter |
 
+The aero multipliers (drag, slipstream, wash heat, stall, air brakes) live with the rest in `podBuild.js`, so parts can change them; today only engine size, intake and fins touch them.
+
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
+
+### 5.9 Aero: slipstream, jet wash and air brakes
+Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods leave behind them matters:
+
+- **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
+- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test, heat 0.57 dead behind against 0.37 alone, and 0.42 to one side). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
+- **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
+- **Air brakes:** four big petals on each engine, red inside, fan out whenever a lever is in reverse and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's petals flick open too, for show only. The Pod Workshop has an **Air brakes** button to see them open.
+- **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open. Pods in a tow trail faint streaks of air past their nose.
+- **AI:** Normal and Hard drivers tuck into the slipstream of a pod ahead on a straight, a little to one side (Hard closer in, wider when their engines are hot or the leader is smoking), then pull out to pass. Easy drivers don't go looking for a tow.
+- Worked out on the host in LAN races. Every number is in the tuning panel under "Aero" (`src/shared/aero.js`).
 
 ## 6. Tuning panel
 
@@ -370,6 +383,16 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Handling | Drag (speed) | 0.004 | High-speed drag. Mostly sets top speed |
 | Handling | Turn drag | 0.06 | Extra drag per unit of rotation speed. How much a corner costs |
 | Handling | Pod build effect | 1 | How much a pod's shape changes its handling (section 5.8). 0 = every pod the same |
+| Aero | Slipstream: drag saved | 0.2 | Drag taken off right in the slipstream of a fast pod |
+| Aero | Slipstream: length / width behind / spread | 60 / 3.5 / 0.08 | How far back it reaches, its half width just behind, how much wider per unit back |
+| Aero | Slipstream: from speed / full after | 20 / 50 | A pod slower than 20 leaves none; full strength 50 faster than that |
+| Aero | Jet wash: heat | 0.16 | Heat per second an intake right in the hot jet core picks up (full dry revs: 0.10) |
+| Aero | Jet wash: afterburner extra | 1 | How much hotter the core is with the afterburner lit |
+| Aero | Jet wash: hot length / core width / core spread | 16 / 0.9 / 0.1 | How far back the core stays hot, its half width at the nozzle, its spread |
+| Aero | Stall: range / wash threshold / how often | 18 / 0.2 / 3 | Stalls only within this of the nozzles ahead, once the intake swallows this much wash, this often |
+| Aero | Stall: seconds / thrust lost | 0.25 / 0.7 | How long an engine coughs, and how much push it loses |
+| Aero | Smoke: stall multiple / reach multiple | 1.5 / 1.6 | Smoke from a damaged pod stalls engines this much more readily, from this much further back |
+| Aero | Air brakes: drag / open speed / close speed | 0.2 / 5 / 2.5 | Extra drag fully open, and how fast they fan out and fold away |
 | Levers | Lever speed | 8 | How fast keys move a lever. Kept fast so the spool provides the lag |
 | Levers | Linked: split speed | 12 | How fast steering pulls the inside lever back |
 | Levers | Linked: return speed | 14 | How fast the levers come back into line after steering |
@@ -492,6 +515,7 @@ pod-racer/
     physics.js            jet engine model, movement, mass, collisions
     flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
+    aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
     aiLine.js             the AI's racing line and speed plan for each route of the loaded track
@@ -595,6 +619,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
+| 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0. Next: a parts catalogue that changes the aero values |
 | 1.0 | First full release |
 
 ## 10. Pod Workshop (`/workshop.html`)

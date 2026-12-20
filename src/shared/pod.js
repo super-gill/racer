@@ -23,6 +23,10 @@ export function newEngineState() {
     flapPos: 0.5,        // cooling flaps, 0 closed to 1 open (flaps.js)
     flapSensed: 0,       // auto flaps: the thermostat's lagging reading of this engine's heat
     flapAiHold: false,   // AI: holding this engine's flap key
+    wash: 0,             // hot jet wash going into the intake from a pod just ahead, 0 to 1 (aero.js)
+    smoke: 0,            // smoke from a damaged pod ahead going into the intake, 0 to 1
+    stallRisk: 0,        // how much of that is close enough to stall the engine (over tuning.stallThreshold it can)
+    stall: 0,            // seconds left of a compressor stall (the engine coughs and loses most of its push)
     dryThrust: 0,        // dry part of thrust, before the heat bonus (flaps.js)
     thrust: 0,           // output this step as a fraction of dry full thrust, negative when reversing
   };
@@ -78,6 +82,8 @@ export class Pod {
     this.topSpeed = 0;              // fastest it has gone this race (units/s)
     this.trapSpeed = null;          // speed as it crossed the finish line
     this.levers = new Levers();
+    this.draft = 0;                 // how deep in another pod's slipstream, 0 to 1 (aero.js)
+    this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out
     // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and, on auto flaps,
     // the target heat (flaps.js; null means the one set in the workshop).
     this.fuelMap = 'normal';
@@ -119,10 +125,11 @@ export class Pod {
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;
     this.state = 'racing';
+    this.airBrake = 0;
     this.ghostTimer = 1.2;
     this.stuckTimer = 0;
     for (const e of [this.components.engineL, this.components.engineR]) {
-      e.reverser = 0; e.afterburner = 0;
+      e.reverser = 0; e.afterburner = 0; e.stall = 0;
       if (afterWreck) { e.heat = 0; e.flameout = 0; e.spool = IDLE_SPOOL; }
     }
     emit('respawn', { pod: this });

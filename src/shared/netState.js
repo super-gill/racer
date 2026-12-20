@@ -42,6 +42,7 @@ const STATES = ['racing', 'crashed', 'dead'];
 const PHASES = ['countdown', 'racing', 'finished'];
 const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust', 'integrity'];
 const FLAP_FIELDS = ['flapPos', 'flapSensed'];   // per engine, packed last so the older fields keep their places
+const AERO_FIELDS = ['wash', 'smoke', 'stall'];   // per engine (aero.js), packed after everything older
 
 /** Rounds to 3 decimals, enough for drawing, and keeps the JSON short. Infinity (crash timers) becomes null. */
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
@@ -70,6 +71,9 @@ export function packPod(pod) {
     ...FLAP_FIELDS.map((f) => r3(engineR[f])),
     FUEL_MAPS.indexOf(pod.fuelMap), pod.heatTarget == null ? null : r3(pod.heatTarget),
     r3(pod.topSpeed), pod.trapSpeed == null ? null : r3(pod.trapSpeed),
+    r3(pod.draft), r3(pod.airBrake),
+    ...AERO_FIELDS.map((f) => r3(engineL[f])),
+    ...AERO_FIELDS.map((f) => r3(engineR[f])),
   ];
 }
 
@@ -99,6 +103,10 @@ export function unpackPod(pod, a) {
   pod.heatTarget = sanitizeHeatTarget(a[i++]);
   pod.topSpeed = a[i++] ?? 0;
   pod.trapSpeed = a[i++] ?? null;
+  pod.draft = a[i++] ?? 0; pod.airBrake = a[i++] ?? 0;
+  for (const engine of [pod.components.engineL, pod.components.engineR]) {
+    for (const f of AERO_FIELDS) engine[f] = a[i++] ?? 0;
+  }
 }
 
 /** A simulation event with pod references replaced by pod ids. */
