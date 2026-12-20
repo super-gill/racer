@@ -12,7 +12,7 @@ The cooling flap system is now part of the pod's build, and you hold F instead o
   - Auto: a thermostat holds the engines near a target heat you set in the workshop (30 to 80%). It reacts late (1.2 s), so it overshoots on afterburner, and runs 5% under its target
   - Normally open: hold F to close the flaps for a heat-up burst, let go to cool
   - Normally closed: hold F to open them and dump heat
-- **Heat gauge:** a green sweet-spot band from 60% heat up to the red line, a target marker on Auto, the current power bonus and the flap position beside the bars
+- **Heat gauge:** a green sweet-spot band from 60% heat up to the red line, a target marker on Auto, and the flap position and current power bonus under the fuel bar in the centre cluster
 - Presets get flap systems to suit them; AI drivers work whichever their pod has
 - Workshop explains the chosen flap system under the stats
 
@@ -20,6 +20,19 @@ The cooling flap system is now part of the pod's build, and you hold F instead o
 - F is held, not pressed to cycle. The flap pick no longer travels with your input in LAN races: it comes with your pod
 - Tuning: the old Auto thresholds are replaced by Auto sensor lag, margin and response, AI flap thresholds and the gauge sweet spot
 - Version 0.10.0: restart the LAN host after pulling
+
+## [0.9.1] - 2026-12-20
+
+A bigger race HUD, with a size option, and the main readouts moved to the centre.
+
+### Added
+- **HUD size (U):** Small (the old size), Big (new default, 1.3x), Bigger (1.6x), Huge (1.9x). Saved in this browser and shown in the bottom-right panel. Sizes are capped to what fits the window, shown as "(window max)"
+- Minimap drawn at twice the resolution so it stays sharp when scaled up
+
+### Changed
+- Engine heat, speed and fuel, and the levers are now one cluster at the bottom centre, under the pod. Lap and position moved to the top centre. Condition stays bottom left
+- The key list (bottom right) stays at its original size whatever the HUD size, to leave the centre room
+- Version 0.9.1: restart the LAN host after pulling
 
 ## [0.9.0] - 2026-12-20
 

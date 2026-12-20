@@ -22,6 +22,41 @@ function setText(id, text) {
   $(id).textContent = text;
 }
 
+// HUD size: one scale for the whole HUD, picked with U and remembered in this browser.
+export const HUD_SIZES = [
+  { name: 'Small', scale: 1 },        // the original size
+  { name: 'Big', scale: 1.3 },        // default
+  { name: 'Bigger', scale: 1.6 },
+  { name: 'Huge', scale: 1.9 },
+];
+const HUD_SIZE_KEY = 'pod-proto.hud-size';
+const DEFAULT_HUD_SIZE = 1;
+let hudSize = DEFAULT_HUD_SIZE;
+try {
+  const saved = HUD_SIZES.findIndex((s) => s.name === localStorage.getItem(HUD_SIZE_KEY));
+  if (saved >= 0) hudSize = saved;
+} catch { /* storage blocked: use the default */ }
+
+/** The biggest scale that still fits this window without panels running into each other (measured by eye at 1366 x 768 and 1600 x 900). */
+const fitScale = () => Math.min(window.innerWidth / 880, window.innerHeight / 440);
+
+function applyHudSize() {
+  const { name, scale } = HUD_SIZES[hudSize];
+  const fit = Math.max(1, fitScale());
+  document.documentElement.style.setProperty('--hud-scale', Math.min(scale, fit).toFixed(3));
+  setText('mode-hud', scale > fit ? `${name} (window max)` : name);
+}
+window.addEventListener('resize', applyHudSize);
+
+/** Steps to the next HUD size (wrapping round), saves it and returns its name as shown. */
+export function cycleHudSize() {
+  hudSize = (hudSize + 1) % HUD_SIZES.length;
+  try { localStorage.setItem(HUD_SIZE_KEY, HUD_SIZES[hudSize].name); } catch { /* not saved, still applied */ }
+  applyHudSize();
+  return hudCache['mode-hud'];
+}
+applyHudSize();
+
 let centreTimer = 0, warnTimer = 0, toastTimer = 0;
 let localPod = null;
 
@@ -33,9 +68,14 @@ export function showWarning(text, seconds) { $('warn-msg').textContent = text; w
 export function toast(text) { const el = $('toast'); el.textContent = text; el.style.opacity = 1; toastTimer = 1.6; }
 
 // Minimap: track drawn to an offscreen canvas (again whenever the track changes), pods drawn each frame.
-const minimap = $('minimap').getContext('2d');
+// Drawn in 180 x 180 map units on a canvas MAP_RES times sharper, so it stays crisp when the HUD is scaled up.
+const MAP_RES = 2;
+const minimapCanvas = $('minimap');
+minimapCanvas.width = minimapCanvas.height = 180 * MAP_RES;
+const minimap = minimapCanvas.getContext('2d');
+minimap.scale(MAP_RES, MAP_RES);
 const mapImage = document.createElement('canvas');
-mapImage.width = mapImage.height = 180;
+mapImage.width = mapImage.height = 180 * MAP_RES;
 let mapBounds = null, mapFor = null;
 const toMap = (x, y) => [mapBounds.ox + x * mapBounds.scale, mapBounds.oy + y * mapBounds.scale];
 
@@ -47,6 +87,7 @@ function drawMapImage() {
   const scale = 150 / Math.max(maxX - minX, maxY - minY);
   mapBounds = { scale, ox: 90 - ((minX + maxX) / 2) * scale, oy: 90 - ((minY + maxY) / 2) * scale };
   const g = mapImage.getContext('2d');
+  g.setTransform(MAP_RES, 0, 0, MAP_RES, 0, 0);
   g.clearRect(0, 0, 180, 180);
   g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
   g.lineWidth = 5;
@@ -88,7 +129,7 @@ function drawMapImage() {
 function updateMinimap() {
   if (mapFor !== trackInfo) drawMapImage();
   minimap.clearRect(0, 0, 180, 180);
-  minimap.drawImage(mapImage, 0, 0);
+  minimap.drawImage(mapImage, 0, 0, 180, 180);
   for (const pod of pods) {
     const [x, y] = toMap(pod.x, pod.y);
     minimap.fillStyle = '#' + new THREE.Color(pod.color).getHexString();
@@ -140,7 +181,7 @@ export function updateHud(dt, modes) {
       target.style.bottom = `${flapSys.target * 100}%`;
     }
   }
-  setText('heat-bonus', `+${Math.round(tuning.heatPowerBonus * (engineL.heat + engineR.heat) / 2 * 100)}% power`);
+  setText('heat-bonus', `+${Math.round(tuning.heatPowerBonus * (engineL.heat + engineR.heat) / 2 * 100)}%`);
   // Levers fill up from the centre line for forward, down for reverse.
   // The red marker is what the engine is actually giving: it lags the lever while the engine spools.
   const levers = [['lever-l', 'out-l', me.levers.left, engineL], ['lever-r', 'out-r', me.levers.right, engineR]];

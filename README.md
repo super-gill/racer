@@ -100,6 +100,8 @@ The pod is flown the way a real pod is: with **two thrust levers, one per afterb
 
 The levers move almost instantly. The **engine** provides the lag: it takes a moment to spool up to what the lever asks for (see section 5).
 
+The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel, then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
+
 The HUD's "Lever / output" panel shows both levers (white forward, blue reverse) and a red marker for what each engine is **actually** giving. The marker trails the lever while the engine spools.
 
 Turning comes only from the engines: run the left engine harder to turn right, and the right engine harder to turn left. Turning always costs speed in two ways:
@@ -143,6 +145,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1) |
+| U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch between linked and manual levers |
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |
@@ -208,7 +211,7 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. F does nothing.
 - **Normally open:** cool and safe. Hold **F** to close the flaps for a heat-up burst, let go to cool. Without touching F the engines stay cold and you get no heat bonus.
 - **Normally closed:** hot and fast. Hold **F** to open the flaps and dump heat. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
-- **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Beside the bars: the current power bonus and whether the flaps are open, part open or closed. The bottom-right panel names your flap system.
+- **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Under the fuel bar in the centre cluster: whether the flaps are closed, part open or open, and the current power bonus. The bottom-right panel names your flap system.
 - **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has: on normally closed they open them from 68% heat until 45%.
 - Roughly: 20 s at full dry, normally closed reaches about 43% heat and about 6% more top speed than normally open. Auto at 60% settles around 50%.
 
