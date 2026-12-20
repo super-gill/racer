@@ -154,7 +154,8 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch control scheme: assisted steering, classic linked levers, manual levers (saved in this browser) |
-| C | Switch camera: north-up or chase |
+| C | Switch camera: chase (default) or north-up |
+| V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -422,7 +423,7 @@ pod-racer/
     effects.js            particles and scorch marks
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
-    camera.js             north-up and chase cameras
+    camera.js             north-up and chase cameras, chase height presets
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts

@@ -20,7 +20,7 @@ import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
-import { view, followPod, snapCamera, updateCamera } from './camera.js';
+import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName } from './camera.js';
 import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
@@ -332,10 +332,8 @@ function handleCommands() {
     try { localStorage.setItem(CONTROL_MODE_KEY, client.controlMode); } catch { /* not saved, still applied */ }
     toast(`Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
   }
-  if (pressed.has('KeyC')) {
-    view.cameraMode = view.cameraMode === 'north' ? 'chase' : 'north';
-    toast(`Camera: ${view.cameraMode === 'north' ? 'North-up' : 'Chase'}`);
-  }
+  if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
+  if (pressed.has('KeyV')) toast(`Camera: ${cycleChaseView()}`);
   if (pressed.has('KeyU')) toast(`HUD size: ${cycleHudSize()}`);
   if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
@@ -443,7 +441,7 @@ function frame(now) {
   updateCamera(client.screen === 'race' ? dt : 0.016);
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
-    camera: view.cameraMode === 'north' ? 'North-up' : 'Chase',
+    camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
   audio.update(followed, client.paused || client.screen !== 'race');
