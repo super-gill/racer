@@ -10,6 +10,7 @@ import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
+import { FLAP_NAMES } from '../shared/flaps.js';
 
 const $ = (id) => document.getElementById(id);
 const hudCache = {};
@@ -113,6 +114,9 @@ export function updateHud(dt, modes) {
   setText('hud-spd', String(Math.round(me.speed * SPEED_DISPLAY)));
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
+  // Cooling flaps: the pick, and on auto where they actually are.
+  const flaps = me.flaps;
+  setText('mode-flaps', flaps.mode === 'auto' ? `Auto (${FLAP_NAMES[flaps.setting].toLowerCase()})` : FLAP_NAMES[flaps.mode]);
 
   const { engineL, engineR } = me.components;
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {

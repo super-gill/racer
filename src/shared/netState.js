@@ -23,6 +23,7 @@
  *   tuning    key, value (one simulation tuning value)
  */
 import { TUNING_DEFAULTS } from './tuning.js';
+import { FLAP_MODES } from './flaps.js';
 
 export const NET_PATH = '/ws';
 export const MAX_HUMANS = 4;
@@ -62,6 +63,7 @@ export function packPod(pod) {
     ...ENGINE_FIELDS.map((f) => r3(engineL[f])),
     ...ENGINE_FIELDS.map((f) => r3(engineR[f])),
     r3(pod.components.cockpit.integrity),
+    FLAP_MODES.indexOf(pod.flaps.mode), FLAP_MODES.indexOf(pod.flaps.setting), r3(pod.flaps.pos),
   ];
 }
 
@@ -84,6 +86,9 @@ export function unpackPod(pod, a) {
     for (const f of ENGINE_FIELDS) engine[f] = a[i++];
   }
   pod.components.cockpit.integrity = a[i++];
+  pod.flaps.mode = FLAP_MODES[a[i++]] ?? 'auto';
+  pod.flaps.setting = FLAP_MODES[a[i++]] ?? 'half';
+  pod.flaps.pos = a[i++] ?? 0.5;
 }
 
 /** A simulation event with pod references replaced by pod ids. */
@@ -124,6 +129,7 @@ export function sanitizeInput(input) {
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
     recover: input?.recover === true,
+    flaps: FLAP_MODES.includes(input?.flaps) ? input.flaps : 'auto',
   };
 }
 

@@ -33,6 +33,15 @@ export const TUNING_DEFAULTS = {
   afterburnerHeatMult: 3.2, // heat with the afterburner lit, as a multiple of full dry
   coolRate: 0.14,          // heat lost per second
   flameoutTime: 1.5,       // seconds before an overheated engine relights
+  // Cooling flaps (flaps.js): a hot engine makes more power, the flaps trade cooling against thrust and drag
+  heatPowerBonus: 0.15,    // extra dry thrust at full heat (0.15 = 15%, so 7.5% at half heat); 0 turns it off
+  flapCoolClosed: 0.55,    // cooling with the flaps closed, as a fraction of half open
+  flapCoolOpen: 1.6,       // cooling with the flaps open, as a multiple of half open
+  flapDrag: 0.02,          // drag added fully open, and taken off fully closed (0.02 = 2%)
+  flapMoveTime: 0.6,       // seconds for the flaps to go from closed to open
+  flapAutoHalfHeat: 0.45,  // auto: heat at which closed flaps go to half
+  flapAutoOpenHeat: 0.62,  // auto: heat at which the flaps open fully
+  flapAutoCloseHeat: 0.3,  // auto: heat below which they close again
   // Fuel
   startFuel: 100,          // percent of a full tank at the start
   fuelBurnIdle: 0.03,      // fuel per second per engine at idle
@@ -92,6 +101,14 @@ export const TUNING_META = [
   ['Heat', 'afterburnerHeatMult', 'Afterburner heat multiple', 1, 8, 0.1],
   ['Heat', 'coolRate', 'Cooling', 0, 0.5, 0.01],
   ['Heat', 'flameoutTime', 'Relight seconds', 0.2, 5, 0.1],
+  ['Cooling flaps', 'heatPowerBonus', 'Power bonus at full heat', 0, 0.6, 0.01],
+  ['Cooling flaps', 'flapCoolClosed', 'Cooling, closed', 0, 1, 0.05],
+  ['Cooling flaps', 'flapCoolOpen', 'Cooling, open', 1, 3, 0.05],
+  ['Cooling flaps', 'flapDrag', 'Drag open / saved closed', 0, 0.2, 0.005],
+  ['Cooling flaps', 'flapMoveTime', 'Flap move seconds', 0.05, 2, 0.05],
+  ['Cooling flaps', 'flapAutoHalfHeat', 'Auto: half at heat', 0.1, 0.95, 0.01],
+  ['Cooling flaps', 'flapAutoOpenHeat', 'Auto: open at heat', 0.1, 0.99, 0.01],
+  ['Cooling flaps', 'flapAutoCloseHeat', 'Auto: close below heat', 0, 0.9, 0.01],
   ['Fuel', 'startFuel', 'Starting fuel %', 10, 100, 1],
   ['Fuel', 'fuelBurnIdle', 'Burn at idle', 0, 0.1, 0.005],
   ['Fuel', 'fuelBurnDry', 'Burn at full dry', 0, 0.6, 0.01],

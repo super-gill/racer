@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.9.0] - 2026-12-20
+
+Cooling flaps: a hot engine makes more power, and the flaps trade cooling against thrust and drag.
+
+### Added
+- **Hot engines make more power:** up to 15% more dry thrust at full heat, the same on both engines (set by their average heat), so it never turns the pod
+- **Cooling flaps (F):** Closed (cool at 55%, 2% less drag, run hot for more thrust), Half (the old balance), Open (cool 60% faster, 2% more drag), Auto (default; closed while cool, half from 45% heat or on afterburner, open from 62%). Shown in the bottom-right panel
+- AI drivers use Auto. LAN: your flap setting is sent with your input and shown for whoever you're watching
+- Tuning panel group "Cooling flaps" with every number, including the power bonus (0 turns it off)
+- Tests: flap heat and speed, the bonus never turning the pod, Auto staying under the red line, closed flaps held too long wearing the engines
+
+### Changed
+- Hot zones now make the pod slightly faster as well as hotter, through the heat bonus
+- Version 0.9.0: restart the LAN host after pulling
+
 ## [0.8.0] - 2026-12-19
 
 More pod parts change how a pod performs. The Redline Special still handles exactly as before.

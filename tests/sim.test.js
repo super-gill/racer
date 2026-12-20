@@ -270,7 +270,7 @@ function shortcutCheck(s) {
   return errors.map((e) => `shortcut ${s.name}: ${e}`);
 }
 
-/** Hot zones: an engine on afterburner heats up faster there, and nothing else about the pod changes. */
+/** Hot zones: an engine on afterburner heats up faster there. The only other change is the hot-engine power bonus (flaps.js). */
 function hotZoneChecks() {
   const errors = [];
   loadTrack('foundry');
@@ -287,7 +287,12 @@ function hotZoneChecks() {
   else {
     const h = run(hot), c = run(cool);
     if (!(h.heat > c.heat * 1.3)) errors.push(`engines no hotter in a hot zone (${h.heat.toFixed(3)} vs ${c.heat.toFixed(3)})`);
-    if (Math.abs(h.speed - c.speed) > 1e-9) errors.push('a hot zone changed the speed');
+    if (!(h.speed >= c.speed - 1e-9 && h.speed < c.speed * 1.05)) errors.push(`a hot zone changed the speed by more than the heat bonus (${h.speed.toFixed(2)} vs ${c.speed.toFixed(2)})`);
+    const bonus = tuning.heatPowerBonus;
+    tuning.heatPowerBonus = 0;
+    const h0 = run(hot), c0 = run(cool);
+    tuning.heatPowerBonus = bonus;
+    if (Math.abs(h0.speed - c0.speed) > 1e-9) errors.push('a hot zone changed the speed with the heat bonus off');
     console.log(`\n=== Hot zones ===\n  heat after 1.5 s on afterburner: ${c.heat.toFixed(3)} outside, ${h.heat.toFixed(3)} inside (${(heatAt.filter((v) => v > 1).length / N * 100).toFixed(0)}% of the lap)`);
   }
   loadTrack('desert');
@@ -298,6 +303,60 @@ function hotZoneChecks() {
  * Pod build: the Redline Special is the reference and handles exactly as the tuning says; each lever
  * moves handling the right way; build effect 0 makes every pod the same; no preset is best at everything.
  */
+/**
+ * Cooling flaps (flaps.js): closed runs hot and pushes harder, open runs cool, half keeps the old
+ * balance, the heat bonus never turns the pod, and auto stays under the red line.
+ */
+function flapChecks() {
+  const errors = [];
+  const hold = (flaps, seconds, left = 1, right = 1, boost = false, setup = () => {}) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    setup(pod);
+    let peak = 0;
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      stepPodPhysics(pod, { left, right, boost, flaps }, FIXED_DT);
+      peak = Math.max(peak, pod.components.engineL.heat, pod.components.engineR.heat);
+      pod.x = pod.y = 0;                   // stay put: only speed, spin and heat matter here
+    }
+    return { pod, peak, heat: pod.components.engineL.heat, speed: pod.speed, wear: 1 - pod.components.engineL.integrity };
+  };
+  const closed = hold('closed', 20), half = hold('half', 20), open = hold('open', 20);
+  console.log(`\n=== Cooling flaps ===\n  20 s at full dry: closed heat ${closed.heat.toFixed(2)} speed ${closed.speed.toFixed(1)}, half ${half.heat.toFixed(2)} / ${half.speed.toFixed(1)}, open ${open.heat.toFixed(2)} / ${open.speed.toFixed(1)}`);
+  if (!(closed.heat > 0.3)) errors.push(`closed flaps don't warm the engines at full dry (${closed.heat.toFixed(2)})`);
+  if (!(half.heat < 0.01 && open.heat < 0.01)) errors.push('half or open flaps warm the engines at full dry');
+  if (!(closed.speed > half.speed * 1.02 && half.speed > open.speed)) errors.push('closed flaps not fastest, open not slowest');
+  // Half open is the old balance: with no heat bonus it matches a pod with no flap setting at all.
+  if (Math.abs(hold(undefined, 5).speed - hold('half', 5).speed) > 1e-9) errors.push('no flap setting differs from half');
+  // On afterburner, open flaps hold the heat down for longer than closed.
+  const abClosed = hold('closed', 4, 1, 1, true), abOpen = hold('open', 4, 1, 1, true);
+  if (!(abOpen.peak < abClosed.peak)) errors.push('open flaps no cooler on afterburner');
+  // Hot engines push harder, but the same on both: a hot pod going straight never turns.
+  const hotStraight = hold('closed', 3, 1, 1, false, (p) => { p.components.engineL.heat = 0.8; p.components.engineR.heat = 0.2; });
+  if (Math.abs(hotStraight.pod.angVel) > 1e-6) errors.push(`uneven heat turns the pod (spin ${hotStraight.pod.angVel.toFixed(4)})`);
+  const turnCool = hold('half', 2, 1, 0.4), turnHot = hold('half', 2, 1, 0.4, false, (p) => { p.components.engineL.heat = p.components.engineR.heat = 0.8; });
+  if (Math.abs(turnHot.pod.angVel - turnCool.pod.angVel) > Math.abs(turnCool.pod.angVel) * 0.05) errors.push('heat changes the turn rate');
+  // Auto: a long run at full dry with afterburner bursts never reaches the red line.
+  const auto = (() => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    let peak = 0, settings = new Set();
+    for (let t = 0; t < 90; t += FIXED_DT) {
+      stepPodPhysics(pod, { left: 1, right: 1, boost: t % 30 < 3, flaps: 'auto' }, FIXED_DT);
+      pod.x = pod.y = 0;
+      peak = Math.max(peak, pod.components.engineL.heat);
+      settings.add(pod.flaps.setting);
+    }
+    return { peak, settings, wear: 1 - pod.components.engineL.integrity };
+  })();
+  console.log(`  auto, 90 s full dry with afterburner bursts: peak heat ${auto.peak.toFixed(2)}, used ${[...auto.settings].join(' / ')}, wear ${auto.wear.toFixed(3)}`);
+  if (!(auto.peak < tuning.overstressHeat)) errors.push(`auto flaps let the engines past the red line (${auto.peak.toFixed(2)})`);
+  if (auto.settings.size < 2) errors.push('auto flaps never moved');
+  // Closed flaps held too long overheat the engines and wear them.
+  const cooked = hold('closed', 60);
+  if (!(cooked.wear > 0)) errors.push('closed flaps for a minute did no harm');
+  console.log(`  closed for 60 s at full dry: peak heat ${cooked.peak.toFixed(2)}, engine wear ${cooked.wear.toFixed(3)}`);
+  return errors.map((e) => `flaps: ${e}`);
+}
+
 function buildChecks() {
   const errors = [];
   const ref = PRESETS['Redline Special'];
@@ -383,6 +442,7 @@ const failures = [
   ...fuelChecks(),
   ...damageChecks(),
   ...hotZoneChecks(),
+  ...flapChecks(),
 ];
 for (const def of TRACKS) {
   loadTrack(def.id);
