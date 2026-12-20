@@ -285,7 +285,7 @@ function aeroChecks() {
     const pod = new Pod({ id: 1, name: 'tow', spec: PRESETS['Redline Special'], color: 0, ai: {} });
     for (const p of [lead, pod]) { p.x = p.y = p.heading = 0; p.vx = 60; }
     if (smoky) lead.components.engineL.integrity = lead.components.engineR.integrity = 0.2;
-    let stalls = 0, wash = 0, draft = 0, heat = 0, n = 0;
+    let stalls = 0, wash = 0, draft = 0, heat = 0, speed = 0, n = 0, ns = 0;
     drainEvents();
     for (let t = 0; t < seconds; t += FIXED_DT) {
       Object.assign(lead, { x: pod.x + gap, y: lateral, vx: pod.vx, vy: 0, heading: 0, angVel: 0 });
@@ -295,8 +295,10 @@ function aeroChecks() {
       Object.assign(pod, { y: 0, vy: 0, heading: 0, angVel: 0 });   // held on its line: only the air acts on it
       for (const e of drainEvents()) if (e.type === 'stall' && e.pod === pod) stalls++;
       if (t > seconds - 5) { wash += pod.components.engineL.wash + pod.components.engineR.wash; draft += pod.draft; heat += pod.components.engineL.heat; n++; }
+      if (t > seconds - 10) { speed += pod.vx; ns++; }
     }
-    return { speed: pod.vx, stalls, wash: wash / n / 2, draft: draft / n, heat: heat / n, airBrake: pod.airBrake };
+    // avgSpeed: over the last 10 s, so one random stall just before the end doesn't decide a comparison.
+    return { speed: pod.vx, avgSpeed: speed / ns, stalls, wash: wash / n / 2, draft: draft / n, heat: heat / n, airBrake: pod.airBrake };
   };
   const alone = tow({ gap: 2000 });
   const behind = tow({ gap: 22 });
@@ -316,7 +318,7 @@ function aeroChecks() {
   if (!(touching.stalls > 0)) errors.push('no compressor stalls right up behind another pod');
   if (clean20.stalls > 0 || offsetClose.stalls > 0) errors.push(`stalls too far out (${clean20.stalls} at 20 back, ${offsetClose.stalls} close but out of the jet core)`);
   if (!(smoky20.stalls > 0) || smokyFar.stalls > 0) errors.push(`smoke stalls: ${smoky20.stalls} at 20 back (want some), ${smokyFar.stalls} at 34 (want none)`);
-  if (!(touching.speed < behind.speed)) errors.push(`stalling right up close doesn't cost speed (${touching.speed.toFixed(1)} vs ${behind.speed.toFixed(1)} further back)`);
+  if (!(touching.avgSpeed < behind.avgSpeed)) errors.push(`stalling right up close doesn't cost speed (${touching.avgSpeed.toFixed(1)} vs ${behind.avgSpeed.toFixed(1)} further back, last 10 s)`);
 
   // No stalls on the grid.
   const a = new Pod({ id: 0, name: 'a', spec: PRESETS['Redline Special'], color: 0, ai: {} });
