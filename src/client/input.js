@@ -44,7 +44,8 @@ export function takePressed() {
 
 /**
  * The local player's raw input for this frame.
- * mode: 'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
+ * mode: 'assisted' (default: like linked, with the split set by the steering assist, shared/steeringAssist.js),
+ *       'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
  * flaps: the cooling flap mode the player picked (shared/flaps.js).
  */
 export function readLocalInput(mode, recover = false, flaps = 'auto') {

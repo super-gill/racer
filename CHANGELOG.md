@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.9.2] - 2026-12-20
+
+Assisted steering: keyboard driving that new players can pick up in a race or two. The old handling stays as an option.
+
+### Why
+A wider playtest found keyboard steering too twitchy, with a strong pull into fishtailing. The cause: a key is all or nothing, so a tap pulls the inside lever all the way back (into the reverser at full throttle), and the engines lag, so the pod keeps turning after the key is let go. At speed a 0.1 s tap kept turning another 38 degrees, a 0.4 s tap another 112. Players counter-steer, that arrives late too, and each swing overshoots the last.
+
+### Added
+- **Assisted steering (new default):** same keys and the same engines and physics, but the split between the levers is set by a turn-rate controller (src/shared/steeringAssist.js). Holding a key builds up to full steering over 0.25 s and asks for a turn rate (about 80 degrees a second at full). The assist watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. The same 0.1 s tap now coasts 3 degrees, a 0.4 s tap 15
+- **M cycles three schemes:** Assisted steering, Classic linked levers (the old default, unchanged), Manual levers. Your choice is saved in this browser. LAN: each player's scheme is sent with their input
+- Tuning panel group "Assisted steering": full turn rate, key ramp-up, key return speed, deepest lever pull, spin correction, look-ahead, straighten slides
+- Tests: key taps stop turning soon after release without swinging back, a held key still turns, classic levers unchanged, LAN keeps each scheme
+
+### Changed
+- Version 0.9.2: restart the LAN host after pulling
+
 ## [0.9.1] - 2026-12-20
 
 A bigger race HUD, with a size option, and the main readouts moved to the centre.

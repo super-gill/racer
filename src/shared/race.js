@@ -135,7 +135,7 @@ export function simStep(dt, inputs = new Map()) {
     } else {
       const input = inputs.get(pod.id) ?? IDLE_INPUT;
       if (input.recover && raceStarted()) pod.recover();
-      controls = applyHumanInput(pod.levers, input, dt);
+      controls = applyHumanInput(pod.levers, input, dt, pod);
     }
     pod.controls = controls;
     stepPodPhysics(pod, controls, dt, race.phase === 'countdown');

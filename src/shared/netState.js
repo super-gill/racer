@@ -124,7 +124,7 @@ export function versionMismatchText(host, page) {
 export function sanitizeInput(input) {
   const axis = (v) => (v === 1 || v === -1 ? v : 0);
   return {
-    mode: input?.mode === 'manual' ? 'manual' : 'linked',
+    mode: ['assisted', 'manual'].includes(input?.mode) ? input.mode : 'linked',
     throttle: axis(input?.throttle), steer: axis(input?.steer),
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,

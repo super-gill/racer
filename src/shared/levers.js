@@ -1,5 +1,6 @@
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
+import { assistedSplit } from './steeringAssist.js';
 
 /**
  * Two thrust levers, one per engine, from -1 (full reverse) to 1 (full forward).
@@ -8,6 +9,9 @@ import { clamp } from './utils.js';
  * Linked mode: one shared throttle position, plus a temporary split while steering.
  * The split only ever pulls the INSIDE lever back, never pushes the outside one harder,
  * so turning always costs thrust.
+ *
+ * Assisted mode (the default): linked levers, but the split is set by a turn-rate controller
+ * that smooths the keys and catches spins before they overshoot (steeringAssist.js).
  *
  * Manual mode: each lever moved on its own.
  *
@@ -19,6 +23,7 @@ export class Levers {
   reset() {
     this.base = 0;      // linked mode: shared throttle position
     this.split = 0;     // linked mode: -1 (pull left lever back) to 1 (pull right lever back)
+    this.steerDemand = 0; // assisted mode: the ramped steering key, -1 to 1
     this.left = 0;
     this.right = 0;
   }
@@ -29,6 +34,15 @@ export class Levers {
     else if (full) this.base = 1;
     else this.base = clamp(this.base + throttle * tuning.leverRate * dt, -1, 1);
     this.moveSplit(dt, steer);
+    this.applySplit();
+  }
+
+  /** Assisted mode: linked throttle, split chosen by the steering assist for this pod. */
+  assisted(dt, throttle, steer, full, cut, pod) {
+    if (cut) this.base = 0;
+    else if (full) this.base = 1;
+    else this.base = clamp(this.base + throttle * tuning.leverRate * dt, -1, 1);
+    this.moveSplit(dt, assistedSplit(this, pod, steer, dt));
     this.applySplit();
   }
 
@@ -52,6 +66,7 @@ export class Levers {
     // Keep linked state in step, so switching modes mid-race doesn't jump the levers.
     this.base = (this.left + this.right) / 2;
     this.split = 0;
+    this.steerDemand = 0;
   }
 
   moveSplit(dt, steer) {
@@ -69,12 +84,13 @@ export class Levers {
 
 /**
  * Applies one human player's raw input to their levers.
- * input: { mode: 'linked' | 'manual', throttle, steer, left, right (each -1, 0 or 1),
+ * input: { mode: 'assisted' | 'linked' | 'manual', throttle, steer, left, right (each -1, 0 or 1),
  *          full, cut, boost (true / false), flaps ('closed' | 'half' | 'open' | 'auto', see flaps.js) }
  * Returns this step's engine commands.
  */
-export function applyHumanInput(levers, input, dt) {
+export function applyHumanInput(levers, input, dt, pod) {
   if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
+  else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, input.steer, input.full, input.cut, pod);
   else levers.linked(dt, input.throttle, input.steer, input.full, input.cut);
   return { left: levers.left, right: levers.right, boost: input.boost, flaps: input.flaps ?? 'auto' };
 }
