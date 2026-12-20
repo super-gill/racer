@@ -6,7 +6,7 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL, LAPS } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, obstacles, ramps, N, trackInfo, heatAt } from './track.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, N, trackInfo, heatAt } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -178,7 +178,7 @@ export function updateHeight(pod, ox, oy, dt) {
     if (Math.abs((pod.x - r.x) * r.nx + (pod.y - r.y) * r.ny) > r.halfWidth) continue;
     const forward = pod.vx * r.tx + pod.vy * r.ty;
     if (forward < MIN_JUMP_SPEED) continue;
-    pod.vz = forward * tuning.jumpLaunch;
+    pod.vz = forward * tuning.jumpLaunch * r.launch;
     pod.z = 1e-3;
     emit('jump', { pod, x: r.x, y: r.y, speed: forward });
     return;
@@ -250,7 +250,8 @@ function resolveImpact(pod, nx, ny, penetration, contactX, contactY, kind, canWr
 /**
  * Walls. The driveable area is every route's corridor together, so a collision circle only hits a
  * wall when it is outside all of them (the main track, plus any shortcut whose mouth is nearby).
- * Then it is pushed back into the corridor of the route the pod is on.
+ * Then it is pushed back into the corridor of the route the pod is on. At a crossroads the open
+ * square where the two branches overlap counts too, so a pod can run wide across it.
  * Returns the main track sample the pod is at, which the race uses for lap progress.
  */
 export function collideWithTrack(pod, canWreck) {
@@ -263,6 +264,7 @@ export function collideWithTrack(pod, canWreck) {
       return h == null ? nearestOnRoute(r, c.x, c.y, 0, r.count) : nearestOnRoute(r, c.x, c.y, h, r.closed && r.id !== pod.route ? 30 : 12);
     };
     if (near.some((r) => insideRoute(r, nearest(r), c.r))) continue;
+    if (pod.route === 0 && onCrossingRoad(c.x, c.y, mainIndex, c.r)) continue;
     const own = routes[pod.route];
     const q = nearest(own);
     const limit = own.halfWidth - c.r;

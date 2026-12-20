@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -276,6 +276,88 @@ function jumpChecks() {
 }
 
 /**
+ * Crossroads (stadium tracks): a pod can drive straight across on either branch, and run wide into the
+ * open square, without hitting a wall or being counted onto the other branch.
+ */
+function crossingChecks() {
+  const errors = [];
+  const track = routes[0];
+  for (const c of crossings) {
+    for (const [mine, other] of [[c.a, c.b], [c.b, c.a]]) {
+      // Straight across along the centreline, and again 12 units off it.
+      for (const lateral of [0, 12]) {
+        const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+        let last = (mine - 20 + N) % N;
+        Object.assign(pod, { trackIndex: last, routeIndex: last, route: 0 });
+        drainEvents();
+        let backwards = false, jumped = false;
+        for (let k = -20; k <= 20; k++) {
+          const p = track.pts[(mine + k + N) % N];
+          Object.assign(pod, { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral, heading: p.angle, vx: p.tx * 60, vy: p.ty * 60 });
+          const index = collideWithTrack(pod, true);
+          if (indexDelta(last, index) < 0 || indexDelta(last, index) > 3) jumped = true;
+          pod.trackIndex = last = index;
+        }
+        if (jumped) errors.push(`lap progress jumped crossing at sample ${mine} (lateral ${lateral})`);
+        if (drainEvents().some((e) => e.type === 'impact')) errors.push(`hit a wall crossing at sample ${mine} (lateral ${lateral})`);
+        if (backwards) errors.push('went backwards');
+      }
+      // Run wide into the square: on the other branch's centreline a few units off the crossing point.
+      const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+      const q = track.pts[(other + c.span - 1) % N], p = track.pts[mine];
+      Object.assign(pod, { x: q.x, y: q.y, heading: p.angle, vx: 0, vy: 0, trackIndex: mine, routeIndex: mine, route: 0 });
+      const lateral = (q.x - p.x) * p.nx + (q.y - p.y) * p.ny;
+      collideWithTrack(pod, false);
+      const moved = Math.hypot(pod.x - q.x, pod.y - q.y);
+      if (moved > 0.01) errors.push(`pushed ${moved.toFixed(1)} out of the open square at sample ${mine} (${lateral.toFixed(1)} off its own centreline)`);
+      if (Math.abs(indexDelta(pod.trackIndex, mine)) > 15) errors.push(`counted onto the other branch at sample ${mine}`);
+    }
+  }
+  drainEvents();
+  if (crossings.length) console.log(`\n=== Crossroads: ${trackInfo.name} ===\n  ${crossings.length} crossing(s) at ${crossings.map((c) => `${Math.round(Math.asin(c.sin) * 180 / Math.PI)} degrees`).join(', ')}`);
+  return errors.map((e) => `crossroads (${trackInfo.name}): ${e}`);
+}
+
+/**
+ * Big ramps (launch above 1) over a crossroads: a fast pod clears the far side of the crossroads and
+ * lands in one piece, a slow one comes down short.
+ */
+function bigJumpChecks() {
+  const errors = [];
+  const results = [];
+  for (const ramp of ramps.filter((r) => r.launch > 1)) {
+    const c = crossings.find((x) => [x.a, x.b].some((i) => indexDelta(ramp.index, i) > 0 && indexDelta(ramp.index, i) < 30));
+    if (!c) { errors.push(`ramp at sample ${ramp.index} has no crossroads just past it`); continue; }
+    const at = [c.a, c.b].find((i) => indexDelta(ramp.index, i) > 0 && indexDelta(ramp.index, i) < 30);
+    const clear = Math.hypot(c.x - ramp.x, c.y - ramp.y) + routes[0].halfWidth / c.sin + 6;
+    const fly = (speed) => {
+      const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+      Object.assign(pod, { x: ramp.x - ramp.tx * 20, y: ramp.y - ramp.ty * 20, heading: ramp.angle,
+        vx: ramp.tx * speed, vy: ramp.ty * speed, trackIndex: ramp.index - 5, routeIndex: ramp.index - 5, route: 0 });
+      pod.components.engineL.spool = pod.components.engineR.spool = 0.3 + 0.7 * 0.5;
+      drainEvents();
+      let maxZ = 0, landed = null;
+      for (let t = 0; t < 4 && landed == null; t += FIXED_DT) {
+        stepPodPhysics(pod, { left: 0.5, right: 0.5, boost: false }, FIXED_DT);
+        pod.trackIndex = collideWithTrack(pod, true);
+        maxZ = Math.max(maxZ, pod.z);
+        if (drainEvents().some((e) => e.type === 'land')) landed = (pod.x - ramp.x) * ramp.tx + (pod.y - ramp.y) * ramp.ty;
+      }
+      const condition = Math.min(...['engineL', 'engineR', 'cockpit'].map((k) => pod.components[k].integrity));
+      return { maxZ, landed, condition };
+    };
+    const fast = fly(85), slow = fly(40);
+    if (!(fast.landed > clear)) errors.push(`at 85 a pod lands ${fast.landed?.toFixed(0)} past the lip, short of the far side of the crossroads (${clear.toFixed(0)})`);
+    if (fast.condition < 1) errors.push(`a straight landing at 85 damaged the pod (${fast.condition.toFixed(2)})`);
+    if (!(slow.landed < clear)) errors.push(`at 40 a pod still clears the crossroads (${slow.landed?.toFixed(0)})`);
+    if (!(fast.maxZ > 10)) errors.push(`big ramp only reaches ${fast.maxZ.toFixed(1)} high at 85`);
+    results.push(`sample ${ramp.index} over the crossroads at ${at}: at 85 height ${fast.maxZ.toFixed(1)}, lands ${fast.landed.toFixed(0)} past the lip (clear at ${clear.toFixed(0)}); at 40 lands ${slow.landed.toFixed(0)}`);
+  }
+  if (results.length) console.log(`\n=== Big jumps: ${trackInfo.name} ===\n  ${results.join('\n  ')}`);
+  return errors.map((e) => `big jumps (${trackInfo.name}): ${e}`);
+}
+
+/**
  * Shortcuts: a pod that drives into one is tracked along it, lap progress keeps counting forwards,
  * its walls hold, and a recovery puts it back in the shortcut.
  */
@@ -521,7 +603,7 @@ const failures = [
 ];
 for (const def of TRACKS) {
   loadTrack(def.id);
-  failures.push(...jumpChecks(), ...shortcutChecks());
+  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
