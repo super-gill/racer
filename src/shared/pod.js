@@ -5,7 +5,7 @@
  */
 import { IDLE_SPOOL } from './config.js';
 import { fuelCapacity } from './podBuild.js';
-import { track, N, routes, respawnIndex } from './track.js';
+import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
@@ -57,7 +57,8 @@ export class Pod {
       cockpit: { integrity: 1 },
     };
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (out of fuel, sliding to a stop)
-    this.fuel = fuelCapacity(this) * tuning.startFuel / 100;   // tank size comes from the pod's build
+    // Tank size comes from the pod's build; a sprint starts part full (fuelLoad in tracks.js).
+    this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * (trackInfo.fuelLoad ?? 1);
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
     this.crashTimer = 0;
@@ -67,13 +68,15 @@ export class Pod {
     this.trackIndex = index;        // main track sample, for lap progress (see locate in track.js)
     this.route = 0;                 // 0 on the main track, otherwise the shortcut it is in
     this.routeIndex = index;        // sample on that route
-    this.progress = index - N;      // grid sits behind the line, so progress starts negative
+    this.progress = indexDelta(startIndex, index);   // grid sits behind the line, so progress starts negative
     this.highestLine = -1;
     this.lapStart = 0;
     this.lapTimes = [];
     this.bestLap = null;
     this.finished = false;
     this.finishTime = null;
+    this.topSpeed = 0;              // fastest it has gone this race (units/s)
+    this.trapSpeed = null;          // speed as it crossed the finish line
     this.levers = new Levers();
     // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and, on auto flaps,
     // the target heat (flaps.js; null means the one set in the workshop).
@@ -144,6 +147,12 @@ export class Pod {
       this.state = 'dead';
       emit('grounded', { pod: this });
     }
+  }
+
+  /** Stopped in the run-off after a sprint: engines off, the pod settles to the ground. */
+  park() {
+    this.state = 'dead';
+    emit('grounded', { pod: this });
   }
 
   /** Ran dry on the cool-down lap after finishing: the result stands, the pod just settles to the ground. */

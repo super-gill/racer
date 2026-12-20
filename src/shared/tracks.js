@@ -23,6 +23,18 @@
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
  *   look                   colours and set dressing for the client (see scene.js)
  *
+ * Sprints (kind: 'sprint') are point-to-point instead of a circuit, for the Sprint race type:
+ *   open                   the centreline runs from the first control point to the last, it doesn't loop
+ *   laps                   1: a sprint is one run from the start line to the finish line
+ *   startAt                distance from the start of the centreline to the start line (the grid is behind it)
+ *   runOff                 distance past the finish line to stop in, before the barrier at the end
+ *   grid                   starting places [samples behind the line, lateral offset], one per pod, all abreast
+ *   lanes                  lane markings painted down the road (visual only, nobody has to keep to them)
+ *   fuelLoad               fraction of a full tank everyone starts with (fuel is weight, and the sprint is short)
+ *   dryLapSeconds          here: rough time from start to finish without afterburner
+ *   dryPower               average revs for the fuel estimate: 1, flat out all the way (circuits use DRY_CRUISE_POWER)
+ *   The finish line is the speed trap: every pod's speed across it is recorded (race.js).
+ *
  * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
  * across them: no walls, and pods can drive straight over. Ramps just before one let pods jump it.
  */
@@ -241,8 +253,50 @@ export const TRACKS = [
     crust: [],
     look: STADIUM_LOOK,
   },
+
+  {
+    // The Sprint: a long run down the lake bed, a lane each, with a few gentle kinks where the course
+    // follows the firm salt. Flat out the whole way, if the engines and the fuel will stand it.
+    id: 'salt-mile',
+    kind: 'sprint',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Salt Flat Sprint',
+    blurb: 'Point to point down the lake bed, six abreast. A few gentle kinks, a speed trap at the finish.',
+    open: true,
+    laps: 1,
+    startAt: 120,
+    runOff: 450,
+    halfWidth: 34,
+    lanes: 6,
+    grid: [[-6, -28.3], [-6, -17], [-6, -5.7], [-6, 5.7], [-6, 17], [-6, 28.3]],
+    fuelLoad: 0.6,
+    dryLapSeconds: 49,
+    dryPower: 1,
+    controlPoints: [
+      [-2500, 0], [-2300, 0], [-1900, 0], [-1450, 25], [-1000, 90], [-550, 120], [-100, 80],
+      [350, -10], [800, -70], [1250, -60], [1700, 10], [2150, 40], [2500, 30], [2700, 30],
+    ],
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [[0.18, 0.24], [0.47, 0.52], [0.70, 0.74]],
+    look: {
+      sky: 0xcfe2ee, fogNear: 500, fogFar: 2000,
+      hemiSky: 0xffffff, hemiGround: 0xb8c4cc, hemiIntensity: 1.1, sunColor: 0xfff6e8, sunIntensity: 2.2,
+      ground: { base: '#f0eee9', speckles: [['#dcd8cf', 900, 1.6], ['#ffffff', 600, 1.4], ['#c9c3b8', 160, 2.0]] },
+      surface: { base: '#b8b0a2', streak: '#6e675c', band: '#8a8276', speckles: [['#a39b8d', 700, 1.4], ['#d4cec3', 400, 1.1]] },
+      walls: 'berm',
+      wallLow: [0.70, 0.68, 0.64], wallHigh: [0.86, 0.85, 0.82], wallTop: [0.98, 0.98, 0.96],
+      scenery: 'mountains', sceneryColor: 0x8c97a6,
+      rock: 0xc8c2b6,
+      dust: [0.95, 0.95, 0.93],
+    },
+  },
 ];
 
 export const DEFAULT_TRACK = 'desert';
+/** Is this a sprint (point to point, one run) rather than a circuit? */
+export const isSprint = (def) => def?.kind === 'sprint';
 export const trackDef = (id) => TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK);
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

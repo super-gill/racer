@@ -16,7 +16,7 @@
  * setting up a race on it (race.js does this).
  */
 import * as THREE from 'three';
-import { SAMPLE_SPACING } from './config.js';
+import { LAPS, SAMPLE_SPACING } from './config.js';
 import { DEFAULT_TRACK, trackDef } from './tracks.js';
 
 /** Fills in direction, normal, angle and distance for a list of centreline points. */
@@ -36,14 +36,15 @@ function frame(pts, closed) {
 }
 
 function buildMainTrack(def) {
+  const closed = !def.open;
   const curve = new THREE.CatmullRomCurve3(
-    def.controlPoints.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+    def.controlPoints.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal');
   const count = Math.round(curve.getLength() / SAMPLE_SPACING);
   const raw = curve.getSpacedPoints(count);
-  raw.pop();                                   // closed curve: last point repeats the first
+  if (closed) raw.pop();                       // closed curve: last point repeats the first
   const pts = raw.map((p) => ({ x: p.x, y: p.z }));
-  const length = frame(pts, true);
-  return { id: 0, name: 'Main', pts, count: pts.length, length, closed: true, halfWidth: def.halfWidth };
+  const length = frame(pts, closed);
+  return { id: 0, name: 'Main', pts, count: pts.length, length, closed, halfWidth: def.halfWidth };
 }
 
 /** The loaded track's definition (tracks.js), its main track route, and the main track's sample count. */
@@ -60,11 +61,20 @@ export let heatAt, crustAt;
  * samples either side of a or b the open square of the crossroads reaches.
  */
 export let crossings;
+/**
+ * The race distance. A circuit: the line is at sample 0 and a lap is the whole loop, laps times over.
+ * A sprint (an open, point-to-point track): one run from the start line (startIndex) to the finish line
+ * (finishIndex), with the grid behind the start and a run-off past the finish to stop in.
+ * lapSamples: samples from the line round to the line again, or from start to finish.
+ */
+export let startIndex, finishIndex, lapSamples, raceLaps;
 
-export const wrapIndex = (i) => ((i % N) + N) % N;
-/** Signed number of samples from a to b, taking the short way round the loop. */
+/** A main track sample. On a circuit it wraps round the loop; on a sprint it stops at either end. */
+export const wrapIndex = (i) => (track.closed ? ((i % N) + N) % N : Math.max(0, Math.min(N - 1, i)));
+/** Signed number of samples from a to b, taking the short way round the loop (straight along a sprint). */
 export function indexDelta(a, b) {
   let d = b - a;
+  if (!track.closed) return d;
   if (d > N / 2) d -= N;
   if (d < -N / 2) d += N;
   return d;
@@ -135,6 +145,9 @@ export function onCrossingRoad(x, y, index, margin = 0, reach = null) {
   }
   return false;
 }
+
+/** How far through the whole race a pod is, 0 at the start line to 1 at the finish. */
+export const raceFraction = (pod) => Math.max(0, Math.min(1, pod.progress / (raceLaps * lapSamples)));
 
 /** Nearest main track sample, searching only near a hint. */
 export const nearestOnTrack = (x, y, hint, window = 30) => nearestOnRoute(track, x, y, hint, window);
@@ -216,7 +229,9 @@ export function pathAhead(routeId, index, count, takeShortcut = () => false) {
   const out = [];
   let r = routes[routeId], i = index;
   for (let k = 0; k < count; k++) {
-    if (r.closed) {
+    if (r.id === 0 && !r.closed) {
+      i = Math.min(r.count - 1, i + 1);            // a sprint: the path stops at the barrier
+    } else if (r.closed) {
       i = wrapIndex(i + 1);
       const s = shortcuts.find((sc) => sc.entry === i && takeShortcut(sc));
       if (s) { r = s; i = 0; }
@@ -340,6 +355,7 @@ function buildObstacles(def) {
  */
 function findCrossings() {
   const pts = track.pts, out = [];
+  if (!track.closed) return out;                 // the sprints run straight, they never cross themselves
   for (let i = 0; i < N; i++) {
     const p1 = pts[i], p2 = pts[(i + 1) % N];
     for (let j = i + 30; j < N; j++) {
@@ -364,7 +380,9 @@ function findCrossings() {
 function zoneMap(zones, value, empty) {
   const out = new Array(N).fill(empty);
   for (const [from, to] of zones) {
-    for (let i = Math.round(from * N); i !== Math.round(to * N); i = wrapIndex(i + 1)) out[wrapIndex(i)] = value;
+    const a = Math.round(from * N), b = Math.round(to * N);
+    const len = track.closed ? (((b - a) % N) + N) % N : b - a;   // always forwards round the loop
+    for (let k = 0; k < len; k++) out[wrapIndex(a + k)] = value;
   }
   return out;
 }
@@ -377,6 +395,10 @@ export function loadTrack(id = DEFAULT_TRACK) {
   track = buildMainTrack(def);
   N = track.count;
   crossings = findCrossings();
+  raceLaps = def.laps ?? LAPS;
+  startIndex = track.closed ? 0 : Math.round(def.startAt / SAMPLE_SPACING);
+  finishIndex = track.closed ? 0 : N - 1 - Math.round(def.runOff / SAMPLE_SPACING);
+  lapSamples = track.closed ? N : finishIndex - startIndex;
   shortcuts = def.shortcuts.map((s, i) => buildShortcut(s, i + 1));
   routes = [track, ...shortcuts];
   ramps = buildRamps(def.ramps);

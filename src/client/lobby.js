@@ -3,7 +3,7 @@
  * ready button. Pure display and form handling; main.js wires it to the connection.
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
-import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef } from '../shared/tracks.js';
+import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, isSprint } from '../shared/tracks.js';
 import { DEFAULT_DIFFICULTY, sanitizeDifficulty } from '../shared/ai.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
 
@@ -42,7 +42,7 @@ export const savedPod = () => choosePod(load(POD_CHOICE_KEY, MY_POD));
 
 /** Fills a track <select> with every track, showing value (a track id). */
 export function fillTrackSelect(select, value) {
-  select.innerHTML = TRACKS.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  select.innerHTML = TRACKS.map((t) => `<option value="${t.id}">${isSprint(t) ? 'Sprint: ' : ''}${escapeHtml(t.name)}</option>`).join('');
   select.value = trackDef(value).id;
 }
 

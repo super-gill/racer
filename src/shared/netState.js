@@ -69,6 +69,7 @@ export function packPod(pod) {
     ...FLAP_FIELDS.map((f) => r3(engineL[f])),
     ...FLAP_FIELDS.map((f) => r3(engineR[f])),
     FUEL_MAPS.indexOf(pod.fuelMap), pod.heatTarget == null ? null : r3(pod.heatTarget),
+    r3(pod.topSpeed), pod.trapSpeed == null ? null : r3(pod.trapSpeed),
   ];
 }
 
@@ -96,6 +97,8 @@ export function unpackPod(pod, a) {
   }
   pod.fuelMap = FUEL_MAPS[a[i++]] ?? 'normal';
   pod.heatTarget = sanitizeHeatTarget(a[i++]);
+  pod.topSpeed = a[i++] ?? 0;
+  pod.trapSpeed = a[i++] ?? null;
 }
 
 /** A simulation event with pod references replaced by pod ids. */

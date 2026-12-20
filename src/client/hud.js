@@ -3,9 +3,10 @@
  * minimap and the results table. Reads simulation state; never changes it.
  */
 import * as THREE from 'three';
-import { LAPS, SPEED_DISPLAY } from '../shared/config.js';
+import { SAMPLE_SPACING, SPEED_DISPLAY } from '../shared/config.js';
+import { isSprint } from '../shared/tracks.js';
 import { fuelCapacity } from '../shared/podBuild.js';
-import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt } from '../shared/track.js';
+import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
@@ -94,7 +95,7 @@ function drawMapImage() {
   g.lineWidth = 5;
   g.beginPath();
   track.pts.forEach((p, i) => { const [x, y] = toMap(p.x, p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  g.closePath();
+  if (track.closed) g.closePath();
   g.stroke();
   // Hot zones in orange over the track.
   g.strokeStyle = 'rgba(255, 110, 30, 0.9)';
@@ -122,9 +123,14 @@ function drawMapImage() {
     const [ax, ay] = toMap(r.x - r.nx * w, r.y - r.ny * w), [bx, by] = toMap(r.x + r.nx * w, r.y + r.ny * w);
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   }
-  const [sx, sy] = toMap(track.pts[0].x, track.pts[0].y);
+  const [sx, sy] = toMap(track.pts[startIndex].x, track.pts[startIndex].y);
   g.fillStyle = '#fff2dc';
   g.fillRect(sx - 3, sy - 3, 6, 6);
+  if (!track.closed) {                               // a sprint's finish line and speed trap
+    const [fx, fy] = toMap(track.pts[finishIndex].x, track.pts[finishIndex].y);
+    g.fillStyle = '#5aa8ff';
+    g.fillRect(fx - 3, fy - 3, 6, 6);
+  }
 }
 
 function updateMinimap() {
@@ -185,12 +191,25 @@ function updateBalance(m) {
 export function updateHud(dt, modes) {
   const me = localPod;
   if (!me) return;
-  const lap = clamp(me.highestLine + 1, 1, LAPS);
-  setText('hud-lap', `${lap}/${LAPS}`);
   setText('hud-pos', `${standings().indexOf(me) + 1}/${pods.length}`);
   setText('hud-time', formatTime(race.time));
-  setText('hud-laptime', formatTime(me.highestLine >= 0 && !me.finished ? race.time - me.lapStart : 0));
-  setText('hud-best', formatTime(me.bestLap));
+  if (isSprint(trackInfo)) {
+    // A sprint: distance to the finish, your top speed so far, and your speed through the trap.
+    setText('hud-lap-label', 'To go');
+    setText('hud-lap', formatDistance(me.finished ? 0 : (1 - raceFraction(me)) * lapSamples * SAMPLE_SPACING));
+    setText('hud-laptime-label', 'Top');
+    setText('hud-laptime', `${Math.round(me.topSpeed * SPEED_DISPLAY)} km/h`);
+    setText('hud-best-label', 'Trap');
+    setText('hud-best', me.trapSpeed == null ? '--' : `${Math.round(me.trapSpeed * SPEED_DISPLAY)} km/h`);
+  } else {
+    const lap = clamp(me.highestLine + 1, 1, raceLaps);
+    setText('hud-lap-label', 'Lap');
+    setText('hud-lap', `${lap}/${raceLaps}`);
+    setText('hud-laptime-label', 'Lap');
+    setText('hud-laptime', formatTime(me.highestLine >= 0 && !me.finished ? race.time - me.lapStart : 0));
+    setText('hud-best-label', 'Best');
+    setText('hud-best', formatTime(me.bestLap));
+  }
   setText('hud-spd', String(Math.round(me.speed * SPEED_DISPLAY)));
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
@@ -299,14 +318,20 @@ export function updateHud(dt, modes) {
   updateMinimap();
 }
 
+/** A distance in sim units as km on the HUD, on the same scale as the speedo (SPEED_DISPLAY km/h per unit/s). */
+const formatDistance = (units) => `${(units * SPEED_DISPLAY / 3600).toFixed(1)} km`;
+
 /** Makes text safe to put inside HTML (player names will come from other people over the network). */
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function renderResults() {
+  const sprint = isSprint(trackInfo);
   const rows = standings().map((pod, i) => {
     const total = pod.finished ? formatTime(pod.finishTime) : pod.dnf ? `Out: ${escapeHtml(pod.dnf)}` : 'Racing';
     const style = pod === localPod ? ' style="color:#ffcf8a"' : '';
-    return `<tr${style}><td>${i + 1}. ${escapeHtml(pod.name)}</td><td>${total}</td><td>Best ${formatTime(pod.bestLap)}</td><td>Wrecks ${pod.crashCount}</td></tr>`;
+    const third = sprint ? `Trap ${pod.trapSpeed == null ? '--' : Math.round(pod.trapSpeed * SPEED_DISPLAY)} km/h` : `Best ${formatTime(pod.bestLap)}`;
+    const fourth = sprint ? `Top ${Math.round(pod.topSpeed * SPEED_DISPLAY)}` : `Wrecks ${pod.crashCount}`;
+    return `<tr${style}><td>${i + 1}. ${escapeHtml(pod.name)}</td><td>${total}</td><td>${third}</td><td>${fourth}</td></tr>`;
   }).join('');
   const table = $('results-table');
   if (table.dataset.last !== rows) { table.innerHTML = rows; table.dataset.last = rows; }

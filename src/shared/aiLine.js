@@ -144,9 +144,10 @@ export function speedPlan(routeId, rate, brake) {
       }
     }
   } else {
+    // A shortcut ends at the main track's limit where it rejoins. A sprint's main track is flat out to
+    // the end: nobody brakes for the speed trap, and past the finish the reversers stop them (race.js).
     const s = shortcuts.find((r) => r.id === routeId);
-    const main = speedPlan(0, rate, brake);
-    plan[n - 1] = Math.min(plan[n - 1], main[s.exit]);
+    plan[n - 1] = s ? Math.min(plan[n - 1], speedPlan(0, rate, brake)[s.exit]) : PLAN_TOP_SPEED;
     for (let i = n - 2; i >= 0; i--) plan[i] = Math.min(plan[i], Math.sqrt(plan[i + 1] ** 2 + 2 * brake * step(i, i + 1)));
   }
   plans.set(key, plan);
