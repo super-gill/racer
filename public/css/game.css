@@ -16,30 +16,39 @@ canvas#view { display: block; }
 .label { color: var(--hud-dim); font-size: 11px; }
 .big { font-size: 28px; line-height: 1.1; }
 
-#hud-left  { top: 14px; left: 14px; display: flex; gap: 10px; }
+/* HUD size [U]: --hud-scale is set on <html> by hud.js. Top-level HUD boxes are zoomed as a whole (fixed
+   offsets scale with them, so nothing overlaps); the centred messages scale their text instead, because
+   zoom would also scale their percentage positions. */
+body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minimap { zoom: var(--hud-scale, 1.3); }
+/* The key list is reference text, not read mid-race: it stays small so the centre cluster has room. */
+#hud-top   { top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; text-align: center; }
 #hud-right { top: 14px; right: 208px; text-align: right; }
 #minimap   { position: fixed; top: 14px; right: 14px; width: 180px; height: 180px; pointer-events: none;
              background: var(--hud-bg); border: 1px solid var(--hud-line); }
-#hud-speed { bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 200px; }
+/* Bottom-centre cluster. Panels inside it are laid out by flex, not fixed positions, so a wider panel
+   (say a bigger heat gauge) just pushes its neighbours out and the cluster stays centred. */
+#hud-cluster { bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; }
+#hud-cluster > .hud { position: static; }
+#hud-speed { text-align: center; min-width: 200px; }
 #hud-speed .big { font-size: 40px; }
 #boost-tag { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: var(--hud-fg); color: #20140a; }
 #heat-tag  { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: #ff6a1a; color: #20140a; }
-#hud-heat  { bottom: 18px; left: 14px; display: flex; gap: 14px; align-items: flex-end; }
+#hud-heat  { display: flex; gap: 14px; align-items: flex-end; }
 .heat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }
 .heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--hud-fg); }
 .heat-fill.hot { background: var(--hud-hot); }
 .heat-bar .redline { position: absolute; left: -3px; right: -3px; top: 15%; border-top: 1px dashed var(--hud-hot); }
-#hud-damage { bottom: 172px; left: 14px; width: 130px; }
+#hud-damage { bottom: 18px; left: 14px; width: 130px; }
 .dmg { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .dmg-bar { flex: 1; height: 6px; border: 1px solid var(--hud-line); background: rgba(0,0,0,0.35); }
 .dmg-fill { height: 100%; width: 100%; background: var(--hud-ok); }
 .dmg-fill.worn { background: var(--hud-fg); }
 .dmg-fill.bad { background: var(--hud-hot); }
 .dmg-wreck { margin-top: 6px; font-size: 10px; }
-#hud-levers { bottom: 18px; left: 150px; display: flex; gap: 14px; align-items: flex-end; }
+#hud-levers { display: flex; gap: 14px; align-items: flex-end; }
 .lever-bar .zero { position: absolute; left: -3px; right: -3px; top: 50%; border-top: 1px solid var(--hud-dim); }
 .lever-fill { position: absolute; left: 2px; right: 2px; background: #fff2dc; }
 .lever-fill.reverse { background: #7fb6ff; }
@@ -55,9 +64,9 @@ canvas#view { display: block; }
 #hud-modes b { color: var(--hud-fg); font-weight: normal; }
 #hud-modes span { color: var(--hud-dim); }
 
-#center-msg { top: 34%; left: 0; right: 0; text-align: center; font-size: 64px; letter-spacing: 0.2em; }
-#warn-msg   { top: 52%; left: 0; right: 0; text-align: center; font-size: 18px; color: var(--hud-hot); }
-#toast      { top: 64%; left: 50%; transform: translateX(-50%); font-size: 13px; opacity: 0; transition: opacity 0.25s; }
+#center-msg { top: 34%; left: 0; right: 0; text-align: center; font-size: calc(64px * var(--hud-scale, 1.3)); letter-spacing: 0.2em; }
+#warn-msg   { top: 52%; left: 0; right: 0; text-align: center; font-size: calc(18px * var(--hud-scale, 1.3)); color: var(--hud-hot); }
+#toast      { top: 58%; left: 50%; transform: translateX(-50%); font-size: calc(13px * var(--hud-scale, 1.3)); opacity: 0; transition: opacity 0.25s; }
 .blink { animation: blink 0.5s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
 
@@ -103,7 +112,7 @@ canvas#view { display: block; }
 .lobby-buttons button { padding: 8px 26px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-fg); cursor: pointer; }
 .lobby-buttons button.on { background: var(--hud-ok); color: #20140a; }
 .lobby-buttons button:disabled { opacity: 0.4; cursor: default; }
-#net-banner { top: 92px; left: 14px; font-size: 12px; display: none; }
+#net-banner { top: 14px; left: 14px; font-size: 12px; display: none; }
 #net-banner.show { display: block; }
 #tuning .note { color: var(--hud-dim); margin: 4px 0 6px; text-transform: none; letter-spacing: 0; }
 
