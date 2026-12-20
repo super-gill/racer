@@ -18,6 +18,7 @@ A wider playtest found keyboard steering too twitchy, with a strong pull into fi
 
 ### Changed
 - Version 0.12.2: restart the LAN host after pulling
+
 ## [0.12.1] - 2026-12-20
 
 Lower chase cameras, so you can see more of the track ahead.
