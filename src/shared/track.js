@@ -315,8 +315,13 @@ export function roughness(pod) {
   for (const sc of shortcutsNear(pod.trackIndex)) {
     if (insideRoute(sc, nearestOnRoute(sc, pod.x, pod.y, 0, sc.count))) return 0;
   }
-  return Math.min(1, out / 3);
+  // Eased in over the first few units, so running a little wide drags gently instead of like a wall.
+  const u = Math.min(1, out / ROUGH_RAMP);
+  return u * u * (3 - 2 * u);
 }
+
+/** How far past the marked course's edge (units) the rough reaches full strength. */
+export const ROUGH_RAMP = 8;
 
 /** Is a pod over salt crust (kicks up spray)? */
 export const onCrust = (pod) => (pod.route > 0 ? routes[pod.route].crust : crustAt[pod.trackIndex]);

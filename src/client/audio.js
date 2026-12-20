@@ -1,5 +1,5 @@
 /**
- * Audio. A synthesised engine drone, turbine whine, afterburner roar and impact thumps.
+ * Audio. A synthesised engine drone, turbine whine, afterburner roar, gravel hiss on the rough and impact thumps.
  * No sound files. Browsers only allow audio after a key press, so it starts on the first key.
  */
 
@@ -52,6 +52,17 @@ export const audio = {
       this.roarGain.gain.value = 0;
       roar.connect(band).connect(this.roarGain).connect(ctx.destination);
       roar.start();
+      // Gravel hiss on the rough: the same noise, high-passed, louder the faster you go.
+      const grit = ctx.createBufferSource();
+      grit.buffer = noise;
+      grit.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1800;
+      this.gravelGain = ctx.createGain();
+      this.gravelGain.gain.value = 0;
+      grit.connect(hp).connect(this.gravelGain).connect(ctx.destination);
+      grit.start(0, 0.7);
     } catch {
       this.ctx = null;
     }
@@ -74,6 +85,7 @@ export const audio = {
     this.whine.frequency.setTargetAtTime(300 + spool * 1500, t, 0.05);
     this.whineGain.gain.setTargetAtTime(silent ? 0 : 0.012 * spool, t, 0.1);
     this.roarGain.gain.setTargetAtTime(silent ? 0 : 0.12 * afterburner, t, 0.08);
+    this.gravelGain.gain.setTargetAtTime(silent ? 0 : 0.07 * (pod.rough ?? 0) * Math.min(1, pod.speed / 50), t, 0.06);
   },
   bang(strength) {
     if (!this.ctx || this.muted) return;

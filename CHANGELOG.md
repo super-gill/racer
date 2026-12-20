@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.1] - 2026-12-20
+
+Wreckers Basin playtest fixes.
+
+### Changed
+- **The marked course reads clearly:** red and white painted kerbs along both edges, and marker posts twice as close together
+- **Running wide no longer feels like hitting a wall:** the rough eases in over 8 units past the kerb instead of 3, drags less (60% more drag, was 90%) and keeps more grip (75%, was 65%). Stones on the rough now make a gravel hiss instead of thumps. Clatter wear is unchanged
+- The road no longer flickers into rough ground, or shows lines of missing texture, at a distance: the course and shortcut surfaces sit on a depth offset over the rough
+
 ## [0.20.0] - 2026-12-20
 
 Open courses, tried on one new showcase track. The other tracks are unchanged.
