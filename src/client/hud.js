@@ -156,14 +156,19 @@ export function updateHud(dt, modes) {
   setText('hud-spd', String(Math.round(me.speed * SPEED_DISPLAY)));
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
-  // Cooling flaps: the pod's system, and where the flaps are now.
-  const flapSys = flapSystem(me);
-  const flapPos = me.flaps.pos < 0.2 ? 'closed' : me.flaps.pos > 0.8 ? 'open' : 'part open';
-  setText('mode-flaps', FLAP_SYSTEM_NAMES[flapSys.system]);
-  setText('heat-flaps', `Flaps ${flapPos}`);
-
+  // Cooling flaps: the pod's system, and where each engine's flaps are now.
   const { engineL, engineR } = me.components;
+  const flapSys = flapSystem(me);
+  const flapWord = (e) => (e.flapPos < 0.2 ? 'shut' : e.flapPos > 0.8 ? 'open' : 'part');
+  setText('mode-flaps', FLAP_SYSTEM_NAMES[flapSys.system]);
+  setText('heat-flaps', `Flaps L ${flapWord(engineL)} R ${flapWord(engineR)}`);
+
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {
+    // Each heat bar shows its engine's flaps: the vent cap on top fills from the middle as they open,
+    // and the bar's outline goes green while they are mostly open.
+    const vent = $(id === 'heat-l' ? 'flap-l' : 'flap-r');
+    vent.firstElementChild.style.width = `${(engine.flapPos * 100).toFixed(0)}%`;
+    vent.parentElement.classList.toggle('venting', engine.flapPos > 0.6);
     const el = $(id);
     el.style.height = `${(engine.flameout > 0 ? 100 : engine.heat * 100).toFixed(1)}%`;
     el.classList.toggle('hot', engine.heat > tuning.overstressHeat || engine.flameout > 0);

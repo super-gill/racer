@@ -160,7 +160,7 @@ export function simStep(dt, inputs = new Map()) {
 
 /** Input for a human who is not pressing anything. */
 export const IDLE_INPUT = Object.freeze({
-  mode: 'linked', throttle: 0, steer: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapKey: false,
+  mode: 'linked', throttle: 0, steer: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapL: false, flapR: false,
 });
 
 /**

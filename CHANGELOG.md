@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.10.1] - 2026-12-20
+## [0.11.1] - 2026-12-20
 
 Assisted steering: keyboard driving that new players can pick up in a race or two. The old handling stays as an option.
 
@@ -17,7 +17,21 @@ A wider playtest found keyboard steering too twitchy, with a strong pull into fi
 - Tests: key taps stop turning soon after release without swinging back, a held key still turns, classic levers unchanged, LAN keeps each scheme
 
 ### Changed
-- Version 0.10.1: restart the LAN host after pulling
+- Version 0.11.1: restart the LAN host after pulling
+## [0.11.0] - 2026-12-20
+
+Each engine has its own cooling flaps.
+
+### Added
+- **Per-engine flaps:** hold Left arrow for the left engine's flaps, Right arrow for the right's, F for both (Down also works both with linked levers). Vent just the hot outside engine through a long bend without cooling the other
+- Auto runs a thermostat per engine, so it never chills a cool engine because the other is hot. AI drivers work each engine's flaps on their own
+- Heat gauge: each heat bar has a vent cap on top that fills green as that engine's flaps open, and its outline goes green while they're mostly open. The line under the fuel bar shows both (e.g. "Flaps L shut R open")
+
+### Changed
+- Linked levers: the arrow keys no longer drive (W A S D only), so the right hand is free for the flaps. Manual levers keep Up / Down on the right lever; Left / Right work the flaps
+- LAN: flap positions are sent per engine
+- Version 0.11.0: restart the LAN host after pulling
+
 ## [0.10.0] - 2026-12-20
 
 The cooling flap system is now part of the pod's build, and you hold F instead of cycling.

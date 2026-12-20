@@ -24,7 +24,7 @@ import { podBuild, podStats } from '../src/shared/podBuild.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { sanitizeInput } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
-import { FLAP_SYSTEMS, aiFlapKey } from '../src/shared/flaps.js';
+import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
 
 function runRace(label, humans) {
@@ -69,7 +69,7 @@ function holdLevers(left, right, boost, seconds = 3, spec = PRESETS['Redline Spe
  */
 function steeringChecks() {
   const errors = [];
-  const keys = (mode, steer) => ({ mode, throttle: 1, steer, left: 0, right: 0, full: false, cut: false, boost: false, flapKey: false });
+  const keys = (mode, steer) => ({ mode, throttle: 1, steer, left: 0, right: 0, full: false, cut: false, boost: false, flapL: false, flapR: false });
   const drive = (mode, hold, after = 3) => {
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
     let turned = 0;                                                       // unwrapped heading change
@@ -375,8 +375,10 @@ function flapChecks() {
     setup(pod);
     let peak = 0, sum = 0, n = 0;
     for (let t = 0; t < seconds; t += FIXED_DT) {
-      const flapKey = typeof key === 'function' ? key(pod, t) : key;
-      stepPodPhysics(pod, { left, right, boost: typeof boost === 'function' ? boost(t) : boost, flapKey }, FIXED_DT);
+      // key: true / false for both engines, [left, right], or a function giving either.
+      let k = typeof key === 'function' ? key(pod, t) : key;
+      if (!Array.isArray(k)) k = [k, k];
+      stepPodPhysics(pod, { left, right, boost: typeof boost === 'function' ? boost(t) : boost, flapL: k[0], flapR: k[1] }, FIXED_DT);
       const h = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
       peak = Math.max(peak, h);
       if (t > seconds / 2) { sum += h; n++; }
@@ -404,11 +406,20 @@ function flapChecks() {
   // Auto overshoots on afterburner (its sensor lags); a driver holding normally closed flaps open does better.
   const bursts = (t) => t % 15 < 2;
   const autoAb = hold('auto', 60, { target: 0.6, boost: bursts });
-  const aiKey = (pod) => aiFlapKey(pod);
+  const aiKey = (pod) => { const k = aiFlapKeys(pod); return [k.left, k.right]; };
   const manualAb = hold('normally closed', 60, { boost: bursts, key: aiKey });
   console.log(`  60 s with afterburner bursts: auto peak ${autoAb.peak.toFixed(2)}, normally closed worked by the AI peak ${manualAb.peak.toFixed(2)}, wear ${manualAb.wear.toFixed(3)}`);
   if (!(autoAb.peak > 0.62)) errors.push(`auto didn't overshoot its target on afterburner (${autoAb.peak.toFixed(2)})`);
   if (!(manualAb.peak < tuning.overstressHeat + 0.05)) errors.push(`the AI let normally closed flaps run past the red line (${manualAb.peak.toFixed(2)})`);
+  // Each engine has its own flaps: venting one leaves the other hot, and auto never chills a cool engine.
+  const oneSide = hold('normally closed', 20, { key: [false, true] });
+  const { engineL: oL, engineR: oR } = oneSide.pod.components;
+  console.log(`  normally closed, right flap held open 20 s: left heat ${oL.heat.toFixed(2)}, right ${oR.heat.toFixed(2)}`);
+  if (!(oL.heat > 0.3 && oR.heat < 0.01 && oL.flapPos === 0 && oR.flapPos === 1)) errors.push('one flap key worked both engines');
+  if (Math.abs(oneSide.pod.angVel) > 1e-6) errors.push('one engine venting turned the pod');
+  const autoSplit = hold('auto', 0.5, { setup: (p) => { p.components.engineL.heat = p.components.engineL.flapSensed = 0.8; } });
+  const { engineL: aL, engineR: aR } = autoSplit.pod.components;
+  if (!(aL.flapPos > 0.9 && aR.flapPos < 0.1)) errors.push(`auto flaps not per engine (left ${aL.flapPos.toFixed(2)}, right ${aR.flapPos.toFixed(2)})`);
   // Normally closed and never opened: overheats and wears the engines.
   const cooked = hold('normally closed', 60);
   console.log(`  normally closed, never opened, 60 s at full dry: peak heat ${cooked.peak.toFixed(2)}, engine wear ${cooked.wear.toFixed(3)}`);

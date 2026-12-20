@@ -9,13 +9,14 @@ import { routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, o
 import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
 import { speedRatio, fuelCapacity } from './podBuild.js';
-import { aiFlapKey } from './flaps.js';
+import { aiFlapKeys } from './flaps.js';
 
 /** Drives a pod's levers like a player would, at the same lever speeds. Returns engine commands. */
 export function aiDrive(pod, time, dt, throttleCap = 1) {
   const target = aiTargets(pod, time, throttleCap);
   pod.levers.linkedTowards(dt, target.throttle, target.steer);
-  return { left: pod.levers.left, right: pod.levers.right, boost: target.boost, flapKey: aiFlapKey(pod) };   // works its pod's flap system (flaps.js)
+  const flaps = aiFlapKeys(pod);   // works its pod's flap system, each engine on its own (flaps.js)
+  return { left: pod.levers.left, right: pod.levers.right, boost: target.boost, flapL: flaps.left, flapR: flaps.right };
 }
 
 /**
