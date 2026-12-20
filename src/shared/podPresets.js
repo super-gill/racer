@@ -1,50 +1,50 @@
 /**
  * Pod specs and presets. A pod's look is described entirely by a spec object.
  * Data only, so the host can use it later (for example, a player's chosen pod in the lobby).
- * Every visual difference comes from these numbers, so later the same values can carry
- * gameplay stats. Units match the game: 1 unit is roughly 1 metre.
+ * Every visual difference comes from these numbers, and through them the pod's handling,
+ * engines, armour and fuel (podBuild.js). Units match the game: 1 unit is roughly 1 metre.
  */
 
 export const PRESETS = {
   'Redline Special': {
     engine: { length: 5.0, bodyRadius: 0.6, intakeRadius: 0.72, bulge: 0.12, intake: 'open', nozzle: 'afterburner', nozzleLength: 1.0, spacing: 1.9 },
     fins: { layout: 'outboard', shape: 'swept', size: 1.0 },
-    cockpit: { shape: 'teardrop', length: 3.4, width: 1.0, distance: 7.0 },
+    cockpit: { shape: 'teardrop', length: 3.4, width: 1.0, distance: 7.0, armour: 'standard', tank: 'standard' },
     links: { tether: 'cables', coupling: 'cable' },
     livery: { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pattern: 'flames', number: 7, font: 'race', metal: 0.45, wear: 0.2 },
   },
   'Desert Surplus': {
     engine: { length: 5.6, bodyRadius: 0.66, intakeRadius: 0.66, bulge: 0.06, intake: 'open', nozzle: 'plain', nozzleLength: 0.8, spacing: 2.0 },
     fins: { layout: 'vertical', shape: 'square', size: 1.1 },
-    cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6 },
+    cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6, armour: 'heavy', tank: 'long range' },
     links: { tether: 'struts', coupling: 'bar' },
     livery: { base: '#5d5a3a', accent: '#d8cfa8', trim: '#2a2a20', pattern: 'plain', number: 42, font: 'stencil', metal: 0.2, wear: 0.7 },
   },
   'Bluebird': {
     engine: { length: 6.0, bodyRadius: 0.52, intakeRadius: 0.6, bulge: 0.1, intake: 'open', nozzle: 'afterburner', nozzleLength: 1.2, spacing: 1.7 },
     fins: { layout: 'both', shape: 'delta', size: 0.9 },
-    cockpit: { shape: 'needle', length: 4.0, width: 0.85, distance: 7.6 },
+    cockpit: { shape: 'needle', length: 4.0, width: 0.85, distance: 7.6, armour: 'light', tank: 'standard' },
     links: { tether: 'cables', coupling: 'none' },
     livery: { base: '#3d7fc1', accent: '#f4f1ea', trim: '#152238', pattern: 'stripes', number: 12, font: 'race', metal: 0.55, wear: 0.1 },
   },
   'Night Shift': {
     engine: { length: 5.4, bodyRadius: 0.56, intakeRadius: 0.64, bulge: 0.08, intake: 'open', nozzle: 'afterburner', nozzleLength: 1.1, spacing: 1.8 },
     fins: { layout: 'outboard', shape: 'delta', size: 1.1 },
-    cockpit: { shape: 'needle', length: 3.8, width: 0.9, distance: 7.2 },
+    cockpit: { shape: 'needle', length: 3.8, width: 0.9, distance: 7.2, armour: 'standard', tank: 'long range' },
     links: { tether: 'cables', coupling: 'bar' },
     livery: { base: '#1b1a1e', accent: '#d9a441', trim: '#5a4a2a', pattern: 'stripes', number: 9, font: 'race', metal: 0.6, wear: 0.15 },
   },
   'Rustbucket': {
     engine: { length: 4.8, bodyRadius: 0.7, intakeRadius: 0.78, bulge: 0.18, intake: 'open', nozzle: 'plain', nozzleLength: 0.9, spacing: 2.2 },
     fins: { layout: 'both', shape: 'square', size: 0.9 },
-    cockpit: { shape: 'tub', length: 3.2, width: 1.25, distance: 6.8 },
+    cockpit: { shape: 'tub', length: 3.2, width: 1.25, distance: 6.8, armour: 'heavy', tank: 'standard' },
     links: { tether: 'struts', coupling: 'cable' },
     livery: { base: '#8a4b2a', accent: '#c9b08a', trim: '#3a2a1e', pattern: 'split', number: 66, font: 'stencil', metal: 0.25, wear: 0.85 },
   },
   'Copperhead': {
     engine: { length: 4.4, bodyRadius: 0.72, intakeRadius: 0.9, bulge: 0.2, intake: 'open', nozzle: 'afterburner', nozzleLength: 0.8, spacing: 2.1 },
     fins: { layout: 'none', shape: 'swept', size: 1.0 },
-    cockpit: { shape: 'teardrop', length: 3.0, width: 1.2, distance: 6.4 },
+    cockpit: { shape: 'teardrop', length: 3.0, width: 1.2, distance: 6.4, armour: 'light', tank: 'small' },
     links: { tether: 'struts', coupling: 'cable' },
     livery: { base: '#a85a2c', accent: '#151210', trim: '#e8c27a', pattern: 'checker', number: 3, font: 'race', metal: 0.75, wear: 0.35 },
   },
@@ -53,42 +53,42 @@ export const PRESETS = {
   'Sharktooth': {
     engine: { length: 5.8, bodyRadius: 0.62, intakeRadius: 0.7, bulge: 0.1, intake: 'open', nozzle: 'afterburner', nozzleLength: 1.1, spacing: 1.9 },
     fins: { layout: 'vertical', shape: 'swept', size: 1.2 },
-    cockpit: { shape: 'teardrop', length: 3.6, width: 1.0, distance: 7.2 },
+    cockpit: { shape: 'teardrop', length: 3.6, width: 1.0, distance: 7.2, armour: 'standard', tank: 'standard' },
     links: { tether: 'cables', coupling: 'bar' },
     livery: { base: '#7d8a80', accent: '#f1ede2', trim: '#8e1b16', pattern: 'sharkmouth', number: 23, font: 'stencil', metal: 0.3, wear: 0.45 },
   },
   'Cone Ranger': {
     engine: { length: 6.2, bodyRadius: 0.58, intakeRadius: 0.7, bulge: 0.04, intake: 'shock cone', nozzle: 'afterburner', nozzleLength: 1.3, spacing: 1.8 },
     fins: { layout: 'both', shape: 'delta', size: 1.0 },
-    cockpit: { shape: 'needle', length: 4.2, width: 0.85, distance: 7.8 },
+    cockpit: { shape: 'needle', length: 4.2, width: 0.85, distance: 7.8, armour: 'light', tank: 'long range' },
     links: { tether: 'cables', coupling: 'cable' },
     livery: { base: '#b9bcc0', accent: '#c4241c', trim: '#22252a', pattern: 'stripes', number: 21, font: 'race', metal: 0.9, wear: 0.25 },
   },
   'Scrapjack': {
     engine: { length: 5.2, bodyRadius: 0.68, intakeRadius: 0.76, bulge: 0.16, intake: 'screen', nozzle: 'plain', nozzleLength: 0.9, spacing: 2.1 },
     fins: { layout: 'vertical', shape: 'square', size: 1.0 },
-    cockpit: { shape: 'tub', length: 3.1, width: 1.2, distance: 6.6 },
+    cockpit: { shape: 'tub', length: 3.1, width: 1.2, distance: 6.6, armour: 'heavy', tank: 'small' },
     links: { tether: 'struts', coupling: 'bar' },
     livery: { base: '#5b6340', accent: '#8a7a52', trim: '#2e2a20', pattern: 'camo', number: 51, font: 'stencil', metal: 0.15, wear: 0.75 },
   },
   'Hazard Pay': {
     engine: { length: 5.0, bodyRadius: 0.66, intakeRadius: 0.8, bulge: 0.22, intake: 'screen', nozzle: 'afterburner', nozzleLength: 0.9, spacing: 2.0 },
     fins: { layout: 'outboard', shape: 'square', size: 1.0 },
-    cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6 },
+    cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6, armour: 'heavy', tank: 'standard' },
     links: { tether: 'struts', coupling: 'bar' },
     livery: { base: '#d9a21b', accent: '#1a1814', trim: '#efe4c4', pattern: 'hazard', number: 88, font: 'stencil', metal: 0.25, wear: 0.5 },
   },
   'Grey Ghost': {
     engine: { length: 6.4, bodyRadius: 0.54, intakeRadius: 0.64, bulge: 0.06, intake: 'shock cone', nozzle: 'afterburner', nozzleLength: 1.4, spacing: 1.7 },
     fins: { layout: 'outboard', shape: 'swept', size: 1.2 },
-    cockpit: { shape: 'needle', length: 4.0, width: 0.9, distance: 7.6 },
+    cockpit: { shape: 'needle', length: 4.0, width: 0.9, distance: 7.6, armour: 'light', tank: 'standard' },
     links: { tether: 'cables', coupling: 'none' },
     livery: { base: '#8f969c', accent: '#6c737a', trim: '#4d5359', pattern: 'camo', number: 4, font: 'stencil', metal: 0.35, wear: 0.2 },
   },
   'Boneyard': {
     engine: { length: 6.8, bodyRadius: 0.84, intakeRadius: 0.96, bulge: 0.12, intake: 'open', nozzle: 'plain', nozzleLength: 1.0, spacing: 2.6 },
     fins: { layout: 'both', shape: 'swept', size: 0.8 },
-    cockpit: { shape: 'tub', length: 3.4, width: 1.3, distance: 7.4 },
+    cockpit: { shape: 'tub', length: 3.4, width: 1.3, distance: 7.4, armour: 'standard', tank: 'long range' },
     links: { tether: 'struts', coupling: 'cable' },
     livery: { base: '#9a6a46', accent: '#c9c2b0', trim: '#3b2f26', pattern: 'split', number: 0, font: 'stencil', metal: 0.4, wear: 1.0 },
   },
@@ -120,6 +120,8 @@ export const SPEC_SCHEMA = [
   ['Cockpit', 'cockpit.length', 'Length', 'range', [2.4, 4.6, 0.1]],
   ['Cockpit', 'cockpit.width', 'Width', 'range', [0.7, 1.4, 0.05]],
   ['Cockpit', 'cockpit.distance', 'Distance behind engines', 'range', [5.5, 9, 0.1]],
+  ['Cockpit', 'cockpit.armour', 'Armour', 'select', ['light', 'standard', 'heavy']],
+  ['Cockpit', 'cockpit.tank', 'Fuel tank', 'select', ['small', 'standard', 'long range']],
   ['Links', 'links.tether', 'Tethers', 'select', ['cables', 'struts']],
   ['Links', 'links.coupling', 'Engine coupling', 'select', ['cable', 'bar', 'none']],
   ['Livery', 'livery.base', 'Base colour', 'color'],

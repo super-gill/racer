@@ -3,7 +3,8 @@
  * minimap and the results table. Reads simulation state; never changes it.
  */
 import * as THREE from 'three';
-import { FUEL_CAPACITY, LAPS, SPEED_DISPLAY } from '../shared/config.js';
+import { LAPS, SPEED_DISPLAY } from '../shared/config.js';
+import { fuelCapacity } from '../shared/podBuild.js';
 import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt } from '../shared/track.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -142,8 +143,9 @@ export function updateHud(dt, modes) {
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   $('heat-tag').style.visibility = me.state === 'racing' && heatAt[me.trackIndex] > 1 ? 'visible' : 'hidden';
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
-  const fuelPct = (me.fuel / FUEL_CAPACITY) * 100;
-  const needPct = me.active ? (fuelToFinish(me) / FUEL_CAPACITY) * 100 : 0;
+  const tank = fuelCapacity(me);                    // percent of this pod's own tank (podBuild.js)
+  const fuelPct = (me.fuel / tank) * 100;
+  const needPct = me.active ? (fuelToFinish(me) / tank) * 100 : 0;
   const short = me.active && fuelPct < needPct;
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
   $('fuel-fill').classList.toggle('low', fuelPct < 15 || short);
@@ -165,7 +167,7 @@ export function updateHud(dt, modes) {
     else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';
     else if (wrongWay) warning = 'Wrong way';
     else if (short && race.phase === 'racing') warning = 'Not enough fuel to finish';
-    else if (me.fuel / FUEL_CAPACITY < 0.15) warning = 'Low fuel';
+    else if (fuelPct < 15) warning = 'Low fuel';
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }
   }
 

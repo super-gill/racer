@@ -3,7 +3,8 @@
  * A pod is two jet engines tethered to a cockpit. The engines and cockpit carry integrity, worn down
  * by the damage model (damage.js).
  */
-import { FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { IDLE_SPOOL } from './config.js';
+import { fuelCapacity } from './podBuild.js';
 import { track, N, routes, respawnIndex } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
@@ -52,7 +53,7 @@ export class Pod {
       cockpit: { integrity: 1 },
     };
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (out of fuel, sliding to a stop)
-    this.fuel = FUEL_CAPACITY * tuning.startFuel / 100;
+    this.fuel = fuelCapacity(this) * tuning.startFuel / 100;   // tank size comes from the pod's build
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
     this.crashTimer = 0;
