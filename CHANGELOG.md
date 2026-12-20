@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.12.1] - 2026-12-20
+
+Lower chase cameras, so you can see more of the track ahead.
+
+### Added
+- **Chase camera height (V):** High (the old chase view), Mid and Low. The lower views sit closer behind the pod, tilt up to show the track out to the horizon and use a wider lens. The pod stays above the HUD cluster. Pressing V in north-up switches to chase. Saved in this browser
+- The chase camera rises with the pod in a jump, so a low view keeps it in sight over traffic
+
+### Changed
+- Chase is now the default camera, and the camera you last used (C) is remembered in this browser
+- Version 0.12.1: restart the LAN host after pulling
+
 ## [0.12.0] - 2026-12-20
 
 Two stadium tracks that cross themselves.
