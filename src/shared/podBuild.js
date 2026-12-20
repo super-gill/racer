@@ -17,7 +17,8 @@
  * - Intake type: a shock cone packs in more air for a little more push, but its centre body makes
  *   the engine slower to spool up. A debris screen shields the engine from hits (less engine damage),
  *   but chokes the airflow: a little less push and a little less cooling.
- * - Intake size (against the engine body): a bigger mouth cools better, but drags more.
+ * - Intake size (against the engine body): a bigger mouth cools better, but drags more, and swallows
+ *   more hot jet wash behind another pod (aero.js).
  * - Nozzle: an afterburner nozzle gets the full reheat. A plain nozzle gets a weaker afterburner,
  *   but it burns less fuel and heat while lit, and is lighter. A longer nozzle adds reheat push and weight.
  * - Engine coupling: a bar keeps the engines in step, so the pod settles quicker, but adds weight;
@@ -26,6 +27,11 @@
  *   at the cost of weight. Light armour is the reverse.
  * - Fuel tank: a long-range tank holds more fuel (more afterburner), but it and the fuel in it are
  *   heavier at the start. A small tank is light but leaves little to spare.
+ *
+ * - Aero (aero.js): bigger engines punch a bigger hole in the air, so a little more drag. A shock
+ *   cone is touchy about the air it gets and stalls more easily in another pod's wash; a debris
+ *   screen evens the airflow out and stalls less. Every pod gets the same slipstream and air brakes
+ *   for now (draft, airBrake = 1): they are here so parts can change them.
  *
  * tuning.buildEffect scales all of it: 0 makes every pod handle the same, 2 doubles the differences.
  * Shared by the browser (solo, workshop) and the Node host (LAN), so it is the same for everyone.
@@ -42,8 +48,8 @@ const FIN_SHAPE = { swept: 1, delta: 1.1, square: 1.2 };
 /** Per-part effects at full strength. Each entry adds to (or, for the *Damage ones, multiplies) the multipliers below. */
 const INTAKES = {
   open: {},
-  'shock cone': { thrust: 0.04, spool: -0.12 },
-  screen: { thrust: -0.03, cooling: -0.08, engineDamage: 0.65 },
+  'shock cone': { thrust: 0.04, spool: -0.12, stall: 0.3 },
+  screen: { thrust: -0.03, cooling: -0.08, engineDamage: 0.65, stall: -0.2 },
 };
 const NOZZLES = {
   afterburner: {},
@@ -104,7 +110,11 @@ function rawBuild(spec) {
     spool: 1 - 0.10 * d.engine + add('spool'),        // how fast revs climb
     fuel: 1 + 0.10 * d.engine,                        // fuel burn
     mass,                                             // acceleration, turning, pod-on-pod shoves (without fuel)
-    drag: 1 + 0.06 * d.fins + 0.03 * d.intakeSize,    // air drag, sets top speed
+    drag: 1 + 0.06 * d.fins + 0.03 * d.intakeSize + 0.04 * d.engine + add('drag'),  // air drag, sets top speed
+    draft: 1 + add('draft'),                          // how much drag the slipstream behind another pod saves (aero.js)
+    washHeat: 1 + 0.1 * d.intakeSize + add('washHeat'), // heat picked up from another pod's hot jet wash
+    stall: 1 + add('stall'),                          // how easily the engines stall in wash and smoke
+    airBrake: 1 + add('airBrake'),                    // drag from the air brakes
     grip: 1 + 0.22 * d.fins,                          // how fast sideways sliding dies
     turn: 1 + 0.14 * d.spacing - 0.10 * d.tether,     // turning force from the thrust split
     damping: 1 - 0.10 * d.spacing + 0.12 * d.tether + add('damping'),  // how quickly a spin settles (stability)

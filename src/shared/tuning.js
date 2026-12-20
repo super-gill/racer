@@ -23,6 +23,28 @@ export const TUNING_DEFAULTS = {
   quadDrag: 0.004,         // drag that grows with speed, sets top speed
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
   buildEffect: 1,          // how much a pod's shape (engines, spacing, tethers, fins) changes its handling; 0 = all the same (podBuild.js)
+  // Aero (aero.js): slipstream, jet wash, compressor stalls, air brakes
+  draftDrag: 0.2,          // drag taken off right in the slipstream of a fast pod (0.2 = 20% less)
+  slipLength: 60,          // how far back the slipstream reaches
+  slipWidth: 3.5,          // its half width just behind the pod
+  slipSpread: 0.08,        // how much wider it gets per unit further back
+  slipMinSpeed: 20,        // a pod slower than this leaves no slipstream
+  slipFullSpeed: 50,       // speed above slipMinSpeed at which the slipstream is full strength
+  washHeat: 0.16,          // heat per second an intake right in the hot jet core picks up (full dry revs heat at 0.10)
+  washAfterburner: 1,      // how much hotter the jet core is with the afterburner lit
+  washLength: 16,          // how far back the jet core stays hot (it fades to about a third over this distance)
+  washWidth: 0.9,          // jet core half width at the nozzle
+  washSpread: 0.1,         // how much wider the jet core gets per unit further back
+  stallRange: 18,          // compressor stalls only happen with your intakes this close behind a nozzle
+  stallThreshold: 0.2,     // how much hot wash an intake swallows before it can stall
+  stallRate: 3,            // how often an engine over the threshold stalls (per second, per unit over)
+  stallTime: 0.25,         // seconds an engine coughs when it stalls
+  stallLoss: 0.7,          // thrust lost while stalling (0.7 = 70%)
+  smokeStall: 1.5,         // smoke from a damaged pod ahead stalls engines this many times more readily than clean wash
+  smokeReach: 1.6,         // and from this many times further back
+  airBrakeDrag: 0.2,       // extra drag with the air brakes fully open (0.2 = 20%), on top of the reversers
+  airBrakeOpen: 5,         // how fast they fan out (1 / seconds)
+  airBrakeClose: 2.5,      // how fast they fold away
   // Levers
   leverRate: 8,            // how fast keys move a lever. Fast: the engine spool provides the lag
   splitRate: 12,           // linked mode: how fast steering pulls the inside lever back
@@ -116,6 +138,27 @@ export const TUNING_META = [
   ['Handling', 'quadDrag', 'Drag (speed)', 0, 0.02, 0.0005],
   ['Handling', 'turnDrag', 'Turn drag', 0, 0.3, 0.005],
   ['Handling', 'buildEffect', 'Pod build effect', 0, 2, 0.05],
+  ['Aero', 'draftDrag', 'Slipstream: drag saved', 0, 0.6, 0.01],
+  ['Aero', 'slipLength', 'Slipstream: length', 10, 150, 1],
+  ['Aero', 'slipWidth', 'Slipstream: width behind', 1, 10, 0.1],
+  ['Aero', 'slipSpread', 'Slipstream: spread', 0, 0.3, 0.005],
+  ['Aero', 'slipMinSpeed', 'Slipstream: from speed', 0, 80, 1],
+  ['Aero', 'slipFullSpeed', 'Slipstream: full after', 5, 120, 1],
+  ['Aero', 'washHeat', 'Jet wash: heat', 0, 0.6, 0.01],
+  ['Aero', 'washAfterburner', 'Jet wash: afterburner extra', 0, 3, 0.05],
+  ['Aero', 'washLength', 'Jet wash: hot length', 2, 60, 1],
+  ['Aero', 'washWidth', 'Jet wash: core width', 0.2, 4, 0.05],
+  ['Aero', 'washSpread', 'Jet wash: core spread', 0, 0.4, 0.005],
+  ['Aero', 'stallRange', 'Stall: range', 0, 40, 0.5],
+  ['Aero', 'stallThreshold', 'Stall: wash threshold', 0, 1.5, 0.01],
+  ['Aero', 'stallRate', 'Stall: how often', 0, 20, 0.1],
+  ['Aero', 'stallTime', 'Stall: seconds', 0.05, 1, 0.01],
+  ['Aero', 'stallLoss', 'Stall: thrust lost', 0, 1, 0.05],
+  ['Aero', 'smokeStall', 'Smoke: stall multiple', 0, 8, 0.1],
+  ['Aero', 'smokeReach', 'Smoke: reach multiple', 1, 3, 0.05],
+  ['Aero', 'airBrakeDrag', 'Air brakes: drag', 0, 1, 0.01],
+  ['Aero', 'airBrakeOpen', 'Air brakes: open speed', 0.5, 20, 0.5],
+  ['Aero', 'airBrakeClose', 'Air brakes: close speed', 0.5, 20, 0.5],
   ['Levers', 'leverRate', 'Lever speed', 0.5, 20, 0.5],
   ['Levers', 'splitRate', 'Linked: split speed', 1, 30, 0.5],
   ['Levers', 'splitReturnRate', 'Linked: return speed', 1, 30, 0.5],

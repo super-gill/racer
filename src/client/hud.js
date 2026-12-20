@@ -14,6 +14,7 @@ import { fuelToFinish } from '../shared/physics.js';
 import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
+import { draftDrag } from '../shared/aero.js';
 
 const $ = (id) => document.getElementById(id);
 const hudCache = {};
@@ -60,6 +61,7 @@ export function cycleHudSize() {
 applyHudSize();
 
 let centreTimer = 0, warnTimer = 0, toastTimer = 0;
+let stallTimer = 0, stallText = '';
 let localPod = null;
 
 /** Sets which pod the HUD shows. */
@@ -67,6 +69,11 @@ export function hudFollow(pod) { localPod = pod; }
 
 export function showCentre(text, seconds) { $('center-msg').textContent = text; centreTimer = seconds; }
 export function showWarning(text, seconds) { $('warn-msg').textContent = text; warnTimer = seconds; }
+/** Your engine just stalled (a 'stall' event): flag it on the HUD for a moment, long enough to read. */
+export function showStall(engineKey, smoke) {
+  stallTimer = 0.9;
+  stallText = `${engineKey === 'engineL' ? 'Left' : 'Right'} engine stall${smoke ? ': smoke' : ''}`;
+}
 export function toast(text) { const el = $('toast'); el.textContent = text; el.style.opacity = 1; toastTimer = 1.6; }
 
 // Minimap: track drawn to an offscreen canvas (again whenever the track changes), pods drawn each frame.
@@ -234,6 +241,9 @@ export function updateHud(dt, modes) {
     const vent = $(id === 'heat-l' ? 'flap-l' : 'flap-r');
     vent.firstElementChild.style.width = `${(engine.flapPos * 100).toFixed(0)}%`;
     vent.parentElement.classList.toggle('venting', engine.flapPos > 0.6);
+    // Its outline goes orange while that intake swallows hot wash, and flashes red while the engine stalls (aero.js).
+    vent.parentElement.classList.toggle('washed', (engine.wash ?? 0) > 0.2 || (engine.smoke ?? 0) > 0.2);
+    vent.parentElement.classList.toggle('stalling', (engine.stall ?? 0) > 0);
     const el = $(id);
     el.style.height = `${(engine.flameout > 0 ? 100 : engine.heat * 100).toFixed(1)}%`;
     el.classList.toggle('hot', engine.heat > tuning.overstressHeat || engine.flameout > 0);
@@ -272,6 +282,7 @@ export function updateHud(dt, modes) {
     el.classList.toggle('bad', part.integrity < 0.35);
   }
   setText('dmg-wreck', String(Math.round(wreckSpeed(me) * SPEED_DISPLAY)));
+  updateAeroRow(me, dt);
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
   $('heat-tag').style.visibility = me.state === 'racing' && heatAt[me.trackIndex] > 1 ? 'visible' : 'hidden';
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
@@ -295,6 +306,7 @@ export function updateHud(dt, modes) {
     const wrongWay = race.phase === 'racing' && me.speed > 10 && (me.vx * p.tx + me.vy * p.ty) < -5;
     let warning = '';
     if (out.length) warning = `${out.join(' + ')} engine flameout`;
+    else if (stallTimer > 0) warning = 'Compressor stall';
     else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
     else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';
     else if (wrongWay) warning = 'Wrong way';
@@ -316,6 +328,31 @@ export function updateHud(dt, modes) {
 
   if ($('results-screen').classList.contains('show')) renderResults();
   updateMinimap();
+}
+
+/**
+ * The aero row: how much tow you are getting (the tag fills blue, and says how much drag it saves),
+ * hot jet wash or smoke going into your intakes (and a stall, for a moment after one), and air brakes.
+ */
+function updateAeroRow(me, dt) {
+  const racing = me.state === 'racing';
+  const saved = racing ? Math.round((1 - draftDrag(me)) * 100) : 0;
+  const tow = racing ? clamp(me.draft ?? 0, 0, 1) : 0;
+  const tag = $('draft-tag');
+  setText('draft-tag', saved >= 2 ? `Tow -${saved}% drag` : 'No tow');
+  tag.classList.toggle('on', saved >= 2);
+  tag.style.setProperty('--tow', `${Math.round(tow * 100)}%`);
+
+  const { engineL, engineR } = me.components;
+  const wash = Math.max(engineL.wash ?? 0, engineR.wash ?? 0), smoke = Math.max(engineL.smoke ?? 0, engineR.smoke ?? 0);
+  if (stallTimer > 0) stallTimer -= dt;
+  const kind = !racing ? '' : stallTimer > 0 ? 'stall' : smoke > 0.2 && smoke >= wash ? 'smoke' : wash > 0.2 ? 'wash' : '';
+  const washTag = $('wash-tag');
+  washTag.style.visibility = kind ? 'visible' : 'hidden';
+  if (kind) setText('wash-tag', kind === 'stall' ? stallText : kind === 'smoke' ? 'Smoke in intakes' : 'Hot wash');
+  washTag.classList.toggle('smoke', kind === 'smoke');
+  washTag.classList.toggle('stall', kind === 'stall');
+  $('brake-tag').style.visibility = racing && (me.airBrake ?? 0) > 0.3 ? 'visible' : 'hidden';
 }
 
 /** A distance in sim units as km on the HUD, on the same scale as the speedo (SPEED_DISPLAY km/h per unit/s). */

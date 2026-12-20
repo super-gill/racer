@@ -7,7 +7,8 @@
  * way a mouse player does (levers.js, steeringAssist.js), so they get no handling help a player can't
  * have. They light the afterburner where there is room to use it, pace their fuel to the finish, run
  * the engines hot for the heat bonus without crossing the red line, jump the rubble, take a shortcut
- * when it is quicker, and pull out to pass a slower pod.
+ * when it is quicker, tuck into the slipstream of a pod ahead on a straight (a little to one side, out of
+ * its hot jet core), and pull out to pass a slower pod.
  *
  * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
  * Each driver also has a little personality from config.js (AI_DRIVERS).
@@ -37,11 +38,14 @@ import { assistedSplit } from './steeringAssist.js';
  *   richMaps    runs the rich fuel map when it has the fuel and heat for it (every level goes lean when short)
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
  *   pass        pulls out to pass slower pods
+ *   draft       tucks into the slipstream of a pod ahead on a straight (aero.js)
+ *   draftSide   how far to one side of the leader it sits: far enough keeps its intakes out of the hot
+ *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5 },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5 },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3 },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
@@ -152,7 +156,15 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const lookDist = clamp(10 + speed * 0.55, 14, 60);
   const k = clamp(Math.round(lookDist / 4), 2, path.length - 1);
   const aim = path[k - 1];
+  // Room to use the afterburner (or to sit in a tow): no bend needing much less speed in the next second and a half.
+  let roomAhead = Infinity;
+  const far = clamp(Math.round(speed * 1.5 / 4), 8, path.length);
+  for (let i = 0; i < far; i++) roomAhead = Math.min(roomAhead, speedPlan(path[i].route, skill.corner, skill.brake)[path[i].index]);
+  const straight = roomAhead > speed + 12;
   let lane = laneAt(aim, passing);
+  // A pod ahead on a straight: tuck into its slipstream (unless already pulling out to pass it).
+  const tow = skill.draft && straight && !rocksAhead && passing === 0 ? draftLane(pod, aim.p, field, skill, routes[aim.route].halfWidth) : null;
+  if (tow != null) lane = tow;
   lane = dodgeRocks(path.slice(0, k + 20), lane, speed, routes[aim.route].halfWidth);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
@@ -177,10 +189,6 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
 
-  // Room to use the afterburner: no bend needing much less speed in the next second and a half.
-  let roomAhead = Infinity;
-  const far = clamp(Math.round(speed * 1.5 / 4), 8, path.length);
-  for (let i = 0; i < far; i++) roomAhead = Math.min(roomAhead, speedPlan(path[i].route, skill.corner, skill.brake)[path[i].index]);
 
   const over = speed - targetSpeed;
   let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
@@ -191,7 +199,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   const fuelToSpare = pod.fuel > aiFuelToFinish(pod, time) + fuelCapacity(pod) * skill.fuelSpare;
   const boost = throttle === 1 && throttleCap === 1 && fuelToSpare && hottest < skill.boostHeat
-    && speed > 30 && roomAhead > speed + 12 && pod.z <= 0;
+    && speed > 30 && straight && pod.z <= 0;
   if (!boost) throttle = Math.min(throttle, skill.cruise);
   return { throttle, steer, boost };
 }
@@ -252,6 +260,33 @@ function passOffset(pod, from, field) {
     shift = dir * (9 - Math.abs(side)) * clamp((32 - ahead) / 16, 0, 1);
   }
   return shift;
+}
+
+/**
+ * Drafting: the lane (at the aim point p) that puts this pod in the slipstream of the nearest pod a
+ * little way ahead, or null if there is none worth chasing. It sits a little to one side (the side it
+ * is already on) so its intakes stay out of the leader's hot jet core: right in the core it would gain
+ * a bit more tow but cook its engines, and up close stall them (aero.js). With cool engines it edges in
+ * closer for more tow; hot ones, or a smoking leader, it sits wider. width: the road's half width.
+ */
+function draftLane(pod, p, field, skill, width) {
+  const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+  let lead = null, best = Infinity, leadSide = 0;
+  for (const other of field) {
+    if (other === pod || other.state !== 'racing' || (other.z > 0) !== (pod.z > 0)) continue;
+    const dx = other.x - pod.x, dy = other.y - pod.y;
+    const ahead = dx * fx + dy * fy, side = dx * -fy + dy * fx;
+    if (ahead < 14 || ahead > tuning.slipLength * 0.9 || Math.abs(side) > 14) continue;
+    if (other.speed < tuning.slipMinSpeed + 10) continue;          // too slow to give a tow: it gets passed instead
+    if (ahead < best) { best = ahead; lead = other; leadSide = side; }
+  }
+  if (!lead) return null;
+  const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
+  const smoky = Math.min(lead.components.engineL.integrity, lead.components.engineR.integrity) < 0.75;
+  const offset = skill.draftSide * (hottest > skill.boostHeat - 0.08 || smoky ? 1.6 : 1);
+  const leadLat = (lead.x - p.x) * p.nx + (lead.y - p.y) * p.ny;
+  const dir = leadSide > 0 ? -1 : 1;                                // stay on the side it is already on
+  return clamp(leadLat + dir * offset, -(width - 5), width - 5);
 }
 
 /** Steers the aim point round any rock on the way (or rubble, when going too slowly to jump it). */

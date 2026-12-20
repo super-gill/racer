@@ -3,6 +3,25 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.17.0] - 2026-12-20
+
+Aero: slipstream, hot jet wash, compressor stalls and air brakes.
+
+### Added
+- **Slipstream (drafting):** sit behind a fast pod and your drag drops, up to 20% right in its tow. Held 22 units dead behind at full dry, a Redline Special goes about 10% faster than alone (about 4% sitting a little to one side). It reaches about 60 units back and widens as it goes
+- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back (hotter on afterburner). Intakes in it heat the engines, so the best tow is a little to one side
+- **Compressor stalls:** only right up close (nose to tail, a few units of clear air or less), swallowing that wash can stall an engine: a bang, flame out of the intake and nozzle, and 70% of its push gone for a quarter of a second. Each engine stalls on its own. **Smoke** from a damaged pod ahead stalls engines more readily and from further back
+- **Air brakes:** four big petals on each engine, painted red inside, fan out when a lever goes into reverse and add up to 20% drag on top of the reversers, the same on both engines so they never turn the pod. They also flick open on the inside engine in a hard turn at speed (for show) and buffet in the airflow. Pod Workshop: **Air brakes** button to see them open
+- **HUD:** Tow tag (fills blue, shows the drag saved), Hot wash / Smoke in intakes tag and an orange outline on the heat bar of each engine taking it, "Left / Right engine stall" with a red flash on that heat bar and a "Compressor stall" warning, Air brakes tag. Faint air streaks past the nose of pods in a tow
+- **AI drafting:** Normal and Hard drivers tuck into the tow of a pod ahead on a straight, a little to one side (wider when hot or behind a smoking pod), then pull out to pass. Easy drivers don't
+- Aero multipliers on every pod's build (podBuild.js: drag, draft, washHeat, stall, airBrake) so a parts catalogue can change them. Today: bigger engines add a little drag, a shock cone stalls 30% more readily, a debris screen 20% less, a bigger intake mouth swallows more wash
+- Tuning group "Aero" (src/shared/aero.js). LAN snapshots carry the tow, air brakes, wash, smoke and stalls; a `stall` event drives the bang and flames
+- How to play: Heat and fuel tab. README section 5.9
+- Tests: tow speed dead behind and to one side, how far the tow reaches, wash heat in and out of the jet core, stalls only up close (further back behind smoke), none on the grid, air brakes open, slow without turning and fold away, AI time in a tow, snapshot round trip
+
+### Changed
+- Engine size now adds a little drag (4% per doubling of engine size), so big engines gain a bit less top speed than before
+
 ## [0.16.0] - 2026-12-20
 
 The Sprint: a point-to-point race type, our version of drag racing.

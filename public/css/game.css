@@ -49,6 +49,18 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
              background: var(--hud-fg); color: #20140a; }
 #heat-tag  { display: inline-block; margin-top: 2px; padding: 0 6px; font-size: 11px; visibility: hidden;
              background: #ff6a1a; color: #20140a; }
+/* Aero row: tow strength (blue fills in as it gets stronger), hot wash / smoke warning, air brakes. */
+#aero-row  { white-space: nowrap; margin-top: 2px; }
+#draft-tag { display: inline-block; padding: 0 6px; min-width: 8em; color: var(--hud-dim);
+             background: linear-gradient(90deg, rgba(60, 140, 255, 0.55) var(--tow, 0%), rgba(0, 0, 0, 0.25) var(--tow, 0%)); }
+#draft-tag.on { color: #e6f2ff; }
+#wash-tag  { display: inline-block; padding: 0 6px; visibility: hidden; background: #ff8a2a; color: #20140a; }
+#wash-tag.smoke { background: #2a2622; color: #ffcf8a; }
+#wash-tag.stall { background: var(--hud-hot); color: #fff; }
+#brake-tag { display: inline-block; padding: 0 6px; visibility: hidden; background: #c8281e; color: #fff; }
+/* A heat bar whose intake is swallowing hot wash gets an orange outline; a stalling engine flashes red. */
+.heat-bar.washed { border-color: #ff8a2a; }
+.heat-bar.stalling { border-color: var(--hud-hot); box-shadow: 0 0 6px var(--hud-hot); }
 #hud-heat  { display: flex; gap: 14px; align-items: flex-end; }
 .heat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }

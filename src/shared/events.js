@@ -16,6 +16,7 @@
  *   grounded    pod                   ran dry slowly and settled to the ground
  *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)
  *   land        pod, x, y, strength, slip   touched down after a jump (strength = falling speed, slip = sideways speed)
+ *   stall       pod, engine ('engineL' | 'engineR'), smoke   compressor stall from wash (smoke: true if smoke caused it)
  */
 
 export const simEvents = [];

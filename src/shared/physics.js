@@ -14,6 +14,7 @@ import { hitPod, overstressEngine, fullWreckSpeed } from './damage.js';
 import { buildOf } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
+import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes } from './aero.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -62,7 +63,9 @@ export function updateEngine(pod, engine, lever, dt) {
   // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
   const ambient = heatAt[pod.trackIndex] ?? 1;
   // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
-  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient;
+  // Hot jet wash from a pod just ahead heats it too (aero.js).
+  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient
+    + (running ? washHeat(pod, engine) : 0);
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
@@ -90,8 +93,11 @@ export function updateEngine(pod, engine, lever, dt) {
   const health = 1 - T.damageThrustLoss * (1 - Math.min(engineL.integrity, engineR.integrity));
   // A plain nozzle gets less from the afterburner, a longer nozzle more (build.reheat).
   const afterburner = (T.afterburnerThrust - 1) * engine.afterburner * build.reheat;
-  engine.dryThrust = dry * direction * reverserLoss * health;   // read by the heat bonus (flaps.js)
-  engine.thrust = engine.dryThrust + afterburner;
+  // A compressor stall (hot wash or smoke swallowed right behind another pod, aero.js) knocks most of
+  // the push out of this engine for a moment, afterburner and all.
+  const stall = stallThrust(engine);
+  engine.dryThrust = dry * direction * reverserLoss * health * stall;   // read by the heat bonus (flaps.js)
+  engine.thrust = engine.dryThrust + afterburner * stall;
   return engine.thrust * T.engineThrust * build.thrust;   // bigger engines push harder (podBuild.js)
 }
 
@@ -121,6 +127,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
 
   updateAfterburner(pod, controls, dt);
   updateFlaps(pod, controls.flapL === true, controls.flapR === true, dt);
+  updateAirBrakes(pod, controls, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
   // Hot engines make more power: the same extra push on both (flaps.js), so it never turns the pod.
@@ -132,9 +139,11 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const mass = podMass(pod);
   const build = buildOf(pod);
 
-  // Linear motion: thrust along heading, minus drag, divided by mass.
+  // Linear motion: thrust along heading, minus drag, divided by mass. Air drag is cut in another
+  // pod's slipstream and raised by open air brakes (aero.js); both act along the travel, so neither turns the pod.
   const speed = pod.speed;
-  const drag = (T.linearDrag + T.quadDrag * speed) * build.drag * flapDrag(pod) + T.turnDrag * Math.abs(pod.angVel);
+  const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod);
+  const drag = (T.linearDrag + T.quadDrag * speed) * air + T.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
@@ -219,7 +228,7 @@ export function stepDeadPod(pod, dt) {
   }
   for (const e of [pod.components.engineL, pod.components.engineR]) {
     e.spool *= Math.exp(-1.5 * dt);
-    e.power = 0; e.afterburner = 0; e.thrust = 0; e.dryThrust = 0;
+    e.power = 0; e.afterburner = 0; e.thrust = 0; e.dryThrust = 0; e.stall = 0;
     e.heat = Math.max(0, e.heat - tuning.coolRate * dt);
   }
 }
