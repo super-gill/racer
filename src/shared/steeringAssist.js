@@ -16,6 +16,9 @@
  * - With no key held it also turns the nose gently towards the way the pod is travelling, so a
  *   slide straightens out instead of swinging back, and a jump lands straight.
  *
+ * Mouse steering uses the same controller: the wheel position is the demand, so it asks for a turn rate
+ * (half the wheel = half the full turn rate) instead of setting the levers.
+ *
  * Classic linked levers and manual levers are untouched and stay available (M cycles them).
  * All the numbers are in the tuning panel under "Assisted steering".
  */
@@ -38,14 +41,18 @@ export function settlingSpin(pod) {
 /**
  * Works out the linked-lever split (-1 to 1) for this step from a -1, 0 or 1 steering key.
  * levers.steerDemand holds the ramped demand between steps.
+ * analogue: steer is already a smooth -1 to 1 demand (the mouse wheel), so it is used as it is, unramped.
  */
-export function assistedSplit(levers, pod, steer, dt) {
+export function assistedSplit(levers, pod, steer, dt, analogue = false) {
   const T = tuning;
-  // Ramp the key: builds up over assistSteerRamp seconds, drops back (or reverses) faster.
-  const d = levers.steerDemand;
-  const building = steer !== 0 && (d === 0 || Math.sign(steer) === Math.sign(d));
-  const rate = building ? 1 / Math.max(0.01, T.assistSteerRamp) : T.assistSteerReturn;
-  levers.steerDemand = d + clamp(steer - d, -rate * dt, rate * dt);
+  if (analogue) levers.steerDemand = clamp(steer, -1, 1);
+  else {
+    // Ramp the key: builds up over assistSteerRamp seconds, drops back (or reverses) faster.
+    const d = levers.steerDemand;
+    const building = steer !== 0 && (d === 0 || Math.sign(steer) === Math.sign(d));
+    const rate = building ? 1 / Math.max(0.01, T.assistSteerRamp) : T.assistSteerReturn;
+    levers.steerDemand = d + clamp(steer - d, -rate * dt, rate * dt);
+  }
 
   // Spin rate asked for. With no key held, line the nose up with the travel direction
   // (in the air too, so the pod lands straight instead of digging in sideways).

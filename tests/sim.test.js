@@ -108,25 +108,30 @@ function steeringChecks() {
   for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(lv, keys('linked', 1), FIXED_DT);
   if (!(Math.abs(lv.right - (1 - tuning.splitDepth)) < 1e-9 && lv.left === 1)) errors.push(`classic linked levers changed (L ${lv.left}, R ${lv.right})`);
 
-  // Mouse steering: the wheel sets the split directly and holds any amount in between.
-  const ms = new Levers();
+  // Mouse steering: the wheel asks the assist for a turn rate, so a steady wheel gives a steady turn
+  // at that fraction of the full rate, and centring it stops the spin without a swing back.
   const mouseIn = (balance) => ({ ...keys('mouse', 0), balance });
-  for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(ms, mouseIn(0.25), FIXED_DT);
-  if (!(ms.left === 1 && Math.abs(ms.right - (1 - 0.25 * tuning.splitDepth)) < 1e-9)) errors.push(`mouse: quarter right gave L ${ms.left}, R ${ms.right}`);
-  applyHumanInput(ms, mouseIn(-1), FIXED_DT);
-  if (!(ms.right === 1 && Math.abs(ms.left - (1 - tuning.splitDepth)) < 1e-9)) errors.push(`mouse: full left gave L ${ms.left}, R ${ms.right}`);
-  applyHumanInput(ms, mouseIn(0), FIXED_DT);
-  if (!(ms.left === 1 && ms.right === 1)) errors.push(`mouse: centre gave L ${ms.left}, R ${ms.right}`);
-  // A gentle hold turns steadily at a rate between none and full lock.
-  const turnRate = (balance) => {
+  const mouseDrive = (balance, hold) => {
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-    for (let t = 0; t < 4; t += FIXED_DT) stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(0), FIXED_DT, pod), FIXED_DT);
-    for (let t = 0; t < 1.5; t += FIXED_DT) stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(balance), FIXED_DT, pod), FIXED_DT);
-    return pod.angVel;
+    let turned = 0;
+    const step = (b) => {
+      const before = pod.heading;
+      stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(b), FIXED_DT, pod), FIXED_DT);
+      turned += wrapAngle(pod.heading - before);
+    };
+    for (let t = 0; t < 4; t += FIXED_DT) step(0);
+    turned = 0;
+    for (let t = 0; t < hold; t += FIXED_DT) step(balance);
+    const rate = pod.angVel, atRelease = turned;
+    let back = 0;
+    for (let t = 0; t < 3; t += FIXED_DT) { step(0); if (pod.angVel < -0.15) back = Math.max(back, -pod.angVel); }
+    return { rate, coast: turned - atRelease, back, spin: Math.abs(pod.angVel) };
   };
-  const gentle = turnRate(0.2), full = turnRate(1);
-  console.log(`  mouse: 20% wheel turns at ${gentle.toFixed(2)} rad/s, full lock ${full.toFixed(2)} rad/s`);
-  if (!(gentle > 0.05 && gentle < full * 0.6)) errors.push(`mouse: 20% wheel turns at ${gentle.toFixed(2)} rad/s (full ${full.toFixed(2)})`);
+  const gentle = mouseDrive(0.2, 2), fullWheel = mouseDrive(1, 2), flick = mouseDrive(1, 0.4);
+  console.log(`  mouse: 20% wheel turns at ${gentle.rate.toFixed(2)} rad/s, full ${fullWheel.rate.toFixed(2)} (asks ${(0.2 * tuning.assistTurnRate).toFixed(2)} / ${tuning.assistTurnRate}); 0.4 s flick coasts ${(flick.coast * 180 / Math.PI).toFixed(0)} deg`);
+  if (!(Math.abs(gentle.rate - 0.2 * tuning.assistTurnRate) < 0.1)) errors.push(`mouse: 20% wheel turns at ${gentle.rate.toFixed(2)} rad/s, not about ${(0.2 * tuning.assistTurnRate).toFixed(2)}`);
+  if (!(fullWheel.rate > gentle.rate * 3)) errors.push(`mouse: full wheel ${fullWheel.rate.toFixed(2)} rad/s barely more than 20% ${gentle.rate.toFixed(2)}`);
+  if (!(Math.abs(flick.coast) < 0.45) || flick.back > 0.25 || flick.spin > 0.05) errors.push(`mouse: centring after a flick coasts ${flick.coast.toFixed(2)} rad, swings back ${flick.back.toFixed(2)}, spin ${flick.spin.toFixed(2)}`);
   const lan = sanitizeInput({ mode: 'mouse', balance: 3 });
   if (lan.balance !== 1 || sanitizeInput({ mode: 'mouse', balance: 'x' }).balance !== 0) errors.push('LAN input does not clamp the mouse balance');
 

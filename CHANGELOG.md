@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.13.2] - 2026-12-20
+
+### Changed
+- **Mouse steering now goes through assisted steering** (playtest: setting the levers straight from the mouse brought the fishtail back, because the engines lag and the mouse gives no feel). The wheel now asks for a turn rate: 20% of the wheel asks for 20% of the assist's full rate, and the assist works the levers to get it and catches the spin. Centring the wheel straightens the pod. The dead zone, sensitivity and self-centre are unchanged, and the assist's own tuning is untouched (retuning it is parked)
+- Tests: a steady 20% wheel turns at about 20% of the full rate; centring after a 0.4 s full flick coasts about 15 degrees with no swing back
+
 ## [0.13.1] - 2026-12-20
 
 ### Changed
