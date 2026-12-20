@@ -31,6 +31,10 @@ canvas#view { display: block; }
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }
 .heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--hud-fg); }
 .heat-fill.hot { background: var(--hud-hot); }
+.heat-bar .sweet { position: absolute; left: 0; right: 0; background: rgba(110, 200, 90, 0.28); }
+.heat-bar .target { position: absolute; left: -5px; right: -5px; border-top: 2px solid #9fe07a; display: none; }
+.heat-side { display: flex; flex-direction: column; gap: 4px; align-self: center; font-size: 11px; min-width: 52px; }
+#heat-bonus { color: #9fe07a; }
 .heat-bar .redline { position: absolute; left: -3px; right: -3px; top: 15%; border-top: 1px dashed var(--hud-hot); }
 #hud-damage { bottom: 172px; left: 14px; width: 130px; }
 .dmg { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
@@ -39,7 +43,7 @@ canvas#view { display: block; }
 .dmg-fill.worn { background: var(--hud-fg); }
 .dmg-fill.bad { background: var(--hud-hot); }
 .dmg-wreck { margin-top: 6px; font-size: 10px; }
-#hud-levers { bottom: 18px; left: 150px; display: flex; gap: 14px; align-items: flex-end; }
+#hud-levers { bottom: 18px; left: 242px; display: flex; gap: 14px; align-items: flex-end; }
 .lever-bar .zero { position: absolute; left: -3px; right: -3px; top: 50%; border-top: 1px solid var(--hud-dim); }
 .lever-fill { position: absolute; left: 2px; right: 2px; background: #fff2dc; }
 .lever-fill.reverse { background: #7fb6ff; }

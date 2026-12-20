@@ -10,7 +10,8 @@ import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
-import { FLAP_NAMES } from '../shared/flaps.js';
+import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
+import { tuning } from '../shared/tuning.js';
 
 const $ = (id) => document.getElementById(id);
 const hudCache = {};
@@ -114,16 +115,32 @@ export function updateHud(dt, modes) {
   setText('hud-spd', String(Math.round(me.speed * SPEED_DISPLAY)));
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
-  // Cooling flaps: the pick, and on auto where they actually are.
-  const flaps = me.flaps;
-  setText('mode-flaps', flaps.mode === 'auto' ? `Auto (${FLAP_NAMES[flaps.setting].toLowerCase()})` : FLAP_NAMES[flaps.mode]);
+  // Cooling flaps: the pod's system, and where the flaps are now.
+  const flapSys = flapSystem(me);
+  const flapPos = me.flaps.pos < 0.2 ? 'closed' : me.flaps.pos > 0.8 ? 'open' : 'part open';
+  setText('mode-flaps', FLAP_SYSTEM_NAMES[flapSys.system]);
+  setText('heat-flaps', `Flaps ${flapPos}`);
 
   const { engineL, engineR } = me.components;
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {
     const el = $(id);
     el.style.height = `${(engine.flameout > 0 ? 100 : engine.heat * 100).toFixed(1)}%`;
-    el.classList.toggle('hot', engine.heat > 0.85 || engine.flameout > 0);
+    el.classList.toggle('hot', engine.heat > tuning.overstressHeat || engine.flameout > 0);
   }
+  // Heat gauge: the green sweet spot runs up to the red line; on auto flaps a marker shows its target.
+  const gauge = `${tuning.heatSweetSpot}|${tuning.overstressHeat}|${flapSys.system}|${flapSys.target}`;
+  if (hudCache.gauge !== gauge) {
+    hudCache.gauge = gauge;
+    for (const bar of document.querySelectorAll('#hud-heat .heat-bar')) {
+      const sweet = bar.querySelector('.sweet'), target = bar.querySelector('.target');
+      sweet.style.bottom = `${tuning.heatSweetSpot * 100}%`;
+      sweet.style.top = `${(1 - tuning.overstressHeat) * 100}%`;
+      bar.querySelector('.redline').style.top = `${(1 - tuning.overstressHeat) * 100}%`;
+      target.style.display = flapSys.system === 'auto' ? 'block' : 'none';
+      target.style.bottom = `${flapSys.target * 100}%`;
+    }
+  }
+  setText('heat-bonus', `+${Math.round(tuning.heatPowerBonus * (engineL.heat + engineR.heat) / 2 * 100)}% power`);
   // Levers fill up from the centre line for forward, down for reverse.
   // The red marker is what the engine is actually giving: it lags the lever while the engine spools.
   const levers = [['lever-l', 'out-l', me.levers.left, engineL], ['lever-r', 'out-r', me.levers.right, engineR]];

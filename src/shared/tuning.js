@@ -35,13 +35,16 @@ export const TUNING_DEFAULTS = {
   flameoutTime: 1.5,       // seconds before an overheated engine relights
   // Cooling flaps (flaps.js): a hot engine makes more power, the flaps trade cooling against thrust and drag
   heatPowerBonus: 0.15,    // extra dry thrust at full heat (0.15 = 15%, so 7.5% at half heat); 0 turns it off
-  flapCoolClosed: 0.55,    // cooling with the flaps closed, as a fraction of half open
+  flapCoolClosed: 0.55,    // cooling with the flaps closed, as a fraction of half open (the old balance)
   flapCoolOpen: 1.6,       // cooling with the flaps open, as a multiple of half open
   flapDrag: 0.02,          // drag added fully open, and taken off fully closed (0.02 = 2%)
   flapMoveTime: 0.6,       // seconds for the flaps to go from closed to open
-  flapAutoHalfHeat: 0.45,  // auto: heat at which closed flaps go to half
-  flapAutoOpenHeat: 0.62,  // auto: heat at which the flaps open fully
-  flapAutoCloseHeat: 0.3,  // auto: heat below which they close again
+  flapAutoLag: 1.2,        // auto: seconds its heat reading lags the engines (why it overshoots on afterburner)
+  flapAutoMargin: 0.05,    // auto: how far under its target heat it actually aims
+  flapAutoGain: 6,         // auto: how far the flaps open per unit of heat over its aim
+  flapAiHot: 0.68,         // AI on manual flaps: heat at which it cools off (opens normally closed flaps)
+  flapAiCool: 0.45,        // AI on manual flaps: heat at which it heats up again
+  heatSweetSpot: 0.6,      // HUD: bottom of the green sweet-spot band on the heat gauge (the top is the red line)
   // Fuel
   startFuel: 100,          // percent of a full tank at the start
   fuelBurnIdle: 0.03,      // fuel per second per engine at idle
@@ -106,9 +109,12 @@ export const TUNING_META = [
   ['Cooling flaps', 'flapCoolOpen', 'Cooling, open', 1, 3, 0.05],
   ['Cooling flaps', 'flapDrag', 'Drag open / saved closed', 0, 0.2, 0.005],
   ['Cooling flaps', 'flapMoveTime', 'Flap move seconds', 0.05, 2, 0.05],
-  ['Cooling flaps', 'flapAutoHalfHeat', 'Auto: half at heat', 0.1, 0.95, 0.01],
-  ['Cooling flaps', 'flapAutoOpenHeat', 'Auto: open at heat', 0.1, 0.99, 0.01],
-  ['Cooling flaps', 'flapAutoCloseHeat', 'Auto: close below heat', 0, 0.9, 0.01],
+  ['Cooling flaps', 'flapAutoLag', 'Auto: sensor lag seconds', 0, 4, 0.1],
+  ['Cooling flaps', 'flapAutoMargin', 'Auto: aims under target by', 0, 0.3, 0.01],
+  ['Cooling flaps', 'flapAutoGain', 'Auto: response', 1, 20, 0.5],
+  ['Cooling flaps', 'flapAiHot', 'AI manual flaps: cool off at', 0.3, 0.95, 0.01],
+  ['Cooling flaps', 'flapAiCool', 'AI manual flaps: heat up below', 0, 0.9, 0.01],
+  ['Cooling flaps', 'heatSweetSpot', 'Gauge sweet spot from', 0.3, 0.85, 0.01],
   ['Fuel', 'startFuel', 'Starting fuel %', 10, 100, 1],
   ['Fuel', 'fuelBurnIdle', 'Burn at idle', 0, 0.1, 0.005],
   ['Fuel', 'fuelBurnDry', 'Burn at full dry', 0, 0.6, 0.01],

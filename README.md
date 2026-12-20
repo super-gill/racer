@@ -142,7 +142,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Key | Action |
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
-| F | Cooling flaps: cycles Closed, Half, Open, Auto (see section 5.4.1) |
+| F (hold) | Cooling flaps: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1) |
 | M | Switch between linked and manual levers |
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |
@@ -204,12 +204,13 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 
 ### 5.4.1 Cooling flaps
 - **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
-- **F** cycles the flaps: Closed, Half, Open, Auto. They take 0.6 s to move. The bottom-right panel shows your setting, and on Auto what it has picked.
-- **Closed:** engines cool at 55% of normal, so even full dry revs warm them (from cold to the red line in about 40 s), and 2% less drag. Fastest, but hold it too long and you're past the red line (wear) and then flaming out.
-- **Half:** the old balance: cooling and drag as before the flaps existed. At full dry revs the engines stay cold.
-- **Open:** engines cool 60% faster than normal, for afterburner runs or a hot zone, at the cost of 2% more drag and no heat bonus.
-- **Auto** (the default, and what the AI uses): closed while cool, half from 45% heat or whenever the afterburner is lit, open from 62%, back to closed below 30%. It never reaches the red line on its own, but a driver on manual flaps can run hotter for a bit more speed.
-- Roughly: 20 s at full dry with closed flaps reaches about 43% heat and about 5% more top speed than half; open is about 1% slower than half.
+- **The flap system is part of the build:** pick it in the workshop (Cooling flaps group). The flaps take 0.6 s to move. Closed: engines cool at 55% of normal, so even full dry revs warm them, and 2% less drag. Open: cooling 60% faster, 2% more drag.
+- **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. F does nothing.
+- **Normally open:** cool and safe. Hold **F** to close the flaps for a heat-up burst, let go to cool. Without touching F the engines stay cold and you get no heat bonus.
+- **Normally closed:** hot and fast. Hold **F** to open the flaps and dump heat. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
+- **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Beside the bars: the current power bonus and whether the flaps are open, part open or closed. The bottom-right panel names your flap system.
+- **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has: on normally closed they open them from 68% heat until 45%.
+- Roughly: 20 s at full dry, normally closed reaches about 43% heat and about 6% more top speed than normally open. Auto at 60% settles around 50%.
 
 ### 5.5 Fuel
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
@@ -292,7 +293,11 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Cooling flaps | Cooling, open | 1.6 | Cooling with the flaps open, as a multiple of half open |
 | Cooling flaps | Drag open / saved closed | 0.02 | Drag added fully open, and taken off fully closed |
 | Cooling flaps | Flap move seconds | 0.6 | Time to go from closed to open |
-| Cooling flaps | Auto: half / open / close | 0.45 / 0.62 / 0.3 | Heat levels at which Auto moves the flaps |
+| Cooling flaps | Auto: sensor lag seconds | 1.2 | How late Auto's heat reading is. Why it overshoots on afterburner |
+| Cooling flaps | Auto: aims under target by | 0.05 | How much cooler than its target Auto runs |
+| Cooling flaps | Auto: response | 6 | How far Auto opens the flaps per unit of heat over its aim |
+| Cooling flaps | AI manual flaps: cool off at / heat up below | 0.68 / 0.45 | Heat levels at which AI drivers work normally closed or normally open flaps |
+| Cooling flaps | Gauge sweet spot from | 0.6 | Bottom of the green band on the heat gauge (its top is the red line) |
 | Fuel | Starting fuel % | 100 | Tank level at the start. Takes effect on restart |
 | Fuel | Burn at idle | 0.03 | Fuel per second per engine at idle (tank = 100) |
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
@@ -382,7 +387,7 @@ pod-racer/
     levers.js             thrust levers, linked and manual modes, human input
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
-    flaps.js              cooling flaps: settings, auto mode, cooling, drag and the hot-engine power bonus
+    flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers
     race.js               field setup, countdown, fixed sim step, laps, standings

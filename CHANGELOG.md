@@ -3,6 +3,24 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.10.0] - 2026-12-20
+
+The cooling flap system is now part of the pod's build, and you hold F instead of cycling.
+
+### Added
+- **Flap system** (new workshop choice, Cooling flaps group): Auto, Normally open or Normally closed
+  - Auto: a thermostat holds the engines near a target heat you set in the workshop (30 to 80%). It reacts late (1.2 s), so it overshoots on afterburner, and runs 5% under its target
+  - Normally open: hold F to close the flaps for a heat-up burst, let go to cool
+  - Normally closed: hold F to open them and dump heat
+- **Heat gauge:** a green sweet-spot band from 60% heat up to the red line, a target marker on Auto, the current power bonus and the flap position beside the bars
+- Presets get flap systems to suit them; AI drivers work whichever their pod has
+- Workshop explains the chosen flap system under the stats
+
+### Changed
+- F is held, not pressed to cycle. The flap pick no longer travels with your input in LAN races: it comes with your pod
+- Tuning: the old Auto thresholds are replaced by Auto sensor lag, margin and response, AI flap thresholds and the gauge sweet spot
+- Version 0.10.0: restart the LAN host after pulling
+
 ## [0.9.0] - 2026-12-20
 
 Cooling flaps: a hot engine makes more power, and the flaps trade cooling against thrust and drag.
