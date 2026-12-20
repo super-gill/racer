@@ -70,11 +70,11 @@ export class Levers {
 /**
  * Applies one human player's raw input to their levers.
  * input: { mode: 'linked' | 'manual', throttle, steer, left, right (each -1, 0 or 1),
- *          full, cut, boost (true / false), flapKey (true while F is held, see flaps.js) }
+ *          full, cut, boost (true / false), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt) {
   if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
   else levers.linked(dt, input.throttle, input.steer, input.full, input.cut);
-  return { left: levers.left, right: levers.right, boost: input.boost, flapKey: input.flapKey === true };
+  return { left: levers.left, right: levers.right, boost: input.boost, flapL: input.flapL === true, flapR: input.flapR === true };
 }

@@ -40,6 +40,12 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }
 .heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--hud-fg); }
 .heat-fill.hot { background: var(--hud-hot); }
+/* Cooling flaps, part of each heat bar: a vent cap on top fills green as that engine's flaps open,
+   and the bar's outline turns green while they are mostly open. */
+.heat-bar .flap-ind { position: absolute; left: -1px; right: -1px; top: -8px; height: 5px; border: 1px solid var(--hud-line); background: rgba(0,0,0,0.35); }
+.flap-fill { height: 100%; width: 0%; background: #9fe07a; margin: 0 auto; }
+.heat-bar.venting, .heat-bar.venting .flap-ind { border-color: #9fe07a; }
+#hud-heat .heat { padding-top: 8px; }
 .heat-bar .sweet { position: absolute; left: 0; right: 0; background: rgba(110, 200, 90, 0.28); }
 .heat-bar .target { position: absolute; left: -5px; right: -5px; border-top: 2px solid #9fe07a; display: none; }
 #heat-bonus { color: #9fe07a; }

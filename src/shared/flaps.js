@@ -8,10 +8,14 @@
  *   auto             a thermostat holds the engines near a target heat (spec.flaps.target). Easy, but
  *                    its sensor lags, so it overshoots when you light the afterburner, and it aims
  *                    a little under the target, so it leaves some speed on the table.
- *   normally open    open unless you hold F: hold to close for a heat-up burst, let go to cool.
+ *   normally open    open unless you hold the key: hold to close for a heat-up burst, let go to cool.
  *                    The safe pick.
- *   normally closed  closed unless you hold F: hold to open and dump heat. The expert pick: fastest,
- *                    but watch the gauge.
+ *   normally closed  closed unless you hold the key: hold to open and dump heat. The expert pick:
+ *                    fastest, but watch the gauge.
+ *
+ * Each engine has its own flaps (most tracks turn one way more than the other, so one engine runs
+ * hotter). Keys: Left arrow works the left engine's flaps, Right arrow the right's, F both (and
+ * Down both, in linked levers mode, where the arrows don't drive). See client/input.js.
  *
  * The flaps take a moment to move. The heat bonus is the same extra push on both engines, so it
  * never turns the pod. Every number is in tuning.js (group Cooling flaps).
@@ -31,41 +35,50 @@ export function flapSystem(pod) {
   };
 }
 
-/** Fresh flap state for a pod. pos: 0 closed to 1 open. sensed: the thermostat's (lagging) heat reading. */
-export const newFlapState = () => ({ pos: 0.5, sensed: 0, aiHold: false });
+/**
+ * Each engine has its own flaps, kept on the engine's state (pod.js): flapPos 0 closed to 1 open,
+ * flapSensed the thermostat's (lagging) reading of that engine's heat, flapAiHold the AI's key.
+ */
+const ENGINES = ['engineL', 'engineR'];
 
-/** Where the thermostat wants the flaps: shut while under its aim, opening further the hotter it reads. */
-function thermostat(flaps, target) {
+/** Where the thermostat wants an engine's flaps: shut while under its aim, opening further the hotter it reads. */
+function thermostat(engine, target) {
   const aim = target - tuning.flapAutoMargin;
-  return clamp(0.5 + tuning.flapAutoGain * (flaps.sensed - aim), 0, 1);
+  return clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
 }
 
 /**
- * Moves a pod's flaps for one step. held: the flap key (F) is held, which closes normally open
- * flaps or opens normally closed ones; auto ignores it.
+ * Moves a pod's flaps for one step, each engine on its own. heldL, heldR: that engine's flap key
+ * is held, which closes normally open flaps or opens normally closed ones; auto ignores the keys
+ * and runs a thermostat per engine, so a cool engine is never chilled because the other is hot.
  */
-export function updateFlaps(pod, held, dt) {
-  const flaps = pod.flaps;
-  const { engineL, engineR } = pod.components;
+export function updateFlaps(pod, heldL, heldR, dt) {
   const { system, target } = flapSystem(pod);
-  const hottest = Math.max(engineL.heat, engineR.heat);
-  flaps.sensed += (hottest - flaps.sensed) * (1 - Math.exp(-dt / Math.max(0.01, tuning.flapAutoLag)));
-  const want = system === 'auto' ? thermostat(flaps, target)
-    : system === 'normally open' ? (held ? 0 : 1)
-      : (held ? 1 : 0);
   const step = dt / Math.max(0.01, tuning.flapMoveTime);
-  flaps.pos += clamp(want - flaps.pos, -step, step);
+  const sense = 1 - Math.exp(-dt / Math.max(0.01, tuning.flapAutoLag));
+  ENGINES.forEach((key, i) => {
+    const engine = pod.components[key];
+    const held = i === 0 ? heldL : heldR;
+    engine.flapSensed += (engine.heat - engine.flapSensed) * sense;
+    const want = system === 'auto' ? thermostat(engine, target)
+      : system === 'normally open' ? (held ? 0 : 1)
+        : (held ? 1 : 0);
+    engine.flapPos += clamp(want - engine.flapPos, -step, step);
+  });
 }
 
-/** How well the engines shed heat at this flap position: 1 at half open, less closed, more open. */
-export function flapCooling(pod) {
-  const p = pod.flaps.pos;
+/** How well an engine sheds heat at its flap position: 1 at half open, less closed, more open. */
+export function flapCooling(engine) {
+  const p = engine.flapPos;
   return p < 0.5 ? tuning.flapCoolClosed + (1 - tuning.flapCoolClosed) * (p / 0.5)
     : 1 + (tuning.flapCoolOpen - 1) * ((p - 0.5) / 0.5);
 }
 
-/** Drag multiplier at this flap position: 1 at half open, a little less closed, a little more open. */
-export const flapDrag = (pod) => 1 + tuning.flapDrag * (pod.flaps.pos - 0.5) * 2;
+/** Drag multiplier from both engines' flaps: 1 at half open, a little less closed, a little more open. */
+export function flapDrag(pod) {
+  const { engineL, engineR } = pod.components;
+  return 1 + tuning.flapDrag * ((engineL.flapPos + engineR.flapPos) / 2 - 0.5) * 2;
+}
 
 /**
  * Hot engines make more power. Like the afterburner and damage, the extra push is the same on both
@@ -79,22 +92,24 @@ export function heatPush(pod) {
 }
 
 /**
- * The flap key for an AI driver (or a human's pod while the AI drives it), with some overlap so it
- * doesn't flick the key every step. Normally closed: hold to open once hot, until cooled off.
- * Normally open: hold to close while cool and not on afterburner, until warm.
+ * The flap keys for an AI driver (or a human's pod while the AI drives it), one per engine, with some
+ * overlap so it doesn't flick a key every step. Normally closed: hold to open an engine's flaps once
+ * it is hot, until it has cooled off. Normally open: hold to close them while it is cool and the
+ * afterburner is off, until it is warm. Returns { left, right }.
  */
-export function aiFlapKey(pod) {
-  const flaps = pod.flaps;
+export function aiFlapKeys(pod) {
   const { system } = flapSystem(pod);
   const { engineL, engineR } = pod.components;
-  const heat = Math.max(engineL.heat, engineR.heat);
   const lit = Math.max(engineL.afterburner, engineR.afterburner) > 0.5;
-  if (system === 'normally closed') {
-    if (heat > tuning.flapAiHot) flaps.aiHold = true;
-    else if (heat < tuning.flapAiCool) flaps.aiHold = false;
-  } else if (system === 'normally open') {
-    if (lit || heat > tuning.flapAiHot - 0.05) flaps.aiHold = false;
-    else if (heat < tuning.flapAiCool) flaps.aiHold = true;
-  } else flaps.aiHold = false;
-  return flaps.aiHold;
+  for (const engine of [engineL, engineR]) {
+    const heat = engine.heat;
+    if (system === 'normally closed') {
+      if (heat > tuning.flapAiHot) engine.flapAiHold = true;
+      else if (heat < tuning.flapAiCool) engine.flapAiHold = false;
+    } else if (system === 'normally open') {
+      if (lit || heat > tuning.flapAiHot - 0.05) engine.flapAiHold = false;
+      else if (heat < tuning.flapAiCool) engine.flapAiHold = true;
+    } else engine.flapAiHold = false;
+  }
+  return { left: engineL.flapAiHold, right: engineR.flapAiHold };
 }
