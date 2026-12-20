@@ -13,6 +13,10 @@ import { assistedSplit } from './steeringAssist.js';
  * Assisted mode (the default): linked levers, but the split is set by a turn-rate controller
  * that smooths the keys and catches spins before they overshoot (steeringAssist.js).
  *
+ * Mouse mode: linked throttle from W / S, and the split set straight from a captured mouse:
+ * left and right movement turns a "wheel" (-1 to 1) that is the split itself, so the thrust balance
+ * can sit anywhere in between instead of all or nothing (client/mouse.js holds the wheel).
+ *
  * Manual mode: each lever moved on its own.
  *
  * The AI uses this same class with the same rates, so it has no reaction-time advantage.
@@ -43,6 +47,16 @@ export class Levers {
     else if (full) this.base = 1;
     else this.base = clamp(this.base + throttle * tuning.leverRate * dt, -1, 1);
     this.moveSplit(dt, assistedSplit(this, pod, steer, dt));
+    this.applySplit();
+  }
+
+  /** Mouse mode: linked throttle from keys, split set directly by the mouse wheel position (-1 to 1). */
+  mouse(dt, throttle, balance, full, cut) {
+    if (cut) this.base = 0;
+    else if (full) this.base = 1;
+    else this.base = clamp(this.base + throttle * tuning.leverRate * dt, -1, 1);
+    this.split = clamp(balance, -1, 1);
+    this.steerDemand = 0;
     this.applySplit();
   }
 
@@ -84,12 +98,14 @@ export class Levers {
 
 /**
  * Applies one human player's raw input to their levers.
- * input: { mode: 'assisted' | 'linked' | 'manual', throttle, steer, left, right (each -1, 0 or 1),
+ * input: { mode: 'assisted' | 'linked' | 'manual' | 'mouse', throttle, steer, left, right (each -1, 0 or 1),
+ *          balance (mouse mode: the wheel, -1 full left to 1 full right),
  *          full, cut, boost (true / false), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt, pod) {
   if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
+  else if (input.mode === 'mouse') levers.mouse(dt, input.throttle, Number.isFinite(input.balance) ? input.balance : 0, input.full, input.cut);
   else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, input.steer, input.full, input.cut, pod);
   else levers.linked(dt, input.throttle, input.steer, input.full, input.cut);
   return { left: levers.left, right: levers.right, boost: input.boost, flapL: input.flapL === true, flapR: input.flapR === true };
