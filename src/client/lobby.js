@@ -6,6 +6,7 @@ import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD,
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, isSprint } from '../shared/tracks.js';
 import { DEFAULT_DIFFICULTY, sanitizeDifficulty } from '../shared/ai.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
+import { GARAGE_CHOICE, loadGaragePod } from './garageStore.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
@@ -22,18 +23,26 @@ export function loadWorkshopPod() {
   catch { return sanitizeSavedPod(null); }
 }
 
-/** Fills a pod <select>: your workshop pod first, then every preset. Shows the saved choice. */
+/**
+ * Fills a pod <select>: your garage pod (the one that earns credits), your free-build workshop pod,
+ * then every preset. Shows the saved choice.
+ */
 export function fillPodSelect(select) {
   const workshop = loadWorkshopPod();
-  select.innerHTML = `<option value="${MY_POD}">My workshop pod (${escapeHtml(workshop.name)})</option>`
+  select.innerHTML = `<option value="${GARAGE_CHOICE}">My garage pod (earns credits)</option>`
+    + `<option value="${MY_POD}">Free build (${escapeHtml(workshop.name)})</option>`
     + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
   const saved = load(POD_CHOICE_KEY, MY_POD);
-  select.value = saved === MY_POD || PRESETS[saved] ? saved : MY_POD;
+  select.value = saved === MY_POD || saved === GARAGE_CHOICE || PRESETS[saved] ? saved : MY_POD;
 }
 
-/** The pod for a pod <select> value: { name, spec }. Remembers the choice for next time (solo and LAN share it). */
+/**
+ * The pod for a pod <select> value: { name, spec, garage }. garage is true for the garage pod, the
+ * only one that earns credits. Remembers the choice for next time (solo and LAN share it).
+ */
 export function choosePod(choice) {
   save(POD_CHOICE_KEY, choice);
+  if (choice === GARAGE_CHOICE) return loadGaragePod();
   return choice === MY_POD || !PRESETS[choice] ? loadWorkshopPod() : { name: choice, spec: PRESETS[choice] };
 }
 

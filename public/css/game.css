@@ -214,3 +214,6 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 /* No race HUD behind the main menu or the LAN lobby: just the pods and the track. */
 body:has(#title-screen.show) .hud, body:has(#title-screen.show) #minimap,
 body:has(#lobby-screen.show) .hud:not(#net-banner), body:has(#lobby-screen.show) #minimap { display: none; }
+
+/* Results: prize money for the garage pod. */
+#results-pay { margin-top: 8px; }

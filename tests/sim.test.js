@@ -33,6 +33,8 @@ import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
+import * as Garage from '../src/shared/garage.js';
+import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -767,6 +769,68 @@ function buildChecks() {
   return errors.map((e) => `pod build: ${e}`);
 }
 
+/** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
+function garageChecks() {
+  const errors = [];
+  const g = Garage.newGarage(42);
+  // A new garage races the Redline Special's parts, new, so it handles exactly like it.
+  if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== 11) errors.push('a new garage is not the starting credits and the stock parts');
+  if (JSON.stringify(podBuild(Garage.garageSpec(g))) !== JSON.stringify(podBuild(PRESETS['Redline Special']))) errors.push('a new garage pod does not handle like the Redline Special');
+  // The shop: a full stock in different slots, the same from the same seed, mostly used, from more than one maker.
+  const stock = g.shop.stock;
+  if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== stock.length) errors.push('the shop stock is not one part in each of 8 slots');
+  if (JSON.stringify(Garage.stockShop(42)) !== JSON.stringify(stock)) errors.push('the shop stock does not follow from its seed');
+  let used = 0, all = 0;
+  const makers = new Set();
+  for (let seed = 1; seed <= 50; seed++) for (const l of Garage.stockShop(seed)) { all++; if (l.cond < 1) used++; makers.add(PARTS[l.slot][l.part].maker); }
+  if (!(used / all > 0.6 && used / all < 0.9)) errors.push(`the shop is ${Math.round(100 * used / all)}% used parts, not mostly used with some new`);
+  for (const m of ['garrison', 'vellani', 'deepcut', 'backyard']) if (!makers.has(m)) errors.push(`the shop never stocks ${m}`);
+  // Prices: used is cheaper than new, Vellani dearer than Garrison, Backyard cheapest.
+  if (!(Garage.priceAt('engines', 'warden', 0.6) < Garage.newPrice('engines', 'warden'))) errors.push('a used part is not cheaper than new');
+  if (!(Garage.newPrice('engines', 'strada') > Garage.newPrice('engines', 'warden') && Garage.newPrice('engines', 'warden') > Garage.newPrice('engines', 'frankenjet'))) errors.push('engine prices do not follow the makers');
+  // Worn parts are a little off their best: a 50% engine has less push and makes more heat.
+  const worn = sanitizeSpec({ ...clone(PRESETS['Redline Special']), cond: { engines: 0.5 } });
+  const bw = podBuild(worn);
+  if (!(bw.thrust < 1 && bw.thrust > 0.9 && bw.heat > 1)) errors.push(`a worn engine has thrust ${bw.thrust.toFixed(3)}, heat ${bw.heat.toFixed(3)}`);
+  if (sanitizeSpec({ ...clone(PRESETS['Redline Special']), cond: { engines: -5, fins: 'x' } }).cond.engines !== 0.3) errors.push('condition is not clamped');
+  // Buying: credits go down, the part is yours with its condition and roll, and it fits.
+  const cheap = [...g.shop.stock].sort((a, b) => a.price - b.price)[0];
+  const before = g.credits;
+  const bought = Garage.buyListing(g, cheap.id);
+  if (!bought.ok || g.credits !== before - cheap.price || g.shop.stock.some((l) => l.id === cheap.id)) errors.push('buying a part did not take the credits or leave the shelf');
+  if (!Garage.fitItem(g, cheap.slot, bought.item.id)) errors.push('could not fit a bought part');
+  const spec = Garage.garageSpec(g);
+  if (spec.parts[cheap.slot] !== cheap.part || (cheap.cond < 1 && spec.cond[cheap.slot] !== cheap.cond) || (cheap.roll && spec.rolls[cheap.slot] !== cheap.roll)) errors.push('the garage pod does not race the bought part as it was sold');
+  if (Garage.fitItem(g, 'engines', bought.item.id) && cheap.slot !== 'engines') errors.push('a part fitted in the wrong slot');
+  if (Garage.buyListing(Garage.newGarage(7), Garage.stockShop(7).find((l) => l.price > Garage.STARTING_CREDITS)?.id ?? 'x').ok) errors.push('bought a part with too few credits');
+  // Selling: a fitted part can't go; a spare one can, for less than it cost.
+  if (Garage.sellItem(g, g.fitted.engines).ok) errors.push('sold a fitted part');
+  const spare = g.items.find((it) => g.fitted[it.slot] !== it.id);
+  const credits = g.credits;
+  if (!Garage.sellItem(g, spare.id).ok || !(g.credits > credits) || g.items.includes(spare)) errors.push('could not sell a spare part');
+  // Prize money: better places pay more, harder AI pays more, out pays a little; restock every few races.
+  if (!(Garage.prizeFor(1, false, 'normal') > Garage.prizeFor(2, false, 'normal') && Garage.prizeFor(6, false, 'normal') > Garage.prizeFor(1, true, 'normal'))) errors.push('prizes do not follow the places');
+  if (!(Garage.prizeFor(1, false, 'hard') > Garage.prizeFor(1, false, 'normal') && Garage.prizeFor(1, false, 'normal') > Garage.prizeFor(1, false, 'easy'))) errors.push('prizes do not follow the difficulty');
+  const seedBefore = g.shop.seed;
+  let restocks = 0;
+  for (let i = 0; i < Garage.SHOP_RESTOCK_RACES; i++) if (Garage.awardRace(g, { place: 1, out: false, difficulty: 'normal' }, 999).restocked) restocks++;
+  if (restocks !== 1 || g.shop.seed === seedBefore || g.shop.stock.length !== Garage.SHOP_SIZE) errors.push('the shop did not restock after its races');
+  // Saving and loading changes nothing; junk is made safe, and every slot keeps a part.
+  if (JSON.stringify(Garage.sanitizeGarage(JSON.parse(JSON.stringify(g)))) !== JSON.stringify(g)) errors.push('a saved garage does not load the same');
+  const hacked = JSON.parse(JSON.stringify(g));
+  hacked.credits = -50; hacked.items.push({ id: 'p99', slot: 'engines', part: 'nope', cond: 1 }); hacked.fitted.engines = 'p99';
+  hacked.shop.stock[0].price = 1;
+  const safe = Garage.sanitizeGarage(hacked);
+  if (safe.credits !== 0 || safe.items.some((it) => it.part === 'nope') || !Garage.fittedItem(safe, 'engines') || safe.shop.stock[0].price === 1) errors.push('a tampered garage is not made safe');
+  if (Garage.sanitizeGarage(null).items.length !== 11) errors.push('no garage does not start a new one');
+  // A garage pod survives the trip to the LAN host as it is.
+  const sent = sanitizeSavedPod(JSON.parse(JSON.stringify({ name: 'Garage pod', spec: Garage.garageSpec(g) })));
+  if (JSON.stringify(sent.spec) !== JSON.stringify(Garage.garageSpec(g))) errors.push('the garage pod changes on the way to the LAN host');
+  console.log(`
+Garage: shop ${stock.map((l) => `${l.part} ${l.cond < 1 ? Math.round(l.cond * 100) + '%' : 'new'} ${l.price}`).join(', ')}; worn 50% engine push ${bw.thrust.toFixed(3)}`);
+  return errors.map((e) => `garage: ${e}`);
+}
+
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
 function presetChecks() {
   const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
@@ -873,6 +937,7 @@ const failures = [
   ...systemsChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),
+  ...garageChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
