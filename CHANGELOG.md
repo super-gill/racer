@@ -3,6 +3,13 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.14.1] - 2026-12-20
+
+Workshop stats always in view.
+
+### Changed
+- **Pod Workshop:** the stat bars (handling, engines and fuel, top speed and the cooling flap note) moved out of the settings column into their own panel on the right, so you can see them change while you scroll through and adjust any setting. Toasts now show at the bottom centre
+
 ## [0.14.0] - 2026-12-20
 
 Faster, smarter AI drivers, and a difficulty setting.
