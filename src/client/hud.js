@@ -141,7 +141,8 @@ function updateMinimap() {
 }
 
 // Mouse steering wheel, drawn like [<<<<<<<< O          ]: chevrons run out from the centre to the side
-// the pod is turning, the last one fading in part way, and a thin marker underneath shows the exact spot.
+// the pod is turning (after the dead zone), the last one fading in part way. Along the bottom edge a red tick
+// shows where the wheel itself is, and a dim band the dead zone round the centre.
 const BALANCE_CELLS = 10;   // per side
 function updateBalance(m) {
   const panel = $('hud-balance');
@@ -153,20 +154,24 @@ function updateBalance(m) {
     setText('balance-text', m.paused ? 'Mouse free' : 'Click to capture mouse');
   } else {
     text.className = '';
-    const key = `w${Math.round(m.wheel * 100)}`;
+    const key = `w${Math.round(m.balance * 100)}`;
     if (hudCache['balance-text'] !== key) {
       hudCache['balance-text'] = key;
-      const filled = Math.abs(m.wheel) * BALANCE_CELLS;
+      const filled = Math.abs(m.balance) * BALANCE_CELLS;
       const cell = (i, glyph) => {
         const amount = clamp(filled - i, 0, 1);       // i counts out from the centre
         return amount <= 0 ? '<span class="off">·</span>' : `<span class="on" style="opacity:${(0.35 + 0.65 * amount).toFixed(2)}">${glyph}</span>`;
       };
-      const side = (dir) => Array.from({ length: BALANCE_CELLS }, (_, i) => (Math.sign(m.wheel) === dir ? cell(i, dir < 0 ? '<' : '>') : '<span class="off">·</span>'));
+      const side = (dir) => Array.from({ length: BALANCE_CELLS }, (_, i) => (Math.sign(m.balance) === dir ? cell(i, dir < 0 ? '<' : '>') : '<span class="off">·</span>'));
       text.innerHTML = `[${side(-1).reverse().join('')} <span class="hub">O</span> ${side(1).join('')}]`;
     }
   }
   const mark = $('balance-mark');
   mark.style.display = m.locked ? 'block' : 'none';
+  const dead = $('balance-dead');
+  dead.style.display = m.locked && m.dead > 0 ? 'block' : 'none';
+  dead.style.left = `${(50 - m.dead * 42).toFixed(2)}%`;
+  dead.style.width = `${(m.dead * 84).toFixed(2)}%`;
   // Between the brackets: the panel's text spans about 8% to 92% of its width.
   mark.style.left = `${(50 + m.wheel * 42).toFixed(2)}%`;
 }

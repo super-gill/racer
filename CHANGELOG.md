@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.13.1] - 2026-12-20
+
+### Changed
+- **Mouse steering dead zone** (playtest: too easy to turn by accident). The middle 15% of the wheel each side (about 60 px at sensitivity 1) now gives no turn at all, and the turn builds from zero past it, so full lock is still at the end of the travel. New tuning slider Mouse steering, Dead zone (0 to 0.5), this player's own in LAN. The indicator's chevrons show the turn after the dead zone; a dim band under them marks the dead zone and the red tick still shows where the wheel is
+
 ## [0.13.0] - 2026-12-20
 
 Mouse steering: analogue control of the thrust balance.
