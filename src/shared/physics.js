@@ -63,8 +63,8 @@ export function updateEngine(pod, engine, lever, dt) {
   const heatGain = (T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient;
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
-  // Closed cooling flaps hold the heat in, open ones let it out (flaps.js).
-  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(pod);
+  // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
+  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(engine);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
   if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
@@ -116,7 +116,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const rx = -fy, ry = fx;
 
   updateAfterburner(pod, controls, dt);
-  updateFlaps(pod, controls.flapKey === true, dt);
+  updateFlaps(pod, controls.flapL === true, controls.flapR === true, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
   // Hot engines make more power: the same extra push on both (flaps.js), so it never turns the pod.
