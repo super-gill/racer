@@ -14,7 +14,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -26,6 +26,8 @@ import { sanitizeInput } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
+import { DIFFICULTIES } from '../src/shared/ai.js';
+import { lineOf } from '../src/shared/aiLine.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -617,6 +619,38 @@ function presetChecks() {
   return bad.map(([name]) => `preset ${name} is not a valid spec`);
 }
 
+/**
+ * AI drivers: the racing line stays on the road and clear of the rocks, and each difficulty is quicker
+ * than the one below it. Each pod races alone (a time trial), so pods getting in each other's way
+ * don't blur the order.
+ */
+function aiChecks() {
+  const errors = [];
+  for (const route of routes) {
+    const line = lineOf(route.id);
+    const worst = Math.max(...line.offset.map((o) => Math.abs(o)));
+    if (worst > route.halfWidth - 4) errors.push(`${route.name}: racing line ${worst.toFixed(1)} from the centre, wall at ${route.halfWidth}`);
+    for (const o of obstacles.filter((r) => r.route === route.id && !r.jumpable)) {
+      if (Math.abs(line.offset[o.index] - o.lateral) < o.radius + 3) errors.push(`${route.name}: racing line runs into a rock`);
+    }
+  }
+  const times = {};
+  for (const difficulty of Object.keys(DIFFICULTIES)) {
+    const [pod] = setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], trackInfo.id, difficulty);
+    pods.splice(0, pods.length, pod);
+    pod.ai = { ...pod.ai, difficulty };
+    pod.autodrive = true;
+    while (pod.active && race.time < 400) simStep(FIXED_DT);
+    drainEvents();
+    times[difficulty] = pod.finishTime;
+    if (!pod.finished) errors.push(`${difficulty} AI didn't finish alone (${pod.dnf ?? 'timed out'})`);
+  }
+  console.log(`
+${trackInfo.name}, AI alone: ${Object.entries(times).map(([d, t]) => `${d} ${formatTime(t)}`).join(', ')}`);
+  if (!(times.hard < times.normal && times.normal < times.easy)) errors.push('difficulties not in order of pace');
+  return errors.map((e) => `${trackInfo.name} AI: ${e}`);
+}
+
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = [
   ...presetChecks(),
@@ -630,7 +664,7 @@ const failures = [
 ];
 for (const def of TRACKS) {
   loadTrack(def.id);
-  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks());
+  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));

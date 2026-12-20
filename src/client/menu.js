@@ -4,7 +4,7 @@
  *   home    Single player, Multiplayer, Pod workshop, How to play
  *   single  Practice or the Canyon Cup, then setup
  *   multi   LAN race (mode and track are picked in the lobby, shared with everyone)
- *   setup   track (practice only) and pod, then Start
+ *   setup   track (practice only), pod and AI difficulty, then Start
  *   howto   the rules, in tabs
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
@@ -13,6 +13,7 @@
  */
 import { TRACKS } from '../shared/tracks.js';
 import { TOURNAMENT_NAME, TOURNAMENT_TRACKS } from '../shared/tournament.js';
+import { DIFFICULTY_BLURBS } from '../shared/ai.js';
 
 const $ = (id) => document.getElementById(id);
 const root = () => $('title-screen');
@@ -24,7 +25,7 @@ const menu = {
   mode: 'practice', // setup page: 'practice' | 'cup'
   track: null,      // the practice track shown as picked
 };
-let handlers = { action: () => {}, trackPicked: () => {} };
+let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {} };
 
 /** Which kind of race the setup page is for: 'practice' or 'cup'. */
 export const setupMode = () => menu.mode;
@@ -32,7 +33,7 @@ export const menuPage = () => menu.page;
 
 /**
  * Wires the buttons. action(name): data-action buttons ('start', 'lan').
- * trackPicked(id): a practice track was clicked.
+ * trackPicked(id): a practice track was clicked. difficultyPicked(d): an AI difficulty was clicked.
  */
 export function initMenu(h) {
   handlers = { ...handlers, ...h };
@@ -41,6 +42,9 @@ export function initMenu(h) {
     if (!button || !root().contains(button)) return;
     if (button.dataset.track) {
       handlers.trackPicked(button.dataset.track);
+      $('setup-start').focus();
+    } else if (button.dataset.difficulty) {
+      handlers.difficultyPicked(button.dataset.difficulty);
       $('setup-start').focus();
     } else if (button.dataset.tab) showTab(button.dataset.tab);
     else if (button.dataset.go) {
@@ -93,6 +97,12 @@ function showTab(name) {
 export function setMenuTrack(id) {
   menu.track = id;
   for (const b of root().querySelectorAll('#setup-tracks button')) b.classList.toggle('on', b.dataset.track === id);
+}
+
+/** Marks the picked AI difficulty and says what it means. */
+export function setMenuDifficulty(d) {
+  for (const b of root().querySelectorAll('#setup-difficulty button')) b.classList.toggle('on', b.dataset.difficulty === d);
+  $('setup-difficulty-note').textContent = DIFFICULTY_BLURBS[d] ?? '';
 }
 
 /** Setup page: every track to pick from for practice, or the cup's fixed running order. */

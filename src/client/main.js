@@ -30,9 +30,9 @@ import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance } from './m
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
-  savedTrack, saveTrack,
+  savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setupMode } from './menu.js';
+import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTROL_MODE_NAMES = { assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers', mouse: 'Mouse steering' };
@@ -60,7 +60,7 @@ onKeyPress(() => audio.unlock());
 
 // The solo race is set up straight away: it is also the scene behind the title screen.
 let myPod = savedPod();
-let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], savedTrack());   // the pod this player drives (null when watching a LAN race)
+let [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], savedTrack(), savedDifficulty());   // the pod this player drives (null when watching a LAN race)
 showWorld();
 let followed = localPod;                                          // the pod the camera and HUD follow
 localPod.autodrive = new URLSearchParams(location.search).has('autodrive');
@@ -178,6 +178,7 @@ function startLan() {
     changed: () => send({ type: 'setup', ...lobbyChoice() }),
     readyToggled: (ready) => send({ type: 'ready', ready }),
     trackPicked: (id) => send({ type: 'track', track: id }),
+    difficultyPicked: (difficulty) => send({ type: 'difficulty', difficulty }),
     modePicked: (mode) => send({ type: 'mode', mode }),
   });
   setHostTuning((key, value) => send({ type: 'tuning', key, value }));
@@ -404,9 +405,11 @@ $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 fillPodSelect($('title-pod'));
 $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
 setMenuTrack(trackInfo.id);
+setMenuDifficulty(savedDifficulty());
 $('menu-music').textContent = music.label();
 initMenu({
   trackPicked: (id) => setSoloTrack(id),
+  difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
   action: (name) => {
     takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
     if (name === 'music') { music.cycleVolume(); showMusicVolume(); }
@@ -419,7 +422,7 @@ initMenu({
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 function rebuildSoloRace() {
   const autodrive = localPod.autodrive;
-  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id);
+  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id, savedDifficulty());
   localPod.autodrive = autodrive;
   showWorld();
   buildViews();

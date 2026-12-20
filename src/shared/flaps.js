@@ -95,20 +95,21 @@ export function heatPush(pod) {
  * The flap keys for an AI driver (or a human's pod while the AI drives it), one per engine, with some
  * overlap so it doesn't flick a key every step. Normally closed: hold to open an engine's flaps once
  * it is hot, until it has cooled off. Normally open: hold to close them while it is cool and the
- * afterburner is off, until it is warm. Returns { left, right }.
+ * afterburner is off, until it is warm. hot, cool: those heats (the AI's difficulty sets them).
+ * Returns { left, right }.
  */
-export function aiFlapKeys(pod) {
+export function aiFlapKeys(pod, hot = tuning.flapAiHot, cool = tuning.flapAiCool) {
   const { system } = flapSystem(pod);
   const { engineL, engineR } = pod.components;
   const lit = Math.max(engineL.afterburner, engineR.afterburner) > 0.5;
   for (const engine of [engineL, engineR]) {
     const heat = engine.heat;
     if (system === 'normally closed') {
-      if (heat > tuning.flapAiHot) engine.flapAiHold = true;
-      else if (heat < tuning.flapAiCool) engine.flapAiHold = false;
+      if (heat > hot) engine.flapAiHold = true;
+      else if (heat < cool) engine.flapAiHold = false;
     } else if (system === 'normally open') {
-      if (lit || heat > tuning.flapAiHot - 0.05) engine.flapAiHold = false;
-      else if (heat < tuning.flapAiCool) engine.flapAiHold = true;
+      if (lit || heat > hot - 0.05) engine.flapAiHold = false;
+      else if (heat < cool) engine.flapAiHold = true;
     } else engine.flapAiHold = false;
   }
   return { left: engineL.flapAiHold, right: engineR.flapAiHold };

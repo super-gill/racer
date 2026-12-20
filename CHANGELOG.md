@@ -3,6 +3,26 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.14.0] - 2026-12-20
+
+Faster, smarter AI drivers, and a difficulty setting.
+
+### Added
+- **AI difficulty: Easy, Normal (default), Hard.** Solo: under "AI drivers" on the race setup page, remembered. LAN: in the lobby, picked like the track by any seated player (un-readies everyone, fixed once a Canyon Cup is under way). A human's pod driven by the AI (after finishing, window away, `?autodrive`) always drives at Normal
+- **Racing line** for every route of every track (src/shared/aiLine.js): the centreline pulled tight like an elastic band inside the walls and round the rocks, worked out once per track
+- **Speed plan** along the line: the speed each bend can be taken at a given turn rate, braked for backwards from each bend at a realistic braking rate
+- Tests: the racing line stays on the road and clear of the rocks on every route, and Hard beats Normal beats Easy alone on every track; LAN lobby difficulty pick reaches everyone and the AI races at it
+
+### Changed
+- **AI steering now goes through the steering assist**, asking for a turn rate exactly as mouse steering does (pure pursuit on its line). Same levers, same rates, no handling help a player can't have
+- **Afterburner and fuel:** the AI lights the afterburner only where there is room to use it before the next bend, and works out the fuel it needs from its own pace so far (it used to finish with 25 to 50% of its tank unused). Hard finishes with about 4%
+- **Heat:** Hard runs the engines up to about 80% heat for the heat bonus, still under the red line. Manual-flap thresholds now come from the difficulty
+- **Shortcuts:** Normal and Hard take a shortcut when it is quicker on their line. Measured: the Crust Cut saves about 2 to 3 s a lap, but with a good line the Gully costs about 1.5 s and the Mine Tunnel about 9 s, so they mostly skip those. Easy keeps each driver's old chance
+- **Passing:** Normal and Hard pull out round a slower pod in front, except near rocks
+- Pace, alone on Redline Special, 3 laps: Hard is 15 to 30% quicker than the old AI (Desert 2:39 to 2:09, Foundry 2:43 to 2:08, Salt Flats 3:04 to 2:18, Crossroads 2:12 to 1:40, Leapfrog 2:49 to 2:05). Normal is 3 to 6% behind Hard; Easy is about the old AI's pace on the canyon tracks and a little quicker on the stadium tracks
+- AI_DRIVERS (config.js): topSpeed, steerGain and boostHeatLimit replaced by pace (cornering, about 1); the difficulty sets the rest
+- Version 0.14.0: restart the LAN host after pulling (the lobby has a new message)
+
 ## [0.13.2] - 2026-12-20
 
 ### Changed
