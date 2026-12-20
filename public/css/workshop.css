@@ -23,10 +23,16 @@ button:hover, button.on { background: rgba(255, 207, 138, 0.18); }
 #viewbar { position: fixed; top: 12px; left: 314px; display: flex; gap: 6px; }
 #viewbar button { background: var(--bg); margin: 0; }
 #hint { position: fixed; bottom: 12px; left: 314px; color: var(--dim); font-size: 11px; letter-spacing: 0.05em; }
-#toast { position: fixed; bottom: 12px; right: 14px; font-size: 11px; opacity: 0; transition: opacity 0.3s; background: var(--bg);
+#toast { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 11px; opacity: 0; transition: opacity 0.3s; background: var(--bg);
          border: 1px solid var(--line); padding: 6px 10px; }
+/* Stats panel: fixed on the right, separate from the settings so it never scrolls out of view. */
+#stats-panel { position: fixed; top: 12px; right: 12px; width: 270px; max-height: calc(100% - 24px); overflow-y: auto;
+               background: var(--bg); border: 1px solid var(--line); padding: 2px 12px 10px; box-sizing: border-box; font-size: 11px; }
+#stats-panel h3 { margin: 10px 0 4px; font-size: 11px; color: var(--dim); font-weight: normal; letter-spacing: 0.15em;
+                  text-transform: uppercase; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+#stats .stat label { white-space: nowrap; }
 /* Handling stats: bars measured against the Redline Special (the tick in the middle). */
-#stats .stat { display: grid; grid-template-columns: 1fr 120px 36px; gap: 6px; align-items: center; margin: 3px 0; }
+#stats .stat { display: grid; grid-template-columns: 1fr 110px 36px; gap: 6px; align-items: center; margin: 3px 0; }
 #stats .bar { position: relative; height: 8px; background: #2a1d12; border: 1px solid var(--line); }
 #stats .fill { position: absolute; top: 0; bottom: 0; background: #ffb347; }
 #stats .fill.down { background: #b8613a; }
