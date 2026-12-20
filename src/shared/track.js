@@ -54,6 +54,12 @@ export let shortcuts, routes;
 export let ramps, obstacles;
 /** Per main track sample: engine heat multiplier (hot zones), and whether it is salt crust. */
 export let heatAt, crustAt;
+/**
+ * Crossroads, where the main track crosses itself (the stadium tracks). a, b: the main track sample on
+ * each branch. x, y: where the centrelines cross. sin: sine of the angle between them. span: how many
+ * samples either side of a or b the open square of the crossroads reaches.
+ */
+export let crossings;
 
 export const wrapIndex = (i) => ((i % N) + N) % N;
 /** Signed number of samples from a to b, taking the short way round the loop. */
@@ -109,6 +115,25 @@ export function nearestOnRoute(route, x, y, hint, window = 30) {
   }
   const p = route.pts[best];
   return { index: best, lateral: (x - p.x) * p.nx + (y - p.y) * p.ny, along: (x - p.x) * p.tx + (y - p.y) * p.ty };
+}
+
+/**
+ * Is a point on the road of the other branch at a crossroads? index: the main track sample the point
+ * is beside. Only branches that cross within a few samples of it count. reach: how far along the
+ * other branch from the crossing point still counts (defaults to the open square of the crossroads,
+ * which is all the physics lets a pod into; scenery asks about the whole road either side).
+ * margin: how far inside that road's edges the point has to be.
+ */
+export function onCrossingRoad(x, y, index, margin = 0, reach = null) {
+  for (const c of crossings) {
+    for (const [mine, other] of [[c.a, c.b], [c.b, c.a]]) {
+      const span = reach ?? c.span;
+      if (Math.abs(indexDelta(mine, index)) > c.span + 25) continue;
+      const q = nearestOnRoute(track, x, y, other, span + 2);
+      if (Math.abs(indexDelta(other, q.index)) <= span && Math.abs(q.lateral) <= track.halfWidth - margin) return true;
+    }
+  }
+  return false;
 }
 
 /** Nearest main track sample, searching only near a hint. */
@@ -242,7 +267,11 @@ function placeOn(route, index, lateral) {
   return { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral };
 }
 
-/** Size of a ramp's wedge: how far it runs up to the lip, and how high the lip is (drawn by the client). */
+/**
+ * Size of a normal ramp's wedge: how far it runs up to the lip, and how high the lip is (drawn by the client).
+ * A big ramp (launch above 1) is longer by its launch and steeper by it again, so its slope still
+ * shows the angle it throws you at.
+ */
 export const RAMP_LENGTH = 9, RAMP_RISE = 2.6;
 
 /**
@@ -255,8 +284,9 @@ export function rampLift(x, y, airborne) {
   for (const r of ramps) {
     if (Math.abs((x - r.x) * r.nx + (y - r.y) * r.ny) > r.halfWidth) continue;
     const along = (x - r.x) * r.tx + (y - r.y) * r.ty;
-    if (along >= -RAMP_LENGTH && along <= 0) lift = Math.max(lift, RAMP_RISE * (1 + along / RAMP_LENGTH));
-    else if (airborne && along > 0 && along < 45) lift = Math.max(lift, RAMP_RISE * (1 - along / 45));
+    const fade = 45 * r.launch;
+    if (along >= -r.length && along <= 0) lift = Math.max(lift, r.rise * (1 + along / r.length));
+    else if (airborne && along > 0 && along < fade) lift = Math.max(lift, r.rise * (1 - along / fade));
   }
   return lift;
 }
@@ -264,13 +294,18 @@ export function rampLift(x, y, airborne) {
 /**
  * Jump ramps. A pod that crosses one going forwards is thrown into the air (physics.js).
  * x, y: centre of the lip. tx, ty: direction of travel. halfWidth: how far it reaches either side.
+ * launch: how much harder than normal it throws a pod up. length, rise: size of its wedge.
  */
 function buildRamps(defs) {
   return defs.map((def) => {
     const route = routes[def.route];
     const index = Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
     const p = route.pts[index];
-    return { route: route.id, index, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth: route.halfWidth, rubble: def.rubble };
+    const launch = def.launch ?? 1;
+    return {
+      route: route.id, index, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth: route.halfWidth, rubble: def.rubble,
+      launch, length: RAMP_LENGTH * launch, rise: RAMP_RISE * launch * launch,
+    };
   });
 }
 
@@ -299,6 +334,32 @@ function buildObstacles(def) {
   ];
 }
 
+/**
+ * Finds where the main track crosses itself: pairs of centreline segments that intersect, ignoring
+ * neighbours (a bend never comes back across itself within 30 samples).
+ */
+function findCrossings() {
+  const pts = track.pts, out = [];
+  for (let i = 0; i < N; i++) {
+    const p1 = pts[i], p2 = pts[(i + 1) % N];
+    for (let j = i + 30; j < N; j++) {
+      if (N - (j - i) < 30) continue;
+      const p3 = pts[j], p4 = pts[(j + 1) % N];
+      const d = (p2.x - p1.x) * (p4.y - p3.y) - (p2.y - p1.y) * (p4.x - p3.x);
+      if (!d) continue;
+      const u = ((p3.x - p1.x) * (p4.y - p3.y) - (p3.y - p1.y) * (p4.x - p3.x)) / d;
+      const v = ((p3.x - p1.x) * (p2.y - p1.y) - (p3.y - p1.y) * (p2.x - p1.x)) / d;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+      const sin = Math.max(0.2, Math.abs(p1.tx * p3.ty - p1.ty * p3.tx));
+      out.push({
+        a: i, b: j, x: p1.x + (p2.x - p1.x) * u, y: p1.y + (p2.y - p1.y) * u, sin,
+        span: Math.ceil(track.halfWidth / sin / SAMPLE_SPACING) + 1,
+      });
+    }
+  }
+  return out;
+}
+
 /** Marks the main track samples inside any of the stretches ([from, to] lap fractions), as value, else empty. */
 function zoneMap(zones, value, empty) {
   const out = new Array(N).fill(empty);
@@ -315,6 +376,7 @@ export function loadTrack(id = DEFAULT_TRACK) {
   trackInfo = def;
   track = buildMainTrack(def);
   N = track.count;
+  crossings = findCrossings();
   shortcuts = def.shortcuts.map((s, i) => buildShortcut(s, i + 1));
   routes = [track, ...shortcuts];
   ramps = buildRamps(def.ramps);

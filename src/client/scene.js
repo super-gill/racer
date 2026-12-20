@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, nearestGlobal, onOtherRoute, obstacles, ramps, heatAt, N, RAMP_LENGTH, RAMP_RISE } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, obstacles, ramps, heatAt, N } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -163,12 +163,16 @@ const RIM_WIDTH = 9 + WALL_PLATEAU;
 /**
  * How far out from a wall foot the rock can go before it reaches another route's driving surface.
  * Where a shortcut runs beside the main track, the rock between them narrows to a ridge; where it
- * opens out of the main track there is no rock at all.
+ * opens out of the main track there is no rock at all. The same goes for the other branch at a
+ * crossroads. i: the sample p is on the route.
  */
-function rimReach(route, p, side, width = RIM_WIDTH) {
+function rimReach(route, i, side, width = RIM_WIDTH) {
+  const p = route.pts[i];
   for (let d = 0; d <= width; d += 1.5) {
     const off = route.halfWidth + d;
-    if (onOtherRoute(p.x + p.nx * side * off, p.y + p.ny * side * off, route, 0.5)) return d;
+    const x = p.x + p.nx * side * off, y = p.y + p.ny * side * off;
+    if (onOtherRoute(x, y, route, 0.5)) return d;
+    if (route === track && crossings.length && onCrossingRoad(x, y, i, -0.5, 30)) return d;
   }
   return width;
 }
@@ -199,7 +203,7 @@ function buildCanyonWalls(route) {
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
-      const reach = rimReach(route, p, side);
+      const reach = rimReach(route, i % n, side);
       if (reach < 3) { flush(); continue; }
       const h = wallHeight(route, i % n, side) * Math.min(1, 0.4 + reach / RIM_WIDTH);
       const rim = h + 2 * Math.sin((i / n) * Math.PI * 2 * 41);
@@ -274,7 +278,7 @@ function buildObstacles() {
     mesh.position.set(o.x, low ? o.radius * 0.3 : o.radius * 1.3, o.y);
     mesh.rotation.y = worldRange(0, Math.PI);
     mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
 }
 
@@ -326,8 +330,8 @@ function buildRamps() {
   const stripeTex = new THREE.CanvasTexture(canvas);
   stripeTex.colorSpace = THREE.SRGBColorSpace;
   const stripe = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.7 });
-  const length = RAMP_LENGTH, rise = RAMP_RISE;
   for (const r of ramps) {
+    const { length, rise } = r;
     const w = r.halfWidth - 0.3;
     // Wedge in ramp space: x along the track (lip at 0), y up, z across.
     const shape = new THREE.Shape([new THREE.Vector2(-length, 0), new THREE.Vector2(0, 0), new THREE.Vector2(0, rise)]);
@@ -365,7 +369,7 @@ function buildBerms(route) {
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
-      const reach = rimReach(route, p, side, 7);
+      const reach = rimReach(route, i % n, side, 7);
       if (reach < 3) { flush(); continue; }
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
       rows.push([at(hw, 0), at(hw + 1.6, 2.6), at(hw + Math.min(7, reach), 0)]);
@@ -462,7 +466,7 @@ function buildHotZones() {
       positions.length = indices.length = 0; rowCount = 0;
     };
     for (let i = 0; i <= N; i++) {
-      if (heatAt[i % N] <= 1 || rimReach(track, track.pts[i % N], side) < 3) { flush(); continue; }
+      if (heatAt[i % N] <= 1 || rimReach(track, i % N, side) < 3) { flush(); continue; }
       const p = track.pts[i % N];
       for (const off of [hw - 1.2, hw - 0.1]) positions.push(p.x + p.nx * side * off, 0.07, p.y + p.ny * side * off);
       if (rowCount > 0) { const a = (rowCount - 1) * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -528,6 +532,175 @@ function buildCrust() {
   for (const s of shortcuts.filter((sc) => sc.crust)) buildTrackSurface(s, tex, { lift: 0.01, transparent: true });
 }
 
+/**
+ * Stadium edges: a concrete barrier with red and white kerb blocks along the top, instead of canyon
+ * walls. It stops where another branch of the track crosses. Still just a wall to the physics.
+ */
+function buildBarriers(route) {
+  const hw = route.halfWidth, h = 2.4, thick = 1.1;
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide });
+  const shade = (v, col, out) => out.setRGB(...(col === 0 || col === 3 ? look.wallLow : col === 1 ? look.wallHigh : look.wallTop), THREE.SRGBColorSpace);
+  const kerbs = [];
+  const n = route.count;
+  const last = route.closed ? n : n - 1;
+  for (const side of [-1, 1]) {
+    let rows = [];
+    const flush = () => {
+      if (rows.length >= 2) { const mesh = add(new THREE.Mesh(stripGeometry(rows, shade), material)); mesh.castShadow = mesh.receiveShadow = true; }
+      rows = [];
+    };
+    for (let i = 0; i <= last; i++) {
+      const p = route.pts[i % n];
+      if (rimReach(route, i % n, side, 4) < 1.5) { flush(); continue; }
+      const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
+      rows.push([at(hw, 0), at(hw, h), at(hw + thick, h), at(hw + thick, 0)]);
+      if (i < n) kerbs.push({ x: p.x + p.nx * side * (hw + thick / 2), z: p.y + p.ny * side * (hw + thick / 2), angle: p.angle, red: i % 2 === 0 });
+    }
+    flush();
+  }
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.05, 0.5, thick + 0.2), new THREE.MeshStandardMaterial({ roughness: 0.6 }), kerbs.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const red = new THREE.Color(0xc8321e), white = new THREE.Color(0xf4f1ea);
+  kerbs.forEach((k, j) => {
+    mesh.setMatrixAt(j, m.compose(new THREE.Vector3(k.x, h + 0.25, k.z), q.setFromAxisAngle(up, -k.angle), one));
+    mesh.setColorAt(j, k.red ? red : white);
+  });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
+/** A canvas of crowd: rows of little heads and shirts in every colour, for the stands. */
+function crowdTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#3a3330';
+  g.fillRect(0, 0, 256, 64);
+  const shirts = ['#d8572a', '#e8b02a', '#f4f1ea', '#2a6fd8', '#c8321e', '#3c8a4a', '#7a3e9a', '#1d140c'];
+  for (let y = 4; y < 64; y += 8) {
+    for (let x = 2; x < 256; x += 4 + Math.random() * 3) {
+      if (Math.random() < 0.15) continue;                     // empty seat
+      g.fillStyle = shirts[Math.floor(Math.random() * shirts.length)];
+      g.fillRect(x, y, 3, 4);
+      g.fillStyle = '#e2b48c';
+      g.fillRect(x + 0.5, y - 2, 2, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Stadium grandstands: stepped tiers of crowd under a roof, set back behind the barrier wherever
+ * there is room (clear of every bit of road, the crossroads included) and facing the track.
+ */
+function buildStands() {
+  const hw = track.halfWidth, length = 44, tiers = 4, tierDepth = 3.5, tierRise = 1.7, back = hw + 5;
+  const depth = tiers * tierDepth;
+  const tierBoxes = [], roofs = [], posts = [], placed = [];
+  const clear = (p, side, along, out) => {
+    const x = p.x + p.tx * along + p.nx * side * out, z = p.y + p.ty * along + p.ny * side * out;
+    return nearestGlobal(x, z).distance > hw + 3;
+  };
+  for (let i = 8; i < N; i += 16) {
+    const p = track.pts[i];
+    for (const side of [-1, 1]) {
+      const cx = p.x + p.nx * side * (back + depth / 2), cz = p.y + p.ny * side * (back + depth / 2);
+      if (placed.some(([x, z]) => Math.hypot(x - cx, z - cz) < length)) continue;
+      const corners = [[-length / 2, back], [length / 2, back], [-length / 2, back + depth], [length / 2, back + depth], [0, back]];
+      if (!corners.every(([along, out]) => clear(p, side, along, out))) continue;
+      placed.push([cx, cz]);
+      // Stand space: x along the track, z away from it (side picks which way), y up.
+      const frame = (along, out, y) => new THREE.Vector3(p.x + p.tx * along + p.nx * side * out, y, p.y + p.ty * along + p.ny * side * out);
+      const angle = -p.angle;
+      for (let k = 0; k < tiers; k++) {
+        const height = tierRise * (k + 1);
+        tierBoxes.push({ at: frame(0, back + tierDepth * (k + 0.5), height / 2), angle, scale: new THREE.Vector3(length, height, tierDepth) });
+      }
+      const roofY = tierRise * tiers + 6;
+      // The roof only shades the back rows, so the crowd still shows from the camera above.
+      roofs.push({ at: frame(0, back + depth * 0.8 + 1, roofY), angle, scale: new THREE.Vector3(length + 2, 0.6, depth * 0.4 + 2) });
+      for (const along of [-length / 2 + 1, length / 2 - 1]) posts.push({ at: frame(along, back + depth + 0.5, roofY / 2), angle, scale: new THREE.Vector3(0.8, roofY, 0.8) });
+    }
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const instanced = (list, material) => {
+    if (!list.length) return;
+    const mesh = new THREE.InstancedMesh(box, material, list.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach((b, j) => mesh.setMatrixAt(j, m.compose(b.at, q.setFromAxisAngle(up, b.angle), b.scale)));
+    mesh.castShadow = mesh.receiveShadow = true;
+    add(mesh);
+  };
+  instanced(tierBoxes, new THREE.MeshStandardMaterial({ map: crowdTexture(), roughness: 0.9 }));
+  instanced(roofs, new THREE.MeshStandardMaterial({ color: 0xd8572a, roughness: 0.7, side: THREE.DoubleSide }));
+  instanced(posts, new THREE.MeshStandardMaterial({ color: 0x4a3a30, metalness: 0.5, roughness: 0.6 }));
+}
+
+/** Floodlight towers round the stadium, just behind the barrier. */
+function buildFloodlights() {
+  const hw = track.halfWidth;
+  const pole = new THREE.MeshStandardMaterial({ color: 0x4a3a30, metalness: 0.5, roughness: 0.6, flatShading: true });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xfff2d0, emissiveIntensity: 0.9 });
+  const h = 34;
+  for (let i = 20, k = 0; i < N; i += 50, k++) {
+    const p = track.pts[i];
+    const side = k % 2 ? 1 : -1;
+    const x = p.x + p.nx * side * (hw + 3.5), z = p.y + p.ny * side * (hw + 3.5);
+    if (nearestGlobal(x, z).distance < hw + 2) continue;
+    const group = new THREE.Group();
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 6), pole);
+    mast.position.y = h / 2;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2, 4.5), lamp);
+    head.position.set(0, h + 1.5, 0);
+    group.add(mast, head);
+    group.position.set(x, 0, z);
+    group.rotation.y = -p.angle;
+    group.traverse((o) => { o.castShadow = true; });
+    add(group);
+  }
+}
+
+/**
+ * Crossroads: a box junction painted where the branches cross, yellow cross-hatching on the road, so
+ * you can see at speed where the traffic comes across. Laid over both branches' surfaces.
+ */
+function buildJunctions() {
+  if (!crossings.length) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  g.fillStyle = look.surface.base;
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#e8b02a';
+  g.lineWidth = 5;
+  for (let k = -256; k <= 512; k += 40) {
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256, 256); g.stroke();
+    g.beginPath(); g.moveTo(k, 256); g.lineTo(k + 256, 0); g.stroke();
+  }
+  g.lineWidth = 10;
+  g.strokeRect(5, 5, 246, 246);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide });
+  for (const c of crossings) {
+    const a = track.pts[c.a], b = track.pts[c.b];
+    const reach = track.halfWidth / c.sin;
+    const corner = (u, v) => [c.x + (a.tx * u + b.tx * v) * reach, 0.06, c.y + (a.ty * u + b.ty * v) * reach];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-1, -1), ...corner(1, -1), ...corner(-1, 1), ...corner(1, 1)], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    geo.setIndex([0, 2, 1, 1, 2, 3]);
+    const mesh = add(new THREE.Mesh(geo, material));
+    mesh.receiveShadow = true;
+  }
+}
+
 /** Frees the GPU memory of everything in the world group and empties it. */
 function clearWorld() {
   world.traverse((o) => {
@@ -560,7 +733,10 @@ export function ensureWorld() {
   const surfaceTexture = trackTexture();
   for (const route of routes) buildTrackSurface(route, surfaceTexture);
   buildCrust();
-  for (const route of routes) (look.walls === 'berm' ? buildBerms : buildCanyonWalls)(route);
+  buildJunctions();
+  const walls = { berm: buildBerms, stadium: buildBarriers }[look.walls] ?? buildCanyonWalls;
+  for (const route of routes) walls(route);
+  if (look.walls === 'stadium') { buildStands(); buildFloodlights(); }
   buildRamps();
   buildScenery();
   buildObstacles();
