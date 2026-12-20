@@ -341,9 +341,9 @@ function handleEvents() {
         else if (followed === e.pod) audio.bang(0.15);
         break;
       case 'clatter':
-        // Stones off the rough: a puff of grit, and a rattle on your own pod.
+        // Stones off the rough: a puff of grit (the gravel hiss in audio.js is the sound, not thumps,
+        // which sounded like hitting a wall).
         effects.dustBurst(e.x, e.y, 3);
-        if (mine) audio.bang(0.04 + 0.1 * e.strength);
         break;
       case 'gate':
         if (mine) showWarning('Missed a gate: engines held back', 2);

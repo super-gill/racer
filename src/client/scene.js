@@ -102,7 +102,7 @@ const trackTexture = () => makeSpeckleTexture({ ...look.surface, streaks: 40, ed
  * The driving surface of one route. A closed route gets one extra row to close the loop with continuous UVs.
  * rows: optional [from, to] sample range, to lay a patch (salt crust) over part of a route.
  */
-function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null } = {}) {
+function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null, layer = 0 } = {}) {
   // Across the route from one edge to the other: wall to wall, unless edges(i) gives [lo, hi] laterals.
   const across = edges ?? ((i) => [-route.edgeN[i], route.edgeP[i]]);
   const n = route.count;
@@ -129,6 +129,9 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   const mesh = new THREE.Mesh(geo, material ?? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide, transparent, depthWrite: !transparent }));
+  // Surfaces laid over each other (an open course's road over its rough ground): a depth offset per layer,
+  // as a lift alone flickers in stripes at a distance.
+  if (layer) Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer });
   mesh.receiveShadow = true;
   add(mesh);
 }
@@ -462,7 +465,7 @@ function buildBerms(route) {
       if (reach < 3) { flush(); continue; }
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
       rows.push([at(hw, 0), at(hw + 1.6, 2.6), at(hw + Math.min(7, reach), 0)]);
-      if (i % 5 === 0 && i < n) posts.push({ x: p.x + p.nx * side * (hw + 1.6), z: p.y + p.ny * side * (hw + 1.6), red: (i / 5) % 2 === 0 });
+      if (i % 5 === 0 && i < n) posts.push({ x: p.x + p.nx * side * (hw + 1.6), z: p.y + p.ny * side * (hw + 1.6), red: (i / 3) % 2 === 0 });
     }
     flush();
   }
@@ -843,7 +846,8 @@ function buildOpenGround(surfaceTexture) {
   const roughLook = look.rough ?? look.ground;
   const roughTex = makeSpeckleTexture({ ...roughLook, streaks: 0, repeat: 1 });
   buildTrackSurface(track, roughTex);
-  buildTrackSurface(track, surfaceTexture, { lift: 0.012, edges: (i) => [courseLo[i], courseHi[i]] });
+  buildTrackSurface(track, surfaceTexture, { lift: 0.04, layer: 2, edges: (i) => [courseLo[i], courseHi[i]] });
+  buildCourseEdges();
   // Stones and scrub out on the rough, never on the marked course.
   const stones = [], scrub = [];
   for (let i = 0; i < N; i += 2) {
@@ -873,12 +877,56 @@ function buildOpenGround(surfaceTexture) {
 }
 
 /**
+ * Painted kerbs along both edges of the marked course, red and white in 8 unit blocks, so the edge of
+ * the road (where the rough starts) reads clearly from the cockpit. Left out where a wall is the edge.
+ */
+function buildCourseEdges() {
+  const KERB = 1.8;
+  const positions = [], colors = [], indices = [];
+  const red = new THREE.Color(0xc8402c), white = new THREE.Color(0xf2eee6);
+  for (const side of [-1, 1]) {
+    let open = false;
+    for (let k = 0; k <= N; k++) {
+      const i = k % N, p = track.pts[i];
+      const edge = side > 0 ? courseHi[i] : courseLo[i];
+      const show = Math.abs(wallAt(track, i, side) * side - edge) >= 4;
+      if (!show) { open = false; continue; }
+      const inner = edge - side * KERB;
+      const c = Math.floor(k / 2) % 2 ? red : white;
+      // Each sample starts a new pair of vertices; colour blocks change every 2 samples, so duplicate
+      // the pair where the colour changes to keep the blocks sharp.
+      const pushPair = (col) => {
+        positions.push(p.x + p.nx * inner, 0.06, p.y + p.ny * inner, p.x + p.nx * edge, 0.06, p.y + p.ny * edge);
+        colors.push(col.r, col.g, col.b, col.r, col.g, col.b);
+      };
+      if (open) {
+        const prev = Math.floor((k - 1) / 2) % 2 ? red : white;
+        pushPair(prev);
+        const a = positions.length / 3 - 4;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      pushPair(c);
+      open = true;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  add(mesh);
+}
+
+/**
  * Marker posts down both edges of the marked course (red and white, like the salt flats' berm posts),
  * so the way is easy to read at speed. Left out where the course fills the road between the walls.
  */
 function buildCourseMarkers() {
   const posts = [];
-  for (let i = 0; i < N; i += 5) {
+  for (let i = 0; i < N; i += 3) {
     const p = track.pts[i];
     for (const [lat, side] of [[courseLo[i], -1], [courseHi[i], 1]]) {
       if (Math.abs(wallAt(track, i, side) * side - lat) < 4) continue;      // the wall is the edge here
@@ -1039,7 +1087,7 @@ export function ensureWorld() {
   wreckMat = null;
   for (const route of routes) {
     if (route === track && openCourse) buildOpenGround(surfaceTexture);
-    else buildTrackSurface(route, surfaceTexture);
+    else buildTrackSurface(route, surfaceTexture, { layer: openCourse ? 1 : 0 });
   }
   buildCrust();
   buildJunctions();

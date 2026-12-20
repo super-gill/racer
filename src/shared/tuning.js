@@ -100,8 +100,8 @@ export const TUNING_DEFAULTS = {
   gravity: 50,             // how fast a pod in the air falls back
   airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
   // Open courses (tracks.js course): rough ground off the marked course, checkpoint gates, pit stops (pits.js)
-  roughDrag: 0.9,          // extra drag on the rough (0.9 = 90% more), so top speed drops by about a quarter
-  roughGrip: 0.65,         // grip on the rough, as a fraction of grip on the marked course
+  roughDrag: 0.6,          // extra drag on the rough (0.6 = 60% more), so top speed drops by about a sixth
+  roughGrip: 0.75,         // grip on the rough, as a fraction of grip on the marked course
   clatterSpeed: 35,        // stones thrown up off the rough start knocking the engines above this speed
   clatterWear: 0.02,       // engine wear per second on the rough, per 40 units/s over clatterSpeed
   gatePenalty: 3,          // seconds the engines are held back after missing a checkpoint gate
