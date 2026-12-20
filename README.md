@@ -100,6 +100,8 @@ The pod is flown the way a real pod is: with **two thrust levers, one per afterb
 
 The levers move almost instantly. The **engine** provides the lag: it takes a moment to spool up to what the lever asks for (see section 5).
 
+The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel, then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
+
 The HUD's "Lever / output" panel shows both levers (white forward, blue reverse) and a red marker for what each engine is **actually** giving. The marker trails the lever while the engine spools.
 
 Turning comes only from the engines: run the left engine harder to turn right, and the right engine harder to turn left. Turning always costs speed in two ways:
@@ -143,6 +145,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
 | F | Cooling flaps: cycles Closed, Half, Open, Auto (see section 5.4.1) |
+| U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch between linked and manual levers |
 | C | Switch camera: north-up or chase |
 | T | Show or hide the tuning panel |

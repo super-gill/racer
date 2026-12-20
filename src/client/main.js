@@ -21,7 +21,7 @@ import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { view, followPod, snapCamera, updateCamera } from './camera.js';
-import { hudFollow, updateHud, showCentre, showWarning, toast } from './hud.js';
+import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
@@ -336,6 +336,7 @@ function handleCommands() {
     view.cameraMode = view.cameraMode === 'north' ? 'chase' : 'north';
     toast(`Camera: ${view.cameraMode === 'north' ? 'North-up' : 'Chase'}`);
   }
+  if (pressed.has('KeyU')) toast(`HUD size: ${cycleHudSize()}`);
   if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
   if (pressed.has('Backspace')) client.recoverRequested = true;

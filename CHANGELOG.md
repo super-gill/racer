@@ -3,6 +3,19 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.9.1] - 2026-12-20
+
+A bigger race HUD, with a size option, and the main readouts moved to the centre.
+
+### Added
+- **HUD size (U):** Small (the old size), Big (new default, 1.3x), Bigger (1.6x), Huge (1.9x). Saved in this browser and shown in the bottom-right panel. Sizes are capped to what fits the window, shown as "(window max)"
+- Minimap drawn at twice the resolution so it stays sharp when scaled up
+
+### Changed
+- Engine heat, speed and fuel, and the levers are now one cluster at the bottom centre, under the pod. Lap and position moved to the top centre. Condition stays bottom left
+- The key list (bottom right) stays at its original size whatever the HUD size, to leave the centre room
+- Version 0.9.1: restart the LAN host after pulling
+
 ## [0.9.0] - 2026-12-20
 
 Cooling flaps: a hot engine makes more power, and the flaps trade cooling against thrust and drag.
