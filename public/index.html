@@ -43,8 +43,8 @@
      Left to right: engine heat, speed + fuel, levers. HUD size [U] scales the whole HUD. -->
 <div id="hud-cluster" class="hud">
   <div id="hud-heat" class="hud panel">
-    <div class="heat"><div class="heat-bar"><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-l"></div><div class="target"></div></div><div class="label">L</div></div>
-    <div class="heat"><div class="heat-bar"><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-r"></div><div class="target"></div></div><div class="label">R</div></div>
+    <div class="heat"><div class="heat-bar"><div class="flap-ind" id="flap-l" title="Cooling flaps: fills as they open"><div class="flap-fill"></div></div><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-l"></div><div class="target"></div></div><div class="label">L</div></div>
+    <div class="heat"><div class="heat-bar"><div class="flap-ind" id="flap-r" title="Cooling flaps: fills as they open"><div class="flap-fill"></div></div><div class="sweet"></div><div class="redline"></div><div class="heat-fill" id="heat-r"></div><div class="target"></div></div><div class="label">R</div></div>
     <div class="label" style="writing-mode: vertical-rl; transform: rotate(180deg);">Engine heat</div>
   </div>
   <div id="hud-speed" class="hud panel">
@@ -64,7 +64,7 @@
 <div id="hud-modes" class="hud panel">
   <div><span>Controls [M]</span> <b id="mode-ctrl">Linked levers</b></div>
   <div><span>Camera [C]</span> <b id="mode-cam">North-up</b></div>
-  <div><span>Cooling flaps [hold F]</span> <b id="mode-flaps">Auto</b></div>
+  <div><span>Flaps [hold Left Right F]</span> <b id="mode-flaps">Auto</b></div>
   <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
   <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]</span></div>
@@ -133,21 +133,23 @@
       <div class="menu-tab" data-tab-page="controls">
         <h2>Linked levers (default)</h2>
         <table>
-          <tr><td>W / Up</td><td>Push both levers forward (they stay there)</td></tr>
-          <tr><td>S / Down</td><td>Pull both levers back, past zero into reverse</td></tr>
-          <tr><td>A D / Left Right</td><td>Turn: pulls the inside lever back while held</td></tr>
+          <tr><td>W</td><td>Push both levers forward (they stay there)</td></tr>
+          <tr><td>S</td><td>Pull both levers back, past zero into reverse</td></tr>
+          <tr><td>A D</td><td>Turn: pulls the inside lever back while held</td></tr>
+          <tr><td>Left / Right / Down</td><td>Cooling flaps (hold): left engine / right engine / both</td></tr>
         </table>
         <h2>Manual levers [M to switch]</h2>
         <table>
           <tr><td>W / S</td><td>Left lever forward / back</td></tr>
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
+          <tr><td>Left / Right</td><td>Cooling flaps (hold): left engine / right engine</td></tr>
         </table>
         <h2>Both schemes</h2>
         <table>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
-          <tr><td>F (hold)</td><td>Cooling flaps: closes normally open flaps, opens normally closed ones (pick the system in the workshop)</td></tr>
+          <tr><td>F (hold)</td><td>Cooling flaps on both engines: closes normally open flaps, opens normally closed ones (pick the system in the workshop)</td></tr>
           <tr><td>U</td><td>HUD size: small, big, bigger or huge</td></tr>
           <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
           <tr><td>H</td><td>All the keys, during a race</td></tr>
@@ -209,11 +211,12 @@
   <div class="card">
     <h1>Controls</h1>
     <table>
-      <tr><td>Linked levers</td><td>W/Up and S/Down move both levers, A D / arrows pull the inside lever back to turn</td></tr>
+      <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever back to turn</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
-      <tr><td>F (hold)</td><td>Cooling flaps: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
+      <tr><td>Left / Right (hold)</td><td>Cooling flaps on the left / right engine: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
+      <tr><td>F / Down (hold)</td><td>Cooling flaps on both engines (Down only with linked levers)</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
       <tr><td>M</td><td>Switch control scheme</td></tr>
       <tr><td>C</td><td>Switch camera (north-up / chase)</td></tr>

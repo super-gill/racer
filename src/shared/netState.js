@@ -38,6 +38,7 @@ export const SIM_TUNING_KEYS = Object.keys(TUNING_DEFAULTS).filter((k) => !LOCAL
 const STATES = ['racing', 'crashed', 'dead'];
 const PHASES = ['countdown', 'racing', 'finished'];
 const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust', 'integrity'];
+const FLAP_FIELDS = ['flapPos', 'flapSensed'];   // per engine, packed last so the older fields keep their places
 
 /** Rounds to 3 decimals, enough for drawing, and keeps the JSON short. Infinity (crash timers) becomes null. */
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
@@ -62,7 +63,8 @@ export function packPod(pod) {
     ...ENGINE_FIELDS.map((f) => r3(engineL[f])),
     ...ENGINE_FIELDS.map((f) => r3(engineR[f])),
     r3(pod.components.cockpit.integrity),
-    r3(pod.flaps.pos), r3(pod.flaps.sensed),
+    ...FLAP_FIELDS.map((f) => r3(engineL[f])),
+    ...FLAP_FIELDS.map((f) => r3(engineR[f])),
   ];
 }
 
@@ -85,8 +87,9 @@ export function unpackPod(pod, a) {
     for (const f of ENGINE_FIELDS) engine[f] = a[i++];
   }
   pod.components.cockpit.integrity = a[i++];
-  pod.flaps.pos = a[i++] ?? 0.5;
-  pod.flaps.sensed = a[i++] ?? 0;
+  for (const engine of [pod.components.engineL, pod.components.engineR]) {
+    for (const f of FLAP_FIELDS) engine[f] = a[i++] ?? engine[f];
+  }
 }
 
 /** A simulation event with pod references replaced by pod ids. */
@@ -127,7 +130,7 @@ export function sanitizeInput(input) {
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
     recover: input?.recover === true,
-    flapKey: input?.flapKey === true,
+    flapL: input?.flapL === true, flapR: input?.flapR === true,
   };
 }
 
