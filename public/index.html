@@ -67,7 +67,7 @@
   <div><span>Flaps [hold Left Right F]</span> <b id="mode-flaps">Auto</b></div>
   <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
-  <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]</span></div>
+  <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]</span></div>
 </div>
 <div id="center-msg" class="hud"></div>
 <div id="warn-msg" class="hud"></div>
@@ -86,6 +86,7 @@
         <button data-go="multi">Multiplayer</button>
         <button data-href="/workshop.html">Pod workshop</button>
         <button data-go="howto">How to play</button>
+        <button data-action="music" id="menu-music" class="back">Music: 60%</button>
       </div>
     </div>
 
@@ -156,6 +157,7 @@
           <tr><td>F (hold)</td><td>Cooling flaps on both engines: closes normally open flaps, opens normally closed ones (pick the system in the workshop)</td></tr>
           <tr><td>U</td><td>HUD size: small, big, bigger or huge</td></tr>
           <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
+          <tr><td>N / B</td><td>Mute all sound / music volume (also on the main menu)</td></tr>
           <tr><td>H</td><td>All the keys, during a race</td></tr>
           <tr><td></td><td class="sub">Engines run on the grid: spool up during the countdown.</td></tr>
         </table>
@@ -169,7 +171,7 @@
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
-    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back. B: music volume.</div>
   </div>
 </div>
 
@@ -229,7 +231,8 @@
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>
       <tr><td>T</td><td>Tuning panel (changes apply live to every pod; in a LAN race, for everyone)</td></tr>
       <tr><td>P / Esc</td><td>Pause (solo only)</td></tr>
-      <tr><td>N</td><td>Mute</td></tr>
+      <tr><td>N</td><td>Mute all sound</td></tr>
+      <tr><td>B</td><td>Music volume (off / 20% ... 100%)</td></tr>
       <tr><td>R</td><td>Restart race (solo only)</td></tr>
     </table>
     <div class="prompt">Press H to close</div>

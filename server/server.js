@@ -22,7 +22,7 @@ const diskFiles = {
     const file = path.join(ROOT, ...relative.split('/'));
     const info = await stat(file);
     if (!info.isFile()) return null;
-    return { size: info.size, pipe: (res) => createReadStream(file).pipe(res) };
+    return { size: info.size, pipe: (res, start, end) => createReadStream(file, { start, end }).pipe(res) };
   },
 };
 

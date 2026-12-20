@@ -1,0 +1,19 @@
+{
+  "menu": [
+    "menu/sun-drenched-hangar-1.ogg",
+    "menu/sun-drenched-hangar-2.ogg",
+    "menu/dunes-of-the-old-empire.ogg"
+  ],
+  "desert": [
+    "desert/theme.ogg"
+  ],
+  "foundry": [
+    "foundry/theme.ogg"
+  ],
+  "flats": [
+    "flats/theme.ogg"
+  ],
+  "stadium": [
+    "stadium/theme.ogg"
+  ]
+}

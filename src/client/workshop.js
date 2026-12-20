@@ -8,6 +8,13 @@ import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STO
 import { PodFactory } from './podFactory.js';
 import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
 import { podStats } from '../shared/podBuild.js';
+import { music } from './music.js';
+
+// The menu music carries on here from the main menu (music.js picks up where it was).
+music.play('menu');
+const musicButton = document.getElementById('btn-music');
+musicButton.textContent = music.label();
+musicButton.addEventListener('click', () => { music.cycleVolume(); musicButton.textContent = music.label(); });
 
 document.querySelector('#panel .sub').textContent = `Prototype v${VERSION}`;
 
