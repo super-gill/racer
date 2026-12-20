@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.9.2] - 2026-12-20
+## [0.10.1] - 2026-12-20
 
 Assisted steering: keyboard driving that new players can pick up in a race or two. The old handling stays as an option.
 
@@ -17,7 +17,24 @@ A wider playtest found keyboard steering too twitchy, with a strong pull into fi
 - Tests: key taps stop turning soon after release without swinging back, a held key still turns, classic levers unchanged, LAN keeps each scheme
 
 ### Changed
-- Version 0.9.2: restart the LAN host after pulling
+- Version 0.10.1: restart the LAN host after pulling
+## [0.10.0] - 2026-12-20
+
+The cooling flap system is now part of the pod's build, and you hold F instead of cycling.
+
+### Added
+- **Flap system** (new workshop choice, Cooling flaps group): Auto, Normally open or Normally closed
+  - Auto: a thermostat holds the engines near a target heat you set in the workshop (30 to 80%). It reacts late (1.2 s), so it overshoots on afterburner, and runs 5% under its target
+  - Normally open: hold F to close the flaps for a heat-up burst, let go to cool
+  - Normally closed: hold F to open them and dump heat
+- **Heat gauge:** a green sweet-spot band from 60% heat up to the red line, a target marker on Auto, and the flap position and current power bonus under the fuel bar in the centre cluster
+- Presets get flap systems to suit them; AI drivers work whichever their pod has
+- Workshop explains the chosen flap system under the stats
+
+### Changed
+- F is held, not pressed to cycle. The flap pick no longer travels with your input in LAN races: it comes with your pod
+- Tuning: the old Auto thresholds are replaced by Auto sensor lag, margin and response, AI flap thresholds and the gauge sweet spot
+- Version 0.10.0: restart the LAN host after pulling
 
 ## [0.9.1] - 2026-12-20
 

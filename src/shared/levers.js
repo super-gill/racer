@@ -85,12 +85,12 @@ export class Levers {
 /**
  * Applies one human player's raw input to their levers.
  * input: { mode: 'assisted' | 'linked' | 'manual', throttle, steer, left, right (each -1, 0 or 1),
- *          full, cut, boost (true / false), flaps ('closed' | 'half' | 'open' | 'auto', see flaps.js) }
+ *          full, cut, boost (true / false), flapKey (true while F is held, see flaps.js) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt, pod) {
   if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
   else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, input.steer, input.full, input.cut, pod);
   else levers.linked(dt, input.throttle, input.steer, input.full, input.cut);
-  return { left: levers.left, right: levers.right, boost: input.boost, flaps: input.flaps ?? 'auto' };
+  return { left: levers.left, right: levers.right, boost: input.boost, flapKey: input.flapKey === true };
 }

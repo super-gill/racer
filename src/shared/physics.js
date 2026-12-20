@@ -116,7 +116,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const rx = -fy, ry = fx;
 
   updateAfterburner(pod, controls, dt);
-  updateFlaps(pod, controls.flaps, dt);
+  updateFlaps(pod, controls.flapKey === true, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
   // Hot engines make more power: the same extra push on both (flaps.js), so it never turns the pod.
