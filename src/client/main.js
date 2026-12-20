@@ -26,6 +26,7 @@ import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } 
 import { audio } from './audio.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
+import { mouse, updateMouse, centreWheel, captureMouse } from './mouse.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
@@ -34,7 +35,7 @@ import {
 import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
-const CONTROL_MODE_NAMES = { assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers' };
+const CONTROL_MODE_NAMES = { assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers', mouse: 'Mouse steering' };
 const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
 const CONTROL_MODE_KEY = 'pod-proto.control-mode';
 const savedControlMode = () => {
@@ -44,7 +45,7 @@ const savedControlMode = () => {
 /** Client-only settings and screen state. */
 const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: savedControlMode(), // 'assisted' (default) | 'linked' (classic) | 'manual', saved in this browser
+  controlMode: savedControlMode(), // 'assisted' (default) | 'linked' (classic) | 'manual' | 'mouse', saved in this browser
   screen: 'title',           // 'title' | 'race' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
@@ -98,6 +99,7 @@ function restart() {
   drainEvents();
   client.resultsTimer = 0;
   $('results-screen').classList.remove('show');
+  centreWheel();
   snapCamera();
 }
 
@@ -199,6 +201,7 @@ function startLan() {
       setFollowed(localPod ?? pods[0]);
       client.resultsTimer = 0;
       client.recoverRequested = false;
+      centreWheel();
       $('results-screen').classList.remove('show');
       showLobby(false);
       client.screen = 'race';
@@ -322,19 +325,21 @@ function handleCommands() {
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
     if (pressed.has('KeyR')) toast('No restarts in a tournament');
     if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
-    if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
+    if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
     if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
-    if (pressed.has('KeyR')) { restart(); client.paused = false; $('pause-screen').classList.remove('show'); }
-    if (pressed.has('KeyP') || pressed.has('Escape')) { client.paused = !client.paused; $('pause-screen').classList.toggle('show', client.paused); }
-  } else if (pressed.has('KeyR') || pressed.has('KeyP') || pressed.has('Escape')) {
+    if (pressed.has('KeyR')) { restart(); setPaused(false); }
+    if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
+  } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
     toast('No pausing or restarting in a LAN race');
   }
   if (pressed.has('KeyM')) {
     client.controlMode = CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length];
     try { localStorage.setItem(CONTROL_MODE_KEY, client.controlMode); } catch { /* not saved, still applied */ }
-    toast(`Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
+    if (client.controlMode === 'mouse') centreWheel();
+    toast(client.controlMode === 'mouse' ? 'Controls: Mouse steering (click to capture the mouse, Esc frees it)'
+      : `Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
   }
   if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
   if (pressed.has('KeyV')) toast(`Camera: ${cycleChaseView()}`);
@@ -343,6 +348,40 @@ function handleCommands() {
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
   if (pressed.has('Backspace')) client.recoverRequested = true;
 }
+
+function setPaused(paused) {
+  client.paused = paused;
+  $('pause-screen').classList.toggle('show', paused);
+  $('pause-resume').textContent = client.controlMode === 'mouse' ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';
+}
+
+// ---------------------------------------------------------------- mouse steering (mouse.js)
+
+/** Capturing the mouse is allowed while driving with nothing on top of the race. */
+function mouseWanted() {
+  return client.controlMode === 'mouse' && client.screen === 'race' && !client.paused && localPod != null && localPod.active
+    && !['tuning', 'help-screen', 'results-screen'].some((id) => $(id).classList.contains('show'));
+}
+
+// Esc frees a captured mouse. Solo: that also pauses (like P), so the pod isn't left driving itself into a wall;
+// clicking the game, P or Esc carries on. LAN can't pause, so the wheel goes back to centre instead.
+let mouseFreedAt = -1e9;
+document.addEventListener('pointerlockchange', () => {
+  if (mouse.locked || !mouse.wanted) return;           // released on purpose (paused, a panel opened, race over)
+  mouseFreedAt = performance.now();
+  if (client.mode === 'solo') setPaused(true);
+  else centreWheel();
+});
+/** Some browsers also pass on the Esc that freed the mouse: that one shouldn't unpause straight away. */
+const escFreedMouse = () => performance.now() - mouseFreedAt < 300;
+// Solo, paused by freeing the mouse: a click on the game carries on (and captures again).
+addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || !client.paused || client.mode !== 'solo' || client.controlMode !== 'mouse' || client.screen !== 'race') return;
+  if (e.target.closest?.('#tuning, button, input, select')) return;
+  setPaused(false);
+  mouse.wanted = true;
+  captureMouse();
+});
 
 /** Shows the music volume on the menu button and in a toast. */
 function showMusicVolume() {
@@ -434,6 +473,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
   handleCommands();
+  updateMouse(dt, mouseWanted());
 
   const running = client.mode === 'lan' || (client.screen === 'race' && !client.paused);
   if (client.mode === 'lan') stepLan(now);
@@ -452,6 +492,7 @@ function frame(now) {
   updateCamera(client.screen === 'race' ? dt : 0.016);
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
+    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });

@@ -100,7 +100,7 @@ The pod is flown the way a real pod is: with **two thrust levers, one per afterb
 
 The levers move almost instantly. The **engine** provides the lag: it takes a moment to spool up to what the lever asks for (see section 5).
 
-The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel, then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
+The race HUD keeps what you watch while racing in one cluster at the bottom centre, under the pod: engine heat, speed and fuel (with the mouse-steering wheel above it in that scheme), then levers. Lap and position sit at top centre, timers and minimap top right, condition bottom left and the key list bottom right.
 
 The HUD's "Lever / output" panel shows both levers (white forward, blue reverse) and a red marker for what each engine is **actually** giving. The marker trails the lever while the engine spools.
 
@@ -144,6 +144,22 @@ Easy to pick up, and it behaves like levers. At full throttle a hard turn takes 
 
 Full control of each engine. Set a cruising thrust, then nudge one lever down to turn and back up to straighten. You have to remember where your levers are, so watch the lever display.
 
+### 4.2.1 Mouse steering
+
+A steering wheel made from the mouse, for analogue control of the thrust balance. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again.
+
+| Input | Action |
+|---|---|
+| Mouse left / right | Turn the "wheel": sets how far the inside lever is pulled back, anywhere from none to classic full lock. It stays where you leave it |
+| Right mouse button | Wheel back to centre |
+| Left mouse button (hold) | Afterburner (Shift works too) |
+| W / S | Both levers forward / back, as linked levers |
+| Space / X | Both levers full / cut |
+| Left / Right / Down (hold) | Cooling flaps, as linked levers |
+| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
+
+The wheel is the lever split itself, with no assist: it is classic linked levers with a dial instead of an on/off key, so you can hold a gentle 20% through a long sweeper. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). Both are this player's own, even in a LAN race.
+
 **On the grid:** the engines run during the countdown but the pod is held. Spool up before "Go".
 
 ### 4.3 Other keys
@@ -153,7 +169,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: assisted steering, classic linked levers, manual levers (saved in this browser) |
+| M | Switch control scheme: assisted steering, classic linked levers, manual levers, mouse steering (saved in this browser) |
 | C | Switch camera: chase (default) or north-up |
 | V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
@@ -431,6 +447,7 @@ pod-racer/
     audio.js              synthesised engine, whine, afterburner, impacts
     music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
+    mouse.js              mouse steering: pointer lock, the wheel, afterburner button
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, single player, multiplayer, race setup, how to play)
     lobby.js              LAN lobby screen

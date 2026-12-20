@@ -108,8 +108,30 @@ function steeringChecks() {
   for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(lv, keys('linked', 1), FIXED_DT);
   if (!(Math.abs(lv.right - (1 - tuning.splitDepth)) < 1e-9 && lv.left === 1)) errors.push(`classic linked levers changed (L ${lv.left}, R ${lv.right})`);
 
+  // Mouse steering: the wheel sets the split directly and holds any amount in between.
+  const ms = new Levers();
+  const mouseIn = (balance) => ({ ...keys('mouse', 0), balance });
+  for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(ms, mouseIn(0.25), FIXED_DT);
+  if (!(ms.left === 1 && Math.abs(ms.right - (1 - 0.25 * tuning.splitDepth)) < 1e-9)) errors.push(`mouse: quarter right gave L ${ms.left}, R ${ms.right}`);
+  applyHumanInput(ms, mouseIn(-1), FIXED_DT);
+  if (!(ms.right === 1 && Math.abs(ms.left - (1 - tuning.splitDepth)) < 1e-9)) errors.push(`mouse: full left gave L ${ms.left}, R ${ms.right}`);
+  applyHumanInput(ms, mouseIn(0), FIXED_DT);
+  if (!(ms.left === 1 && ms.right === 1)) errors.push(`mouse: centre gave L ${ms.left}, R ${ms.right}`);
+  // A gentle hold turns steadily at a rate between none and full lock.
+  const turnRate = (balance) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    for (let t = 0; t < 4; t += FIXED_DT) stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(0), FIXED_DT, pod), FIXED_DT);
+    for (let t = 0; t < 1.5; t += FIXED_DT) stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(balance), FIXED_DT, pod), FIXED_DT);
+    return pod.angVel;
+  };
+  const gentle = turnRate(0.2), full = turnRate(1);
+  console.log(`  mouse: 20% wheel turns at ${gentle.toFixed(2)} rad/s, full lock ${full.toFixed(2)} rad/s`);
+  if (!(gentle > 0.05 && gentle < full * 0.6)) errors.push(`mouse: 20% wheel turns at ${gentle.toFixed(2)} rad/s (full ${full.toFixed(2)})`);
+  const lan = sanitizeInput({ mode: 'mouse', balance: 3 });
+  if (lan.balance !== 1 || sanitizeInput({ mode: 'mouse', balance: 'x' }).balance !== 0) errors.push('LAN input does not clamp the mouse balance');
+
   // LAN: the host keeps each player's scheme.
-  for (const mode of ['assisted', 'linked', 'manual']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
+  for (const mode of ['assisted', 'linked', 'manual', 'mouse']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
   if (sanitizeInput({ mode: 'nonsense' }).mode !== 'linked') errors.push('LAN input accepts an unknown scheme');
   return errors;
 }

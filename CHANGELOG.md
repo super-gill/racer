@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.13.0] - 2026-12-20
+
+Mouse steering: analogue control of the thrust balance.
+
+### Added
+- **Mouse steering**, a fourth scheme on M (Assisted, Classic linked, Manual, Mouse). Click the game to capture the mouse, Esc frees it. Moving the mouse left and right turns a "wheel" that sets the lever split directly, anywhere from none to classic full lock, and it stays where you leave it. W / S throttle, Space / X full / cut, arrows and F on the flaps as before. Left mouse button: afterburner (Shift still works). Right mouse button: wheel back to centre
+- Freeing the mouse with Esc pauses a solo race; click, P or Esc carries on. In a LAN race (no pausing) the wheel goes back to centre instead. The mouse is let go automatically when you pause, open tuning or help, the race ends, or you switch scheme
+- **Wheel indicator** above the speed in the bottom-centre cluster, shown only on mouse steering: `[<<<<<<<< O ··········]`, chevrons running out from the centre, the last one fading in part way, and a red tick for the exact position. "Click to capture mouse" while the mouse is free
+- Tuning panel group **Mouse steering**: Sensitivity (1 = 400 px from centre to full lock) and Self-centre (0 = off, default). Both stay this player's own in a LAN race
+- Tests: the wheel sets the split exactly, a 20% wheel turns steadily at well under full lock, LAN keeps the scheme and clamps the wheel
+
+### Changed
+- Version 0.13.0: restart the LAN host after pulling (the host has to accept the new scheme)
+
 ## [0.12.3] - 2026-12-20
 
 Music.

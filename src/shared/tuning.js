@@ -82,6 +82,9 @@ export const TUNING_DEFAULTS = {
   bankAmount: 0.12,
   podSway: 1,              // how much the engines and cockpit swing on their tethers (visual only)
   engineShake: 1,          // how hard the engines buck and shudder at high revs (visual only)
+  // Mouse steering (client/mouse.js): this player's own, never the host's
+  mouseSensitivity: 1,     // 1 = 400 pixels of mouse travel from centre to full lock; 2 = half that
+  mouseSelfCentre: 0,      // how fast the wheel drifts back to centre on its own (1 / seconds); 0 = off, it stays where you leave it
   // Camera
   cameraHeight: 70,
   cameraZoomWithSpeed: 0.25,
@@ -154,6 +157,8 @@ export const TUNING_META = [
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
   ['Visual', 'podSway', 'Pod sway', 0, 2, 0.05],
   ['Visual', 'engineShake', 'Engine shake', 0, 2, 0.05],
+  ['Mouse steering', 'mouseSensitivity', 'Sensitivity', 0.25, 4, 0.05],
+  ['Mouse steering', 'mouseSelfCentre', 'Self-centre (0 = off)', 0, 3, 0.05],
   ['Camera', 'cameraHeight', 'Camera height', 30, 200, 1],
   ['Camera', 'cameraZoomWithSpeed', 'Zoom out with speed', 0, 1, 0.01],
 ];
