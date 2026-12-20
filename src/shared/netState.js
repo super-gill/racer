@@ -23,6 +23,8 @@
  *   tuning    key, value (one simulation tuning value)
  */
 import { TUNING_DEFAULTS } from './tuning.js';
+import { FUEL_MAPS } from './fuelMap.js';
+import { sanitizeHeatTarget } from './flaps.js';
 
 export const NET_PATH = '/ws';
 export const MAX_HUMANS = 4;
@@ -66,6 +68,7 @@ export function packPod(pod) {
     r3(pod.components.cockpit.integrity),
     ...FLAP_FIELDS.map((f) => r3(engineL[f])),
     ...FLAP_FIELDS.map((f) => r3(engineR[f])),
+    FUEL_MAPS.indexOf(pod.fuelMap), pod.heatTarget == null ? null : r3(pod.heatTarget),
   ];
 }
 
@@ -91,6 +94,8 @@ export function unpackPod(pod, a) {
   for (const engine of [pod.components.engineL, pod.components.engineR]) {
     for (const f of FLAP_FIELDS) engine[f] = a[i++] ?? engine[f];
   }
+  pod.fuelMap = FUEL_MAPS[a[i++]] ?? 'normal';
+  pod.heatTarget = sanitizeHeatTarget(a[i++]);
 }
 
 /** A simulation event with pod references replaced by pod ids. */
@@ -133,6 +138,8 @@ export function sanitizeInput(input) {
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
     recover: input?.recover === true,
     flapL: input?.flapL === true, flapR: input?.flapR === true,
+    fuelMap: FUEL_MAPS.includes(input?.fuelMap) ? input.fuelMap : null,
+    heatTarget: sanitizeHeatTarget(input?.heatTarget),
   };
 }
 

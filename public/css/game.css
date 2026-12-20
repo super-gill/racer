@@ -83,6 +83,11 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .fuel-need { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; left: 0; }
 #fuel-spare { color: var(--hud-dim); }
 #fuel-spare.short { color: var(--hud-hot); }
+/* Fuel map [1 2 3]: plain on normal, blue on lean, orange on rich. */
+#fuel-map { padding: 0 4px; }
+#fuel-map.normal { color: var(--hud-dim); }
+#fuel-map.lean { background: #7fb6ff; color: #0c1a2c; }
+#fuel-map.rich { background: #ff8a2a; color: #20140a; }
 #hud-modes { bottom: 18px; right: 14px; text-align: right; font-size: 11px; line-height: 1.7; }
 #hud-modes b { color: var(--hud-fg); font-weight: normal; }
 #hud-modes span { color: var(--hud-dim); }

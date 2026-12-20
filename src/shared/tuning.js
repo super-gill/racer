@@ -52,6 +52,7 @@ export const TUNING_DEFAULTS = {
   flapAutoGain: 6,         // auto: how far the flaps open per unit of heat over its aim
   flapAiHot: 0.68,         // AI on manual flaps: heat at which it cools off (opens normally closed flaps)
   flapAiCool: 0.45,        // AI on manual flaps: heat at which it heats up again
+  heatTargetStep: 0.05,    // auto flaps: how far one press of Q / E moves the target heat during a race
   heatSweetSpot: 0.6,      // HUD: bottom of the green sweet-spot band on the heat gauge (the top is the red line)
   // Fuel
   startFuel: 100,          // percent of a full tank at the start
@@ -87,6 +88,13 @@ export const TUNING_DEFAULTS = {
   mouseDeadZone: 0.15,     // the middle of the wheel that gives no turn, as a fraction of each side (0.15 = 60 px each way at sensitivity 1)
   mouseSelfCentre: 0,      // how fast the wheel drifts back to centre on its own (1 / seconds); 0 = off, it stays where you leave it
   // Camera
+  // Fuel mapping (fuelMap.js), 1 / 2 / 3 in a race: dry engine only, the afterburner is the same on every map
+  fuelMapRichPower: 0.04,  // rich: extra dry thrust (0.04 = 4%)
+  fuelMapRichHeat: 0.15,   // rich: extra heat from revs
+  fuelMapRichBurn: 0.2,    // rich: extra idle and dry fuel burn
+  fuelMapLeanPower: 0.04,  // lean: dry thrust lost
+  fuelMapLeanHeat: 0.12,   // lean: less heat from revs
+  fuelMapLeanBurn: 0.15,   // lean: less idle and dry fuel burn
   cameraHeight: 70,
   cameraZoomWithSpeed: 0.25,
 };
@@ -133,6 +141,7 @@ export const TUNING_META = [
   ['Cooling flaps', 'flapAutoGain', 'Auto: response', 1, 20, 0.5],
   ['Cooling flaps', 'flapAiHot', 'AI manual flaps: cool off at', 0.3, 0.95, 0.01],
   ['Cooling flaps', 'flapAiCool', 'AI manual flaps: heat up below', 0, 0.9, 0.01],
+  ['Cooling flaps', 'heatTargetStep', 'Auto: Q / E target step', 0.01, 0.2, 0.01],
   ['Cooling flaps', 'heatSweetSpot', 'Gauge sweet spot from', 0.3, 0.85, 0.01],
   ['Fuel', 'startFuel', 'Starting fuel %', 10, 100, 1],
   ['Fuel', 'fuelBurnIdle', 'Burn at idle', 0, 0.1, 0.005],
@@ -140,6 +149,12 @@ export const TUNING_META = [
   ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 3, 0.05],
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
   ['Fuel', 'dryTankWreckSpeed', 'Dry tank wreck speed', 0, 80, 1],
+  ['Fuel mapping', 'fuelMapRichPower', 'Rich: extra power', 0, 0.2, 0.005],
+  ['Fuel mapping', 'fuelMapRichHeat', 'Rich: extra heat', 0, 0.6, 0.01],
+  ['Fuel mapping', 'fuelMapRichBurn', 'Rich: extra burn', 0, 0.8, 0.01],
+  ['Fuel mapping', 'fuelMapLeanPower', 'Lean: power lost', 0, 0.2, 0.005],
+  ['Fuel mapping', 'fuelMapLeanHeat', 'Lean: less heat', 0, 0.6, 0.01],
+  ['Fuel mapping', 'fuelMapLeanBurn', 'Lean: less burn', 0, 0.8, 0.01],
   ['Crashes', 'crashSpeed', 'Wreck impact speed (perfect pod)', 10, 150, 1],
   ['Crashes', 'wallBounce', 'Wall bounce', 0, 1, 0.05],
   ['Damage', 'damageScale', 'Damage amount', 0, 3, 0.05],

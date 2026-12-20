@@ -25,7 +25,9 @@ import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } fr
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
 import { music, settingForTrack } from './music.js';
-import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
+import { onKeyPress, takePressed, readLocalInput, anyKeyDown, systems, resetSystems } from './input.js';
+import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
+import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance } from './mouse.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
@@ -35,17 +37,19 @@ import {
 import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
-const CONTROL_MODE_NAMES = { assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers', mouse: 'Mouse steering' };
+// Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, flaps, heat target).
+const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers' };
 const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
+const DEFAULT_CONTROL_MODE = 'mouse';
 const CONTROL_MODE_KEY = 'pod-proto.control-mode';
 const savedControlMode = () => {
-  try { const m = localStorage.getItem(CONTROL_MODE_KEY); return CONTROL_MODES.includes(m) ? m : 'assisted'; } catch { return 'assisted'; }
+  try { const m = localStorage.getItem(CONTROL_MODE_KEY); return CONTROL_MODES.includes(m) ? m : DEFAULT_CONTROL_MODE; } catch { return DEFAULT_CONTROL_MODE; }
 };
 
 /** Client-only settings and screen state. */
 const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: savedControlMode(), // 'assisted' (default) | 'linked' (classic) | 'manual' | 'mouse', saved in this browser
+  controlMode: savedControlMode(), // 'mouse' (default) | 'assisted' | 'linked' (classic) | 'manual', saved in this browser
   screen: 'title',           // 'title' | 'race' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
@@ -100,6 +104,7 @@ function restart() {
   client.resultsTimer = 0;
   $('results-screen').classList.remove('show');
   centreWheel();
+  resetSystems();
   snapCamera();
 }
 
@@ -203,6 +208,7 @@ function startLan() {
       client.resultsTimer = 0;
       client.recoverRequested = false;
       centreWheel();
+      resetSystems();
       $('results-screen').classList.remove('show');
       showLobby(false);
       client.screen = 'race';
@@ -335,6 +341,7 @@ function handleCommands() {
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
     toast('No pausing or restarting in a LAN race');
   }
+  if (!client.paused) systemsKeys(pressed);
   if (pressed.has('KeyM')) {
     client.controlMode = CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length];
     try { localStorage.setItem(CONTROL_MODE_KEY, client.controlMode); } catch { /* not saved, still applied */ }
@@ -348,6 +355,29 @@ function handleCommands() {
   if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
   if (pressed.has('Backspace')) client.recoverRequested = true;
+}
+
+/**
+ * The left hand's live engine settings, in every control scheme: 1 / 2 / 3 pick the fuel map (Lean / Normal / Rich),
+ * Q / E nudge the auto flaps' target heat down / up. Kept in input.js and sent with every input.
+ */
+const FUEL_MAP_KEYS = { Digit1: 'lean', Digit2: 'normal', Digit3: 'rich', Numpad1: 'lean', Numpad2: 'normal', Numpad3: 'rich' };
+function systemsKeys(pressed) {
+  if (!localPod || !localPod.active) return;
+  for (const [code, map] of Object.entries(FUEL_MAP_KEYS)) {
+    if (!pressed.has(code)) continue;
+    systems.fuelMap = map;
+    toast(`Fuel map: ${FUEL_MAP_NAMES[map]}`);
+  }
+  const nudge = (pressed.has('KeyE') ? 1 : 0) - (pressed.has('KeyQ') ? 1 : 0);
+  if (!nudge) return;
+  const flaps = flapSystem(localPod);
+  if (flaps.system !== 'auto') { toast('Heat target [Q E] is for auto flaps: this pod has manual flaps'); return; }
+  const from = systems.heatTarget ?? flaps.target;
+  // Rounded to the step, so a few presses land back on tidy numbers.
+  const step = tuning.heatTargetStep;
+  systems.heatTarget = sanitizeHeatTarget(Math.round((from + nudge * step) / step) * step);
+  toast(`Heat target: ${Math.round(systems.heatTarget * 100)}%`);
 }
 
 function setPaused(paused) {
@@ -495,6 +525,7 @@ function frame(now) {
   updateCamera(client.screen === 'race' ? dt : 0.016);
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
+    flapKeys: client.controlMode === 'mouse' ? 'hold A D F' : 'hold Left Right F',
     mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',

@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.15.0] - 2026-12-20
+
+Mouse steering is the main control scheme, and the left hand runs the engines.
+
+### Added
+- **Fuel map: Lean / Normal / Rich on 1 / 2 / 3**, in every control scheme. Rich: 4% more dry thrust, 15% more heat from revs, 20% more idle and dry fuel burn. Lean: the reverse (4% / 12% / 15%). The afterburner is the same on every map, and the change is equal on both engines so it never turns the pod. Every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel; the fuel-to-finish tick uses the current map. Tuning group "Fuel mapping" (src/shared/fuelMap.js)
+- **Live heat target on Q / E** for auto flaps: 5% down / up a press (30% to 80%), with the gauge marker and the bottom-right panel ("Auto 65% [Q E]") following it. Pods with manual flaps get a toast instead. Back to the workshop value each race. Tuning "Auto: Q / E target step"
+- **AI fuel maps:** every difficulty goes Lean when it would otherwise run short; Normal and Hard run Rich when even Rich leaves their fuel reserve and the engines aren't near the red line (Hard: about 70% of Desert Canyon, about 1 s quicker; none on Salt Flats, where fuel is tight). Easy never runs Rich
+- LAN: the fuel map and heat target travel in each input as the setting itself (not as key presses) and in each snapshot
+- Tests: map effects (order, modest size, no turning), systems input and LAN clean-up, reset each race, snapshot round trip, AI on Rich with fuel to spare
+
+### Changed
+- **Mouse steering is the default** for anyone who hasn't picked a scheme (a scheme already picked with M is kept), and first on M: mouse, assisted, classic linked, manual
+- **With mouse steering, A and D work the left and right engine's cooling flaps** (they no longer do anything there). The arrow keys and F still work them in every scheme, and keyboard schemes are unchanged
+- How to play, Help [H], the key panel (flap keys follow the scheme) and the README lead with mouse steering and the left-hand systems keys
+
 ## [0.14.1] - 2026-12-20
 
 Workshop stats always in view.

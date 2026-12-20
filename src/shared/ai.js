@@ -18,6 +18,7 @@ import { clamp, wrapAngle } from './utils.js';
 import { fuelToFinish } from './physics.js';
 import { fuelCapacity, buildOf } from './podBuild.js';
 import { aiFlapKeys } from './flaps.js';
+import { fuelMapEffect } from './fuelMap.js';
 import { tuning } from './tuning.js';
 import { lineOf, speedPlan, shortcutGain } from './aiLine.js';
 import { assistedSplit } from './steeringAssist.js';
@@ -33,13 +34,14 @@ import { assistedSplit } from './steeringAssist.js';
  *   boostHeat   hottest engine at which it will light the afterburner
  *   fuelSpare   fuel it keeps back at the finish, as a fraction of its tank
  *   flapHot / flapCool   manual flaps: opens them above flapHot, closes them again below flapCool
+ *   richMaps    runs the rich fuel map when it has the fuel and heat for it (every level goes lean when short)
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
  *   pass        pulls out to pass slower pods
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, shortcuts: 'chance', pass: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, shortcuts: 'smart', pass: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, shortcuts: 'smart', pass: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
@@ -64,6 +66,7 @@ function skillOf(pod) {
  */
 export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
   const skill = skillOf(pod);
+  pod.fuelMap = aiFuelMap(pod, time, skill);
   const target = aiTargets(pod, time, throttleCap, skill, field);
   const levers = pod.levers;
   const step = tuning.leverRate * dt;
@@ -196,14 +199,33 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
  * Fuel the AI needs to finish without the afterburner, at its own pace: the time it has left at a
  * little under the average speed it has managed so far, burning flat out (it runs at full throttle
  * most of the way). Early on, before that average means much, the HUD's estimate (physics.js) with a fifth added.
+ * map: on that fuel map (fuelMap.js), its current one by default.
  */
-function aiFuelToFinish(pod, time) {
+function aiFuelToFinish(pod, time, map = pod.fuelMap) {
   const covered = Math.max(0, pod.progress) * SAMPLE_SPACING;   // from the start line (the grid is just behind it)
-  if (time < 10 || covered < 200) return fuelToFinish(pod) * 1.2;
+  if (time < 10 || covered < 200) return fuelToFinish(pod, map) * 1.2;
   const left = Math.max(0, LAPS * N - pod.progress) * SAMPLE_SPACING;
   // Without the afterburner it will go a little slower than its average so far.
   const secondsLeft = left / Math.max(20, 0.9 * covered / time);
-  return secondsLeft * 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry) * buildOf(pod).fuel;
+  return secondsLeft * 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry) * buildOf(pod).fuel * fuelMapEffect(map).burn;
+}
+
+/**
+ * The fuel map the AI runs (fuelMap.js). Rich gives a steady bit of extra push for less fuel than the
+ * afterburner would need for the same gain, so Normal and Hard run rich whenever even rich leaves their
+ * fuel reserve at the finish and the engines aren't near the red line (it costs them some afterburner
+ * time). Every level goes lean when it would otherwise run short. A little margin to switch back, so it
+ * doesn't flick between maps.
+ */
+function aiFuelMap(pod, time, skill) {
+  const tank = fuelCapacity(pod);
+  const current = pod.fuelMap;
+  const spareOn = (map) => (pod.fuel - aiFuelToFinish(pod, time, map)) / tank;
+  const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
+  if (spareOn('normal') < (current === 'lean' ? 0.02 : 0)) return 'lean';
+  const richMargin = current === 'rich' ? 0 : 0.02;
+  if (skill.richMaps && spareOn('rich') > skill.fuelSpare + richMargin && hottest < skill.boostHeat + 0.05 - richMargin) return 'rich';
+  return 'normal';
 }
 
 /**

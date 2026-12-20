@@ -13,6 +13,7 @@ import { emit } from './events.js';
 import { hitPod, overstressEngine, fullWreckSpeed } from './damage.js';
 import { buildOf } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
+import { fuelMapEffect } from './fuelMap.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -43,6 +44,7 @@ export function updateAfterburner(pod, controls, dt) {
 export function updateEngine(pod, engine, lever, dt) {
   const T = tuning;
   const build = buildOf(pod);
+  const map = fuelMapEffect(pod.fuelMap);   // lean / normal / rich: dry engine only (fuelMap.js)
   if (engine.flameout > 0) engine.flameout -= dt;
   const running = engineRunning(pod, engine);
 
@@ -60,7 +62,7 @@ export function updateEngine(pod, engine, lever, dt) {
   // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
   const ambient = heatAt[pod.trackIndex] ?? 1;
   // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
-  const heatGain = (T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient;
+  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient;
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
@@ -73,12 +75,12 @@ export function updateEngine(pod, engine, lever, dt) {
 
   // Fuel: idle, dry revs and afterburner all burn from the shared tank.
   if (running) {
-    pod.fuel -= (T.fuelBurnIdle + T.fuelBurnDry * engine.power + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt;
+    pod.fuel -= ((T.fuelBurnIdle + T.fuelBurnDry * engine.power) * map.burn + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt;
   }
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
   if (!running) { engine.thrust = 0; engine.dryThrust = 0; return 0; }
-  const dry = T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5);
+  const dry = (T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5)) * map.power;
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
   const reverserLoss = direction < 0 ? T.reverseThrust : 1;
   // Damage cuts dry thrust on both engines alike, set by the worse engine, so a damaged pod is
@@ -102,10 +104,12 @@ export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fue
 /**
  * Roughly how much fuel the pod needs to finish the race without the afterburner.
  * Anything above this is fuel you can spend on afterburner. Read by the AI and shown on the HUD.
+ * map: the fuel map to work it out for (fuelMap.js), the pod's current one by default.
  */
-export function fuelToFinish(pod) {
+export function fuelToFinish(pod, map = pod.fuelMap) {
   const lapsLeft = LAPS * clamp(1 - pod.progress / (LAPS * N), 0, 1);
-  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER) * buildOf(pod).fuel;   // big engines are thirstier
+  // Big engines are thirstier; the fuel map changes the dry burn too (on the map it runs now, unless asked about another).
+  const dryBurn = 2 * (tuning.fuelBurnIdle + tuning.fuelBurnDry * DRY_CRUISE_POWER) * buildOf(pod).fuel * fuelMapEffect(map).burn;
   return lapsLeft * trackInfo.dryLapSeconds * dryBurn;
 }
 
