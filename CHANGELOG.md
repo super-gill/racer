@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.11.1] - 2026-12-20
+## [0.12.1] - 2026-12-20
 
 Lower chase cameras, so you can see more of the track ahead.
 
@@ -13,7 +13,25 @@ Lower chase cameras, so you can see more of the track ahead.
 
 ### Changed
 - Chase is now the default camera, and the camera you last used (C) is remembered in this browser
-- Version 0.11.1: restart the LAN host after pulling
+- Version 0.12.1: restart the LAN host after pulling
+
+## [0.12.0] - 2026-12-20
+
+Two stadium tracks that cross themselves.
+
+### Added
+- **Crossroads Stadium:** a figure of eight with a flat crossroads in the middle (72 degrees, no right of way)
+- **Leapfrog Stadium:** a trefoil knot with three crossroads. Big ramps before each straight's first crossroads throw fast pods over the cross traffic; slow ones land in it
+- Tracks can cross themselves: track.js finds the crossroads, the physics leaves the open square of each one driveable, and lap progress stays on your own branch
+- Ramps can be big (launch): longer, steeper and taller, throwing pods higher and further. The AI carries speed into them
+- Stadium look: concrete barriers with red and white kerbs, grandstands with a crowd, floodlight towers, and a yellow box junction at each crossroads
+- Tests: driving straight across each crossroads on both branches, running wide into the junction, and big jumps clearing (fast) or landing in (slow) the crossroads
+
+### Fixed
+- Rocks were added to the scene outside the track's world group, so they stayed behind after switching tracks
+
+### Changed
+- Version 0.12.0: restart the LAN host after pulling
 
 ## [0.11.0] - 2026-12-20
 

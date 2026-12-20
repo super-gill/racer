@@ -94,8 +94,8 @@ export function aiTargets(pod, time, throttleCap = 1) {
   const fuelToSpare = pod.fuel > fuelToFinish(pod) + fuelCapacity(pod) * 0.08;
   const wantsAfterburner = bend < 0.6 && hottest < ai.boostHeatLimit && fuelToSpare;
   let targetSpeed = ai.topSpeed * speedRatio(pod) * clamp(1.08 - bend * 0.42, 0.5, 1.08) * (wantsAfterburner ? 1.25 : 1);
-  // Coming up to a ramp with rubble past it: carry enough speed to jump the lot.
-  const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => r.rubble && r.route === step.route && r.index === step.index));
+  // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
+  const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
 
   let throttle = speed < targetSpeed ? 1 : speed > targetSpeed + 10 ? -0.7 : 0.25;

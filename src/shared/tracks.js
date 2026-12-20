@@ -15,16 +15,60 @@
  *                          crust: salt crust all the way (spray, like `crust` below)
  *   ramps                  route: 0 for the main track, 1 for the first shortcut, and so on. at: fraction along
  *                          that route. rubble: low rocks just past the ramp that a pod in the air clears, as rows
- *                          of [samples past the lip, [lateral offsets]]. Each leaves a narrow way round
+ *                          of [samples past the lip, [lateral offsets]]. Each leaves a narrow way round.
+ *                          launch: how much harder than a normal ramp it throws a pod up (the stadium's big
+ *                          ramps, built taller and steeper to match)
  *   hotZones               stretches of the main track [from, to] (lap fractions) where the air is so hot the
  *                          engines heat up faster (heatMult). Only changes heat, never handling
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
  *   look                   colours and set dressing for the client (see scene.js)
+ *
+ * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
+ * across them: no walls, and pods can drive straight over. Ramps just before one let pods jump it.
  */
 
 /** Rubble rows that leave the left side open; mirror the laterals to leave the right side open. */
 const RUBBLE_LEFT_OPEN = [[5, [-5.5, 0, 5.5, 11]], [6, [-7, -2.5, 3, 8.5]]];
 const mirror = (rows) => rows.map(([ahead, lats]) => [ahead, lats.map((l) => -l)]);
+
+/**
+ * Control points for a track laid out like a purpose-built circuit: straights and constant-radius bends.
+ * start: [x, z], heading: degrees (0 = +x, 90 = +z). legs: ['straight', length] or
+ * ['left' | 'right', degrees, radius]. Points come every 30 units or so; the last leg should end back at start.
+ */
+function layout(start, heading, legs) {
+  const out = [];
+  let [x, y] = start, h = heading * Math.PI / 180;
+  for (const [kind, a, radius] of legs) {
+    if (kind === 'straight') {
+      const n = Math.max(1, Math.round(a / 30));
+      for (let k = 0; k < n; k++) { out.push([x, y]); x += Math.cos(h) * a / n; y += Math.sin(h) * a / n; }
+      continue;
+    }
+    const sign = kind === 'left' ? 1 : -1, turn = a * Math.PI / 180;
+    const n = Math.max(2, Math.round(turn * radius / 30));
+    const cx = x - Math.sin(h) * radius * sign, cy = y + Math.cos(h) * radius * sign;
+    for (let k = 0; k < n; k++) {
+      out.push([x, y]);
+      h += sign * turn / n;
+      x = cx + Math.sin(h) * radius * sign; y = cy - Math.cos(h) * radius * sign;
+    }
+  }
+  return out.map(([px, py]) => [Math.round(px * 10) / 10, Math.round(py * 10) / 10]);
+}
+
+/** Look shared by the stadium tracks: a purpose-built arena out in the desert. */
+const STADIUM_LOOK = {
+  sky: 0xdcc6a8, fogNear: 320, fogFar: 1100,
+  hemiSky: 0xfff4e2, hemiGround: 0x8a6a4a, hemiIntensity: 1.0, sunColor: 0xffe6c4, sunIntensity: 2.3,
+  ground: { base: '#b9936a', speckles: [['#a07a52', 900, 1.6], ['#d2ad84', 500, 1.2], ['#7f5c3c', 160, 2.2]] },
+  surface: { base: '#8c7764', streak: '#3e3026', band: '#e9e2d4', speckles: [['#6f5d4d', 700, 1.4], ['#a8937e', 400, 1.1]] },
+  walls: 'stadium',
+  wallLow: [0.55, 0.53, 0.50], wallHigh: [0.72, 0.70, 0.66], wallTop: [0.82, 0.80, 0.76],
+  scenery: 'mesas', sceneryColor: 0xb8714a,
+  rock: 0x8a5a3c,
+  dust: [0.80, 0.68, 0.52],
+};
 
 export const TRACKS = [
   {
@@ -147,6 +191,50 @@ export const TRACKS = [
       rock: 0xc8c2b6,
       dust: [0.95, 0.95, 0.93],
     },
+  },
+
+  {
+    // Two 252 degree bowls joined by straights that cross in the middle at 72 degrees. Half the field
+    // is always coming across the other way.
+    id: 'crossroads',
+    name: 'Crossroads Stadium',
+    blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
+    halfWidth: 18,
+    dryLapSeconds: 44,
+    controlPoints: layout([166.7, 121.1], 36, [
+      ['straight', 103], ['right', 252, 224.5], ['straight', 618], ['left', 252, 224.5], ['straight', 515],
+    ]),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    look: STADIUM_LOOK,
+  },
+
+  {
+    // A trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls.
+    // Each straight jumps the first crossroads it meets and runs under the jumpers at the second.
+    id: 'leapfrog',
+    name: 'Leapfrog Stadium',
+    blurb: 'The circuit crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
+    halfWidth: 18,
+    dryLapSeconds: 56,
+    controlPoints: layout([80, -75.1], 0, [
+      ['straight', 140], ['left', 240, 207.8], ['straight', 440], ['left', 240, 207.8], ['straight', 440],
+      ['left', 240, 207.8], ['straight', 300],
+    ]),
+    obstacles: [],
+    shortcuts: [],
+    // One 40 units before each straight's first crossroads. Clean over it from about 60 units a second.
+    ramps: [
+      { route: 0, at: 0.2668, launch: 1.5 },
+      { route: 0, at: 0.6008, launch: 1.5 },
+      { route: 0, at: 0.9338, launch: 1.5 },
+    ],
+    hotZones: [],
+    crust: [],
+    look: STADIUM_LOOK,
   },
 ];
 
