@@ -110,7 +110,13 @@ Turning comes only from the engines: run the left engine harder to turn right, a
 
 A pod going flat out in a straight line is always faster than a turning one.
 
-### 4.1 Linked levers (default)
+### 4.1 Assisted steering (default)
+
+The same keys as linked levers (below). The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
+
+Why it exists: a key is all or nothing and the engines lag, so with classic levers a short tap keeps the pod turning long after the key is let go, and new players over-correct into a fishtail. The physics and engines are the same in every scheme; only the lever split differs. Every number is in the tuning panel under "Assisted steering" (src/shared/steeringAssist.js).
+
+### 4.1.1 Classic linked levers
 
 | Key | Action |
 |---|---|
@@ -147,7 +153,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch between linked and manual levers |
+| M | Switch control scheme: assisted steering, classic linked levers, manual levers (saved in this browser) |
 | C | Switch camera: chase (default) or north-up |
 | V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
@@ -292,6 +298,13 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Levers | Linked: split speed | 12 | How fast steering pulls the inside lever back |
 | Levers | Linked: return speed | 14 | How fast the levers come back into line after steering |
 | Levers | Linked: split depth | 1.2 | How far full steering pulls the inside lever. Above 1 lets it reach the reverser at full throttle |
+| Assisted steering | Full turn rate | 1.4 | Spin rate (rad/s) a held key asks for, about 80 degrees a second |
+| Assisted steering | Key ramp-up seconds | 0.25 | How long a held key takes to build up to full steering |
+| Assisted steering | Key return speed | 8 | How fast steering drops back when the key is let go |
+| Assisted steering | Deepest lever pull | 0.5 | Furthest the assist pulls a lever back while turning, as a fraction of classic full lock. Stopping a spin may use the full range |
+| Assisted steering | Spin correction | 3 | How hard it corrects the spin towards the rate asked for |
+| Assisted steering | Look-ahead | 1 | How much it counts the spin the engines are already pushing for (1 = all of it). Lower lets it overshoot |
+| Assisted steering | Straighten slides | 1 | With no key held, how hard it turns the nose towards the way the pod is travelling. 0 turns it off |
 | Heat | Heat at full dry revs | 0.10 | Heat gained per second at full revs |
 | Heat | Afterburner heat multiple | 3.2 | Heat with afterburner lit, as a multiple of full dry |
 | Heat | Cooling | 0.14 | Heat lost per second |
@@ -392,7 +405,8 @@ pod-racer/
     tuning.js             live tuning values and the tuning panel's list
     utils.js              maths and time formatting
     track.js              builds the loaded track: routes (main track and shortcuts), nearest-point queries, ramps, rocks
-    levers.js             thrust levers, linked and manual modes, human input
+    levers.js             thrust levers, assisted, linked and manual modes, human input
+    steeringAssist.js     assisted steering: turn-rate controller that sets the linked lever split
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
     flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus

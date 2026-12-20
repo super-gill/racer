@@ -28,6 +28,14 @@ export const TUNING_DEFAULTS = {
   splitRate: 12,           // linked mode: how fast steering pulls the inside lever back
   splitReturnRate: 14,     // linked mode: how fast the levers come back into line
   splitDepth: 1.2,         // linked mode: how far full steering pulls the inside lever back
+  // Assisted steering (steeringAssist.js): the default keyboard scheme. Classic linked and manual levers ignore these.
+  assistTurnRate: 1.4,     // spin rate (rad/s) full steering asks for (about 80 degrees a second)
+  assistSteerRamp: 0.25,   // seconds for a held key to build up to full steering
+  assistSteerReturn: 8,    // how fast steering drops back when the key is let go (1 / seconds)
+  assistMaxSplit: 0.5,     // furthest the assist pulls a lever back, as a fraction of classic full lock
+  assistGain: 3,           // how hard the assist corrects the spin towards the rate asked for
+  assistLookahead: 1,      // how much it counts the spin the engines are already pushing for (0 = only the spin now, 1 = all of it)
+  assistStraighten: 1,     // with no key held, how hard it turns the nose towards the way the pod is travelling
   // Heat
   heatRate: 0.10,          // heat gained per second at full dry revs
   afterburnerHeatMult: 3.2, // heat with the afterburner lit, as a multiple of full dry
@@ -100,6 +108,13 @@ export const TUNING_META = [
   ['Levers', 'splitRate', 'Linked: split speed', 1, 30, 0.5],
   ['Levers', 'splitReturnRate', 'Linked: return speed', 1, 30, 0.5],
   ['Levers', 'splitDepth', 'Linked: split depth', 0.3, 2, 0.05],
+  ['Assisted steering', 'assistTurnRate', 'Full turn rate', 0.5, 5, 0.05],
+  ['Assisted steering', 'assistSteerRamp', 'Key ramp-up seconds', 0, 1, 0.01],
+  ['Assisted steering', 'assistSteerReturn', 'Key return speed', 1, 30, 0.5],
+  ['Assisted steering', 'assistMaxSplit', 'Deepest lever pull', 0.2, 1, 0.05],
+  ['Assisted steering', 'assistGain', 'Spin correction', 0, 8, 0.1],
+  ['Assisted steering', 'assistLookahead', 'Look-ahead', 0, 1, 0.05],
+  ['Assisted steering', 'assistStraighten', 'Straighten slides', 0, 5, 0.1],
   ['Heat', 'heatRate', 'Heat at full dry revs', 0, 0.5, 0.01],
   ['Heat', 'afterburnerHeatMult', 'Afterburner heat multiple', 1, 8, 0.1],
   ['Heat', 'coolRate', 'Cooling', 0, 0.5, 0.01],

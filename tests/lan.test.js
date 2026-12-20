@@ -148,7 +148,8 @@ try {
   const c2 = player(port, 'Sam', token);
   await c2.opened;
   check(await waitFor(() => c2.start), 'rejoining player gets the race');
-  check(c2.welcome.playerId === c.welcome.playerId && podState(a, podOf(c))[25] === 0, 'rejoining player gets their pod back');
+  // The handback shows in the next snapshot, which can land just after the start message.
+  check(c2.welcome.playerId === c.welcome.playerId && await waitFor(() => podState(a, podOf(c))[25] === 0, 1000), 'rejoining player gets their pod back');
 
   // A late joiner watches.
   const d = player(port, 'Late');

@@ -62,7 +62,7 @@
   </div>
 </div>
 <div id="hud-modes" class="hud panel">
-  <div><span>Controls [M]</span> <b id="mode-ctrl">Linked levers</b></div>
+  <div><span>Controls [M]</span> <b id="mode-ctrl">Assisted steering</b></div>
   <div><span>Camera [C] height [V]</span> <b id="mode-cam">Chase (High)</b></div>
   <div><span>Flaps [hold Left Right F]</span> <b id="mode-flaps">Auto</b></div>
   <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
@@ -131,14 +131,18 @@
         <div class="sub" style="margin-top:8px">Design your own pod in the Pod workshop and press "Race this pod" there. Your pick carries over to the LAN lobby, where you can change it too.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
-        <h2>Linked levers (default)</h2>
+        <h2>Assisted steering (default)</h2>
         <table>
           <tr><td>W</td><td>Push both levers forward (they stay there)</td></tr>
           <tr><td>S</td><td>Pull both levers back, past zero into reverse</td></tr>
-          <tr><td>A D</td><td>Turn: pulls the inside lever back while held</td></tr>
+          <tr><td>A D</td><td>Turn: hold for a sharper turn. Let go and the levers catch the spin and straighten you out</td></tr>
           <tr><td>Left / Right / Down</td><td>Cooling flaps (hold): left engine / right engine / both</td></tr>
         </table>
-        <h2>Manual levers [M to switch]</h2>
+        <h2>Classic linked levers [M to switch]</h2>
+        <table>
+          <tr><td>A D / Left Right</td><td>Pull the inside lever all the way back while held. Faster turns, but the engines lag, so you have to catch the spin yourself</td></tr>
+        </table>
+        <h2>Manual levers [M again]</h2>
         <table>
           <tr><td>W / S</td><td>Left lever forward / back</td></tr>
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
@@ -211,14 +215,15 @@
   <div class="card">
     <h1>Controls</h1>
     <table>
-      <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever back to turn</td></tr>
+      <tr><td>Assisted steering</td><td>W and S move both levers, A D turn, and the levers catch the spin when you let go (default)</td></tr>
+      <tr><td>Classic linked levers</td><td>Same keys, A D pull the inside lever all the way back: faster turns, you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>Left / Right (hold)</td><td>Cooling flaps on the left / right engine: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
       <tr><td>F / Down (hold)</td><td>Cooling flaps on both engines (Down only with linked levers)</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme</td></tr>
+      <tr><td>M</td><td>Switch control scheme: assisted, classic linked, manual</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Chase camera height (high / mid / low). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>

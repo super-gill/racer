@@ -21,6 +21,9 @@ import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
 import { podBuild, podStats } from '../src/shared/podBuild.js';
+import { applyHumanInput, Levers } from '../src/shared/levers.js';
+import { sanitizeInput } from '../src/shared/netState.js';
+import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
 
@@ -56,6 +59,59 @@ function holdLevers(left, right, boost, seconds = 3, spec = PRESETS['Redline Spe
   for (let t = 0; t < seconds; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost }, FIXED_DT);
   const { engineL, engineR } = pod.components;
   return { angVel: pod.angVel, speed: Math.hypot(pod.vx, pod.vy), abL: engineL.afterburner, abR: engineR.afterburner, fuel: pod.fuel };
+}
+
+/**
+ * Keyboard steering. A playtest found classic linked levers fishtail: a key tap keeps the pod turning
+ * long after it is let go (the engines lag), so new players over-correct. Assisted steering (the default)
+ * must stop the spin soon after the key is let go, without swinging back, and still turn usefully.
+ * Classic linked levers must be unchanged.
+ */
+function steeringChecks() {
+  const errors = [];
+  const keys = (mode, steer) => ({ mode, throttle: 1, steer, left: 0, right: 0, full: false, cut: false, boost: false, flapL: false, flapR: false });
+  const drive = (mode, hold, after = 3) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    let turned = 0;                                                       // unwrapped heading change
+    const step = (steer) => {
+      const before = pod.heading;
+      stepPodPhysics(pod, applyHumanInput(pod.levers, keys(mode, steer), FIXED_DT, pod), FIXED_DT);
+      turned += wrapAngle(pod.heading - before);
+    };
+    for (let t = 0; t < 4; t += FIXED_DT) step(0);                       // up to speed in a straight line
+    turned = 0;
+    for (let t = 0; t < hold; t += FIXED_DT) step(1);
+    const atRelease = turned;
+    let back = 0, maxSlip = 0;
+    for (let t = 0; t < after; t += FIXED_DT) {
+      step(0);
+      if (pod.angVel < -0.15) back = Math.max(back, -pod.angVel);             // swinging the other way
+      if (pod.speed > 10) maxSlip = Math.max(maxSlip, Math.abs(wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading)));
+    }
+    return { coast: turned - atRelease, spin: Math.abs(pod.angVel), back, maxSlip, total: turned };
+  };
+  const deg = (r) => `${(r * 180 / Math.PI).toFixed(0)} deg`;
+  for (const hold of [0.1, 0.4, 1]) {
+    const classic = drive('linked', hold), assisted = drive('assisted', hold);
+    console.log(`  ${hold} s tap: classic keeps turning ${deg(classic.coast)} after release, assisted ${deg(assisted.coast)} (slip ${deg(classic.maxSlip)} vs ${deg(assisted.maxSlip)})`);
+    if (!(Math.abs(assisted.coast) < 0.45)) errors.push(`assisted: a ${hold} s tap keeps turning ${deg(assisted.coast)} after release`);
+    if (!(Math.abs(assisted.coast) < Math.abs(classic.coast) * 0.6)) errors.push(`assisted: a ${hold} s tap coasts ${deg(assisted.coast)}, not much less than classic ${deg(classic.coast)}`);
+    if (assisted.spin > 0.05) errors.push(`assisted: still spinning ${assisted.spin.toFixed(2)} rad/s 3 s after a ${hold} s tap`);
+    if (assisted.back > 0.25) errors.push(`assisted: swings back at ${assisted.back.toFixed(2)} rad/s after a ${hold} s tap`);
+  }
+  // Still turns properly: a held key keeps turning at about the rate asked for.
+  const held = drive('assisted', 3, 0);
+  if (!(held.total > 2.5)) errors.push(`assisted: holding a key 3 s only turned ${deg(held.total)}`);
+
+  // Classic linked levers unchanged: a full split at full throttle reaches the reverser, as before.
+  const lv = new Levers();
+  for (let t = 0; t < 1; t += FIXED_DT) applyHumanInput(lv, keys('linked', 1), FIXED_DT);
+  if (!(Math.abs(lv.right - (1 - tuning.splitDepth)) < 1e-9 && lv.left === 1)) errors.push(`classic linked levers changed (L ${lv.left}, R ${lv.right})`);
+
+  // LAN: the host keeps each player's scheme.
+  for (const mode of ['assisted', 'linked', 'manual']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
+  if (sanitizeInput({ mode: 'nonsense' }).mode !== 'linked') errors.push('LAN input accepts an unknown scheme');
+  return errors;
 }
 
 // Fuel burns all the time, much faster on afterburner, and a race is a real budget.
@@ -543,6 +599,7 @@ const failures = [
   ...damageChecks(),
   ...hotZoneChecks(),
   ...flapChecks(),
+  ...steeringChecks(),
 ];
 for (const def of TRACKS) {
   loadTrack(def.id);

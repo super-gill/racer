@@ -44,11 +44,12 @@ export function takePressed() {
 
 /**
  * The local player's raw input for this frame.
- * mode: 'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
+ * mode: 'assisted' (default: like linked, with the split set by the steering assist, shared/steeringAssist.js),
+ *       'linked' (W/S both levers, A/D split) or 'manual' (W/S left lever, Up/Down right lever).
  *
  * Cooling flaps (shared/flaps.js), held: Left arrow the left engine's, Right arrow the right's, F both.
- * In linked mode Down also works both, so the right hand covers all of them; the arrows don't drive
- * in linked mode (W A S D only). In manual mode Up and Down stay on the right lever.
+ * In linked and assisted modes Down also works both, so the right hand covers all of them; the arrows don't drive
+ * in those modes (W A S D only). In manual mode Up and Down stay on the right lever.
  */
 export function readLocalInput(mode, recover = false) {
   const both = isDown('KeyF') || (mode !== 'manual' && isDown('ArrowDown'));

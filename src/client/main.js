@@ -33,12 +33,17 @@ import {
 import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
-const CONTROL_MODE_NAMES = { linked: 'Linked levers', manual: 'Manual levers' };
+const CONTROL_MODE_NAMES = { assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers' };
+const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
+const CONTROL_MODE_KEY = 'pod-proto.control-mode';
+const savedControlMode = () => {
+  try { const m = localStorage.getItem(CONTROL_MODE_KEY); return CONTROL_MODES.includes(m) ? m : 'assisted'; } catch { return 'assisted'; }
+};
 
 /** Client-only settings and screen state. */
 const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: 'linked',     // 'linked' | 'manual'
+  controlMode: savedControlMode(), // 'assisted' (default) | 'linked' (classic) | 'manual', saved in this browser
   screen: 'title',           // 'title' | 'race' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
@@ -323,7 +328,8 @@ function handleCommands() {
     toast('No pausing or restarting in a LAN race');
   }
   if (pressed.has('KeyM')) {
-    client.controlMode = client.controlMode === 'linked' ? 'manual' : 'linked';
+    client.controlMode = CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length];
+    try { localStorage.setItem(CONTROL_MODE_KEY, client.controlMode); } catch { /* not saved, still applied */ }
     toast(`Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
   }
   if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
