@@ -74,6 +74,10 @@ function fuelChecks() {
     const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
     if (!(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
     console.log(`  ${def.name}: dry race needs ${need.toFixed(0)}%, the rest buys about ${spareSeconds.toFixed(0)} s of afterburner`);
+    // A small tank still finishes dry with a little to spare, even on the thirstiest preset engines.
+    const boneyard = PRESETS['Boneyard'];
+    const small = new Pod({ id: 0, name: 'test', spec: { ...boneyard, cockpit: { ...boneyard.cockpit, tank: 'small' } }, color: 0, ai: {} });
+    if (!(small.fuel > fuelToFinish(small) * 1.1)) errors.push(`${def.name}: a small tank on big engines can't finish (${small.fuel.toFixed(0)} for ${fuelToFinish(small).toFixed(0)})`);
   }
   loadTrack('desert');
   return errors.map((e) => `fuel: ${e}`);
@@ -382,8 +386,34 @@ function buildChecks() {
   const big = variant('engine', 'bodyRadius', 0.8);
   if (!(top(big) > top(ref))) errors.push('bigger engines are not faster');
   if (!(holdLevers(1, 1, false, 1.5, big).speed < holdLevers(1, 1, false, 1.5, ref).speed * 1.05)) errors.push('bigger engines accelerate much harder off the line');
+  // Parts: intake, nozzle, armour and fuel tank each trade one thing for another.
+  const statOf = (group, field, value) => podStats(variant(group, field, value));
+  const cone = statOf('engine', 'intake', 'shock cone'), screen = statOf('engine', 'intake', 'screen');
+  if (!(cone.response < 1 && cone.speed > 1)) errors.push('a shock cone should push harder but spool slower');
+  if (!(screen.armour > 1 && screen.speed < 1 && screen.cooling < 1)) errors.push('a debris screen should shield the engines but cost push and cooling');
+  const wideMouth = statOf('engine', 'intakeRadius', 0.9);
+  if (!(wideMouth.cooling > 1 && wideMouth.speed < 1)) errors.push('a bigger intake should cool better but drag more');
+  const plain = statOf('engine', 'nozzle', 'plain');
+  if (!(plain.reheat < 1 && plain.range > 1 && plain.cooling > 1)) errors.push('a plain nozzle should trade afterburner push for fuel and heat');
+  const heavy = statOf('cockpit', 'armour', 'heavy'), light = statOf('cockpit', 'armour', 'light');
+  if (!(heavy.toughness > 1 && heavy.armour > 1 && heavy.accel < 1)) errors.push('heavy armour should be tougher but slower');
+  if (!(light.toughness < 1 && light.accel > 1)) errors.push('light armour should be quicker but weaker');
+  const longTank = statOf('cockpit', 'tank', 'long range'), smallTank = statOf('cockpit', 'tank', 'small');
+  if (!(longTank.range > 1 && longTank.accel < 1 && smallTank.range < 1 && smallTank.accel > 1)) errors.push('tank size should trade afterburner fuel for weight');
+  const fuelled = (spec) => new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }).fuel;
+  if (!(fuelled(variant('cockpit', 'tank', 'long range')) > fuelled(ref))) errors.push('a long-range tank does not start with more fuel');
+  // A screen takes less engine damage from the same hit; heavy armour survives a harder crash.
+  const hitOnEngine = (spec) => {
+    const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
+    const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    hitPod(pod, pod.x + fx * 2 - fy * 2, pod.y + fy * 2 + fx * 2, 40, 'test', true);
+    return 1 - Math.min(pod.components.engineL.integrity, pod.components.engineR.integrity);
+  };
+  if (!(hitOnEngine(variant('engine', 'intake', 'screen')) < hitOnEngine(ref))) errors.push('a debris screen does not cut engine damage');
+  const wreckAt = (spec) => wreckSpeed(new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }));
+  if (!(wreckAt(variant('cockpit', 'armour', 'heavy')) > wreckAt(ref))) errors.push('heavy armour does not raise the wreck speed');
   // No preset beats every other on every stat.
-  const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness'];
+  const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness', 'armour', 'response', 'cooling', 'reheat', 'range'];
   const stats = Object.entries(PRESETS).map(([name, s]) => [name, podStats(s)]);
   for (const [name, st] of stats) {
     const dominates = stats.some(([other, o]) => other !== name && keys.every((k) => o[k] >= st[k] - 1e-9) && keys.some((k) => o[k] > st[k] + 1e-9));
@@ -393,7 +423,7 @@ function buildChecks() {
   if (best.length) errors.push(`${best[0][0]} is best at everything`);
   console.log(`\n=== Pod build ===\n  turn rate: narrow ${narrow.toFixed(3)}, ref ${base.toFixed(3)}, wide ${wide.toFixed(3)}; short tether ${short.toFixed(3)}, long ${long.toFixed(3)}`);
   console.log(`  top speed: no fins ${top(finless).toFixed(1)}, ref ${top(ref).toFixed(1)}, four fins ${top(finned).toFixed(1)}, big engines ${top(big).toFixed(1)}`);
-  for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join('  ')}`);
+  for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join(' ')}`);
   return errors.map((e) => `pod build: ${e}`);
 }
 

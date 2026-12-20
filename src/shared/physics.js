@@ -59,10 +59,12 @@ export function updateEngine(pod, engine, lever, dt) {
   // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
   // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
   const ambient = heatAt[pod.trackIndex] ?? 1;
-  const heatGain = (T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner) * ambient;
+  // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
+  const heatGain = (T.heatRate * engine.power + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient;
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
+  // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out (flaps.js).
-  const cooling = T.coolRate * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(pod);
+  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(pod);
   engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
   if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
@@ -71,7 +73,7 @@ export function updateEngine(pod, engine, lever, dt) {
 
   // Fuel: idle, dry revs and afterburner all burn from the shared tank.
   if (running) {
-    pod.fuel -= (T.fuelBurnIdle + T.fuelBurnDry * engine.power + T.fuelBurnAfterburner * engine.afterburner) * build.fuel * dt;
+    pod.fuel -= (T.fuelBurnIdle + T.fuelBurnDry * engine.power + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt;
   }
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
@@ -84,13 +86,17 @@ export function updateEngine(pod, engine, lever, dt) {
   // both engines (so it never turns the pod), and damage doesn't reduce it.
   const { engineL, engineR } = pod.components;
   const health = 1 - T.damageThrustLoss * (1 - Math.min(engineL.integrity, engineR.integrity));
-  const afterburner = (T.afterburnerThrust - 1) * engine.afterburner;
+  // A plain nozzle gets less from the afterburner, a longer nozzle more (build.reheat).
+  const afterburner = (T.afterburnerThrust - 1) * engine.afterburner * build.reheat;
   engine.dryThrust = dry * direction * reverserLoss * health;   // read by the heat bonus (flaps.js)
   engine.thrust = engine.dryThrust + afterburner;
   return engine.thrust * T.engineThrust * build.thrust;   // bigger engines push harder (podBuild.js)
 }
 
-/** Fuel is weight: a full tank makes the pod accelerate and turn more slowly. So is a heavy build (podBuild.js). */
+/**
+ * Fuel is weight: a full tank makes the pod accelerate and turn more slowly. So is a heavy build (podBuild.js).
+ * The weight is per unit of fuel, so a long-range tank filled up weighs more than a standard one.
+ */
 export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY);
 
 /**

@@ -158,7 +158,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** pick it on the menu's race setup page (Left / Right, or the list): any of the 12 presets, or the pod you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you back to your workshop pod. Each AI driver races one of the original six presets.
-- **A pod's shape changes how it handles** (see section 5.8). Every pod still has the same collision shape. Livery, nozzle, intake and cockpit shape are looks only.
+- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
@@ -247,6 +247,14 @@ Every pod is measured against the **Redline Special**, which handles exactly as 
 | Cockpit distance (tether length) | Longer: steadier, spins settle quickly | Lazier to turn. Shorter is nimble but twitchy |
 | Fins (layout, size, shape) | More fin area: more grip, less sliding | More drag, so a lower top speed. No fins is fast and slidy |
 | Weight (engines, cockpit size, fins, struts) | Tougher: survives harder hits, gets shoved less by lighter pods | Slower to accelerate and turn |
+| Intake: shock cone | About 4% more push | Spools up about 12% slower |
+| Intake: screen | Engines take about a third less damage from hits | About 3% less push, 8% less cooling |
+| Intake radius (against the body) | Bigger mouth: cools better | A little more drag |
+| Nozzle: plain (instead of afterburner) | Afterburner burns 30% less fuel and 20% less heat; slightly lighter | Afterburner pushes 25% less |
+| Nozzle length | Longer: more afterburner push | A little heavier |
+| Engine coupling | Bar: spins settle quicker | Heavier. None is lighter but looser |
+| Cockpit armour | Heavy: survives a crash about 10% harder, cockpit takes 30% less damage | Heavier. Light is the reverse |
+| Fuel tank | Long range: holds 20% more, so more afterburner | It and its fuel weigh more at the start. Small holds 15% less and is lighter |
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
@@ -456,7 +464,7 @@ The browser console has `__dev`:
 | 0.1.7 | Overheat flameouts back to per engine. Done |
 | 0.1.8 | Loose, visual-only pod movement: engines buck and haul the cockpit, cables droop and go taut. Done |
 | 0.1.9 | Steadier engines: they stay pointed along their thrust and on a tighter leash. Done |
-| 0.4 | Parts and hulls changing stats: engine size, spacing, tether length, fins and weight done in 0.7.0. Still to come: intakes, nozzles, armour |
+| 0.4 | Parts and hulls changing stats: engine size, spacing, tether length, fins and weight done in 0.7.0; intakes, nozzles, coupling, armour and fuel tanks in 0.8.0 |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
@@ -504,6 +512,8 @@ A pod is described entirely by a spec object. Every visual difference comes from
 | cockpit | shape | teardrop, needle, tub | Hull profile |
 | cockpit | length, width | 2.4 to 4.6, 0.7 to 1.4 | Hull size |
 | cockpit | distance | 5.5 to 9 | Engine centre to cockpit centre |
+| cockpit | armour | light, standard, heavy | Heavy shows bolted-on side slabs and a nose plate. Saved pods without it get standard |
+| cockpit | tank | small, standard, long range | Long range shows a pannier tank on each side. Saved pods without it get standard |
 | links | tether | cables, struts | Struts are thicker, with chrome joints |
 | links | coupling | cable, bar, none | Link between the engines |
 | livery | base, accent, trim | Colours | Paint colours |
@@ -523,7 +533,7 @@ A pod is described entirely by a spec object. Every visual difference comes from
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. With all six pods on screen, a frame is about 115 draw calls and 29,000 triangles.
 
 ### 10.6 Known limitations
-- Engine size, engine spacing, cockpit distance, cockpit size, fins and tethers change handling (section 5.8). Nozzle, intake, bulge, intake radius, cockpit shape and engine coupling are still looks only.
+- Engine size, intake, intake radius, nozzle, nozzle length, engine spacing, cockpit distance, cockpit size, armour, fuel tank, fins, tethers and coupling change handling (section 5.8). Bulge and cockpit shape are looks only.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
 - Fins are placed by formula, so extreme slider combinations can look odd.
 

@@ -84,32 +84,40 @@ let view = 'turntable';        // 'turntable' | 'race'
 let afterburner = false;
 const HOVER = 1.6;
 
-/* Handling stats from the pod's shape (shared/podBuild.js), compared with the Redline Special. */
-const STAT_BARS = [
-  ['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
-  ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'],
+/* Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */
+const STAT_GROUPS = [
+  ['Handling', [['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
+    ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],
+  ['Engines and fuel', [['response', 'Spool-up'], ['cooling', 'Cooling'], ['reheat', 'Reheat push'],
+    ['range', 'Reheat fuel']]],
 ];
 const STAT_RANGE = 0.3;        // a full half-bar is 30% better or worse than the reference
 
 function showStats() {
   const st = podStats(spec, 1);
   const host = document.getElementById('stats');
-  host.innerHTML = '<h3>Handling</h3>';
-  for (const [key, label] of STAT_BARS) {
-    const v = st[key];
-    const offset = Math.max(-1, Math.min(1, (v - 1) / STAT_RANGE)) * 50;     // % of the bar from the middle
-    const row = document.createElement('div');
-    row.className = 'stat';
-    const pct = Math.round((v - 1) * 100);
-    row.innerHTML = `<label>${label}</label><div class="bar"><div class="fill${offset < 0 ? ' down' : ''}"
-      style="left:${Math.min(50, 50 + offset)}%;width:${Math.abs(offset)}%"></div><div class="tick"></div></div>
-      <span class="val">${pct > 0 ? '+' : ''}${pct}%</span>`;
-    host.appendChild(row);
+  host.innerHTML = '';
+  for (const [title, bars] of STAT_GROUPS) {
+    const h = document.createElement('h3');
+    h.textContent = title;
+    host.appendChild(h);
+    for (const [key, label] of bars) {
+      const v = st[key];
+      const offset = Math.max(-1, Math.min(1, (v - 1) / STAT_RANGE)) * 50;     // % of the bar from the middle
+      const row = document.createElement('div');
+      row.className = 'stat';
+      const pct = Math.round((v - 1) * 100);
+      row.innerHTML = `<label>${label}</label><div class="bar"><div class="fill${offset < 0 ? ' down' : ''}"
+        style="left:${Math.min(50, 50 + offset)}%;width:${Math.abs(offset)}%"></div><div class="tick"></div></div>
+        <span class="val">${pct > 0 ? '+' : ''}${pct}%</span>`;
+      host.appendChild(row);
+    }
   }
   const note = document.createElement('div');
   note.className = 'note';
   note.textContent = `About ${Math.round(st.topSpeed * SPEED_DISPLAY)} km/h flat out without afterburner. `
-    + 'Compared with the Redline Special. Engine size, engine spacing, cockpit distance, fins, cockpit size and tethers all count.';
+    + 'Compared with the Redline Special. Every part counts: engine size, intake, nozzle, spacing, fins, cockpit size, '
+    + 'distance, armour and fuel tank, tethers and coupling. Acceleration and turning are with a full tank.';
   host.appendChild(note);
 }
 
@@ -280,9 +288,10 @@ function randomSpec() {
   const hue = () => `#${new THREE.Color().setHSL(Math.random(), r(0.35, 0.8), r(0.3, 0.55)).getHexString()}`;
   return {
     engine: { length: r(4, 6.4), bodyRadius: r(0.48, 0.75), intakeRadius: r(0.55, 0.95), bulge: r(0, 0.25),
-              nozzle: pick(['afterburner', 'plain']), nozzleLength: r(0.7, 1.3), spacing: r(1.6, 2.3) },
+              intake: pick(['open', 'shock cone', 'screen']), nozzle: pick(['afterburner', 'plain']), nozzleLength: r(0.7, 1.3), spacing: r(1.6, 2.3) },
     fins: { layout: pick(['none', 'vertical', 'outboard', 'both']), shape: pick(['swept', 'delta', 'square']), size: r(0.7, 1.3) },
-    cockpit: { shape: pick(['teardrop', 'needle', 'tub']), length: r(2.8, 4.2), width: r(0.8, 1.25), distance: r(6.2, 8) },
+    cockpit: { shape: pick(['teardrop', 'needle', 'tub']), length: r(2.8, 4.2), width: r(0.8, 1.25), distance: r(6.2, 8),
+               armour: pick(['light', 'standard', 'heavy']), tank: pick(['small', 'standard', 'long range']) },
     links: { tether: pick(['cables', 'struts']), coupling: pick(['cable', 'bar', 'none']) },
     livery: { base: hue(), accent: pick(['#f2e6d0', '#151210', '#e8c27a', '#f4f1ea']), trim: pick(['#1a1410', '#2a2a20', '#e8c27a']),
               pattern: pick(['plain', 'flames', 'stripes', 'checker', 'split']), number: Math.floor(Math.random() * 99) + 1,
