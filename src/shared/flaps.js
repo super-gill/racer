@@ -14,8 +14,10 @@
  *                    fastest, but watch the gauge.
  *
  * Each engine has its own flaps (most tracks turn one way more than the other, so one engine runs
- * hotter). Keys: Left arrow works the left engine's flaps, Right arrow the right's, F both (and
- * Down both, in linked levers mode, where the arrows don't drive). See client/input.js.
+ * hotter). Keys: with mouse steering A works the left engine's flaps and D the right's; in every
+ * scheme Left arrow works the left engine's, Right arrow the right's, F both (and Down both, except
+ * in manual levers mode, where Down is the right lever). On auto, Q / E nudge the target heat down
+ * and up during a race. See client/input.js.
  *
  * The flaps take a moment to move. The heat bonus is the same extra push on both engines, so it
  * never turns the pod. Every number is in tuning.js (group Cooling flaps).
@@ -26,14 +28,24 @@ import { clamp } from './utils.js';
 export const FLAP_SYSTEMS = ['auto', 'normally open', 'normally closed'];
 export const FLAP_SYSTEM_NAMES = { auto: 'Auto', 'normally open': 'Normally open', 'normally closed': 'Normally closed' };
 
-/** The pod's flap system and auto target heat, from its build. Anything unknown means auto at 0.6. */
+export const HEAT_TARGET_MIN = 0.3, HEAT_TARGET_MAX = 0.8;
+const validTarget = (t) => typeof t === 'number' && Number.isFinite(t);
+
+/**
+ * The pod's flap system and auto target heat. The target starts where the build set it (workshop) and
+ * can be nudged during a race with Q / E (pod.heatTarget). Anything unknown means auto at 0.6.
+ */
 export function flapSystem(pod) {
   const f = pod.spec?.flaps;
+  const live = pod.heatTarget, built = f?.target;
   return {
     system: FLAP_SYSTEMS.includes(f?.system) ? f.system : 'auto',
-    target: typeof f?.target === 'number' && Number.isFinite(f.target) ? clamp(f.target, 0.3, 0.8) : 0.6,
+    target: clamp(validTarget(live) ? live : validTarget(built) ? built : 0.6, HEAT_TARGET_MIN, HEAT_TARGET_MAX),
   };
 }
+
+/** A live heat target from the network or the keys, kept in range. Returns null for anything that isn't a number. */
+export const sanitizeHeatTarget = (t) => (validTarget(t) ? clamp(t, HEAT_TARGET_MIN, HEAT_TARGET_MAX) : null);
 
 /**
  * Each engine has its own flaps, kept on the engine's state (pod.js): flapPos 0 closed to 1 open,

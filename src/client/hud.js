@@ -11,6 +11,7 @@ import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
 import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
+import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 
 const $ = (id) => document.getElementById(id);
@@ -177,7 +178,7 @@ function updateBalance(m) {
 }
 
 /**
- * Updates everything on screen. modes: { control, camera, onGrid, mouse } names for the mode panel;
+ * Updates everything on screen. modes: { control, camera, onGrid, mouse, flapKeys } names for the mode panel;
  * onGrid is true on the race screen during the countdown. mouse: { wheel, locked, paused } while
  * racing on mouse steering, otherwise null.
  */
@@ -198,7 +199,14 @@ export function updateHud(dt, modes) {
   const { engineL, engineR } = me.components;
   const flapSys = flapSystem(me);
   const flapWord = (e) => (e.flapPos < 0.2 ? 'shut' : e.flapPos > 0.8 ? 'open' : 'part');
-  setText('mode-flaps', FLAP_SYSTEM_NAMES[flapSys.system]);
+  // On auto, the target heat too: Q / E move it during a race (and the marker on the gauge with it).
+  setText('mode-flaps', flapSys.system === 'auto' ? `Auto ${Math.round(flapSys.target * 100)}% [Q E]` : FLAP_SYSTEM_NAMES[flapSys.system]);
+  if (modes.flapKeys) setText('mode-flap-keys', modes.flapKeys);
+  // Fuel map (fuelMap.js): picked with 1 / 2 / 3.
+  const fuelMap = sanitizeFuelMap(me.fuelMap);
+  setText('fuel-map', FUEL_MAP_NAMES[fuelMap]);
+  setText('mode-fuel-map', FUEL_MAP_NAMES[fuelMap]);
+  if (hudCache.fuelMapClass !== fuelMap) { hudCache.fuelMapClass = fuelMap; $('fuel-map').className = fuelMap; }
   setText('heat-flaps', `Flaps L ${flapWord(engineL)} R ${flapWord(engineR)}`);
 
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {

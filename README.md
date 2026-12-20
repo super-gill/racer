@@ -19,7 +19,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 | Host machine | Windows: nothing, with `PodRacer.exe` (section 3.0). Otherwise, or to change the code: Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
 | Network | A local network for LAN races (or none, for solo and several tabs on one machine). `npm install` needs internet access once to fetch Three.js and ws |
-| Input | Keyboard |
+| Input | Mouse and keyboard (keyboard-only schemes on M) |
 
 ## 3. Running
 
@@ -110,13 +110,31 @@ Turning comes only from the engines: run the left engine harder to turn right, a
 
 A pod going flat out in a straight line is always faster than a turning one.
 
-### 4.1 Assisted steering (default)
+### 4.1 Mouse steering (default): right hand drives, left hand runs the engines
+
+The main scheme. A steering wheel made from the mouse, for analogue steering, while the left hand stays on W A S D and the number row to run the engines: throttle, each engine's cooling flaps, the auto flaps' target heat and the fuel map. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again. M switches to a keyboard scheme (saved in this browser).
+
+| Input | Action |
+|---|---|
+| Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
+| Right mouse button | Wheel back to centre |
+| Left mouse button (hold) | Afterburner (Shift works too) |
+| W / S | Both levers forward / back, as linked levers (they stay where you leave them) |
+| A / D (hold) | Cooling flaps on the left / right engine (manual flap systems, section 5.4.1). F works both; Left / Right / Down arrows work too |
+| Q / E | Auto flaps: target heat down / up 5% during the race (section 5.4.1) |
+| 1 / 2 / 3 | Fuel map: Lean / Normal / Rich (section 5.5.1) |
+| Space / X | Both levers full / cut |
+| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
+
+Mouse steering runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
+
+### 4.2 Assisted steering
 
 The same keys as linked levers (below). The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
 
 Why it exists: a key is all or nothing and the engines lag, so with classic levers a short tap keeps the pod turning long after the key is let go, and new players over-correct into a fishtail. The physics and engines are the same in every scheme; only the lever split differs. Every number is in the tuning panel under "Assisted steering" (src/shared/steeringAssist.js).
 
-### 4.1.1 Classic linked levers
+### 4.2.1 Classic linked levers
 
 | Key | Action |
 |---|---|
@@ -131,7 +149,7 @@ Why it exists: a key is all or nothing and the engines lag, so with classic leve
 
 Easy to pick up, and it behaves like levers. At full throttle a hard turn takes the inside engine slightly into reverse, which tightens the turn but costs a lot of speed.
 
-### 4.2 Manual levers
+### 4.2.2 Manual levers
 
 | Key | Action |
 |---|---|
@@ -144,22 +162,6 @@ Easy to pick up, and it behaves like levers. At full throttle a hard turn takes 
 
 Full control of each engine. Set a cruising thrust, then nudge one lever down to turn and back up to straighten. You have to remember where your levers are, so watch the lever display.
 
-### 4.2.1 Mouse steering
-
-A steering wheel made from the mouse, for analogue steering. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again.
-
-| Input | Action |
-|---|---|
-| Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
-| Right mouse button | Wheel back to centre |
-| Left mouse button (hold) | Afterburner (Shift works too) |
-| W / S | Both levers forward / back, as linked levers |
-| Space / X | Both levers full / cut |
-| Left / Right / Down (hold) | Cooling flaps, as linked levers |
-| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
-
-Mouse steering runs through assisted steering (section 4.1): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
-
 **On the grid:** the engines run during the countdown but the pod is held. Spool up before "Go".
 
 ### 4.3 Other keys
@@ -169,7 +171,9 @@ Mouse steering runs through assisted steering (section 4.1): the wheel position 
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: assisted steering, classic linked levers, manual levers, mouse steering (saved in this browser) |
+| M | Switch control scheme: mouse steering (default), assisted steering, classic linked levers, manual levers (saved in this browser) |
+| 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
+| Q / E | Auto flaps: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
 | V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
@@ -267,9 +271,9 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 
 ### 5.4.1 Cooling flaps
 - **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
-- **Each engine has its own flaps.** Most tracks turn one way more than the other, so one engine works harder and runs hotter: you can vent just that one without cooling the other. Hold **Left arrow** for the left engine's flaps, **Right arrow** for the right's, **F** for both (with linked levers, **Down** also works both).
+- **Each engine has its own flaps.** Most tracks turn one way more than the other, so one engine works harder and runs hotter: you can vent just that one without cooling the other. With mouse steering hold **A** for the left engine's flaps and **D** for the right's. In every scheme **Left arrow** works the left engine's, **Right arrow** the right's, **F** both (and **Down** both, except with manual levers).
 - **The flap system is part of the build:** pick it in the workshop (Cooling flaps group). The flaps take 0.6 s to move. Closed: engines cool at 55% of normal, so even full dry revs warm them, and 2% less drag. Open: cooling 60% faster, 2% more drag.
-- **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). It runs a separate thermostat for each engine, so it never chills a cool engine because the other is hot. Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. The flap keys do nothing.
+- **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). During a race **Q** and **E** move that target down and up 5% a press (tuning "Auto: Q / E target step"), within the same 30% to 80%; the green marker on the gauge and the bottom-right panel ("Auto 65% [Q E]") follow it, and the next race starts from the workshop value again. It runs a separate thermostat for each engine, so it never chills a cool engine because the other is hot. Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. The flap keys do nothing.
 - **Normally open:** cool and safe. Hold a flap key to close that engine's flaps (or F for both) for a heat-up burst, let go to cool. Without touching them the engines stay cold and you get no heat bonus.
 - **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Over each heat bar a small strip fills green as that engine's flaps open. Under the fuel bar in the centre cluster: each engine's flaps (shut, part or open) and the current power bonus. The bottom-right panel names your flap system.
@@ -285,6 +289,19 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
 - The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
 - Running dry after you've crossed the line doesn't change your result; the pod just settles to the ground.
+
+### 5.5.1 Fuel map
+Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the pod.
+
+| Map | Dry thrust | Heat from revs | Idle and dry fuel burn |
+|---|---|---|---|
+| Lean | -4% | -12% | -15% |
+| Normal | - | - | - |
+| Rich | +4% | +15% | +20% |
+
+Measured over 20 s at full dry with the flaps open: Lean 91.6, Normal 94.0, Rich 96.3 top speed (about 2.5% either way); with the flaps shut, heat reaches 20% / 43% / 72%, so Rich on normally closed flaps gets hot quickly (and then makes more heat bonus). The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
+
+The AI picks maps too: it goes Lean when it would otherwise run short (every difficulty), and Normal and Hard run Rich whenever even Rich leaves their fuel reserve at the finish and the engines aren't near the red line. Alone on Desert Canyon Hard spends about 70% of the race on Rich and is about 1 s quicker for it; on Salt Flats, where fuel is tight, it stays on Normal.
 
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
@@ -366,6 +383,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Cooling flaps | Flap move seconds | 0.6 | Time to go from closed to open |
 | Cooling flaps | Auto: sensor lag seconds | 1.2 | How late Auto's heat reading is. Why it overshoots on afterburner |
 | Cooling flaps | Auto: aims under target by | 0.05 | How much cooler than its target Auto runs |
+| Cooling flaps | Auto: Q / E target step | 0.05 | How far one press of Q or E moves the auto target heat during a race |
 | Cooling flaps | Auto: response | 6 | How far Auto opens the flaps per unit of heat over its aim |
 | Cooling flaps | AI manual flaps: cool off at / heat up below | 0.68 / 0.45 | Heat levels at which AI drivers work normally closed or normally open flaps. Only used where no difficulty sets its own (each difficulty does, section 5.1.3) |
 | Cooling flaps | Gauge sweet spot from | 0.6 | Bottom of the green band on the heat gauge (its top is the red line) |
@@ -375,6 +393,8 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
 | Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
+| Fuel mapping | Rich: extra power / heat / burn | 0.04 / 0.15 / 0.2 | Rich map: extra dry thrust, heat from revs, idle and dry fuel burn (three sliders) |
+| Fuel mapping | Lean: power lost / less heat / less burn | 0.04 / 0.12 / 0.15 | Lean map: the same, the other way (three sliders) |
 | Crashes | Wreck impact speed (perfect pod) | 55 | Impact speed that destroys a perfect pod; wear lowers it |
 | Crashes | Wall bounce | 0.35 | How springy walls are |
 | Damage | Damage amount | 1 | Multiplies all damage. 0 turns damage off |
@@ -462,6 +482,7 @@ pod-racer/
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
     flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus
+    fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
     aiLine.js             the AI's racing line and speed plan for each route of the loaded track

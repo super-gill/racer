@@ -28,6 +28,9 @@ import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
 import { lineOf } from '../src/shared/aiLine.js';
+import { FUEL_MAPS } from '../src/shared/fuelMap.js';
+import { flapSystem } from '../src/shared/flaps.js';
+import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -651,8 +654,72 @@ ${trackInfo.name}, AI alone: ${Object.entries(times).map(([d, t]) => `${d} ${for
   return errors.map((e) => `${trackInfo.name} AI: ${e}`);
 }
 
+/**
+ * The left hand's systems: fuel map and the auto flaps' live target heat. Rich must be a little faster,
+ * hotter and thirstier than normal, lean the reverse, the effect must stay modest, and it must never turn
+ * the pod. The settings arrive in a human's input (also over the LAN) and the AI picks maps itself.
+ */
+function systemsChecks() {
+  const errors = [];
+  // Flaps held open (no heat, so no heat bonus) for the map's own push; shut for its heat.
+  const run = (map, system = 'normally open') => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    pod.spec = { ...pod.spec, flaps: { system, target: 0.6 } };
+    pod.fuelMap = map;
+    const fuel0 = pod.fuel;
+    for (let t = 0; t < 20; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
+    return { speed: pod.speed, heat: pod.components.engineL.heat, burn: fuel0 - pod.fuel, spin: Math.abs(pod.angVel) };
+  };
+  const r = Object.fromEntries(FUEL_MAPS.map((m) => [m, { ...run(m), heat: run(m, 'normally closed').heat }]));
+  console.log(`
+=== Fuel map ===
+${FUEL_MAPS.map((m) => `  ${m}: 20 s full dry speed ${r[m].speed.toFixed(1)} (flaps open), heat ${r[m].heat.toFixed(3)} (flaps shut), burn ${r[m].burn.toFixed(2)}`).join('\n')}`);
+  if (!(r.rich.speed > r.normal.speed && r.normal.speed > r.lean.speed)) errors.push('fuel map: rich should be fastest, lean slowest');
+  if (!(r.rich.heat > r.normal.heat && r.normal.heat > r.lean.heat)) errors.push('fuel map: rich should run hottest, lean coolest');
+  if (!(r.rich.burn > r.normal.burn && r.normal.burn > r.lean.burn)) errors.push('fuel map: rich should burn most, lean least');
+  if (r.rich.speed / r.lean.speed > 1.06) errors.push(`fuel map: rich vs lean speed gap ${(r.rich.speed / r.lean.speed).toFixed(3)} is more than modest`);
+  if (Math.max(r.rich.spin, r.lean.spin) > 1e-9) errors.push('fuel map turns the pod');
+
+  // Input: settings are applied as sent, kept when not sent, and cleaned up from the network.
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const built = flapSystem(pod).target;
+  applySystemsInput(pod, sanitizeInput({ fuelMap: 'rich', heatTarget: 0.72 }));
+  if (pod.fuelMap !== 'rich' || flapSystem(pod).target !== 0.72) errors.push('systems input not applied');
+  applySystemsInput(pod, IDLE_INPUT);
+  if (pod.fuelMap !== 'rich' || flapSystem(pod).target !== 0.72) errors.push('idle input reset the systems');
+  const lan = sanitizeInput({ fuelMap: 'nitro', heatTarget: 5 });
+  if (lan.fuelMap !== null || lan.heatTarget !== 0.8) errors.push('LAN input does not clean the fuel map / heat target');
+  if (sanitizeInput({ heatTarget: 'x' }).heatTarget !== null) errors.push('LAN input accepts a non-number heat target');
+  pod.reset(0, 0);
+  if (pod.fuelMap !== 'normal' || flapSystem(pod).target !== built) errors.push('a new race does not reset the systems');
+  return errors;
+}
+
+/** AI fuel maps: with fuel to spare (Desert Canyon) Normal and Hard run rich some of the way; Easy never does. */
+function aiFuelMapChecks() {
+  const errors = [];
+  const share = {};
+  for (const difficulty of ['easy', 'hard']) {
+    const [pod] = setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], 'desert', difficulty);
+    pods.splice(0, pods.length, pod);
+    pod.ai = { ...pod.ai, difficulty };
+    pod.autodrive = true;
+    let rich = 0;
+    while (pod.active && race.time < 400) { simStep(FIXED_DT); if (pod.fuelMap === 'rich') rich += FIXED_DT; }
+    drainEvents();
+    share[difficulty] = rich / race.time;
+    if (!pod.finished) errors.push(`${difficulty} AI didn't finish alone with fuel maps (${pod.dnf ?? 'timed out'})`);
+  }
+  console.log(`  AI time on rich, Desert Canyon alone: easy ${(share.easy * 100).toFixed(0)}%, hard ${(share.hard * 100).toFixed(0)}%`);
+  if (share.easy > 0) errors.push('Easy AI ran rich');
+  if (share.hard < 0.2) errors.push('Hard AI hardly runs rich with fuel to spare');
+  return errors;
+}
+
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = [
+  ...systemsChecks(),
+  ...aiFuelMapChecks(),
   ...presetChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),

@@ -14,6 +14,8 @@ import { applyHumanInput } from './levers.js';
 import { aiDrive, checkAiStuck, DEFAULT_DIFFICULTY, sanitizeDifficulty } from './ai.js';
 import { stepPodPhysics, stepDeadPod, collideWithTrack, collideWithObstacles, collidePods } from './physics.js';
 import { emit } from './events.js';
+import { FUEL_MAPS } from './fuelMap.js';
+import { sanitizeHeatTarget } from './flaps.js';
 
 export const race = {
   phase: 'countdown',   // 'countdown' | 'racing' | 'finished' (every human finished or out; AI may still be going)
@@ -137,6 +139,7 @@ export function simStep(dt, inputs = new Map()) {
     } else {
       const input = inputs.get(pod.id) ?? IDLE_INPUT;
       if (input.recover && raceStarted()) pod.recover();
+      applySystemsInput(pod, input);
       controls = applyHumanInput(pod.levers, input, dt, pod);
     }
     pod.controls = controls;
@@ -160,9 +163,21 @@ export function simStep(dt, inputs = new Map()) {
   }
 }
 
+/**
+ * The left hand's live engine settings from a human's input: the fuel map (fuelMap.js) and the auto
+ * flaps' target heat (flaps.js). Both are sent as the setting itself, not as key presses, so a lost or
+ * repeated input can't knock them out of step. null (or anything unknown) leaves the setting as it is.
+ */
+export function applySystemsInput(pod, input) {
+  if (FUEL_MAPS.includes(input.fuelMap)) pod.fuelMap = input.fuelMap;
+  const target = sanitizeHeatTarget(input.heatTarget);
+  if (target != null) pod.heatTarget = target;
+}
+
 /** Input for a human who is not pressing anything. */
 export const IDLE_INPUT = Object.freeze({
   mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapL: false, flapR: false,
+  fuelMap: null, heatTarget: null,
 });
 
 /**

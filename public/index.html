@@ -56,7 +56,7 @@
     <div class="label">km/h</div>
     <div id="boost-tag">Afterburner</div> <div id="heat-tag" title="Engines heat up faster here">Slag heat</div>
     <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
-    <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span></div>
+    <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span> <span id="fuel-map" class="normal" title="Fuel map [1 2 3]: lean, normal or rich">Normal</span></div>
     <div class="label"><span id="heat-flaps" title="Cooling flaps">Flaps closed</span> <span id="heat-bonus" title="Extra thrust from hot engines">+0%</span></div>
   </div>
   </div>
@@ -67,9 +67,10 @@
   </div>
 </div>
 <div id="hud-modes" class="hud panel">
-  <div><span>Controls [M]</span> <b id="mode-ctrl">Assisted steering</b></div>
+  <div><span>Controls [M]</span> <b id="mode-ctrl">Mouse steering</b></div>
   <div><span>Camera [C] height [V]</span> <b id="mode-cam">Chase (High)</b></div>
-  <div><span>Flaps [hold Left Right F]</span> <b id="mode-flaps">Auto</b></div>
+  <div><span>Flaps [<span id="mode-flap-keys">hold A D F</span>]</span> <b id="mode-flaps">Auto</b></div>
+  <div><span>Fuel map [1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
   <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
   <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]</span></div>
@@ -144,16 +145,25 @@
         <div class="sub" style="margin-top:8px">Design your own pod in the Pod workshop and press "Race this pod" there. Your pick carries over to the LAN lobby, where you can change it too.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
-        <h2>Assisted steering (default)</h2>
+        <h2>Mouse steering (default): right hand drives, left hand runs the engines</h2>
         <table>
-          <tr><td>W</td><td>Push both levers forward (they stay there)</td></tr>
-          <tr><td>S</td><td>Pull both levers back, past zero into reverse</td></tr>
-          <tr><td>A D</td><td>Turn: hold for a sharper turn. Let go and the levers catch the spin and straighten you out</td></tr>
+          <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
+          <tr><td>Mouse left right</td><td>Steer like a wheel: how far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it</td></tr>
+          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right: wheel back to centre. Sensitivity, dead zone and self-centre in tuning [T]</td></tr>
+          <tr><td>W / S</td><td>Push both levers forward / pull them back, past zero into reverse (they stay where you leave them)</td></tr>
+          <tr><td>A / D (hold)</td><td>Cooling flaps on the left / right engine (manual flap systems). F works both</td></tr>
+          <tr><td>Q / E</td><td>Auto flaps: lower / raise the target heat during the race</td></tr>
+          <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich (see Heat and fuel)</td></tr>
+          <tr><td>Shift</td><td>Afterburner, same as the left mouse button</td></tr>
+        </table>
+        <h2>Assisted steering [M to switch]</h2>
+        <table>
+          <tr><td>W S / A D</td><td>Throttle as above / turn: hold for a sharper turn, let go and the levers catch the spin</td></tr>
           <tr><td>Left / Right / Down</td><td>Cooling flaps (hold): left engine / right engine / both</td></tr>
         </table>
-        <h2>Classic linked levers [M to switch]</h2>
+        <h2>Classic linked levers [M again]</h2>
         <table>
-          <tr><td>A D / Left Right</td><td>Pull the inside lever all the way back while held. Faster turns, but the engines lag, so you have to catch the spin yourself</td></tr>
+          <tr><td>A D</td><td>Pull the inside lever all the way back while held. Faster turns, but the engines lag, so you have to catch the spin yourself. Flaps on the arrows as above</td></tr>
         </table>
         <h2>Manual levers [M again]</h2>
         <table>
@@ -161,14 +171,9 @@
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
           <tr><td>Left / Right</td><td>Cooling flaps (hold): left engine / right engine</td></tr>
         </table>
-        <h2>Mouse steering [M again]</h2>
-        <table>
-          <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
-          <tr><td>Mouse left right</td><td>Steer like a wheel: how far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it. W S throttle as above</td></tr>
-          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right: wheel back to centre. Sensitivity and self-centre in tuning [T]</td></tr>
-        </table>
         <h2>Every scheme</h2>
         <table>
+          <tr><td>1 / 2 / 3, Q / E</td><td>Fuel map and auto flaps' target heat, as above</td></tr>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
@@ -181,7 +186,8 @@
         </table>
       </div>
       <div class="menu-tab" data-tab-page="heat">
-        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so the cooling flaps are a trade: closed runs the engines hot for more thrust and a touch less drag, open keeps them cool but costs power and adds a little drag. Your pod's flap system is part of its build (workshop): Auto holds a target heat for you but reacts late, Normally open is cool until you hold F to close, Normally closed is hot until you hold F to open. Aim for the green band on the heat gauge. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so the cooling flaps are a trade: closed runs the engines hot for more thrust and a touch less drag, open keeps them cool but costs power and adds a little drag. Your pod's flap system is part of its build (workshop): Auto holds a target heat for you but reacts late (Q and E move its target during a race, shown by the green marker on the gauge), Normally open is cool until you hold the flap key to close, Normally closed is hot until you hold it to open. Aim for the green band on the heat gauge. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
+        <div class="sub" style="margin-top:8px">Fuel map (1, 2, 3, shown next to the fuel bar): Rich gives a little more dry power but runs hotter and burns more, Lean is a little slower but cooler and thriftier. The afterburner is the same on every map. Go rich when you have fuel to spare, lean to stretch a short tank to the line. The AI drivers do the same.</div>
       </div>
       <div class="menu-tab" data-tab-page="damage">
         <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
@@ -243,16 +249,21 @@
   <div class="card">
     <h1>Controls</h1>
     <table>
-      <tr><td>Assisted steering</td><td>W and S move both levers, A D turn, and the levers catch the spin when you let go (default)</td></tr>
+
+      <tr><td>Mouse steering (default)</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Sensitivity and self-centre in tuning [T]</td></tr>
+      <tr><td>A / D (hold, mouse)</td><td>Cooling flaps on the left / right engine</td></tr>
+      <tr><td>Assisted steering</td><td>W and S move both levers, A D turn, and the levers catch the spin when you let go</td></tr>
       <tr><td>Classic linked levers</td><td>Same keys, A D pull the inside lever all the way back: faster turns, you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
-      <tr><td>Mouse steering</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Sensitivity and self-centre in tuning [T]</td></tr>
+
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>Left / Right (hold)</td><td>Cooling flaps on the left / right engine: normally open closes while held, normally closed opens while held, auto ignores it</td></tr>
-      <tr><td>F / Down (hold)</td><td>Cooling flaps on both engines (Down only with linked levers)</td></tr>
+      <tr><td>F / Down (hold)</td><td>Cooling flaps on both engines (Down not with manual levers)</td></tr>
+      <tr><td>Q / E</td><td>Auto flaps: target heat down / up</td></tr>
+      <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: assisted, classic linked, manual, mouse</td></tr>
+      <tr><td>M</td><td>Switch control scheme: mouse, assisted, classic linked, manual</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Chase camera height (high / mid / low). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>

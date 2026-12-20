@@ -75,6 +75,10 @@ export class Pod {
     this.finished = false;
     this.finishTime = null;
     this.levers = new Levers();
+    // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and, on auto flaps,
+    // the target heat (flaps.js; null means the one set in the workshop).
+    this.fuelMap = 'normal';
+    this.heatTarget = null;
   }
 
   get speed() { return Math.hypot(this.vx, this.vy); }
