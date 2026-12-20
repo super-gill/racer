@@ -11,6 +11,7 @@ export const PRESETS = {
     fins: { layout: 'outboard', shape: 'swept', size: 1.0 },
     cockpit: { shape: 'teardrop', length: 3.4, width: 1.0, distance: 7.0, armour: 'standard', tank: 'standard' },
     links: { tether: 'cables', coupling: 'cable' },
+    flaps: { system: 'auto', target: 0.6 },
     livery: { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pattern: 'flames', number: 7, font: 'race', metal: 0.45, wear: 0.2 },
   },
   'Desert Surplus': {
@@ -18,6 +19,7 @@ export const PRESETS = {
     fins: { layout: 'vertical', shape: 'square', size: 1.1 },
     cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6, armour: 'heavy', tank: 'long range' },
     links: { tether: 'struts', coupling: 'bar' },
+    flaps: { system: 'normally open', target: 0.6 },
     livery: { base: '#5d5a3a', accent: '#d8cfa8', trim: '#2a2a20', pattern: 'plain', number: 42, font: 'stencil', metal: 0.2, wear: 0.7 },
   },
   'Bluebird': {
@@ -25,6 +27,7 @@ export const PRESETS = {
     fins: { layout: 'both', shape: 'delta', size: 0.9 },
     cockpit: { shape: 'needle', length: 4.0, width: 0.85, distance: 7.6, armour: 'light', tank: 'standard' },
     links: { tether: 'cables', coupling: 'none' },
+    flaps: { system: 'auto', target: 0.65 },
     livery: { base: '#3d7fc1', accent: '#f4f1ea', trim: '#152238', pattern: 'stripes', number: 12, font: 'race', metal: 0.55, wear: 0.1 },
   },
   'Night Shift': {
@@ -32,6 +35,7 @@ export const PRESETS = {
     fins: { layout: 'outboard', shape: 'delta', size: 1.1 },
     cockpit: { shape: 'needle', length: 3.8, width: 0.9, distance: 7.2, armour: 'standard', tank: 'long range' },
     links: { tether: 'cables', coupling: 'bar' },
+    flaps: { system: 'auto', target: 0.5 },
     livery: { base: '#1b1a1e', accent: '#d9a441', trim: '#5a4a2a', pattern: 'stripes', number: 9, font: 'race', metal: 0.6, wear: 0.15 },
   },
   'Rustbucket': {
@@ -39,6 +43,7 @@ export const PRESETS = {
     fins: { layout: 'both', shape: 'square', size: 0.9 },
     cockpit: { shape: 'tub', length: 3.2, width: 1.25, distance: 6.8, armour: 'heavy', tank: 'standard' },
     links: { tether: 'struts', coupling: 'cable' },
+    flaps: { system: 'normally open', target: 0.6 },
     livery: { base: '#8a4b2a', accent: '#c9b08a', trim: '#3a2a1e', pattern: 'split', number: 66, font: 'stencil', metal: 0.25, wear: 0.85 },
   },
   'Copperhead': {
@@ -46,6 +51,7 @@ export const PRESETS = {
     fins: { layout: 'none', shape: 'swept', size: 1.0 },
     cockpit: { shape: 'teardrop', length: 3.0, width: 1.2, distance: 6.4, armour: 'light', tank: 'small' },
     links: { tether: 'struts', coupling: 'cable' },
+    flaps: { system: 'normally closed', target: 0.6 },
     livery: { base: '#a85a2c', accent: '#151210', trim: '#e8c27a', pattern: 'checker', number: 3, font: 'race', metal: 0.75, wear: 0.35 },
   },
 
@@ -55,6 +61,7 @@ export const PRESETS = {
     fins: { layout: 'vertical', shape: 'swept', size: 1.2 },
     cockpit: { shape: 'teardrop', length: 3.6, width: 1.0, distance: 7.2, armour: 'standard', tank: 'standard' },
     links: { tether: 'cables', coupling: 'bar' },
+    flaps: { system: 'normally closed', target: 0.6 },
     livery: { base: '#7d8a80', accent: '#f1ede2', trim: '#8e1b16', pattern: 'sharkmouth', number: 23, font: 'stencil', metal: 0.3, wear: 0.45 },
   },
   'Cone Ranger': {
@@ -62,6 +69,7 @@ export const PRESETS = {
     fins: { layout: 'both', shape: 'delta', size: 1.0 },
     cockpit: { shape: 'needle', length: 4.2, width: 0.85, distance: 7.8, armour: 'light', tank: 'long range' },
     links: { tether: 'cables', coupling: 'cable' },
+    flaps: { system: 'auto', target: 0.7 },
     livery: { base: '#b9bcc0', accent: '#c4241c', trim: '#22252a', pattern: 'stripes', number: 21, font: 'race', metal: 0.9, wear: 0.25 },
   },
   'Scrapjack': {
@@ -69,6 +77,7 @@ export const PRESETS = {
     fins: { layout: 'vertical', shape: 'square', size: 1.0 },
     cockpit: { shape: 'tub', length: 3.1, width: 1.2, distance: 6.6, armour: 'heavy', tank: 'small' },
     links: { tether: 'struts', coupling: 'bar' },
+    flaps: { system: 'normally open', target: 0.6 },
     livery: { base: '#5b6340', accent: '#8a7a52', trim: '#2e2a20', pattern: 'camo', number: 51, font: 'stencil', metal: 0.15, wear: 0.75 },
   },
   'Hazard Pay': {
@@ -76,6 +85,7 @@ export const PRESETS = {
     fins: { layout: 'outboard', shape: 'square', size: 1.0 },
     cockpit: { shape: 'tub', length: 3.0, width: 1.15, distance: 6.6, armour: 'heavy', tank: 'standard' },
     links: { tether: 'struts', coupling: 'bar' },
+    flaps: { system: 'auto', target: 0.55 },
     livery: { base: '#d9a21b', accent: '#1a1814', trim: '#efe4c4', pattern: 'hazard', number: 88, font: 'stencil', metal: 0.25, wear: 0.5 },
   },
   'Grey Ghost': {
@@ -83,6 +93,7 @@ export const PRESETS = {
     fins: { layout: 'outboard', shape: 'swept', size: 1.2 },
     cockpit: { shape: 'needle', length: 4.0, width: 0.9, distance: 7.6, armour: 'light', tank: 'standard' },
     links: { tether: 'cables', coupling: 'none' },
+    flaps: { system: 'normally closed', target: 0.6 },
     livery: { base: '#8f969c', accent: '#6c737a', trim: '#4d5359', pattern: 'camo', number: 4, font: 'stencil', metal: 0.35, wear: 0.2 },
   },
   'Boneyard': {
@@ -90,6 +101,7 @@ export const PRESETS = {
     fins: { layout: 'both', shape: 'swept', size: 0.8 },
     cockpit: { shape: 'tub', length: 3.4, width: 1.3, distance: 7.4, armour: 'standard', tank: 'long range' },
     links: { tether: 'struts', coupling: 'cable' },
+    flaps: { system: 'auto', target: 0.6 },
     livery: { base: '#9a6a46', accent: '#c9c2b0', trim: '#3b2f26', pattern: 'split', number: 0, font: 'stencil', metal: 0.4, wear: 1.0 },
   },
 };
@@ -122,6 +134,8 @@ export const SPEC_SCHEMA = [
   ['Cockpit', 'cockpit.distance', 'Distance behind engines', 'range', [5.5, 9, 0.1]],
   ['Cockpit', 'cockpit.armour', 'Armour', 'select', ['light', 'standard', 'heavy']],
   ['Cockpit', 'cockpit.tank', 'Fuel tank', 'select', ['small', 'standard', 'long range']],
+  ['Cooling flaps', 'flaps.system', 'Flap system', 'select', ['auto', 'normally open', 'normally closed']],
+  ['Cooling flaps', 'flaps.target', 'Auto target heat', 'range', [0.3, 0.8, 0.05]],
   ['Links', 'links.tether', 'Tethers', 'select', ['cables', 'struts']],
   ['Links', 'links.coupling', 'Engine coupling', 'select', ['cable', 'bar', 'none']],
   ['Livery', 'livery.base', 'Base colour', 'color'],

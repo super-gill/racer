@@ -25,7 +25,6 @@ import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } fr
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
-import { nextFlapMode, FLAP_NAMES } from '../shared/flaps.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
@@ -44,7 +43,6 @@ const client = {
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
-  flapMode: 'auto',          // cooling flaps: 'closed' | 'half' | 'open' | 'auto' (shared/flaps.js), F cycles
   tournament: null,          // solo Canyon Cup in progress (shared/tournament.js), or null
 };
 const SOLO_KEY = 'you';      // the solo player's row in the tournament table
@@ -228,7 +226,7 @@ const isAway = () => document.hidden || (!document.hasFocus() && !anyKeyDown());
 /** LAN: sends input, plays back the host's race, and keeps the camera on the leader when watching. */
 function stepLan(now) {
   if (client.screen === 'race' && localPod) {
-    sendInput(readLocalInput(client.controlMode, client.recoverRequested, client.flapMode), isAway(), now);
+    sendInput(readLocalInput(client.controlMode, client.recoverRequested), isAway(), now);
     client.recoverRequested = false;
   }
   applySnapshots();
@@ -324,10 +322,6 @@ function handleCommands() {
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || pressed.has('Escape')) {
     toast('No pausing or restarting in a LAN race');
   }
-  if (pressed.has('KeyF')) {
-    client.flapMode = nextFlapMode(client.flapMode);
-    toast(`Cooling flaps: ${FLAP_NAMES[client.flapMode]}`);
-  }
   if (pressed.has('KeyM')) {
     client.controlMode = client.controlMode === 'linked' ? 'manual' : 'linked';
     toast(`Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
@@ -413,7 +407,7 @@ let visualTime = 0;
 function stepSimulation(dt) {
   accumulator += dt;
   while (accumulator >= FIXED_DT) {
-    const input = readLocalInput(client.controlMode, client.recoverRequested, client.flapMode);
+    const input = readLocalInput(client.controlMode, client.recoverRequested);
     client.recoverRequested = false;
     simStep(FIXED_DT, new Map([[localPod.id, input]]));
     accumulator -= FIXED_DT;

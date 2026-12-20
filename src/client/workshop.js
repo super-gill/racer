@@ -93,6 +93,14 @@ const STAT_GROUPS = [
 ];
 const STAT_RANGE = 0.3;        // a full half-bar is 30% better or worse than the reference
 
+/** What each cooling flap system means for the driver (shared/flaps.js). */
+const FLAP_SYSTEM_HELP = {
+  auto: (t) => `Cooling flaps: Auto. A thermostat holds the engines near ${Math.round(t * 100)}% heat for you. Easy, but it reacts late, `
+    + 'so it overshoots on afterburner, and it runs a little under its target. Higher target: faster, closer to the red line.',
+  'normally open': () => 'Cooling flaps: Normally open. Cool and safe; hold F to close them for a heat-up burst, let go to cool off.',
+  'normally closed': () => 'Cooling flaps: Normally closed. Hot and fast; hold F to open them and dump heat. Watch the gauge.',
+};
+
 function showStats() {
   const st = podStats(spec, 1);
   const host = document.getElementById('stats');
@@ -119,7 +127,13 @@ function showStats() {
     + 'Compared with the Redline Special. Every part counts: engine size, intake, nozzle, spacing, fins, cockpit size, '
     + 'distance, armour and fuel tank, tethers and coupling. Acceleration and turning are with a full tank.';
   host.appendChild(note);
+  // The flap system changes how you drive the pod rather than its numbers, so it gets words, not a bar.
+  const flaps = document.createElement('div');
+  flaps.className = 'note';
+  flaps.textContent = FLAP_SYSTEM_HELP[spec.flaps.system]?.(spec.flaps.target) ?? '';
+  host.appendChild(flaps);
 }
+
 
 function rebuild() {
   showStats();
@@ -293,6 +307,7 @@ function randomSpec() {
     cockpit: { shape: pick(['teardrop', 'needle', 'tub']), length: r(2.8, 4.2), width: r(0.8, 1.25), distance: r(6.2, 8),
                armour: pick(['light', 'standard', 'heavy']), tank: pick(['small', 'standard', 'long range']) },
     links: { tether: pick(['cables', 'struts']), coupling: pick(['cable', 'bar', 'none']) },
+    flaps: { system: pick(['auto', 'normally open', 'normally closed']), target: pick([0.5, 0.55, 0.6, 0.65, 0.7]) },
     livery: { base: hue(), accent: pick(['#f2e6d0', '#151210', '#e8c27a', '#f4f1ea']), trim: pick(['#1a1410', '#2a2a20', '#e8c27a']),
               pattern: pick(['plain', 'flames', 'stripes', 'checker', 'split']), number: Math.floor(Math.random() * 99) + 1,
               font: pick(['race', 'stencil']), metal: r(0.1, 0.85), wear: r(0, 0.8) },

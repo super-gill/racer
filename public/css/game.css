@@ -40,6 +40,9 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .heat-bar { width: 18px; height: 110px; border: 1px solid var(--hud-line); position: relative; background: rgba(0,0,0,0.35); }
 .heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--hud-fg); }
 .heat-fill.hot { background: var(--hud-hot); }
+.heat-bar .sweet { position: absolute; left: 0; right: 0; background: rgba(110, 200, 90, 0.28); }
+.heat-bar .target { position: absolute; left: -5px; right: -5px; border-top: 2px solid #9fe07a; display: none; }
+#heat-bonus { color: #9fe07a; }
 .heat-bar .redline { position: absolute; left: -3px; right: -3px; top: 15%; border-top: 1px dashed var(--hud-hot); }
 #hud-damage { bottom: 18px; left: 14px; width: 130px; }
 .dmg { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
