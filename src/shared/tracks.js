@@ -73,6 +73,7 @@ const STADIUM_LOOK = {
 export const TRACKS = [
   {
     id: 'desert',
+    music: 'desert',      // playlist in public/music/playlist.json
     name: 'Desert Canyon',
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
     halfWidth: 18,
@@ -111,6 +112,7 @@ export const TRACKS = [
 
   {
     id: 'foundry',
+    music: 'foundry',      // playlist in public/music/playlist.json
     name: 'Foundry Canyon',
     blurb: 'Narrow mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
     halfWidth: 13,
@@ -156,6 +158,7 @@ export const TRACKS = [
 
   {
     id: 'flats',
+    music: 'flats',      // playlist in public/music/playlist.json
     name: 'Salt Flats',
     blurb: 'Wide open lake bed: long straights and fast sweepers. Speed is cheap, fuel is not.',
     halfWidth: 26,
@@ -197,6 +200,7 @@ export const TRACKS = [
     // Two 252 degree bowls joined by straights that cross in the middle at 72 degrees. Half the field
     // is always coming across the other way.
     id: 'crossroads',
+    music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Crossroads Stadium',
     blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
     halfWidth: 18,
@@ -216,6 +220,7 @@ export const TRACKS = [
     // A trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls.
     // Each straight jumps the first crossroads it meets and runs under the jumpers at the second.
     id: 'leapfrog',
+    music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Leapfrog Stadium',
     blurb: 'The circuit crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
     halfWidth: 18,

@@ -27,7 +27,7 @@ function embeddedFiles() {
       if (!names.has(relative)) return null;
       if (!cache.has(relative)) cache.set(relative, Buffer.from(getAsset(relative)));
       const data = cache.get(relative);
-      return { size: data.length, pipe: (res) => res.end(data) };
+      return { size: data.length, pipe: (res, start = 0, end = data.length - 1) => res.end(data.subarray(start, end + 1)) };
     },
   };
 }

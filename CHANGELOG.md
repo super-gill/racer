@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.12.3] - 2026-12-20
+
+Music.
+
+### Added
+- **Music for each setting:** the main menu, lobby, standings and Pod Workshop play Sun-Drenched Hangar 1 and 2 and Dunes of the Old Empire in turn. Races play their track's theme: Desert, Foundry, Salt Flats, and one Stadium theme for both stadiums
+- Tracks crossfade into the next play (4 s) and into a new setting (1.5 s), so there are no gaps. Each setting starts from its next track each time, so extra tracks rotate. Pausing turns the music down
+- Menu to workshop and back carries on where the music was
+- **B: music volume** (off, 20% ... 100%, default 60%), saved in this browser. Also a Music button on the main menu and in the workshop. N mutes music along with the engines, and now works on the menu too
+- `tools/add-music.mjs`: converts any audio or video file (ffmpeg), trims silence, evens out loudness, encodes Opus at 80 kbit/s and adds it to a setting's playlist (`public/music/playlist.json`). README section 7.7
+- The host answers byte-range requests (audio needs them to seek) and lets browsers keep music for a day
+- Tests: every track has a playlist with files that exist; byte ranges; the .exe smoke test fetches music
+
+### Changed
+- Version 0.12.3: restart the LAN host after pulling. The .exe is about 12 MB bigger (seven tracks)
+
 ## [0.12.2] - 2026-12-20
 
 Assisted steering: keyboard driving that new players can pick up in a race or two. The old handling stays as an option.

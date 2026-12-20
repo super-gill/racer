@@ -159,7 +159,8 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
-| N | Mute |
+| N | Mute all sound (engines and music), also on the main menu |
+| B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | R | Restart race (solo only) |
 | Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
 | Esc | Menu: back a page |
@@ -352,7 +353,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 ### 7.1 Stack
 - **Host:** a small Node.js web server (`server/host.js`, started by `server/server.js` for `npm start` or by `server/launcher.js` in the .exe). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
 - **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are.
-- **No external assets:** all textures and sounds are generated in code.
+- **Assets:** textures and sound effects are generated in code. The only files are the music (`public/music`, see section 7.7).
 
 ### 7.2 Design decisions
 
@@ -392,6 +393,7 @@ pod-racer/
   server/server.js        npm start: the host with files from disk
   server/launcher.js      the .exe's entry: host with built-in files, opens the browser
   tools/build-exe.mjs     npm run build:exe: builds dist/PodRacer.exe
+  tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
   .github/workflows/      builds and checks the .exe on Windows for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
@@ -427,6 +429,7 @@ pod-racer/
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts
+    music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, single player, multiplayer, race setup, how to play)
@@ -463,6 +466,20 @@ The browser console has `__dev`:
 - `__dev.fastForward(seconds)`: runs the simulation without rendering. Use it to test the AI over many laps. For a full headless run, use `npm test` instead.
 - `__dev.pods`, `__dev.race`, `__dev.track`: live state.
 
+### 7.7 Music
+
+Each setting has its own playlist in `public/music/playlist.json`: `menu` (main menu, lobby, standings and the Pod Workshop), and one per kind of track: `desert`, `foundry`, `flats`, `stadium`. Which one a race track uses is its `music` field in `src/shared/tracks.js` (both stadiums share `stadium`).
+
+A setting plays its tracks in turn and starts from the next one each time it comes on (saved in the browser), so with two or more tracks you hear a different one each race. A setting with one track loops it. Each play crossfades into the next over 4 seconds, and a change of setting (menu to race) fades across in 1.5. Pausing turns the music down. Going from the menu to the workshop and back carries on where the music was.
+
+**Adding a track** (needs [ffmpeg](https://ffmpeg.org/) on the PATH):
+
+```
+node tools/add-music.mjs desert "C:\Music\New desert piece.mp3"
+```
+
+Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack). It trims silence off both ends (for a clean crossfade), evens the loudness out to match the others (-18 LUFS), saves it as Opus at 80 kbit/s in `public/music/<setting>/` (about 1.8 MB for three minutes) and adds it to the end of that setting's playlist. To take a track out, delete its file and its line in `playlist.json`. To add a setting for a new track, give the track a new `music` name and add tracks with that name. No restart needed, just refresh the page. The .exe carries its files inside, so it needs rebuilding.
+
 ## 8. Known limitations
 
 - LAN races have one room: one lobby and one race at a time.
@@ -473,7 +490,8 @@ The browser console has `__dev`:
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
 - Tight corners may show small overlaps in the canyon rim mesh.
-- The audio is a placeholder.
+- The sound effects are placeholders.
+- Music needs Opus in Ogg, which Chrome, Edge and Firefox play; older Safari may not.
 - Desert and Foundry Canyon are twisty, with few places long enough to make full use of the afterburner; Salt Flats is the place for it, if you have the fuel.
 - The Mine Tunnel's roof is open timber frames so you can see the pods from above; it has no roof to hit.
 - No engine shutdown. The only way to stop is to crash or run dry.

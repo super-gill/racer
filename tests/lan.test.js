@@ -12,6 +12,9 @@ import { GRID, VERSION } from '../src/shared/config.js';
 import { NET_PATH, packPod, unpackPod } from '../src/shared/netState.js';
 import { Pod } from '../src/shared/pod.js';
 import { PRESETS } from '../src/shared/podPresets.js';
+import { TRACKS } from '../src/shared/tracks.js';
+import { parseRange } from '../server/host.js';
+import { existsSync, readFileSync } from 'node:fs';
 
 const failures = [];
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
@@ -31,6 +34,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     && b.components.engineR.integrity === 0.42 && b.components.cockpit.integrity === 0.8
     && b.z === 3.25 && b.vz === -4 && b.route === 1 && b.routeIndex === 42,
     'pod state round trip');
+}
+
+// Music: every track has a playlist with files that exist, and the host serves byte ranges (audio seeks with them).
+{
+  console.log('\n=== Music ===');
+  const music = new URL('../public/music/', import.meta.url);
+  const playlist = JSON.parse(readFileSync(new URL('playlist.json', music), 'utf8'));
+  check(playlist.menu?.length > 0, 'menu playlist has tracks');
+  for (const t of TRACKS) check(playlist[t.music]?.length > 0, `${t.name} plays the ${t.music} playlist`);
+  const files = Object.values(playlist).flat();
+  check(files.every((f) => existsSync(new URL(f, music))), `all ${files.length} playlist files exist`);
+  check(JSON.stringify(parseRange('bytes=100-199', 1000)) === '{"start":100,"end":199}', 'range: start-end');
+  check(JSON.stringify(parseRange('bytes=900-', 1000)) === '{"start":900,"end":999}', 'range: start onwards');
+  check(JSON.stringify(parseRange('bytes=-10', 1000)) === '{"start":990,"end":999}', 'range: last bytes');
+  check(parseRange('bytes=1000-', 1000) === false && parseRange(undefined, 1000) === null && parseRange('bytes=0-1,5-6', 1000) === null, 'range: out of bounds / none / several');
 }
 
 /** A player connection that records what the host sends. */

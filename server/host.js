@@ -30,7 +30,26 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.glb': 'model/gltf-binary',
   '.wasm': 'application/wasm',
+  '.ogg': 'audio/ogg',
 };
+
+/** Music doesn't change between code edits, so browsers may keep it for a day instead of fetching it again. */
+const LONG_CACHE = new Set(['.ogg']);
+
+/**
+ * A single byte range from a Range header ("bytes=start-end", "bytes=start-" or "bytes=-suffix"),
+ * as { start, end } inclusive. Null for no header or one this host doesn't do (several ranges),
+ * false if it's out of bounds.
+ */
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header || '');
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start, end;
+  if (m[1] === '') { start = Math.max(0, size - Number(m[2])); end = size - 1; }
+  else { start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1); }
+  if (start > end || start >= size) return false;
+  return { start, end };
+}
 
 /**
  * Maps a request path to a file path relative to the project root, with / separators, inside
@@ -66,8 +85,9 @@ function send(res, status, text) {
 }
 
 /**
- * Starts the host. files.open(relativePath) resolves to { size, pipe(res) } for a file, or
- * null if there is none. Resolves to the listening http server, or rejects with the listen
+ * Starts the host. files.open(relativePath) resolves to { size, pipe(res, start, end) } for a
+ * file (pipe sends bytes start to end inclusive, the whole file if they're left out), or null if
+ * there is none. Answers single byte ranges, which audio needs to seek. Resolves to the listening http server, or rejects with the listen
  * error (err.code 'EADDRINUSE' when the port is taken).
  */
 export function startHost({ files, port, host = '0.0.0.0', log = console.log }) {
@@ -79,11 +99,23 @@ export function startHost({ files, port, host = '0.0.0.0', log = console.log }) 
     let found;
     try { found = await files.open(file); } catch { found = null; }
     if (!found) return send(res, 404, 'Not found');
-    res.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': found.size,
-      'Cache-Control': 'no-cache',             // always pick up code changes on refresh
-    });
+    const ext = path.extname(file).toLowerCase();
+    const headers = {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': LONG_CACHE.has(ext) ? 'max-age=86400' : 'no-cache',   // always pick up code changes on refresh
+    };
+    const range = parseRange(req.headers.range, found.size);
+    if (range === false) {
+      res.writeHead(416, { 'Content-Range': `bytes */${found.size}` });
+      return res.end();
+    }
+    if (range) {
+      res.writeHead(206, { ...headers, 'Content-Length': range.end - range.start + 1, 'Content-Range': `bytes ${range.start}-${range.end}/${found.size}` });
+      if (req.method === 'HEAD') return res.end();
+      return found.pipe(res, range.start, range.end);
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': found.size });
     if (req.method === 'HEAD') return res.end();
     found.pipe(res);
   });

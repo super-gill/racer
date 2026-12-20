@@ -24,6 +24,7 @@ import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, 
 import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
+import { music, settingForTrack } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown } from './input.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
@@ -105,7 +106,7 @@ function startRace() {
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
   $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : 'Press Enter or R to race again';
-  $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
+  $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
   $('pause-quit').textContent = client.tournament ? `Q: quit the ${TOURNAMENT_NAME}` : 'Q: main menu';
   restart();
 }
@@ -157,7 +158,7 @@ function backToMenu() {
   for (const id of ['standings-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
   $('title-screen').classList.add('show');
   showPage('home');
-  $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Restart [R]';
+  $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
   loadTrack(savedTrack());
   rebuildSoloRace();
 }
@@ -169,7 +170,7 @@ function startLan() {
   client.screen = 'lobby';
   $('title-screen').classList.remove('show');
   $('results-prompt').textContent = 'Back to the lobby once everyone has finished';
-  $('mode-keys').textContent = 'Mute [N]';
+  $('mode-keys').textContent = 'Mute [N]  Music [B]';
   showLobby(true);
   initLobby({
     changed: () => send({ type: 'setup', ...lobbyChoice() }),
@@ -299,6 +300,9 @@ function handleEvents() {
 
 function handleCommands() {
   const pressed = takePressed();
+  // Sound keys work everywhere, menus included.
+  if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
+  if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
     if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
@@ -338,7 +342,12 @@ function handleCommands() {
   if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
   if (pressed.has('Backspace')) client.recoverRequested = true;
-  if (pressed.has('KeyN')) { audio.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
+}
+
+/** Shows the music volume on the menu button and in a toast. */
+function showMusicVolume() {
+  $('menu-music').textContent = music.label();
+  toast(music.label());
 }
 
 function onResize() {
@@ -356,11 +365,13 @@ $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 fillPodSelect($('title-pod'));
 $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
 setMenuTrack(trackInfo.id);
+$('menu-music').textContent = music.label();
 initMenu({
   trackPicked: (id) => setSoloTrack(id),
   action: (name) => {
     takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
-    if (name === 'lan') startLan();
+    if (name === 'music') { music.cycleVolume(); showMusicVolume(); }
+    else if (name === 'lan') startLan();
     else if (name === 'start' && setupMode() === 'cup') startTournament();
     else if (name === 'start') startRace();
   },
@@ -445,6 +456,9 @@ function frame(now) {
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
   audio.update(followed, client.paused || client.screen !== 'race');
+  // Menus, lobby and standings: menu music. Racing (results included): the track's own.
+  music.play(client.screen === 'race' ? settingForTrack(trackInfo.id) : 'menu');
+  music.ducked = client.paused;
   showWorld();
   renderer.render(scene, camera);
 }
