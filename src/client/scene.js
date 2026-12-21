@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -889,8 +889,8 @@ function buildOpenGround(surfaceTexture) {
 }
 
 /**
- * Painted kerbs along both edges of the marked course, red and white in 8 unit blocks, so the edge of
- * the road (where the rough starts) reads clearly from the cockpit. Left out where a wall is the edge.
+ * Painted kerbs along both edges of the marked course, red and white in 8 unit blocks, along the pit
+ * straight only (the raceway part of an open course). Left out where a wall is the edge.
  */
 function buildCourseEdges() {
   const KERB = 1.8;
@@ -901,7 +901,9 @@ function buildCourseEdges() {
     for (let k = 0; k <= N; k++) {
       const i = k % N, p = track.pts[i];
       const edge = side > 0 ? courseHi[i] : courseLo[i];
-      const show = Math.abs(wallAt(track, i, side) * side - edge) >= 4;
+      // Raceway trim only along the pit straight; out on the rest of the lap it's plain desert.
+      const byPits = !!pitLane && indexDelta(pitLane.entry - 12, i) >= 0 && indexDelta(i, pitLane.exit + 12) >= 0;
+      const show = byPits && Math.abs(wallAt(track, i, side) * side - edge) >= 4;
       if (!show) { open = false; continue; }
       const inner = edge - side * KERB;
       const c = Math.floor(k / 2) % 2 ? red : white;

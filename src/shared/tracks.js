@@ -274,7 +274,7 @@ export const TRACKS = [
     id: 'basin',
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Wreckers Basin',
-    blurb: 'Open course across a wide basin: follow the kerbs, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
+    blurb: 'Open course across a wide basin: follow the road, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
     halfWidth: 24,
     laps: 4,
     dryLapSeconds: 64,
@@ -297,11 +297,15 @@ export const TRACKS = [
       [0.125, -40, 5], [0.15, 30, 4], [0.165, -62, 6], [0.19, -32, 4], [0.205, 35, 5],
       [0.695, 2, 4], [0.725, -3, 4], [0.755, 3, 4], [0.785, -3, 4], [0.70, -50, 6], [0.76, 42, 5], [0.82, -55, 7],
       [0.88, 32, 4], [0.92, -34, 5],
+      // More out on the open ground, and one in the middle of the basin sweep to pick a side round.
+      [0.10, -30, 4], [0.135, 27, 3.5], [0.145, 9, 3], [0.365, 32, 5], [0.49, -28, 4], [0.52, 29, 3.5],
+      [0.64, -36, 5], [0.83, 36, 5], [0.87, -31, 4],
     ],
     // Old pod wrecks [lap fraction, lateral, radius]: low hulks, mostly round the outside of the Boneyard hairpin.
     wrecks: [
       [0.385, -36, 3.5], [0.40, -50, 4], [0.41, -31, 3.5], [0.42, -62, 4], [0.435, -40, 3.5], [0.45, -33, 3],
       [0.14, -32, 3.5], [0.56, -32, 3.5], [0.6, 30, 3.5], [0.735, -42, 3.5], [0.86, 32, 3.5],
+      [0.485, 11, 3], [0.47, 30, 3.5], [0.66, 33, 3.5],
     ],
     shortcuts: [
       // The Rattler Ravine: a narrow slot across the inside of the west loop, with a jump over a rock fall.

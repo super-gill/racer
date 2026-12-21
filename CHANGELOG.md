@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.4] - 2026-12-21
+
+### Changed
+- Wreckers Basin: kerbs only along the pit straight (the raceway part); the rest of the lap is plain desert
+- Wreckers Basin: more obstacles round the lap: 9 more spires and 3 more wrecks, one spire and one wreck on the course itself to pick a side round
+
 ## [0.20.3] - 2026-12-21
 
 ### Changed
