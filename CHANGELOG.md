@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.3] - 2026-12-21
+
+### Changed
+- Wreckers Basin: marker posts and the dashed centre line removed (the road's own texture and the kerbs show the course well enough), and the stones and scrub on the rough are fewer and cast no shadows, for a steadier frame rate
+
 ## [0.20.2] - 2026-12-20
 
 Wreckers Basin, second playtest.

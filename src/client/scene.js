@@ -736,7 +736,8 @@ function buildStands() {
     const mesh = new THREE.InstancedMesh(box, material, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     list.forEach((b, j) => mesh.setMatrixAt(j, m.compose(b.at, q.setFromAxisAngle(up, b.angle), b.scale)));
-    mesh.castShadow = mesh.receiveShadow = true;
+    // Thousands of them: no shadows cast (a shadow pass over them all cost frames), and fewer of them.
+    mesh.receiveShadow = true;
     add(mesh);
   };
   instanced(tierBoxes, new THREE.MeshStandardMaterial({ map: crowdTexture(), roughness: 0.9 }));
@@ -861,14 +862,14 @@ function buildOpenGround(surfaceTexture) {
   buildCourseEdges();
   // Stones and scrub out on the rough, never on the marked course.
   const stones = [], scrub = [];
-  for (let i = 0; i < N; i += 2) {
+  for (let i = 0; i < N; i += 3) {
     const p = track.pts[i];
     for (const side of [-1, 1]) {
       const edge = side > 0 ? courseHi[i] : courseLo[i];
       const wall = wallAt(track, i, side) * side;
       const room = Math.abs(wall - edge);
       if (room < 8) continue;
-      for (let k = 0; k < Math.ceil(room / 14); k++) {
+      for (let k = 0; k < Math.ceil(room / 20); k++) {
         const lat = edge + side * worldRange(3, room - 2);
         const at = { x: p.x + p.nx * lat + p.tx * worldRange(-4, 4), z: p.y + p.ny * lat + p.ty * worldRange(-4, 4) };
         if (worldRandom() < 0.6) stones.push({ ...at, s: worldRange(0.4, 1.4), r: worldRange(0, Math.PI) });
@@ -890,7 +891,6 @@ function buildOpenGround(surfaceTexture) {
 /**
  * Painted kerbs along both edges of the marked course, red and white in 8 unit blocks, so the edge of
  * the road (where the rough starts) reads clearly from the cockpit. Left out where a wall is the edge.
- * And a dashed centre line.
  */
 function buildCourseEdges() {
   const KERB = 1.8;
@@ -921,16 +921,6 @@ function buildCourseEdges() {
       open = true;
     }
   }
-  // A dashed white line down the middle of the course: 8 units painted, 8 left, to follow at a glance.
-  for (let k = 0; k < N; k += 4) {
-    const quad = [k, k + 2].map((j) => {
-      const p = track.pts[j % N], mid = (courseLo[j % N] + courseHi[j % N]) / 2;
-      return [-0.5, 0.5].map((d) => [p.x + p.nx * (mid + d), p.y + p.ny * (mid + d)]);
-    }).flat();
-    const a = positions.length / 3;
-    for (const [x, z] of quad) { positions.push(x, 0.06, z); colors.push(white.r, white.g, white.b); }
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -939,30 +929,6 @@ function buildCourseEdges() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
-  add(mesh);
-}
-
-/**
- * Marker posts down both edges of the marked course (red and white, like the salt flats' berm posts),
- * so the way is easy to read at speed. Left out where the course fills the road between the walls.
- */
-function buildCourseMarkers() {
-  const posts = [];
-  for (let i = 0; i < N; i += 3) {
-    const p = track.pts[i];
-    for (const [lat, side] of [[courseLo[i], -1], [courseHi[i], 1]]) {
-      if (Math.abs(wallAt(track, i, side) * side - lat) < 4) continue;      // the wall is the edge here
-      posts.push({ x: p.x + p.nx * (lat + side * 0.8), z: p.y + p.ny * (lat + side * 0.8), red: (i / 5) % 2 === 0 });
-    }
-  }
-  const geo = new THREE.CylinderGeometry(0.45, 0.6, 4.5, 6).translate(0, 2.25, 0);
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), posts.length);
-  const m = new THREE.Matrix4(), red = new THREE.Color(0xd8402a), white = new THREE.Color(0xf4f1ea);
-  posts.forEach((post, k) => {
-    mesh.setMatrixAt(k, m.makeTranslation(post.x, 0, post.z));
-    mesh.setColorAt(k, post.red ? red : white);
-  });
-  mesh.castShadow = true;
   add(mesh);
 }
 
@@ -1133,7 +1099,7 @@ export function ensureWorld() {
   buildBridges();
   buildTunnels();
   buildHotZones();
-  if (openCourse) { buildCourseMarkers(); buildCheckpointGates(); buildArches(); }
+  if (openCourse) { buildCheckpointGates(); buildArches(); }
   buildPits();
   return true;
 }
