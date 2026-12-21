@@ -1,14 +1,15 @@
 /**
  * Main menu: small pages shown one at a time inside the title screen (index.html, .menu-page).
  *
- *   home     Race, LAN race, Garage (shows your credits), Free build workshop, Settings, How to play
- *   single   Practice, Sprint or the Canyon Cup, then setup
- *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
- *   garage   your own pod's parts and credits; Race this pod, Fit parts and Junk shop (the last two in the workshop)
+ *   home     by type of play: Career, Practice, Multiplayer; then Settings and How to play, smaller
+ *   career   your credits; Race, Sprint or Canyon Cup in your garage pod (earns credits), or the Garage
+ *   garage   your pod's fitted parts; Fit parts and Junk shop (both in the workshop, garage mode)
+ *   practice Single race, Sprint or Canyon Cup in any other pod (earns nothing), or the Free build workshop
+ *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
+ *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start.
+ *            From Career the pod is always the garage pod; from Practice it is picked here
  *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js)
  *   howto    the rules, in tabs
- *
- * LAN race goes straight to the lobby: its mode and track are picked there, shared with everyone.
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
  * along), data-back goes back, data-href leaves for another page of the site, data-action="name"
@@ -26,6 +27,7 @@ const menu = {
   page: 'home',
   history: [],      // pages to go back to
   mode: 'practice', // setup page: 'practice' | 'sprint' | 'cup'
+  career: false,    // setup page: opened from Career (races the garage pod) rather than Practice
   track: null,      // the track shown as picked
   lastTrack: {},    // per mode, the track picked last time on its setup page
 };
@@ -34,6 +36,8 @@ let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () =
 /** Which kind of race the setup page is for: 'practice', 'sprint' or 'cup'. */
 export const setupMode = () => menu.mode;
 export const menuPage = () => menu.page;
+/** Is the setup page for a career race (in the garage pod)? */
+export const setupCareer = () => menu.career;
 
 /**
  * Wires the buttons. action(name): data-action buttons ('start', 'lan').
@@ -57,7 +61,7 @@ export function initMenu(h) {
       button.focus();
     } else if (button.dataset.tab) showTab(button.dataset.tab);
     else if (button.dataset.go) {
-      if (button.dataset.mode) menu.mode = button.dataset.mode;
+      if (button.dataset.mode) { menu.mode = button.dataset.mode; menu.career = 'career' in button.dataset; }
       openPage(button.dataset.go);
     } else if ('back' in button.dataset) back();
     else if (button.dataset.href) location.href = button.dataset.href;
@@ -120,7 +124,9 @@ export function setMenuDifficulty(d) {
 /** Setup page: every track to pick from for practice, or the cup's fixed running order. */
 function renderSetup() {
   const cup = menu.mode === 'cup', sprint = menu.mode === 'sprint';
-  $('setup-title').textContent = cup ? TOURNAMENT_NAME : sprint ? 'Sprint' : 'Practice';
+  $('setup-title').textContent = (menu.career ? 'Career: ' : '') + (cup ? TOURNAMENT_NAME : sprint ? 'Sprint' : menu.career ? 'Race' : 'Practice');
+  $('setup-pod-pick').style.display = menu.career ? 'none' : '';
+  $('setup-pod-career').style.display = menu.career ? '' : 'none';
   $('setup-note').textContent = cup
     ? 'Three races, one on each track, in this order. Points for 1st to 6th (10, 8, 6, 5, 4, 3), none if you are out. No restarts.'
     : sprint

@@ -192,6 +192,12 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .menu-tab.show { display: block; }
 .menu-tab h2:first-child { margin-top: 4px; }
 .menu-hint { margin-top: 18px; font-size: 11px; }
+/* Home page: the support items, smaller, under the three ways to play. */
+.menu-small { display: flex; gap: 8px; margin-top: 14px; }
+.menu-small button { flex: 1; background: rgba(0, 0, 0, 0.25); color: var(--hud-dim); border: 1px solid var(--hud-line);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; padding: 6px 10px; cursor: pointer; }
+.menu-small button:hover { background: rgba(255, 207, 138, 0.12); }
+.menu-small button:focus { outline: none; border-color: var(--hud-fg); color: #fff2dc; background: rgba(255, 207, 138, 0.18); }
 /* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
 .setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
 /* Garage page: credits, then the fitted parts. */

@@ -91,35 +91,58 @@
 
     <div class="menu-page show" data-page="home">
       <div class="menu-buttons">
-        <button data-go="single">Race<span>Practice, Sprint or the Canyon Cup against the AI</span></button>
-        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid</span></button>
-        <button data-go="garage" id="menu-garage">Garage<span id="menu-garage-sub">Your own pod, credits and the junk shop</span></button>
-        <button data-href="/workshop.html?mode=free">Free build workshop<span>Every part, no money: try ideas out (earns nothing)</span></button>
-        <button data-go="settings">Settings<span>Controls, camera, HUD size, music</span></button>
+        <button data-go="career" id="menu-career">Career<span id="menu-career-sub">Race your own pod for credits, buy parts in the junk shop</span></button>
+        <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
+        <button data-go="multi">Multiplayer<span>LAN race: up to 4 players on this network</span></button>
+      </div>
+      <div class="menu-small">
+        <button data-go="settings">Settings</button>
         <button data-go="howto">How to play</button>
       </div>
     </div>
 
-    <div class="menu-page" data-page="single">
-      <h2>Race</h2>
+    <!-- Career: everything here races your garage pod (shared/garage.js) and earns credits. -->
+    <div class="menu-page" data-page="career">
+      <h2>Career</h2>
+      <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
+      <div class="sub">Every race here is in your garage pod and pays credits: more for a better place, more on harder AI.</div>
       <div class="menu-buttons">
-        <button data-go="setup" data-mode="practice">Practice<span>One race on any circuit</span></button>
-        <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
-        <button data-go="setup" data-mode="cup">Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-go="setup" data-mode="practice" data-career>Race<span>One race on any circuit</span></button>
+        <button data-go="setup" data-mode="sprint" data-career>Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
+        <button data-go="setup" data-mode="cup" data-career>Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-go="garage">Garage<span>Your pod's parts, fit the ones you own, the junk shop</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
 
-    <!-- Garage: the pod you own and earn with (shared/garage.js). Fitting parts and the junk shop live in the workshop. -->
+    <!-- Garage: the pod you own. Fitting parts and the junk shop live in the workshop. -->
     <div class="menu-page" data-page="garage">
       <h2>Garage</h2>
-      <div class="garage-credits"><b id="garage-credits">0 cr</b> <span class="sub" id="garage-restock"></span></div>
-      <div class="sub" id="garage-racing"></div>
+      <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
       <table id="garage-parts" class="garage-parts"></table>
       <div class="menu-buttons">
-        <button data-action="garage-race" class="primary">Race this pod<span>Picks it for your next race, solo or LAN</span></button>
         <button data-href="/workshop.html?mode=garage">Fit parts<span>Swap in parts you own, trim fins and rigging, paint it</span></button>
         <button data-href="/workshop.html?mode=garage&amp;shop=1">Junk shop<span>Buy used and new parts, sell your spares</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="practice">
+      <h2>Practice</h2>
+      <div class="sub">Any preset or free build. Nothing at stake: no credits.</div>
+      <div class="menu-buttons">
+        <button data-go="setup" data-mode="practice">Single race<span>One race on any circuit</span></button>
+        <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
+        <button data-go="setup" data-mode="cup">Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-href="/workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="multi">
+      <h2>Multiplayer</h2>
+      <div class="menu-buttons">
+        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Single race or Canyon Cup, picked in the lobby. Your garage pod earns credits here too</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -144,7 +167,8 @@
       <div class="sub" id="setup-note"></div>
       <div class="menu-buttons track-list" id="setup-tracks"></div>
       <h2>Your pod</h2>
-      <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <div class="title-pod" id="setup-pod-pick"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <div class="sub" id="setup-pod-career">Your garage pod (earns credits)</div>
       <h2>AI drivers</h2>
       <div class="menu-tabs setting-row" id="setup-difficulty">
         <button data-difficulty="easy">Easy</button>
@@ -169,7 +193,7 @@
       </div>
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Your Garage pod is the one you own: racing it earns credits (more for a better place, more on harder AI), which you spend on parts in the junk shop and fit in the Garage. The Free build workshop has every part to try ideas out, but those pods earn nothing. Pick your pod on the race setup page or in the LAN lobby.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more on harder AI), which you spend on parts in the junk shop and fit in the Garage. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
         <h2>Mouse steering (default): right hand drives, left hand runs the engines</h2>

@@ -27,7 +27,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 `PodRacer.exe` is the whole game in one file: the host and everything the browsers load. No Node.js, no `npm` commands.
 
 1. Double-click `PodRacer.exe`. A console window opens with the addresses, and the game opens in your default browser.
-2. Use the main menu: **Race** to race solo, or **LAN race** to join the LAN race lobby, as below.
+2. Use the main menu: **Career** or **Practice** to race solo, or **Multiplayer** to join the LAN race lobby, as below.
 3. Other players open the "Other players" address in their own browser. They don't need the .exe.
 4. Close the console window (or press Ctrl+C in it) to stop the host.
 
@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu has six buttons: **Race** (Practice, Sprint or the Canyon Cup, then pick a track and pod), **LAN race** (straight to the lobby), **Garage** (shows your credits; your own pod's parts, with Race this pod, Fit parts and Junk shop, section 5.8.1), **Free build workshop** (every part, earns nothing), **Settings** (control scheme, camera, HUD size, music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) races your garage pod and pays credits: Race, Sprint or Canyon Cup, plus the **Garage** (fitted parts and their condition, Fit parts, Junk shop; section 5.8.1). **Practice** is Single race, Sprint or Canyon Cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -74,7 +74,7 @@ Other machines join from the "Other machines" address, which the lobby also show
 ### 3.4 LAN races
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
-1. Everyone opens the host's address and picks **LAN race** to join the lobby.
+1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
 2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or Canyon Cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a Canyon Cup is under way.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
@@ -189,12 +189,12 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your pod:** pick it on the menu's race setup page (Left / Right, or the list): your **garage pod** (the only one that earns credits, section 5.8.1), any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can change it too. "Race this pod" in the workshop switches you to the pod you saved (garage or free build). Each AI driver races one of the original six presets.
+- **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the pod you saved (garage or free build) for the lobby and practice. Each AI driver races one of the original six presets.
 - **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
-Pick the track for practice on the menu's race setup page (Single player, Practice); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
+Pick the track for practice on the menu's race setup page (Practice, Single race, or Career, Race); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
 
 | Track | What it's like |
 |---|---|
@@ -214,14 +214,14 @@ Pick the track for practice on the menu's race setup page (Single player, Practi
 - AI drivers carry speed for the ramps and level the nose in the air. Normal and Hard drivers take a shortcut when it is quicker on their racing line (the Crust Cut is; with a good line the twisty Gully and Mine Tunnel are not, so they mostly leave those alone). Easy drivers take them on some laps, each with its own appetite.
 
 ### 5.1.2 Tournaments (Canyon Cup)
-- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Single player, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
+- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Career or Practice, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
 
 ### 5.1.2.1 Sprint
-Our drag race. Single player, then Sprint on the main menu; in the LAN lobby pick a track starting "Sprint:".
+Our drag race. Career or Practice, then Sprint on the main menu; in the LAN lobby pick a track starting "Sprint:".
 - **Salt Flat Sprint:** one run, point to point, about 9 km down the lake bed with a few gentle kinks. Six abreast on the grid, one painted lane each. A barrier at each end.
 - Everyone starts on a **60% tank** (fuel is weight, and it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
@@ -230,7 +230,7 @@ Our drag race. Single player, then Sprint on the main menu; in the LAN lobby pic
 - Not in the Canyon Cup.
 
 ### 5.1.3 AI drivers and difficulty
-Pick how well the AI drives on the race setup page (Single player, Practice or Canyon Cup), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
+Pick how well the AI drives on the race setup page (Practice, Sprint or Canyon Cup, from Career or Practice), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
 
 All AI drivers:
 - follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks;
@@ -341,10 +341,10 @@ Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) an
 Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
 ### 5.8.1 Credits, the garage and the junk shop
-Two ways to build. The main menu's **Garage** opens your garage (credits, fitted parts and their condition, Race this pod, Fit parts, Junk shop); **Free build workshop** opens free build. Both are the Pod Workshop page, and its top buttons switch between them; **< Main menu** goes back:
+Two ways to build. **Career, Garage** on the main menu shows your fitted parts and opens the workshop to fit parts or at the junk shop; **Practice, Free build workshop** opens free build. Both are the Pod Workshop page, and its top buttons switch between them; **< Main menu** goes back:
 
 - **Free build** (free play): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
-- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it ("Race this pod" in garage mode, or "My garage pod" on the setup page or in the LAN lobby) to earn credits.
+- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it to earn credits: every **Career** race is in it, and in the LAN lobby pick "My garage pod". Practice races never pay.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, Canyon Cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
 
@@ -648,7 +648,7 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Trim | Fin size and rigging length, plus or minus 10% |
 | Randomise | Random parts, trims and paint |
 | Copy JSON / Paste JSON | Export or import a pod spec through the clipboard. Pasted specs are checked, and missing or out-of-range values are replaced with safe ones |
-| Race this pod | Saves the current design as your pod for the game, then reload the game. Saved in this browser, per host address |
+| Race this pod | Saves the current design as your pod for the game (garage mode: picks your garage pod for the LAN lobby; career races always use it). Saved in this browser, per host address |
 | Load my pod | Brings your saved pod back into the workshop to edit |
 | Close-up | Turntable view. Drag to orbit, scroll to zoom |
 | Race view | The game's camera height (70 units), with the other presets in formation, to judge readability at race distance |

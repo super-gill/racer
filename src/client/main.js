@@ -34,11 +34,11 @@ import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { loadGarage, saveGarage, GARAGE_CHOICE } from './garageStore.js';
+import { loadGarage, saveGarage, loadGaragePod } from './garageStore.js';
 import { awardRace, fittedItem, itemName, isFreePart, condWords } from '../shared/garage.js';
 import { SLOTS } from '../shared/parts.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
-import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
+import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCareer } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -392,8 +392,8 @@ function handleCommands() {
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
-    if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
-    else if (menuPage() === 'setup' && rest.has('ArrowRight')) cyclePod(1);
+    if (menuPage() === 'setup' && !setupCareer() && rest.has('ArrowLeft')) cyclePod(-1);
+    else if (menuPage() === 'setup' && !setupCareer() && rest.has('ArrowRight')) cyclePod(1);
     return;
   }
   if (client.screen === 'lobby') {
@@ -514,7 +514,7 @@ onResize();
 $('title-name').textContent = GAME_TITLE;
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 // Main menu. Picking a track or pod there rebuilds the solo race and the world behind it.
-fillPodSelect($('title-pod'));
+fillPodSelect($('title-pod'), false);
 $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
 setMenuTrack(trackInfo.id);
 setMenuDifficulty(savedDifficulty());
@@ -529,14 +529,14 @@ initMenu({
     renderSettings();
   },
   pageShown: (name) => {
-    if (name === 'home') showGarageButton();
-    else if (name === 'garage') renderGarage();
+    if (name === 'home') showCareerButton();
+    else if (name === 'career' || name === 'garage') renderGarage();
+    else if (name === 'setup') setupPod();
     else if (name === 'settings') renderSettings();
   },
   action: (name) => {
     takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
     if (name === 'lan') startLan();
-    else if (name === 'garage-race') { $('title-pod').value = GARAGE_CHOICE; setSoloPod(GARAGE_CHOICE); openPage('single'); }
     else if (name === 'start' && setupMode() === 'cup') startTournament();
     else if (name === 'start') startRace();
   },
@@ -561,21 +561,25 @@ function renderSettings() {
   if (focused) $('title-screen').querySelector(`[data-setting="${focused}"].on`)?.focus();
 }
 
-/** Home page: the Garage button shows your credits. */
-function showGarageButton() {
-  const g = loadGarage();
-  $('menu-garage').firstChild.textContent = `Garage · ${g.credits} cr`;
+/** Home page: the Career button shows your credits. */
+function showCareerButton() {
+  $('menu-career').firstChild.textContent = `Career · ${loadGarage().credits} cr`;
 }
 
-/** Garage page: credits, what is fitted to your pod and in what condition, and when the shop restocks. */
+/** Setup page: career races are in the garage pod, practice races in the pod picked there. Rebuilds only on a change. */
+function setupPod() {
+  if (setupCareer()) {
+    myPod = loadGaragePod();   // fresh: parts may have changed in the workshop
+    rebuildSoloRace();
+  } else if (myPod.garage || myPod.name !== choosePod($('title-pod').value).name) setSoloPod($('title-pod').value);
+}
+
+/** Career and Garage pages: credits, when the shop restocks, and what is fitted to your pod and in what condition. */
 function renderGarage() {
   const g = loadGarage();
-  $('garage-credits').textContent = `${g.credits} cr`;
   const n = g.shop.racesLeft;
-  $('garage-restock').textContent = `Junk shop restocks in ${n} race${n === 1 ? '' : 's'}`;
-  const racing = myPod.garage;
-  $('garage-racing').textContent = racing ? 'Picked for your next race. Racing it earns credits.'
-    : 'Not picked for racing: Race this pod to earn credits with it.';
+  for (const el of document.querySelectorAll('.career-credits')) el.textContent = `${g.credits} cr`;
+  for (const el of document.querySelectorAll('.career-restock')) el.textContent = `Junk shop restocks in ${n} race${n === 1 ? '' : 's'}`;
   $('garage-parts').innerHTML = SLOTS.map(([slot, label]) => {
     const item = fittedItem(g, slot);
     const name = item ? escapeHtml(itemName(item)) : 'None';
@@ -614,10 +618,11 @@ function cyclePod(step) {
   select.selectedIndex = (select.selectedIndex + step + select.options.length) % select.options.length;
   setSoloPod(select.value);
 }
-// /?menu=garage (the workshop's Back to menu) opens that menu page. Dropped from the address afterwards.
+// /?menu=garage (the workshop's Back to menu) opens that menu page (under Career). Dropped from the address afterwards.
 const startPage = new URLSearchParams(location.search).get('menu');
-if (['garage', 'settings', 'single'].includes(startPage)) {
-  openPage(startPage);
+if (startPage === 'garage') { openPage('career'); openPage('garage'); }
+if (['garage', 'settings'].includes(startPage)) {
+  if (startPage !== 'garage') openPage(startPage);
   history.replaceState(null, '', location.pathname);
 }
 // /?solo goes straight into a solo race. Drop it from the address

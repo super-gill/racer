@@ -25,15 +25,16 @@ export function loadWorkshopPod() {
 
 /**
  * Fills a pod <select>: your garage pod (the one that earns credits), your free-build workshop pod,
- * then every preset. Shows the saved choice.
+ * then every preset. Shows the saved choice. withGarage false leaves the garage pod out (the menu's
+ * Practice setup: career races are the garage pod's).
  */
-export function fillPodSelect(select) {
+export function fillPodSelect(select, withGarage = true) {
   const workshop = loadWorkshopPod();
-  select.innerHTML = `<option value="${GARAGE_CHOICE}">My garage pod (earns credits)</option>`
+  select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}">My garage pod (earns credits)</option>` : '')
     + `<option value="${MY_POD}">Free build (${escapeHtml(workshop.name)})</option>`
     + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
   const saved = load(POD_CHOICE_KEY, MY_POD);
-  select.value = saved === MY_POD || saved === GARAGE_CHOICE || PRESETS[saved] ? saved : MY_POD;
+  select.value = saved === MY_POD || (withGarage && saved === GARAGE_CHOICE) || PRESETS[saved] ? saved : MY_POD;
 }
 
 /**

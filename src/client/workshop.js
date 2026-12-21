@@ -486,7 +486,7 @@ document.getElementById('btn-mine').onclick = () => {
       if (!saveGarage(garage)) throw new Error('storage');
       localStorage.setItem(POD_CHOICE_KEY, GARAGE_CHOICE);   // the game races the garage pod next, solo and LAN
       showMyPod();
-      toast('Picked: your garage pod races next, solo and LAN');
+      toast('Saved. Career races use your garage pod; picked for the LAN lobby too');
     } catch { toast('Could not save: browser storage is blocked'); }
     return;
   }
