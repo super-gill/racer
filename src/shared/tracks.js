@@ -274,7 +274,7 @@ export const TRACKS = [
     id: 'basin',
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Wreckers Basin',
-    blurb: 'Open course across a wide basin: follow the marker posts, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
+    blurb: 'Open course across a wide basin: follow the kerbs, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
     halfWidth: 24,
     laps: 4,
     dryLapSeconds: 64,
