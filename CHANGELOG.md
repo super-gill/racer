@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.21.0] - 2026-12-21
+
+### Added
+- Fault lines: cracks right across an open course that no pod can drive over, with ramps the race organisers have laid across them and gaps between, so you have to go for a ramp. Miss them and you drop in: no damage, but it counts as a wreck and the crew lifts you out past the far edge. The crack shows on the minimap
+- Wreckers Basin: two fault lines on straights (about 22% and 55% round the lap), each with five ramps across the whole basin, and a single ramp over the fault in Rattler Ravine. They replace the two jumps over rubble and the ravine's jump. The slalom moved a little later round the lap
+
+### Fixed
+- AI drivers sometimes missed the pit lane (too fast to follow it as it peels away, or boxed out by a pod alongside) and ran out of fuel. They now slow to 55 u/s through its mouth and ease off to tuck in behind a pod alongside
+- AI pit planning keeps a little more fuel in hand before deciding to run to the finish without a stop, and can plan its stop on the last lap
+
 ## [0.20.5] - 2026-12-21
 
 ### Changed

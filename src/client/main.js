@@ -294,6 +294,11 @@ function handleEvents() {
         showCentre('Go', 0.8);
         break;
       case 'crash':
+        if (e.cause === 'fault') {                 // down into a fault: a cloud of dust, no fireball
+          effects.dustBurst(e.pod.x, e.pod.y, 40);
+          if (mine) { audio.bang(0.6); showWarning('Into the fault! The crew will lift you out', 2.4); }
+          break;
+        }
         views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
         effects.explosion(e.pod.x, 2, e.pod.y);
         // Out of the race (destroyed, or a dry tank at speed): it slams into the ground.

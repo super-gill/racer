@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { SAMPLE_SPACING, SPEED_DISPLAY } from '../shared/config.js';
 import { isSprint } from '../shared/tracks.js';
 import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
-import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt } from '../shared/track.js';
+import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt, faults } from '../shared/track.js';
 import { inPitLimiter } from '../shared/pits.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -138,6 +138,15 @@ function drawMapImage() {
     g.stroke();
   }
   g.setLineDash([]);
+  // Faults: a dark crack wall to wall, under the ramps laid across it.
+  g.strokeStyle = '#1a0f08';
+  g.lineWidth = 4;
+  for (const f of faults) {
+    const route = routes[f.route], p = route.pts[Math.min(route.count - 1, f.index + 2)];
+    const [ax, ay] = toMap(p.x - p.nx * wallAt(route, f.index, -1), p.y - p.ny * wallAt(route, f.index, -1));
+    const [bx, by] = toMap(p.x + p.nx * wallAt(route, f.index, 1), p.y + p.ny * wallAt(route, f.index, 1));
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  }
   g.strokeStyle = '#e8b02a';
   g.lineWidth = 2;
   for (const r of ramps) {
