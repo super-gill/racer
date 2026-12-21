@@ -14,7 +14,7 @@
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
-import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps, roadAt, pitLane, startIndex } from './track.js';
+import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps, roadAt, pitLane, startIndex, faults } from './track.js';
 import { podCondition } from './damage.js';
 import { clamp, wrapAngle } from './utils.js';
 import { dryLapFuel } from './physics.js';
@@ -131,16 +131,17 @@ function planPit(pod, time, skill) {
   if (pod.ai.pitDoneLap === lapNow) return null;                      // just been in
   if (podCondition(pod) < 0.4 && left > lapSamples * 1.2 && lapsAhead(lapNow) > 0) return lapNow;
   const stretch = skill.pitEager && !pod.pitStops ? 'normal' : 'lean';
-  if (pod.fuel >= aiFuelFor(pod, time, left, stretch)) return null;     // enough to finish: no stop
+  // Enough to finish (with a little in hand, as a worn or thirsty pod burns more than the estimate): no stop.
+  if (pod.fuel >= aiFuelFor(pod, time, left, stretch) * 1.08) return null;
   // The last lap whose pit entry it can reach burning a third over the dry rate (some afterburner on the way).
   let lap = null;
-  for (let l = lapNow; l < raceLaps; l++) {
+  for (let l = lapNow; l <= raceLaps; l++) {
     const ahead = lapsAhead(l);
     if (ahead <= 0) continue;
     if (aiFuelFor(pod, time, ahead, 'normal') * 1.33 <= pod.fuel) lap = l; else break;
   }
   // Can't reach any pit entry with fuel to burn: come in at the next one regardless.
-  return lap ?? (lapsAhead(lapNow) > 0 ? lapNow : Math.min(lapNow + 1, raceLaps - 1));
+  return lap ?? (lapsAhead(lapNow) > 0 ? lapNow : Math.min(lapNow + 1, raceLaps));
 }
 
 /** Does this AI pit on this pass of the pit lane? */
@@ -176,7 +177,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
       // The pit lane peels away gently, so its mouth runs further.
       if (!takes(s) || past < 0 || past >= (s.pit ? 60 : 25)) continue;
       const q = nearestOnRoute(s, pod.x, pod.y, 0, s.pit ? 70 : 30);
-      if (Math.abs(q.lateral) < s.halfWidth + (s.pit ? 10 : 4)) { from = { route: s.id, index: q.index }; break; }
+      if (Math.abs(q.lateral) < s.halfWidth + (s.pit ? 16 : 4)) { from = { route: s.id, index: q.index }; break; }
     }
   }
   const path = pathAhead(from.route, from.index, 70, takes);
@@ -199,7 +200,10 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const lineWeight = rocksAhead ? 1 : skill.line;
   const toPit = pitLane && pod.route === 0 ? indexDelta(pod.trackIndex, pitLane.entry) : -1;
   const pitting = toPit >= 0 && toPit < 60 && wantsPit(pod);
-  const passing = skill.pass && !rocksAhead && !pitting ? passOffset(pod, from, field) : 0;
+  // A fault coming up: pick one of the organisers' ramps on the marked course (the nearest to where it is
+  // heading anyway) and line up on it until it is over the edge.
+  const faultRamp = rampForFault(pod, from, path);
+  const passing = skill.pass && !rocksAhead && !pitting && !faultRamp ? passOffset(pod, from, field) : 0;
 
   // Steering: pure pursuit. Aim at a point on the lane a little way ahead (further the faster it goes)
   // and ask for the spin rate that arcs onto it.
@@ -214,9 +218,9 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   let lane = laneAt(aim, passing);
   // A pod ahead on a straight: tuck into its slipstream (unless already pulling out to pass it).
   const aimRoad = roadAt(aim.route, aim.index);
-  const tow = skill.draft && straight && !rocksAhead && !pitting && passing === 0 ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
+  const tow = skill.draft && straight && !rocksAhead && !pitting && !faultRamp && passing === 0 ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
   if (tow != null) lane = tow;
-  lane = dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
+  lane = faultRamp ? lineOf(aim.route).offset[aim.index] : dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
   const dx = tx - pod.x, dy = ty - pod.y;
@@ -237,8 +241,12 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     targetSpeed = Math.min(targetSpeed, speedPlan(s.route, skill.corner, skill.brake)[s.index]);
   }
   // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
-  const rampAhead = path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
+  const rampAhead = faultRamp || path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
+  // Heading in to pit with a pod alongside: ease off (no braking, which gets it rammed) and tuck in behind it,
+  // or it can't get across to the lane.
+  const enteringPit = pitting || (pitLane && pod.route === 0 && from.route === pitLane.id);
+  if (enteringPit && podAlongside(pod, field)) targetSpeed = Math.min(targetSpeed, speed - 5);
 
 
   const over = speed - targetSpeed;
@@ -253,6 +261,28 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     && speed > 30 && straight && pod.z <= 0;
   if (!boost) throttle = Math.min(throttle, skill.cruise);
   return { throttle, steer, boost };
+}
+
+/** How far ahead (samples) the AI starts lining up on a fault's ramp. */
+const FAULT_LINE_UP = 32;
+
+/**
+ * The ramp an AI pod is lining up on to jump a fault, or null. Chosen once per fault, from the ramps on
+ * the marked course: the one nearest its own lateral position when it first sees the fault coming.
+ */
+function rampForFault(pod, from, path) {
+  const ai = pod.ai;
+  const fault = faults.find((f) => f.route === from.route && path.slice(0, FAULT_LINE_UP).some((s) => s.route === f.route && s.index === f.index));
+  if (!fault) { ai.faultRamp = null; return null; }
+  if (ai.faultRamp?.route === fault.route && ai.faultRamp.index === fault.index) return ai.faultRamp;
+  const road = roadAt(fault.route, fault.index);
+  const choices = ramps.filter((r) => r.fault && r.route === fault.route && r.index === fault.index
+    && r.centre - r.halfWidth >= road.lo - 1 && r.centre + r.halfWidth <= road.hi + 1);
+  const options = choices.length ? choices : ramps.filter((r) => r.fault && r.route === fault.route && r.index === fault.index);
+  const p = routes[fault.route].pts[from.index];
+  const lateral = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+  ai.faultRamp = options.reduce((best, r) => (Math.abs(r.centre - lateral) < Math.abs(best.centre - lateral) ? r : best));
+  return ai.faultRamp;
 }
 
 /** The heat up to which the AI lights the afterburner, moved with the pod's own red line (parts.js). */
@@ -304,6 +334,16 @@ function aiFuelMap(pod, time, skill) {
  * Pulling out to pass: a slower pod just ahead and roughly in the way moves this driver's lane to
  * whichever side has more room. Returns the lane shift (units, positive to the right).
  */
+/** Another pod level with this one, close beside it. */
+function podAlongside(pod, field) {
+  const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+  return field.some((other) => {
+    if (other === pod || other.state !== 'racing') return false;
+    const dx = other.x - pod.x, dy = other.y - pod.y;
+    return Math.abs(dx * fx + dy * fy) < 10 && Math.abs(dx * -fy + dy * fx) < 10;
+  });
+}
+
 function passOffset(pod, from, field) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   let shift = 0;

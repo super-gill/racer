@@ -116,6 +116,13 @@ export let trackInfo, track, N;
 export let shortcuts, routes;
 /** Jump ramps and rocks on the loaded track (see buildRamps and buildObstacles). */
 export let ramps, obstacles;
+/**
+ * Fault lines (Wreckers Basin): a crack straight across the ground, wall to wall, that a pod can only
+ * cross in the air, off one of the ramps the organisers have laid at its near edge. A pod on the ground
+ * at the crack falls in: a wreck (no damage), and the crew puts it back just past the far edge.
+ * Each: { route, index (the near edge), samples (how many samples it spans), span (its width along the road) }.
+ */
+export let faults;
 /** Per main track sample: engine heat multiplier (hot zones), and whether it is salt crust. */
 export let heatAt, crustAt;
 /**
@@ -280,6 +287,12 @@ export function locate(pod) {
  * in which case just beyond the rubble, so it doesn't restart among the rocks.
  */
 export function respawnIndex(routeId, index) {
+  // Fallen into a fault: out just past its far edge.
+  for (const f of faults) {
+    if (f.route !== routeId) continue;
+    const past = routes[routeId].closed ? indexDelta(f.index - 2, index) : index - f.index + 2;
+    if (past >= 0 && past <= f.samples + 3) index = routes[routeId].closed ? wrapIndex(f.index + f.samples + 2) : f.index + f.samples + 2;
+  }
   // On an open course, not in the middle of a gate's posts either: just past it.
   if (routeId === 0) for (const g of gates) if (indexDelta(g.index - 1, index) >= 0 && indexDelta(index, g.index + 1) >= 0) index = wrapIndex(g.index + 2);
   const route = routes[routeId];
@@ -326,6 +339,22 @@ export function roughness(pod) {
 
 /** How far past the marked course's edge (units) the rough reaches full strength. */
 export const ROUGH_RAMP = 8;
+
+/** The fault a pod on the ground is over (it falls in), or null. In the air, it is flying over. */
+export function faultUnder(pod) {
+  if (pod.z > 0 || !faults.length) return null;
+  for (const f of faults) {
+    if (f.route !== pod.route) continue;
+    const p = routes[f.route].pts[f.index];
+    const along = (pod.x - p.x) * p.tx + (pod.y - p.y) * p.ty;
+    if (along <= 0.5 || along >= f.span) continue;
+    // Across the road, wall to wall (and not some other part of the lap that happens to line up with it).
+    const lateral = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+    const route = routes[f.route];
+    if (lateral >= -route.edgeN[f.index] - 4 && lateral <= route.edgeP[f.index] + 4) return f;
+  }
+  return null;
+}
 
 /** Is a pod over salt crust (kicks up spray)? */
 export const onCrust = (pod) => (pod.route > 0 ? routes[pod.route].crust : crustAt[pod.trackIndex]);
@@ -434,15 +463,16 @@ export function rampLift(x, y, airborne) {
 function buildRamps(defs) {
   return defs.map((def) => {
     const route = routes[def.route];
-    const index = Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
+    const index = def.index ?? Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
     const p = route.pts[index];
     const launch = def.launch ?? 1;
     // Across the road: wall to wall, or on an open course the marked course and a little either side.
+    // A fault's ramps give their own place and width (lateral, halfWidth).
     const { lo, hi } = roadAt(route.id, index);
-    const centre = (lo + hi) / 2;
-    const halfWidth = openCourse && route.id === 0 ? (hi - lo) / 2 + 2 : route.halfWidth;
+    const centre = def.lateral ?? (lo + hi) / 2;
+    const halfWidth = def.halfWidth ?? (openCourse && route.id === 0 ? (hi - lo) / 2 + 2 : route.halfWidth);
     return {
-      route: route.id, index, x: p.x + p.nx * centre, y: p.y + p.ny * centre, centre, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth, rubble: def.rubble,
+      route: route.id, index, x: p.x + p.nx * centre, y: p.y + p.ny * centre, centre, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth, rubble: def.rubble, fault: !!def.fault,
       launch, length: RAMP_LENGTH * launch, rise: RAMP_RISE * launch * launch,
     };
   });
@@ -548,7 +578,15 @@ export function loadTrack(id = DEFAULT_TRACK) {
   const along = (f) => Math.round(f * (pitLane.count - 1));
   pitBox = pitLane ? def.pit.box.map(along) : null;
   pitLimiter = pitLane ? def.pit.limiter.map(along) : null;
-  ramps = buildRamps(def.ramps);
+  faults = (def.faults ?? []).map((f) => {
+    const route = routes[f.route ?? 0];
+    const index = route.closed ? wrapIndex(Math.round(f.at * N)) : Math.round(f.at * (route.count - 1));
+    return { route: route.id, index, span: f.span, samples: Math.ceil(f.span / SAMPLE_SPACING) };
+  });
+  // The organisers' ramps: lips on the crack's near edge, with gaps between them.
+  const faultRamps = (def.faults ?? []).flatMap((f, k) => f.ramps.map(([lateral, halfWidth]) =>
+    ({ route: f.route ?? 0, index: faults[k].index, lateral, halfWidth, launch: f.launch ?? 1, fault: true })));
+  ramps = buildRamps([...(def.ramps ?? []), ...faultRamps]);
   obstacles = buildObstacles(def, routeDefs);
   heatAt = zoneMap(def.hotZones ?? [], def.heatMult ?? 1, 1);
   crustAt = zoneMap(def.crust ?? [], true, false);

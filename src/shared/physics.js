@@ -6,7 +6,7 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane } from './track.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -181,6 +181,12 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.y += pod.vy * dt;
   updateHeight(pod, ox, oy, dt);
   if (rough > 0) clatter(pod, rough, dt);
+  // On the ground over a fault: into the crack. A wreck without damage; the crew lifts it out past the far edge.
+  const fault = pod.state === 'racing' ? faultUnder(pod) : null;
+  if (fault) {
+    emit('fault', { pod, x: pod.x, y: pod.y });
+    pod.crash('fault');
+  }
 }
 
 /**

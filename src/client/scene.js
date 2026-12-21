@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1037,6 +1037,48 @@ function buildPits() {
 }
 
 /** Natural rock arches over the course (tracks.js arches, lap fractions), wall top to wall top. Scenery only. */
+/**
+ * Faults: a crack straight across the ground, wall to wall and a little into the walls: a broken
+ * lighter lip, then black depth. The organisers' ramps (buildRamps) sit on its near edge.
+ */
+function buildFaults() {
+  if (!faults.length) return;
+  const positions = [], colors = [], indices = [];
+  const lip = new THREE.Color(0x5a3a24), deep = new THREE.Color(0x0d0805);
+  for (const f of faults) {
+    const route = routes[f.route], p = route.pts[f.index];
+    const lo = -wallAt(route, f.index, -1) - 8, hi = wallAt(route, f.index, 1) + 8;
+    const steps = Math.ceil((hi - lo) / 3);
+    // Across the crack (along the road) from the near edge to the far: lip, depth, depth, lip.
+    const bands = [[0, lip], [1.6, deep], [f.span - 1.6, deep], [f.span, lip]];
+    const base = positions.length / 3;
+    for (let c = 0; c <= steps; c++) {
+      const lat = lo + (hi - lo) * c / steps;
+      const jag = () => worldRange(-1.2, 1.2);
+      const near = jag(), far = jag();
+      for (const [along, col] of bands) {
+        const a = along + (along < f.span / 2 ? near : far) * (along === 0 || along === f.span ? 1 : 0.6);
+        positions.push(p.x + p.tx * a + p.nx * lat, 0.09, p.y + p.ty * a + p.ny * lat);
+        colors.push(col.r, col.g, col.b);
+      }
+      if (c < steps) {
+        for (let b = 0; b < bands.length - 1; b++) {
+          const v = base + c * bands.length + b, w = v + bands.length;
+          indices.push(v, w, v + 1, v + 1, w, w + 1);
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -20 }));
+  mesh.receiveShadow = true;
+  add(mesh);
+}
+
 function buildArches() {
   const material = new THREE.MeshStandardMaterial({ color: look.sceneryColor, flatShading: true, roughness: 0.95 });
   for (const f of trackInfo.arches ?? []) {
@@ -1117,6 +1159,7 @@ export function ensureWorld() {
   buildTunnels();
   buildHotZones();
   if (openCourse) { buildCheckpointGates(); buildArches(); }
+  buildFaults();
   buildPits();
   return true;
 }

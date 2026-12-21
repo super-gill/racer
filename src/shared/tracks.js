@@ -18,6 +18,11 @@
  *                          of [samples past the lip, [lateral offsets]]. Each leaves a narrow way round.
  *                          launch: how much harder than a normal ramp it throws a pod up (the stadium's big
  *                          ramps, built taller and steeper to match)
+ *   faults                 cracks across the whole open ground that no pod can drive over: { route, at, span,
+ *                          ramps }. at: fraction along the route where the near edge is; span: how wide the
+ *                          crack is (units). ramps: [lateral, half width] the race organisers have laid across it,
+ *                          with gaps between: a pod has to go for one. Missing them drops the pod in (a wreck
+ *                          without damage: the crew lifts it out past the far edge)
  *   hotZones               stretches of the main track [from, to] (lap fractions) where the air is so hot the
  *                          engines heat up faster (heatMult). Only changes heat, never handling
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
@@ -290,21 +295,21 @@ export const TRACKS = [
       [0.372, 85, 50], [0.47, 85, 50], [0.51, 40, 40], [0.61, 40, 40], [0.65, 85, 80], [0.84, 85, 80], [0.89, 50, 50], [0.95, 26, 34],
     ],
     // The marked course [lap fraction, sideways shift, half width]: weaving between the spires on the west plains.
-    course: [[0, 0, 22], [0.665, 0, 22], [0.695, -22, 18], [0.725, 21, 18], [0.755, -21, 18], [0.785, 21, 18], [0.815, 0, 20], [0.84, 0, 22]],
-    gates: [0.17, 0.395, 0.43, 0.505, 0.695, 0.725, 0.755, 0.785, 0.9],
+    course: [[0, 0, 22], [0.775, 0, 22], [0.795, -21, 18], [0.82, 21, 18], [0.845, -21, 18], [0.87, 0, 22]],
+    gates: [0.16, 0.395, 0.43, 0.505, 0.795, 0.82, 0.845, 0.9],
     // Spires: tall rocks [lap fraction, lateral, radius], some marking the course, most out on the rough.
     obstacles: [
       [0.125, -40, 5], [0.15, 30, 4], [0.165, -62, 6], [0.19, -32, 4], [0.205, 35, 5],
-      [0.695, 2, 4], [0.725, -3, 4], [0.755, 3, 4], [0.785, -3, 4], [0.70, -50, 6], [0.76, 42, 5], [0.82, -55, 7],
+      [0.795, 3, 4], [0.82, -3, 4], [0.845, 3, 4], [0.70, -50, 6], [0.765, 60, 5], [0.82, -55, 7],
       [0.88, 32, 4], [0.92, -34, 5],
       // More out on the open ground, and one in the middle of the basin sweep to pick a side round.
       [0.10, -30, 4], [0.135, 27, 3.5], [0.145, 9, 3], [0.365, 32, 5], [0.49, -28, 4], [0.52, 29, 3.5],
-      [0.64, -36, 5], [0.83, 36, 5], [0.87, -31, 4],
+      [0.64, -36, 5], [0.83, 44, 5], [0.87, -31, 4],
     ],
     // Old pod wrecks [lap fraction, lateral, radius]: low hulks, mostly round the outside of the Boneyard hairpin.
     wrecks: [
       [0.385, -36, 3.5], [0.40, -50, 4], [0.41, -31, 3.5], [0.42, -62, 4], [0.435, -40, 3.5], [0.45, -33, 3],
-      [0.14, -32, 3.5], [0.56, -32, 3.5], [0.6, 30, 3.5], [0.735, -42, 3.5], [0.86, 32, 3.5],
+      [0.14, -32, 3.5], [0.56, -32, 3.5], [0.6, 30, 3.5], [0.72, -60, 3.5], [0.86, 32, 3.5],
       [0.485, 11, 3], [0.47, 30, 3.5], [0.66, 33, 3.5],
     ],
     shortcuts: [
@@ -314,11 +319,15 @@ export const TRACKS = [
         walls: [[0, 14, 14], [0.17, 14, 14], [0.24, 24, 14], [0.3, 24, 14], [0.36, 14, 14], [1, 14, 14]],
         via: [[-390, 438], [-465, 375], [-520, 255], [-560, 115], [-590, -25], [-608, -120]] },
     ],
-    ramps: [
-      { route: 0, at: 0.215, rubble: [[5, [-18, -13.5, -9, -4.5, 0, 4.5, 9]], [6, [-15.5, -11, -6.5, -2, 2.5, 7, 11.5]]] },
-      { route: 0, at: 0.555, launch: 1.3, rubble: [[5, [-18, -13.5, -9, -4.5, 0, 4.5, 9, 13.5, 18]], [6, [-15.5, -11, -6.5, -2, 2.5, 7, 11.5, 16]], [8, [-13.5, -9, -4.5, 0, 4.5, 9, 13.5]]] },
-      { route: 1, at: 0.55, rubble: [[5, [-6, -1.5, 3]], [6, [-3.5, 1]]] },
+    // The fault: a crack across the whole basin, crossed three times a lap (twice on the main course,
+    // once in the Rattler Ravine). Only in the air: the organisers have laid ramps along its near edge
+    // [lateral, half width], with gaps between, so you have to line up on one. span: the crack's width.
+    faults: [
+      { route: 0, at: 0.222, span: 20, ramps: [[-46, 5], [-20, 7], [0, 7], [20, 7], [46, 5]] },
+      { route: 0, at: 0.555, span: 20, ramps: [[-46, 5], [-20, 7], [0, 7], [20, 7], [46, 5]] },
+      { route: 1, at: 0.5, span: 20, ramps: [[0, 9]] },
     ],
+    ramps: [],
     // Natural rock arches over the Narrows (scenery only).
     arches: [0.279],
     pit: { from: 0.93, to: 0.085, halfWidth: 8, via: [[-200, -546], [250, -546]], box: [0.45, 0.6], limiter: [0.25, 0.8] },

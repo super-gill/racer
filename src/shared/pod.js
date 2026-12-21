@@ -107,10 +107,11 @@ export class Pod {
    * Wrecks the pod. It respawns after a short delay, unless it is out of the race.
    * Damage is kept through a respawn: there are no repairs during a race.
    */
-  crash() {
+  crash(cause = null) {
     if (this.state === 'crashed') return;
     // final: out of the race (destroyed, or a dry tank at speed), so it slams into the ground for good.
-    emit('crash', { pod: this, vx: this.vx, vy: this.vy, final: !!this.dnf });
+    // cause 'fault': it dropped into a fault (no fireball, it's down in the crack).
+    emit('crash', { pod: this, vx: this.vx, vy: this.vy, final: !!this.dnf, cause });
     this.state = 'crashed';
     this.crashTimer = this.dnf ? Infinity : 2.4;
     this.crashCount++;

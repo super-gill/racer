@@ -12,7 +12,7 @@
  *
  * Pure geometry: no pods, no physics state. ai.js steers along the line and throttles to the plan.
  */
-import { routes, shortcuts, obstacles, trackInfo, roadAt, wallAt, openCourse, pitLane, pitLimiter } from './track.js';
+import { routes, shortcuts, obstacles, trackInfo, roadAt, wallAt, openCourse, pitLane, pitLimiter, faults, ramps } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, wrapAngle } from './utils.js';
 
@@ -73,6 +73,21 @@ function limitsFor(route, free) {
       if (route.closed) i = ((i % n) + n) % n; else if (i < 0 || i >= n) continue;
       if (right) lo[i] = Math.max(lo[i], Math.min(edgeHi[i], o.lateral + clear));
       else hi[i] = Math.min(hi[i], Math.max(edgeLo[i], o.lateral - clear));
+    }
+  }
+  // A fault: the line goes over one of the organisers' ramps on the marked course (the nearest to where
+  // it runs anyway), square on for the last stretch before the edge.
+  for (const f of faults) {
+    if (f.route !== route.id) continue;
+    const mid = free ? free[f.index] : (edgeLo[f.index] + edgeHi[f.index]) / 2;
+    const choices = ramps.filter((r) => r.fault && r.route === f.route && r.index === f.index && r.centre - r.halfWidth >= edgeLo[f.index] - 6 && r.centre + r.halfWidth <= edgeHi[f.index] + 6);
+    if (!choices.length) continue;
+    const r = choices.reduce((best, c) => (Math.abs(c.centre - mid) < Math.abs(best.centre - mid) ? c : best));
+    for (let k = -20; k <= 3; k++) {
+      let i = f.index + k;
+      if (route.closed) i = ((i % n) + n) % n; else if (i < 0 || i >= n) continue;
+      const m = Math.min(5, r.halfWidth - 1);
+      lo[i] = Math.max(lo[i], r.centre - r.halfWidth + m); hi[i] = Math.min(hi[i], r.centre + r.halfWidth - m);
     }
   }
   return { lo, hi };
@@ -140,6 +155,9 @@ function buildLine(route) {
  * Speed limits along a route for a driver that holds `rate` rad/s through bends and brakes at `brake`
  * units/s². A shortcut's plan ends at the main track's limit where it rejoins. Cached per track.
  */
+/** Most an AI carries into the pit lane's mouth (units/s). */
+const PIT_ENTRY_SPEED = 55;
+
 export function speedPlan(routeId, rate, brake) {
   const key = `${routeId}:${rate.toFixed(3)}:${brake.toFixed(1)}`;
   linesForTrack();
@@ -149,7 +167,12 @@ export function speedPlan(routeId, rate, brake) {
   plan = new Float64Array(n);
   for (let i = 0; i < n; i++) plan[i] = Math.min(PLAN_TOP_SPEED, rate / Math.max(1e-4, line.curve[i]));
   // The pit lane: its speed limit, from a little before the limiter line (the crew stops the pod in its box).
-  if (pitLane && routeId === pitLane.id) for (let i = Math.max(0, pitLimiter[0] - 2); i <= pitLimiter[1]; i++) plan[i] = Math.min(plan[i], tuning.pitSpeed - 1);
+  // Before that, through the lane's mouth, slow enough to follow it as it peels away (at racing speed a pod
+  // drifts wide of the narrow lane there and runs into its end wall).
+  if (pitLane && routeId === pitLane.id) {
+    for (let i = 0; i < pitLimiter[0] - 2; i++) plan[i] = Math.min(plan[i], PIT_ENTRY_SPEED);
+    for (let i = Math.max(0, pitLimiter[0] - 2); i <= pitLimiter[1]; i++) plan[i] = Math.min(plan[i], tuning.pitSpeed - 1);
+  }
   const step = (i, j) => Math.hypot(line.x[j] - line.x[i], line.y[j] - line.y[i]);
   if (line.closed) {
     // Twice round, so a bend just after the start line is braked for at the end of the lap.
