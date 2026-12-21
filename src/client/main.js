@@ -21,9 +21,10 @@ import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName, setCameraView, view, CHASE_VIEWS } from './camera.js';
-import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
+import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall, hudWarnings, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
+import { alarms, ALARM_VOLUMES } from './alarms.js';
 import { music, settingForTrack, VOLUME_STEPS } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown, systems, resetSystems } from './input.js';
 import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
@@ -355,7 +356,7 @@ function handleEvents() {
       case 'stall':
         // A compressor stall: a bang and a belch of flame from that engine (aero.js).
         views.get(e.pod.id)?.onStall(e.engine, e.smoke);
-        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); }
+        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); alarms.stall(e.engine); }
         else if (followed === e.pod) audio.bang(0.15);
         break;
       case 'clatter':
@@ -364,7 +365,7 @@ function handleEvents() {
         effects.dustBurst(e.x, e.y, 3);
         break;
       case 'gate':
-        if (mine) showWarning('Missed a gate: engines held back', 2);
+        if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
         break;
       case 'pitIn':
         if (mine) {
@@ -390,6 +391,7 @@ function handleCommands() {
   // Sound keys work everywhere, menus included.
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
+  if (pressed.has('KeyL')) { toast(alarms.cycleVolume()); if (menuPage() === 'settings') renderSettings(); }
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
     if (menuPage() === 'setup' && !setupCareer() && rest.has('ArrowLeft')) cyclePod(-1);
@@ -526,6 +528,7 @@ initMenu({
     else if (name === 'camera') setCameraView(value);
     else if (name === 'hud') setHudSize(value);
     else if (name === 'music') music.setVolume(Number(value));
+    else if (name === 'alarms') alarms.setVolume(value);
     renderSettings();
   },
   pageShown: (name) => {
@@ -546,7 +549,7 @@ initMenu({
 const settingRow = (setting, options, current) => options.map(([value, label]) =>
   `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('');
 
-/** Settings page: control scheme, camera, HUD size and music volume, each a row of buttons. */
+/** Settings page: control scheme, camera, HUD size, alarm and music volume, each a row of buttons. */
 function renderSettings() {
   const focused = document.activeElement?.dataset?.setting;
   $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
@@ -556,6 +559,7 @@ function renderSettings() {
     view.cameraMode === 'north' ? 'north' : view.chaseView);
   $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
   const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
+  $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());
   $('set-music').innerHTML = settingRow('music', VOLUME_STEPS.map((v) => [v, v ? `${Math.round(v * 100)}%` : 'Off']), volume);
   // Rebuilding the buttons drops the keyboard focus: put it back on the row it was on.
   if (focused) $('title-screen').querySelector(`[data-setting="${focused}"].on`)?.focus();
@@ -677,6 +681,8 @@ function frame(now) {
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
   audio.update(followed, client.paused || client.screen !== 'race');
+  // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
+  alarms.update(localPod, !client.paused && client.screen === 'race' && followed === localPod ? hudWarnings : null);
   // Menus, lobby and standings: menu music. Racing (results included): the track's own.
   music.play(client.screen === 'race' ? settingForTrack(trackInfo.id) : 'menu');
   music.ducked = client.paused;
