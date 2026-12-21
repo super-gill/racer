@@ -181,6 +181,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
+| L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
 | R | Restart race (solo only) |
 | Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
 | Esc | Menu: back a page |
@@ -367,6 +368,31 @@ Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods 
 - **AI:** Normal and Hard drivers tuck into the slipstream of a pod ahead on a straight, a little to one side (Hard closer in, wider when their engines are hot or the leader is smoking), then pull out to pass. Easy drivers don't go looking for a tow.
 - Worked out on the host in LAN races. Every number is in the tuning panel under "Aero" (`src/shared/aero.js`).
 
+### 5.10 Alarms
+
+Each thing that can go wrong with your own pod has its own sound, so you can hear it without looking at the HUD. They're synthesised in code like the engine sounds, and only sound for your pod (not one you're watching).
+
+Sounded once, when it happens:
+
+| Alarm | Sound |
+|---|---|
+| Flameout | A falling "power down" sweep from that engine's side; a short rising chirp when it relights |
+| Compressor stall | Two sharp high chirps from that engine's side |
+| Damage | A low grinding buzz when a part drops to worn (amber) or bad (red) |
+| Missed gate | A flat buzzer |
+
+Repeating while it lasts. Only the most urgent one sounds at a time, in this order:
+
+| Alarm | Sound |
+|---|---|
+| Overheating (past the red line, or 85% heat) | Fast pips that speed up as the heat nears a flameout, leaning to the hotter engine's side |
+| Critical damage (a part under 20%) | A two-tone klaxon |
+| Wrong way | Two low horn blasts |
+| Not enough fuel to finish | One low bell every 6 s |
+| Low fuel (under 15%) | A falling two-note chime every 4 s |
+
+L cycles the alarm volume (off, quiet, normal, loud); N mutes them with everything else.
+
 ## 6. Tuning panel
 
 Press **T**. Every slider applies immediately to **all pods**, including the AI. Values are saved in the browser and reload next time. In a LAN race the host owns the handling values (see section 3.4). Use **Copy JSON** to export the current set (for example to paste into a chat), and **Reset defaults** to go back.
@@ -540,6 +566,7 @@ pod-racer/
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts
+    alarms.js             cockpit alarms: one synthesised sound per warning (section 5.10)
     music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
     mouse.js              mouse steering: pointer lock, the wheel, afterburner button

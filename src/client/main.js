@@ -21,9 +21,10 @@ import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName } from './camera.js';
-import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall } from './hud.js';
+import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall, hudWarnings } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
+import { alarms } from './alarms.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown, systems, resetSystems } from './input.js';
 import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
@@ -342,7 +343,7 @@ function handleEvents() {
       case 'stall':
         // A compressor stall: a bang and a belch of flame from that engine (aero.js).
         views.get(e.pod.id)?.onStall(e.engine, e.smoke);
-        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); }
+        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); alarms.stall(e.engine); }
         else if (followed === e.pod) audio.bang(0.15);
         break;
       case 'clatter':
@@ -351,7 +352,7 @@ function handleEvents() {
         effects.dustBurst(e.x, e.y, 3);
         break;
       case 'gate':
-        if (mine) showWarning('Missed a gate: engines held back', 2);
+        if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
         break;
       case 'pitIn':
         if (mine) {
@@ -377,6 +378,7 @@ function handleCommands() {
   // Sound keys work everywhere, menus included.
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
+  if (pressed.has('KeyL')) toast(alarms.cycleVolume());
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
     if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
@@ -595,6 +597,8 @@ function frame(now) {
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });
   audio.update(followed, client.paused || client.screen !== 'race');
+  // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
+  alarms.update(localPod, !client.paused && client.screen === 'race' && followed === localPod ? hudWarnings : null);
   // Menus, lobby and standings: menu music. Racing (results included): the track's own.
   music.play(client.screen === 'race' ? settingForTrack(trackInfo.id) : 'menu');
   music.ducked = client.paused;

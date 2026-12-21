@@ -62,6 +62,9 @@ export function cycleHudSize() {
 applyHudSize();
 
 let centreTimer = 0, warnTimer = 0, toastTimer = 0;
+const OVERHEAT = 0.85;           // engine heat that shows the Overheating warning; the overheat alarm starts here, or at the pod's red line if lower
+/** What's going wrong with the HUD's pod this frame, for the alarms (alarms.js); null when it isn't racing. */
+export let hudWarnings = null;
 let stallTimer = 0, stallText = '';
 let localPod = null;
 
@@ -339,7 +342,8 @@ export function updateHud(dt, modes) {
   setText('fuel-spare', !me.active ? '' : short ? (pitLane ? 'pit for fuel' : 'short to finish') : `${spare} spare`);
   $('fuel-spare').classList.toggle('short', short);
 
-  // Warnings: flameouts, overheating, wrong way, low fuel.
+  // Warnings: flameouts, overheating, wrong way, low fuel. The alarms (alarms.js) sound from hudWarnings.
+  hudWarnings = null;
   if (me.state === 'racing') {
     const out = [engineL.flameout > 0 && 'Left', engineR.flameout > 0 && 'Right'].filter(Boolean);
     const p = routePoint(me);
@@ -347,12 +351,23 @@ export function updateHud(dt, modes) {
     let warning = '';
     if (out.length) warning = `${out.join(' + ')} engine flameout`;
     else if (stallTimer > 0) warning = 'Compressor stall';
-    else if (Math.max(engineL.heat, engineR.heat) > 0.85) warning = 'Overheating';
+    else if (Math.max(engineL.heat, engineR.heat) > OVERHEAT) warning = 'Overheating';
     else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';
     else if (wrongWay) warning = 'Wrong way';
     else if (me.penalty > 0) warning = `Missed a gate: held back ${me.penalty.toFixed(1)} s`;
     else if (short && race.phase === 'racing' && !me.pit) warning = pitLane ? 'Not enough fuel to finish: pit lane before the line' : 'Not enough fuel to finish';
     else if (fuelPct < 15) warning = 'Low fuel';
+    const heat = Math.max(engineL.heat, engineR.heat);
+    const overheatFrom = Math.min(OVERHEAT, redLine);
+    const racing = race.phase === 'racing' && !me.finished;
+    hudWarnings = {
+      heat, overheatFrom,
+      overheat: heat > overheatFrom && !out.length,
+      critical: Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2,
+      wrongWay,
+      short: short && racing && !me.pit,
+      lowFuel: fuelPct < 15 && racing,
+    };
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }
   }
 
