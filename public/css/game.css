@@ -192,6 +192,15 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .menu-tab.show { display: block; }
 .menu-tab h2:first-child { margin-top: 4px; }
 .menu-hint { margin-top: 18px; font-size: 11px; }
+/* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
+.setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
+/* Garage page: credits, then the fitted parts. */
+.garage-credits { margin: 4px 0 6px; font-size: 13px; }
+.garage-credits b { color: #fff2dc; font-size: 20px; letter-spacing: 0.08em; margin-right: 8px; }
+.garage-parts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.garage-parts td { padding: 2px 6px 2px 0; color: #fff2dc; vertical-align: top; }
+.garage-parts td:first-child { color: var(--hud-dim); white-space: nowrap; width: 1%; }
+.garage-parts .cond { color: var(--hud-dim); }
 
 /* Title screen pod picker */
 .title-pod { display: flex; gap: 12px; align-items: center; margin: 2px 0 6px; }

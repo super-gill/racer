@@ -20,11 +20,11 @@ import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera, ensureWorld } from './scene.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
-import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName } from './camera.js';
-import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall } from './hud.js';
+import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName, setCameraView, view, CHASE_VIEWS } from './camera.js';
+import { hudFollow, updateHud, showCentre, showWarning, toast, cycleHudSize, showStall, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
 import { buildTuningPanel, loadSavedTuning, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { audio } from './audio.js';
-import { music, settingForTrack } from './music.js';
+import { music, settingForTrack, VOLUME_STEPS } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown, systems, resetSystems } from './input.js';
 import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -34,25 +34,38 @@ import {
   initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { loadGarage, saveGarage } from './garageStore.js';
-import { awardRace } from '../shared/garage.js';
+import { loadGarage, saveGarage, GARAGE_CHOICE } from './garageStore.js';
+import { awardRace, fittedItem, itemName, isFreePart, condWords } from '../shared/garage.js';
+import { SLOTS } from '../shared/parts.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
-import { initMenu, showPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
+import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, flaps, heat target).
-const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', assisted: 'Assisted steering', linked: 'Classic linked levers', manual: 'Manual levers' };
+// Linked levers is the keyboard way to play. Keyboard assisted steering was dropped from the choices (December 2026);
+// its code stays in levers.js because mouse steering and the AI drive through the same assist.
+const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', linked: 'Linked levers', manual: 'Manual levers' };
+const CONTROL_MODE_NOTES = {
+  mouse: 'Right hand steers with the mouse like a wheel, left hand runs the engines on the keys.',
+  linked: 'Keyboard only: W S move both levers, A D pull the inside lever back. You catch the spin yourself.',
+  manual: 'Keyboard only: W S left lever, Up Down right lever. Full control, hardest to drive.',
+};
 const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
 const DEFAULT_CONTROL_MODE = 'mouse';
 const CONTROL_MODE_KEY = 'pod-proto.control-mode';
 const savedControlMode = () => {
-  try { const m = localStorage.getItem(CONTROL_MODE_KEY); return CONTROL_MODES.includes(m) ? m : DEFAULT_CONTROL_MODE; } catch { return DEFAULT_CONTROL_MODE; }
+  try {
+    const m = localStorage.getItem(CONTROL_MODE_KEY);
+    if (m === 'assisted') return 'linked';   // the old keyboard default: the nearest keyboard scheme
+    return CONTROL_MODES.includes(m) ? m : DEFAULT_CONTROL_MODE;
+  } catch { return DEFAULT_CONTROL_MODE; }
 };
 
 /** Client-only settings and screen state. */
 const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: savedControlMode(), // 'mouse' (default) | 'assisted' | 'linked' (classic) | 'manual', saved in this browser
+  controlMode: savedControlMode(), // 'mouse' (default) | 'linked' | 'manual', saved in this browser
   screen: 'title',           // 'title' | 'race' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
@@ -407,9 +420,7 @@ function handleCommands() {
   }
   if (!client.paused) systemsKeys(pressed);
   if (pressed.has('KeyM')) {
-    client.controlMode = CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length];
-    try { localStorage.setItem(CONTROL_MODE_KEY, client.controlMode); } catch { /* not saved, still applied */ }
-    if (client.controlMode === 'mouse') centreWheel();
+    setControlMode(CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length]);
     toast(client.controlMode === 'mouse' ? 'Controls: Mouse steering (click to capture the mouse, Esc frees it)'
       : `Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
   }
@@ -478,9 +489,16 @@ addEventListener('mousedown', (e) => {
   captureMouse();
 });
 
-/** Shows the music volume on the menu button and in a toast. */
+/** Picks a control scheme and remembers it in this browser. */
+function setControlMode(mode) {
+  client.controlMode = mode;
+  try { localStorage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
+  if (mode === 'mouse') centreWheel();
+}
+
+/** Shows the music volume in a toast (and on the Settings page). */
 function showMusicVolume() {
-  $('menu-music').textContent = music.label();
+  if (menuPage() === 'settings') renderSettings();
   toast(music.label());
 }
 
@@ -500,18 +518,71 @@ fillPodSelect($('title-pod'));
 $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
 setMenuTrack(trackInfo.id);
 setMenuDifficulty(savedDifficulty());
-$('menu-music').textContent = music.label();
 initMenu({
   trackPicked: (id) => setSoloTrack(id),
   difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
+  setting: (name, value) => {
+    if (name === 'control') setControlMode(value);
+    else if (name === 'camera') setCameraView(value);
+    else if (name === 'hud') setHudSize(value);
+    else if (name === 'music') music.setVolume(Number(value));
+    renderSettings();
+  },
+  pageShown: (name) => {
+    if (name === 'home') showGarageButton();
+    else if (name === 'garage') renderGarage();
+    else if (name === 'settings') renderSettings();
+  },
   action: (name) => {
     takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
-    if (name === 'music') { music.cycleVolume(); showMusicVolume(); }
-    else if (name === 'lan') startLan();
+    if (name === 'lan') startLan();
+    else if (name === 'garage-race') { $('title-pod').value = GARAGE_CHOICE; setSoloPod(GARAGE_CHOICE); openPage('single'); }
     else if (name === 'start' && setupMode() === 'cup') startTournament();
     else if (name === 'start') startRace();
   },
 });
+
+/** A row of setting buttons: [value, label] pairs, the one in use lit. */
+const settingRow = (setting, options, current) => options.map(([value, label]) =>
+  `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('');
+
+/** Settings page: control scheme, camera, HUD size and music volume, each a row of buttons. */
+function renderSettings() {
+  const focused = document.activeElement?.dataset?.setting;
+  $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
+  $('set-control-note').textContent = CONTROL_MODE_NOTES[client.controlMode];
+  $('set-camera').innerHTML = settingRow('camera',
+    [...CHASE_VIEWS.map((v, i) => [i, `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
+    view.cameraMode === 'north' ? 'north' : view.chaseView);
+  $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
+  const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
+  $('set-music').innerHTML = settingRow('music', VOLUME_STEPS.map((v) => [v, v ? `${Math.round(v * 100)}%` : 'Off']), volume);
+  // Rebuilding the buttons drops the keyboard focus: put it back on the row it was on.
+  if (focused) $('title-screen').querySelector(`[data-setting="${focused}"].on`)?.focus();
+}
+
+/** Home page: the Garage button shows your credits. */
+function showGarageButton() {
+  const g = loadGarage();
+  $('menu-garage').firstChild.textContent = `Garage · ${g.credits} cr`;
+}
+
+/** Garage page: credits, what is fitted to your pod and in what condition, and when the shop restocks. */
+function renderGarage() {
+  const g = loadGarage();
+  $('garage-credits').textContent = `${g.credits} cr`;
+  const n = g.shop.racesLeft;
+  $('garage-restock').textContent = `Junk shop restocks in ${n} race${n === 1 ? '' : 's'}`;
+  const racing = myPod.garage;
+  $('garage-racing').textContent = racing ? 'Picked for your next race. Racing it earns credits.'
+    : 'Not picked for racing: Race this pod to earn credits with it.';
+  $('garage-parts').innerHTML = SLOTS.map(([slot, label]) => {
+    const item = fittedItem(g, slot);
+    const name = item ? escapeHtml(itemName(item)) : 'None';
+    const cond = item && !isFreePart(slot, item.part) ? ` <span class="cond">${escapeHtml(condWords(item.cond))}</span>` : '';
+    return `<tr><td>${label}</td><td>${name}${cond}</td></tr>`;
+  }).join('');
+}
 
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 function rebuildSoloRace() {
@@ -542,6 +613,12 @@ function cyclePod(step) {
   const select = $('title-pod');
   select.selectedIndex = (select.selectedIndex + step + select.options.length) % select.options.length;
   setSoloPod(select.value);
+}
+// /?menu=garage (the workshop's Back to menu) opens that menu page. Dropped from the address afterwards.
+const startPage = new URLSearchParams(location.search).get('menu');
+if (['garage', 'settings', 'single'].includes(startPage)) {
+  openPage(startPage);
+  history.replaceState(null, '', location.pathname);
 }
 // /?solo goes straight into a solo race. Drop it from the address
 // afterwards, so reloading the page comes back to the title screen instead of starting another race.

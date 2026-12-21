@@ -51,6 +51,9 @@ button:hover, button.on { background: rgba(255, 207, 138, 0.18); }
 #stats .part-stat .cost { color: #e07a52; }
 #stats .part-stat .even, #stats .part-stat .roll { color: var(--dim); }
 /* Free build or My garage. In garage mode the free-play tools hide, and the other way round. */
+.back-link { display: block; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line, rgba(255, 207, 138, 0.35));
+  color: #ffcf8a; text-decoration: none; letter-spacing: 0.15em; text-transform: uppercase; font-size: 12px; }
+.back-link:hover { background: rgba(255, 207, 138, 0.12); }
 #mode-bar { display: flex; gap: 0; margin-bottom: 6px; }
 #mode-bar button { flex: 1; margin: 0; }
 body.garage .garage-hide, body:not(.garage) .free-hide { display: none !important; }

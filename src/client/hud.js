@@ -61,6 +61,14 @@ export function cycleHudSize() {
 }
 applyHudSize();
 
+/** Settings page: the HUD size index (into HUD_SIZES) in use, and picking one. */
+export const hudSizeIndex = () => hudSize;
+export function setHudSize(index) {
+  hudSize = (Number(index) + HUD_SIZES.length) % HUD_SIZES.length;
+  hudSize = (hudSize + HUD_SIZES.length - 1) % HUD_SIZES.length;
+  return cycleHudSize();
+}
+
 let centreTimer = 0, warnTimer = 0, toastTimer = 0;
 let stallTimer = 0, stallText = '';
 let localPod = null;

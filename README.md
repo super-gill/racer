@@ -27,7 +27,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 `PodRacer.exe` is the whole game in one file: the host and everything the browsers load. No Node.js, no `npm` commands.
 
 1. Double-click `PodRacer.exe`. A console window opens with the addresses, and the game opens in your default browser.
-2. Use the main menu: **Single player** to race solo, or **Multiplayer** to join the LAN race lobby, as below.
+2. Use the main menu: **Race** to race solo, or **LAN race** to join the LAN race lobby, as below.
 3. Other players open the "Other players" address in their own browser. They don't need the .exe.
 4. Close the console window (or press Ctrl+C in it) to stop the host.
 
@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu has four buttons: **Single player** (Practice, Sprint or the Canyon Cup, then pick a track and pod), **Multiplayer** (the LAN race lobby), **Pod workshop** and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page.
+3. Open the address in a browser. The main menu has six buttons: **Race** (Practice, Sprint or the Canyon Cup, then pick a track and pod), **LAN race** (straight to the lobby), **Garage** (shows your credits; your own pod's parts, with Race this pod, Fit parts and Junk shop, section 5.8.1), **Free build workshop** (every part, earns nothing), **Settings** (control scheme, camera, HUD size, music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -74,7 +74,7 @@ Other machines join from the "Other machines" address, which the lobby also show
 ### 3.4 LAN races
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
-1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
+1. Everyone opens the host's address and picks **LAN race** to join the lobby.
 2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or Canyon Cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a Canyon Cup is under way.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
@@ -130,7 +130,7 @@ Mouse steering runs through assisted steering (section 4.2): the wheel position 
 
 ### 4.2 Assisted steering
 
-The same keys as linked levers (below). The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
+No longer a control scheme you can pick (December 2026): keyboard players use linked levers (4.2.1), and a saved Assisted choice becomes linked levers. The assist itself stays, because mouse steering (above) and the AI drivers steer through it. As a keyboard scheme it used the same keys as linked levers. The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
 
 Why it exists: a key is all or nothing and the engines lag, so with classic levers a short tap keeps the pod turning long after the key is let go, and new players over-correct into a fishtail. The physics and engines are the same in every scheme; only the lever split differs. Every number is in the tuning panel under "Assisted steering" (src/shared/steeringAssist.js).
 
@@ -171,7 +171,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Backspace | Recover to the track (3 s cooldown) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: mouse steering (default), assisted steering, classic linked levers, manual levers (saved in this browser) |
+| M | Switch control scheme: mouse steering (default), linked levers, manual levers (saved in this browser; also on the main menu's Settings page) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Auto flaps: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
@@ -341,7 +341,7 @@ Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) an
 Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
 ### 5.8.1 Credits, the garage and the junk shop
-Two ways to build, picked at the top of the Pod Workshop:
+Two ways to build. The main menu's **Garage** opens your garage (credits, fitted parts and their condition, Race this pod, Fit parts, Junk shop); **Free build workshop** opens free build. Both are the Pod Workshop page, and its top buttons switch between them; **< Main menu** goes back:
 
 - **Free build** (free play): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 - **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it ("Race this pod" in garage mode, or "My garage pod" on the setup page or in the LAN lobby) to earn credits.
