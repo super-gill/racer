@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.22.0] - 2026-12-21
+
+### Added
+- Alarms: each warning has its own synthesised sound, for your own pod only. One-shots for a flameout (a falling sweep, and a chirp when it relights), a compressor stall (two high chirps), a part dropping to worn or bad (a grinding buzz) and a missed gate (a buzzer); flameouts and stalls come from that engine's side. Repeating while they last, most urgent only: overheating (pips that speed up towards a flameout), critical damage (klaxon), wrong way (horn), not enough fuel to finish (low bell) and low fuel (two-note chime). README section 5.10
+- L: alarm volume (off, quiet, normal, loud), saved in this browser
+
 ## [0.21.0] - 2026-12-21
 
 ### Added
