@@ -94,7 +94,12 @@ scene.add(ground);
  * racing this pod. The look (trims, flap target, livery) is free in both.
  */
 const MODE_KEY = 'pod-proto.workshop-mode';
-let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'garage' ? 'garage' : 'free'; } catch { return 'free'; } })();
+// The main menu opens the workshop with ?mode=garage (Garage: Fit parts, Junk shop, with &shop=1) or ?mode=free.
+const params = new URLSearchParams(location.search);
+let mode = (() => {
+  if (['garage', 'free'].includes(params.get('mode'))) return params.get('mode');
+  try { return localStorage.getItem(MODE_KEY) === 'garage' ? 'garage' : 'free'; } catch { return 'free'; }
+})();
 let garage = loadGarage();
 let freeSpec = clone(PRESETS['Redline Special']);   // the free build, kept while you look at the garage
 let spec = mode === 'garage' ? garageSpec(garage) : freeSpec;
@@ -481,7 +486,7 @@ document.getElementById('btn-mine').onclick = () => {
       if (!saveGarage(garage)) throw new Error('storage');
       localStorage.setItem(POD_CHOICE_KEY, GARAGE_CHOICE);   // the game races the garage pod next, solo and LAN
       showMyPod();
-      toast('Saved. Reload the game to race your garage pod');
+      toast('Saved. Career races use your garage pod; picked for the LAN lobby too');
     } catch { toast('Could not save: browser storage is blocked'); }
     return;
   }
@@ -490,7 +495,7 @@ document.getElementById('btn-mine').onclick = () => {
     localStorage.setItem(MY_POD_STORAGE_KEY, JSON.stringify({ name, spec: sanitizeSpec(spec) }));
     localStorage.setItem(POD_CHOICE_KEY, WORKSHOP_CHOICE);   // the game races this pod next, solo and LAN
     showMyPod();
-    toast('Saved. Reload the game to race this pod');
+    toast('Picked: this free build races next (earns no credits)');
   } catch { toast('Could not save: browser storage is blocked'); }
 };
 document.getElementById('btn-load-mine').onclick = () => {
@@ -511,6 +516,12 @@ function setMode(next) {
   document.getElementById('btn-mode-garage').classList.toggle('on', mode === 'garage');
   if (mode === 'garage') { garage = loadGarage(); spec = garageSpec(garage); } else spec = freeSpec;
   if (mode !== 'garage') showShop(false);
+  // Title and the way back follow the mode: the Garage returns to the menu's Garage page.
+  document.getElementById('workshop-title').textContent = mode === 'garage' ? 'Garage' : 'Free build workshop';
+  document.getElementById('workshop-sub').textContent = mode === 'garage' ? 'Fit the parts you own. Racing this pod earns credits'
+    : 'Every part, no money. Free builds earn nothing';
+  document.getElementById('btn-back').href = mode === 'garage' ? '/?menu=garage' : '/';
+  document.title = mode === 'garage' ? 'Garage' : 'Free build workshop';
   showCredits();
   buildControls();
   rebuild();
@@ -584,6 +595,8 @@ document.getElementById('btn-spin').onclick = (e) => { controls.autoRotate = !co
 
 onResize();
 setMode(mode);
+if (mode === 'garage' && params.get('shop')) showShop(true);
+history.replaceState(null, '', location.pathname);   // a reload keeps the mode (saved) but not the shop
 setView('turntable');
 frame();
 

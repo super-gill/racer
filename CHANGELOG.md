@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.23.0] - 2026-12-21
+
+### Added
+- Main menu split by type of play: **Career**, **Practice**, **Multiplayer**, with **Settings** and **How to play** smaller underneath
+- **Career** (your credits on the button): Race, Sprint or Canyon Cup, always in your garage pod, all paying credits; and the **Garage**: fitted parts and their condition, when the junk shop restocks, **Fit parts** and **Junk shop** (the workshop in garage mode, the shop already open)
+- **Practice**: Single race, Sprint or Canyon Cup in any preset or free build (the garage pod isn't in its list, so practice never pays), and the **Free build workshop**
+- **Settings**: control scheme, camera (chase high, mid, low or north-up), HUD size, alarm volume and music volume, all saved in this browser. Up / Down move between rows, Left / Right pick along a row
+- Pod Workshop: a **< Main menu** button at the top (back to the Garage page from garage mode); the title says Garage or Free build workshop
+
+### Changed
+- Keyboard assisted steering is no longer a control scheme: M cycles mouse steering, linked levers and manual levers. A saved Assisted choice becomes linked levers. The assist stays for mouse steering and the AI
+- The music button moved to Settings (B still works anywhere)
+- "Race this pod" in the workshop no longer says to reload the game
+- AI difficulty buttons on the race setup page: Left / Right pick along them when they have the focus
+
 ## [0.22.0] - 2026-12-21
 
 ### Added

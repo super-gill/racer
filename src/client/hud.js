@@ -61,6 +61,14 @@ export function cycleHudSize() {
 }
 applyHudSize();
 
+/** Settings page: the HUD size index (into HUD_SIZES) in use, and picking one. */
+export const hudSizeIndex = () => hudSize;
+export function setHudSize(index) {
+  hudSize = (Number(index) + HUD_SIZES.length) % HUD_SIZES.length;
+  hudSize = (hudSize + HUD_SIZES.length - 1) % HUD_SIZES.length;
+  return cycleHudSize();
+}
+
 let centreTimer = 0, warnTimer = 0, toastTimer = 0;
 const OVERHEAT = 0.85;           // engine heat that shows the Overheating warning; the overheat alarm starts here, or at the pod's red line if lower
 /** What's going wrong with the HUD's pod this frame, for the alarms (alarms.js); null when it isn't racing. */

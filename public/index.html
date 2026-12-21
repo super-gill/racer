@@ -91,20 +91,50 @@
 
     <div class="menu-page show" data-page="home">
       <div class="menu-buttons">
-        <button data-go="single">Single player</button>
-        <button data-go="multi">Multiplayer</button>
-        <button data-href="/workshop.html">Pod workshop</button>
+        <button data-go="career" id="menu-career">Career<span id="menu-career-sub">Race your own pod for credits, buy parts in the junk shop</span></button>
+        <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
+        <button data-go="multi">Multiplayer<span>LAN race: up to 4 players on this network</span></button>
+      </div>
+      <div class="menu-small">
+        <button data-go="settings">Settings</button>
         <button data-go="howto">How to play</button>
-        <button data-action="music" id="menu-music" class="back">Music: 60%</button>
       </div>
     </div>
 
-    <div class="menu-page" data-page="single">
-      <h2>Single player</h2>
+    <!-- Career: everything here races your garage pod (shared/garage.js) and earns credits. -->
+    <div class="menu-page" data-page="career">
+      <h2>Career</h2>
+      <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
+      <div class="sub">Every race here is in your garage pod and pays credits: more for a better place, more on harder AI.</div>
       <div class="menu-buttons">
-        <button data-go="setup" data-mode="practice">Practice<span>One race on any circuit</span></button>
+        <button data-go="setup" data-mode="practice" data-career>Race<span>One race on any circuit</span></button>
+        <button data-go="setup" data-mode="sprint" data-career>Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
+        <button data-go="setup" data-mode="cup" data-career>Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-go="garage">Garage<span>Your pod's parts, fit the ones you own, the junk shop</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <!-- Garage: the pod you own. Fitting parts and the junk shop live in the workshop. -->
+    <div class="menu-page" data-page="garage">
+      <h2>Garage</h2>
+      <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
+      <table id="garage-parts" class="garage-parts"></table>
+      <div class="menu-buttons">
+        <button data-href="/workshop.html?mode=garage">Fit parts<span>Swap in parts you own, trim fins and rigging, paint it</span></button>
+        <button data-href="/workshop.html?mode=garage&amp;shop=1">Junk shop<span>Buy used and new parts, sell your spares</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="practice">
+      <h2>Practice</h2>
+      <div class="sub">Any preset or free build. Nothing at stake: no credits.</div>
+      <div class="menu-buttons">
+        <button data-go="setup" data-mode="practice">Single race<span>One race on any circuit</span></button>
         <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
         <button data-go="setup" data-mode="cup">Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <button data-href="/workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -112,9 +142,26 @@
     <div class="menu-page" data-page="multi">
       <h2>Multiplayer</h2>
       <div class="menu-buttons">
-        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Pick a single race or the Canyon Cup in the lobby</span></button>
+        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Single race or Canyon Cup, picked in the lobby. Your garage pod earns credits here too</span></button>
         <button data-back class="back">Back</button>
       </div>
+    </div>
+
+    <div class="menu-page" data-page="settings">
+      <h2>Settings</h2>
+      <div class="sub">Saved in this browser. The keys in brackets change them during a race too.</div>
+      <h2>Controls [M]</h2>
+      <div class="menu-tabs setting-row" id="set-control"></div>
+      <div class="sub" id="set-control-note"></div>
+      <h2>Camera [C, V]</h2>
+      <div class="menu-tabs setting-row" id="set-camera"></div>
+      <h2>HUD size [U]</h2>
+      <div class="menu-tabs setting-row" id="set-hud"></div>
+      <h2>Alarm volume [L]</h2>
+      <div class="menu-tabs setting-row" id="set-alarms"></div>
+      <h2>Music volume [B]</h2>
+      <div class="menu-tabs setting-row" id="set-music"></div>
+      <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
     <div class="menu-page" data-page="setup">
@@ -122,9 +169,10 @@
       <div class="sub" id="setup-note"></div>
       <div class="menu-buttons track-list" id="setup-tracks"></div>
       <h2>Your pod</h2>
-      <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <div class="title-pod" id="setup-pod-pick"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
+      <div class="sub" id="setup-pod-career">Your garage pod (earns credits)</div>
       <h2>AI drivers</h2>
-      <div class="menu-tabs" id="setup-difficulty">
+      <div class="menu-tabs setting-row" id="setup-difficulty">
         <button data-difficulty="easy">Easy</button>
         <button data-difficulty="normal">Normal</button>
         <button data-difficulty="hard">Hard</button>
@@ -147,7 +195,7 @@
       </div>
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Design your own pod in the Pod workshop and press "Race this pod" there. Free build has every part; My garage has only the parts you own, and racing your garage pod earns credits to spend in the junk shop. Your pick carries over to the LAN lobby, where you can change it too.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more on harder AI), which you spend on parts in the junk shop and fit in the Garage. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
         <h2>Mouse steering (default): right hand drives, left hand runs the engines</h2>
@@ -161,14 +209,11 @@
           <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich (see Heat and fuel)</td></tr>
           <tr><td>Shift</td><td>Afterburner, same as the left mouse button</td></tr>
         </table>
-        <h2>Assisted steering [M to switch]</h2>
+        <h2>Linked levers: keyboard only [M to switch, or Settings]</h2>
         <table>
-          <tr><td>W S / A D</td><td>Throttle as above / turn: hold for a sharper turn, let go and the levers catch the spin</td></tr>
+          <tr><td>W / S</td><td>Both levers forward / back, as above</td></tr>
+          <tr><td>A / D</td><td>Pull the inside lever all the way back while held. The engines lag, so you catch the spin yourself</td></tr>
           <tr><td>Left / Right / Down</td><td>Cooling flaps (hold): left engine / right engine / both</td></tr>
-        </table>
-        <h2>Classic linked levers [M again]</h2>
-        <table>
-          <tr><td>A D</td><td>Pull the inside lever all the way back while held. Faster turns, but the engines lag, so you have to catch the spin yourself. Flaps on the arrows as above</td></tr>
         </table>
         <h2>Manual levers [M again]</h2>
         <table>
@@ -206,7 +251,7 @@
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
-    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back. B: music volume.</div>
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
   </div>
 </div>
 
@@ -263,8 +308,7 @@
 
       <tr><td>Mouse steering (default)</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Sensitivity and self-centre in tuning [T]</td></tr>
       <tr><td>A / D (hold, mouse)</td><td>Cooling flaps on the left / right engine</td></tr>
-      <tr><td>Assisted steering</td><td>W and S move both levers, A D turn, and the levers catch the spin when you let go</td></tr>
-      <tr><td>Classic linked levers</td><td>Same keys, A D pull the inside lever all the way back: faster turns, you catch the spin yourself</td></tr>
+      <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
 
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
@@ -274,7 +318,7 @@
       <tr><td>Q / E</td><td>Auto flaps: target heat down / up</td></tr>
       <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: mouse, assisted, classic linked, manual</td></tr>
+      <tr><td>M</td><td>Switch control scheme: mouse, linked levers, manual (also in Settings on the main menu)</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Chase camera height (high / mid / low). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>

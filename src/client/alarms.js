@@ -165,6 +165,12 @@ export const alarms = {
     if (ALARM_VOLUMES[volume].gain > 0) play('lowFuel');   // a sample at the new level
     return this.label();
   },
+  /** Settings page: the volume step in use (index into ALARM_VOLUMES), and picking one. */
+  volumeIndex() { return volume; },
+  setVolume(index) {
+    volume = (Number(index) - 1 + ALARM_VOLUMES.length) % ALARM_VOLUMES.length;
+    return this.cycleVolume();
+  },
   label() { return `Alarms: ${ALARM_VOLUMES[volume].name.toLowerCase()}`; },
 
   /**

@@ -20,8 +20,9 @@
 <body>
 <canvas id="view"></canvas>
 <div id="panel">
-  <h1>Pod Workshop</h1>
-  <div class="sub">Prototype</div>
+  <a id="btn-back" class="back-link" href="/">&lt; Main menu</a>
+  <h1 id="workshop-title">Pod Workshop</h1>
+  <div class="sub" id="workshop-sub">Prototype</div>
   <!-- Free build: every part, no money (free play). My garage: only parts you own, bought in the junk shop. -->
   <div id="mode-bar">
     <button id="btn-mode-free">Free build</button>
@@ -29,7 +30,6 @@
   </div>
   <div id="garage-bar" class="free-hide">
     <div class="credits"><span id="credits"></span> <button id="btn-shop">Junk shop</button></div>
-    <div class="sub">Only parts you own. Race this pod to earn credits.</div>
   </div>
   <div class="row garage-hide"><label>Preset</label><select id="preset"></select><span></span></div>
   <div>
@@ -39,7 +39,7 @@
     <button id="btn-mine">Race this pod</button>
     <button id="btn-load-mine" class="garage-hide">Load my pod</button>
   </div>
-  <div class="sub" style="margin-top:6px">Racing in the game: <span id="my-pod" style="color:#fff2dc"></span> &nbsp;<a href="/" style="color:#ffcf8a">Back to the game</a></div>
+  <div class="sub" style="margin-top:6px">Picked for your next race: <span id="my-pod" style="color:#fff2dc"></span></div>
   <div id="controls"></div>
 </div>
 <!-- Stats sit in their own panel so they stay in view while you scroll the settings. -->

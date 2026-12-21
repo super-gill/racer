@@ -1,11 +1,15 @@
 /**
  * Main menu: small pages shown one at a time inside the title screen (index.html, .menu-page).
  *
- *   home    Single player, Multiplayer, Pod workshop, How to play
- *   single  Practice, Sprint or the Canyon Cup, then setup
- *   multi   LAN race (mode and track are picked in the lobby, shared with everyone)
- *   setup   track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
- *   howto   the rules, in tabs
+ *   home     by type of play: Career, Practice, Multiplayer; then Settings and How to play, smaller
+ *   career   your credits; Race, Sprint or Canyon Cup in your garage pod (earns credits), or the Garage
+ *   garage   your pod's fitted parts; Fit parts and Junk shop (both in the workshop, garage mode)
+ *   practice Single race, Sprint or Canyon Cup in any other pod (earns nothing), or the Free build workshop
+ *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
+ *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start.
+ *            From Career the pod is always the garage pod; from Practice it is picked here
+ *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js)
+ *   howto    the rules, in tabs
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
  * along), data-back goes back, data-href leaves for another page of the site, data-action="name"
@@ -23,18 +27,23 @@ const menu = {
   page: 'home',
   history: [],      // pages to go back to
   mode: 'practice', // setup page: 'practice' | 'sprint' | 'cup'
+  career: false,    // setup page: opened from Career (races the garage pod) rather than Practice
   track: null,      // the track shown as picked
   lastTrack: {},    // per mode, the track picked last time on its setup page
 };
-let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {} };
+let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {}, setting: () => {}, pageShown: () => {} };
 
 /** Which kind of race the setup page is for: 'practice', 'sprint' or 'cup'. */
 export const setupMode = () => menu.mode;
 export const menuPage = () => menu.page;
+/** Is the setup page for a career race (in the garage pod)? */
+export const setupCareer = () => menu.career;
 
 /**
  * Wires the buttons. action(name): data-action buttons ('start', 'lan').
  * trackPicked(id): a practice track was clicked. difficultyPicked(d): an AI difficulty was clicked.
+ * setting(name, value): a Settings button (data-setting, data-value) was clicked.
+ * pageShown(name): a page is about to show, to fill it in (garage, settings, home's credits).
  */
 export function initMenu(h) {
   handlers = { ...handlers, ...h };
@@ -47,9 +56,12 @@ export function initMenu(h) {
     } else if (button.dataset.difficulty) {
       handlers.difficultyPicked(button.dataset.difficulty);
       $('setup-start').focus();
+    } else if (button.dataset.setting) {
+      handlers.setting(button.dataset.setting, button.dataset.value);
+      button.focus();
     } else if (button.dataset.tab) showTab(button.dataset.tab);
     else if (button.dataset.go) {
-      if (button.dataset.mode) menu.mode = button.dataset.mode;
+      if (button.dataset.mode) { menu.mode = button.dataset.mode; menu.career = 'career' in button.dataset; }
       openPage(button.dataset.go);
     } else if ('back' in button.dataset) back();
     else if (button.dataset.href) location.href = button.dataset.href;
@@ -58,7 +70,7 @@ export function initMenu(h) {
   showPage('home');
 }
 
-function openPage(name) {
+export function openPage(name) {
   menu.history.push(menu.page);
   showPage(name);
 }
@@ -76,13 +88,15 @@ export function showPage(name) {
   if (name === 'home') menu.history = [];
   if (name === 'setup') renderSetup();
   if (name === 'howto') showTab('basics');
+  handlers.pageShown(name);
   for (const page of root().querySelectorAll('.menu-page')) page.classList.toggle('show', page.dataset.page === name);
   focusFirst();
 }
 
 function focusFirst() {
   const page = currentPage();
-  const first = page?.querySelector('button.primary') ?? page?.querySelector('button:not(.back):not([data-tab])') ?? page?.querySelector('button');
+  const first = page?.querySelector('button.primary') ?? page?.querySelector('.setting-row button.on')
+    ?? page?.querySelector('button:not(.back):not([data-tab])') ?? page?.querySelector('button');
   first?.focus();
 }
 
@@ -110,7 +124,9 @@ export function setMenuDifficulty(d) {
 /** Setup page: every track to pick from for practice, or the cup's fixed running order. */
 function renderSetup() {
   const cup = menu.mode === 'cup', sprint = menu.mode === 'sprint';
-  $('setup-title').textContent = cup ? TOURNAMENT_NAME : sprint ? 'Sprint' : 'Practice';
+  $('setup-title').textContent = (menu.career ? 'Career: ' : '') + (cup ? TOURNAMENT_NAME : sprint ? 'Sprint' : menu.career ? 'Race' : 'Practice');
+  $('setup-pod-pick').style.display = menu.career ? 'none' : '';
+  $('setup-pod-career').style.display = menu.career ? '' : 'none';
   $('setup-note').textContent = cup
     ? 'Three races, one on each track, in this order. Points for 1st to 6th (10, 8, 6, 5, 4, 3), none if you are out. No restarts.'
     : sprint
@@ -127,7 +143,8 @@ function renderSetup() {
 }
 
 /**
- * Keys on the menu. Up / Down move between buttons (and the pod picker), Left / Right switch tabs on How to play,
+ * Keys on the menu. Up / Down move between buttons (and the pod picker), Left / Right pick along a row of
+ * setting buttons (Settings, AI difficulty) and switch tabs on How to play,
  * Esc or Backspace go back. Enter is the browser's own: it clicks the focused button.
  * Returns the keys it didn't use.
  */
@@ -136,11 +153,22 @@ export function menuKeys(pressed) {
   if (!page) return pressed;
   if (pressed.has('Escape') || pressed.has('Backspace')) { back(); return new Set(); }
   if (pressed.has('ArrowUp') || pressed.has('ArrowDown')) {
-    const buttons = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled);
-    const k = buttons.indexOf(document.activeElement);
+    // A row of setting buttons is one stop: its picked button. Everything else is a stop of its own.
+    const stops = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled
+      && (!b.closest('.setting-row') || b.classList.contains('on') || b === document.activeElement));
+    const k = stops.indexOf(document.activeElement);
     const step = pressed.has('ArrowUp') ? -1 : 1;
-    const next = k < 0 ? (step > 0 ? 0 : buttons.length - 1) : (k + step + buttons.length) % buttons.length;
-    buttons[next]?.focus();
+    const next = k < 0 ? (step > 0 ? 0 : stops.length - 1) : (k + step + stops.length) % stops.length;
+    stops[next]?.focus();
+    return new Set();
+  }
+  const row = document.activeElement?.closest?.('.setting-row');
+  if (row && page.contains(row) && (pressed.has('ArrowLeft') || pressed.has('ArrowRight'))) {
+    const buttons = [...row.querySelectorAll('button')].filter((b) => !b.disabled);
+    const k = buttons.indexOf(document.activeElement);
+    const next = buttons[(k + (pressed.has('ArrowLeft') ? -1 : 1) + buttons.length) % buttons.length];
+    next.click();
+    next.focus();
     return new Set();
   }
   if (menu.page === 'howto' && (pressed.has('ArrowLeft') || pressed.has('ArrowRight'))) {

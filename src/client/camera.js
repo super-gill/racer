@@ -53,6 +53,18 @@ export function cycleChaseView() {
   return cameraName();
 }
 
+/** Settings page: 'north', or a chase height by index into CHASE_VIEWS. Remembered in this browser. */
+export function setCameraView(choice) {
+  if (choice === 'north') view.cameraMode = 'north';
+  else {
+    view.cameraMode = 'chase';
+    view.chaseView = Math.min(CHASE_VIEWS.length - 1, Math.max(0, Number(choice) || 0));
+    save(CHASE_VIEW_KEY, CHASE_VIEWS[view.chaseView].name);
+  }
+  save(MODE_KEY, view.cameraMode);
+  return cameraName();
+}
+
 let target = null;
 
 /** Sets which pod the camera follows. */
