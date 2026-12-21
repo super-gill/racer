@@ -325,7 +325,7 @@ export const TRACKS = [
     hotZones: [],
     crust: [],
     look: {
-      sky: 0xe9c9a0, fogNear: 300, fogFar: 1100,
+      sky: 0xe9c9a0, fogNear: 220, fogFar: 800,
       hemiSky: 0xfff1dc, hemiGround: 0x9a6a40, hemiIntensity: 1.0, sunColor: 0xffe2b8, sunIntensity: 2.4,
       ground: { base: '#c89a6a', speckles: [['#a77a4f', 900, 1.6], ['#e0b88a', 500, 1.2], ['#8a5f3c', 160, 2.2]] },
       surface: { base: '#a8805a', streak: '#5a3a22', band: '#5b3b22', speckles: [['#7d5a3a', 700, 1.4], ['#c79f75', 400, 1.1]] },

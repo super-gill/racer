@@ -3,6 +3,14 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.20.5] - 2026-12-21
+
+### Changed
+- Wreckers Basin runs lighter: it drew about three times the triangles of the other tracks (about 160k a frame against 40k to 65k). The open ground, the road and the stones are now built in pieces along the lap, so pieces out of view are skipped; nothing past the fog is drawn; the fog comes in closer (800, was 1100); the stones and scrub cast no shadows. Now about 60k a frame
+
+### Fixed
+- Stadium grandstands cast shadows again (0.20.3 turned them off by mistake instead of the Basin's stones)
+
 ## [0.20.4] - 2026-12-21
 
 ### Changed

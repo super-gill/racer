@@ -736,8 +736,7 @@ function buildStands() {
     const mesh = new THREE.InstancedMesh(box, material, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     list.forEach((b, j) => mesh.setMatrixAt(j, m.compose(b.at, q.setFromAxisAngle(up, b.angle), b.scale)));
-    // Thousands of them: no shadows cast (a shadow pass over them all cost frames), and fewer of them.
-    mesh.receiveShadow = true;
+    mesh.castShadow = mesh.receiveShadow = true;
     add(mesh);
   };
   instanced(tierBoxes, new THREE.MeshStandardMaterial({ map: crowdTexture(), roughness: 0.9 }));
@@ -854,11 +853,15 @@ function buildWreck(o) {
  * Open course ground: the open ground between the walls is rough (stones, scrub, darker sand), and the
  * marked course is laid over it in the track's own surface. Scattered stones and dry scrub dress the rough.
  */
+/** Samples per piece of an open course's ground and scenery, so pieces out of view are skipped. */
+const CHUNK = 40;
+
 function buildOpenGround(surfaceTexture) {
   const roughLook = look.rough ?? look.ground;
   const roughTex = makeSpeckleTexture({ ...roughLook, streaks: 0, repeat: 1 });
-  buildTrackSurface(track, roughTex, { uScale: 1 / 24 });
-  buildTrackSurface(track, surfaceTexture, { lift: 0.04, layer: 2, edges: (i) => [courseLo[i], courseHi[i]] });
+  // In chunks along the lap, so the camera skips the parts out of view or past the fog.
+  for (let a = 0; a < N; a += CHUNK) buildTrackSurface(track, roughTex, { uScale: 1 / 24, rows: [a, Math.min(N, a + CHUNK)] });
+  for (let a = 0; a < N; a += CHUNK) buildTrackSurface(track, surfaceTexture, { lift: 0.04, layer: 2, edges: (i) => [courseLo[i], courseHi[i]], rows: [a, Math.min(N, a + CHUNK)] });
   buildCourseEdges();
   // Stones and scrub out on the rough, never on the marked course.
   const stones = [], scrub = [];
@@ -872,17 +875,26 @@ function buildOpenGround(surfaceTexture) {
       for (let k = 0; k < Math.ceil(room / 20); k++) {
         const lat = edge + side * worldRange(3, room - 2);
         const at = { x: p.x + p.nx * lat + p.tx * worldRange(-4, 4), z: p.y + p.ny * lat + p.ty * worldRange(-4, 4) };
-        if (worldRandom() < 0.6) stones.push({ ...at, s: worldRange(0.4, 1.4), r: worldRange(0, Math.PI) });
-        else scrub.push({ ...at, s: worldRange(0.8, 1.8), r: worldRange(0, Math.PI) });
+        if (worldRandom() < 0.6) stones.push({ ...at, i, s: worldRange(0.4, 1.4), r: worldRange(0, Math.PI) });
+        else scrub.push({ ...at, i, s: worldRange(0.8, 1.8), r: worldRange(0, Math.PI) });
       }
     }
   }
+  // Thousands of them: in chunks along the lap (culled out of view and past the fog), casting no shadows.
   const scatter = (list, geo, material, height) => {
-    const mesh = new THREE.InstancedMesh(geo, material, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    list.forEach((o, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(o.x, height * o.s, o.z), q.setFromAxisAngle(up, o.r), new THREE.Vector3(o.s, o.s * 0.7, o.s))));
-    mesh.castShadow = mesh.receiveShadow = true;
-    add(mesh);
+    for (const part of chunked(list)) {
+      const mesh = new THREE.InstancedMesh(geo, material, part.length);
+      part.forEach((o, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(o.x, height * o.s, o.z), q.setFromAxisAngle(up, o.r), new THREE.Vector3(o.s, o.s * 0.7, o.s))));
+      mesh.computeBoundingSphere();
+      mesh.receiveShadow = true;
+      add(mesh);
+    }
+  };
+  const chunked = (list) => {
+    const parts = new Map();
+    for (const o of list) { const c = Math.floor(o.i / CHUNK); parts.set(c, [...(parts.get(c) ?? []), o]); }
+    return [...parts.values()];
   };
   scatter(stones, new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: look.rock, flatShading: true, roughness: 0.95 }), 0.3);
   scatter(scrub, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8a7a4a, flatShading: true, roughness: 1 }), 0.5);
@@ -1066,6 +1078,9 @@ export function ensureWorld() {
   scene.fog.color.set(look.sky);
   scene.fog.near = look.fogNear;
   scene.fog.far = look.fogFar;
+  // On an open course nothing past the fog is drawn at all (it would be fog-coloured anyway).
+  camera.far = openCourse ? look.fogFar + 60 : 3000;
+  camera.updateProjectionMatrix();
   hemi.color.set(look.hemiSky);
   hemi.groundColor.set(look.hemiGround);
   hemi.intensity = look.hemiIntensity;
