@@ -10,7 +10,7 @@
  */
 import { FIXED_DT, GAME_TITLE, SPEED_DISPLAY, VERSION } from '../shared/config.js';
 import { setupRace, setupRaceFromRoster, resetRace, simStep, pods, race, standings, finishField, IDLE_INPUT } from '../shared/race.js';
-import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../shared/tournament.js';
+import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT } from '../shared/tournament.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { track, trackInfo, loadTrack, raceLaps } from '../shared/track.js';
@@ -32,14 +32,15 @@ import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance } from './mouse.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
-  initLobby, showLobby, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
+  initLobby, showLobby, refreshLobbyPods, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { loadGarage, saveGarage, loadGaragePod } from './garageStore.js';
-import { awardRace, fittedItem, itemName, isFreePart, condWords } from '../shared/garage.js';
-import { SLOTS } from '../shared/parts.js';
+import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
+import { fittedItem, itemName, condWords, garageSpec, repairCost, repairItem, replacementPrice, buyReplacement, fixCost, fixEverything } from '../shared/garage.js';
+import { settleRace, settleCup, damageLines, canRace, missingSlots } from '../shared/career.js';
+import { SLOTS, startCondition } from '../shared/parts.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
-import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCareer } from './menu.js';
+import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup, setupCareer } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -71,8 +72,11 @@ const client = {
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
-  tournament: null,          // solo Canyon Cup in progress (shared/tournament.js), or null
-  paid: false,               // this race's prize money is in the garage (or it wasn't the garage pod)
+  tournament: null,          // solo cup in progress (shared/tournament.js), or null
+  cupLoaner: false,          // that cup: any race of it was in the loaner (half the cup prize)
+  paid: false,               // this race is settled: prize money and damage are in the career save (or it wasn't a career pod)
+  wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
+  careerPod: 'garage',       // career setup page: race the 'garage' pod or the 'loaner'
 };
 const SOLO_KEY = 'you';      // the solo player's row in the tournament table
 
@@ -114,6 +118,17 @@ function setFollowed(pod, snap = true) {
   if (snap) snapCamera();
 }
 
+/**
+ * Enter on the results, or R: the race again. A career pod comes to the grid as the last race left it. With
+ * parts missing it can't, so that goes to the Garage instead.
+ */
+function raceAgain() {
+  settleAbandoned();
+  if (myPod.garage && !canRace(loadCareer())) { backToMenu(); openPage('career'); openPage('garage'); return; }
+  if (careerPod()) { refreshCareerPod(); rebuildSoloRace(); }
+  restart();
+}
+
 function restart() {
   resetRace();
   for (const v of views.values()) v.resetPieces();
@@ -121,6 +136,7 @@ function restart() {
   drainEvents();
   client.resultsTimer = 0;
   client.paid = false;
+  client.wrecked = null;
   $('results-pay').textContent = '';
   $('results-screen').classList.remove('show');
   centreWheel();
@@ -128,27 +144,64 @@ function restart() {
   snapCamera();
 }
 
-/** Is the local player racing their garage pod (the one that earns credits)? */
-const racingGaragePod = () => (client.mode === 'lan' ? !!lobbyChoice().pod.garage : !!myPod.garage);
+/** The career pod the local player is racing, 'garage' or 'loaner' (the two that earn credits), or null. */
+function careerPod() {
+  const pod = client.mode === 'lan' ? lobbyChoice().pod : myPod;
+  return pod.garage ? 'garage' : pod.loaner ? 'loaner' : null;
+}
+
+/** Solo: the career pod picked, as it is now after repairs, new parts or the last race's damage (the loaner if it has parts missing). */
+function refreshCareerPod() {
+  myPod = client.careerPod === 'loaner' ? loanerPod() : loadGaragePod();
+}
+
+/** How the local pod's race went, for the career (shared/career.js settleRace). */
+const raceOutcome = () => ({
+  loaner: careerPod() === 'loaner',
+  track: trackInfo.id,
+  difficulty: client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty(),
+  end: Object.fromEntries(['engineL', 'engineR', 'cockpit'].map((k) => [k, localPod.components[k].integrity])),
+  wrecked: client.wrecked,
+});
 
 /**
- * Prize money once the local pod has finished or is out: by place, scaled by the AI difficulty, paid
- * into the garage (shared/garage.js). Only the garage pod earns; free-build pods and presets don't.
+ * The race is over for the local pod: pays the prize (by place, scaled by the AI difficulty), puts the
+ * damage on the pod and saves the career. Free-build pods and presets earn nothing and keep no damage.
  */
 function payRace(out) {
   if (client.paid || !localPod) return;
   client.paid = true;
   const el = $('results-pay');
-  if (!racingGaragePod()) { el.textContent = 'Free play: race your garage pod to earn credits.'; return; }
+  if (!careerPod()) { el.textContent = 'Free play: race your garage pod to earn credits.'; return; }
   const place = standings().indexOf(localPod) + 1;
-  const difficulty = client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty();
-  const g = loadGarage();
-  const { prize, restocked } = awardRace(g, { place, out, difficulty });
-  saveGarage(g);
-  el.textContent = `+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[difficulty] ?? 'Normal'} AI). `
-    + `You have ${g.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${g.shop.racesLeft} race${g.shop.racesLeft === 1 ? '' : 's'}.`}`;
+  const outcome = raceOutcome();
+  const c = loadCareer();
+  const { prize, restocked, damage } = settleRace(c, { ...outcome, place, out });
+  saveCareer(c);
+  const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI${outcome.loaner ? ', half to the scrap dealer' : ''}). `
+    + `You have ${c.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
+  if (damage) {
+    lines.push(...damageLines(damage));
+    if (fixCost(c)) lines.push(`Fixing everything costs ${fixCost(c)} cr${canRace(c) ? '' : '. It can\'t race until the empty slots are filled'}.`);
+  }
+  showLines(el, lines);
+  if (client.mode === 'solo' && !client.tournament && !outcome.loaner && !canRace(c)) $('results-prompt').textContent = 'Press Enter for the Garage';
   toast(`+${prize} cr`);
 }
+
+/** Restarting or leaving a solo career race part way: no prize, and the damage so far stays on the pod. */
+function settleAbandoned() {
+  if (client.mode !== 'solo' || client.screen !== 'race' || client.paid || race.phase === 'countdown' || careerPod() !== 'garage') return;
+  client.paid = true;
+  const c = loadCareer();
+  settleRace(c, { ...raceOutcome(), abandoned: true });
+  saveCareer(c);
+  toast('Race abandoned: the damage stays on your pod');
+}
+addEventListener('pagehide', settleAbandoned);
+
+const showLines = (el, lines) => { el.innerHTML = lines.map((l) => `<div>${escapeHtml(l)}</div>`).join(''); };
 const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 
 function startRace() {
@@ -157,20 +210,26 @@ function startRace() {
   $('standings-screen').classList.remove('show');
   $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.tournament ? `Q: quit the ${TOURNAMENT_NAME}` : 'Q: main menu';
+  $('pause-quit').textContent = client.tournament ? `Q: quit the ${client.tournament.name}` : 'Q: main menu';
   restart();
 }
 
 // ---------------------------------------------------------------- solo tournament
 
-/** Menu, Single player, Canyon Cup: three races, one on each track, against the AI. */
+/** Menu, Career or Practice, a cup (shared/cups.js): a series of races against the AI. */
 function startTournament() {
-  client.tournament = newTournament();
+  client.tournament = newTournament(setupCup());
+  client.cupLoaner = false;
   startTournamentRace();
 }
 
 function startTournamentRace() {
   loadTrack(nextTrack(client.tournament));
+  if (careerPod()) {
+    // As the last race and any repairs left it. With parts missing the cup goes on in the loaner.
+    refreshCareerPod();
+    if (myPod.loaner) client.cupLoaner = true;
+  }
   rebuildSoloRace();
   startRace();
 }
@@ -187,20 +246,42 @@ function scoreTournamentRace() {
   })));
   $('results-screen').classList.remove('show');
   client.resultsTimer = 0;
-  showStandings(standingsView(client.tournament));
+  const view = standingsView(client.tournament);
+  let won = '';
+  if (view.over && careerPod()) {
+    const place = view.table.findIndex((e) => e.key === SOLO_KEY) + 1;
+    const c = loadCareer();
+    const prize = settleCup(c, view.cup, place, client.cupLoaner);
+    saveCareer(c);
+    won = prize ? `+${prize} cr for ${ordinal(place)} in the ${view.name}${client.cupLoaner ? ' (half, for using the loaner)' : ''}. You have ${c.credits} cr.` : '';
+  }
+  showStandings(view, won);
 }
 
-function showStandings(view) {
+/** won: a line about the cup's prize money, once it is over. */
+function showStandings(view, won = '') {
   client.screen = 'standings';
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
   $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY);
   $('standings-prompt').textContent = view.over ? 'Enter: back to the title screen' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
+  $('standings-pay').textContent = won;
+  if (!view.over) showCupRepairs();
   $('standings-screen').classList.add('show');
+}
+
+/** Between the races of a career cup: what state your pod is in, and R to fix it. */
+function showCupRepairs(note = '') {
+  if (!careerPod() || client.careerPod === 'loaner') return;
+  const c = loadCareer(), cost = fixCost(c);
+  showLines($('standings-pay'), [note, podSummary(c),
+    canRace(c) ? '' : 'With parts missing, the next race is in the scrap dealer\'s loaner (half the prizes).',
+    cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 
 /** Leaves a solo race or tournament (finished or quit) for the main menu, on the practice track picked there. */
 function backToMenu() {
+  settleAbandoned();
   client.tournament = null;
   client.screen = 'title';
   client.paused = false;
@@ -227,7 +308,7 @@ function startLan() {
     readyToggled: (ready) => send({ type: 'ready', ready }),
     trackPicked: (id) => send({ type: 'track', track: id }),
     difficultyPicked: (difficulty) => send({ type: 'difficulty', difficulty }),
-    modePicked: (mode) => send({ type: 'mode', mode }),
+    modePicked: (mode, cup) => send({ type: 'mode', mode, cup }),
   });
   setHostTuning((key, value) => send({ type: 'tuning', key, value }));
   buildTuningPanel();
@@ -250,6 +331,7 @@ function startLan() {
       setFollowed(localPod ?? pods[0]);
       client.resultsTimer = 0;
       client.paid = false;
+      client.wrecked = null;
       $('results-pay').textContent = '';
       client.recoverRequested = false;
       centreWheel();
@@ -261,6 +343,8 @@ function startLan() {
     },
     end: () => {
       client.screen = 'lobby';
+      refreshLobbyPods();                          // the race's damage goes to the host with the pod
+      send({ type: 'setup', ...lobbyChoice() });
       client.resultsTimer = 0;
       $('results-screen').classList.remove('show');
       showLobby(true);
@@ -345,7 +429,7 @@ function handleEvents() {
         }
         break;
       case 'out':
-        if (mine) { showWarning(e.reason, 3); client.resultsTimer = 1.5; payRace(true); }
+        if (mine) { client.wrecked = e.part ?? null; showWarning(e.reason, 3); client.resultsTimer = 1.5; payRace(true); }
         break;
       case 'grounded':
         effects.dustBurst(e.pod.x, e.pod.y, 25);
@@ -403,6 +487,11 @@ function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
+    if (pressed.has('KeyR') && !isOver(client.tournament) && careerPod() && client.careerPod !== 'loaner') {
+      const c = loadCareer(), result = fixEverything(c);
+      if (result.ok) saveCareer(c);
+      showCupRepairs(result.text);
+    }
     if (pressed.has('Enter')) { if (isOver(client.tournament)) backToMenu(); else startTournamentRace(); }
     return;
   }
@@ -413,9 +502,9 @@ function handleCommands() {
     if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
-    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) restart();
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { raceAgain(); return; }
     if (client.paused && pressed.has('KeyQ')) { backToMenu(); return; }
-    if (pressed.has('KeyR')) { restart(); setPaused(false); }
+    if (pressed.has('KeyR')) { setPaused(false); raceAgain(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
     toast('No pausing or restarting in a LAN race');
@@ -529,11 +618,21 @@ initMenu({
     else if (name === 'hud') setHudSize(value);
     else if (name === 'music') music.setVolume(Number(value));
     else if (name === 'alarms') alarms.setVolume(value);
+    else if (name === 'career-pod') { client.careerPod = value; setupPod(); $('setup-career-pod').querySelector('.on')?.focus(); return; }
     renderSettings();
+  },
+  garage: (what, id) => {
+    const c = loadCareer();
+    const result = what === 'repair' ? repairItem(c, id) : what === 'replace' ? buyReplacement(c, id) : fixEverything(c);
+    if (result.ok) saveCareer(c);
+    renderGarage();
+    $('garage-note').textContent = result.text;
+    // The button used may be gone: keep the keyboard on the page.
+    if (document.activeElement === document.body) ($('garage-fix').disabled ? $('title-screen').querySelector('[data-page="garage"] .menu-buttons button:not(:disabled)') : $('garage-fix')).focus();
   },
   pageShown: (name) => {
     if (name === 'home') showCareerButton();
-    else if (name === 'career' || name === 'garage') renderGarage();
+    else if (name === 'career' || name === 'garage') { $('garage-note').textContent = ''; renderGarage(); }
     else if (name === 'setup') setupPod();
     else if (name === 'settings') renderSettings();
   },
@@ -567,29 +666,57 @@ function renderSettings() {
 
 /** Home page: the Career button shows your credits. */
 function showCareerButton() {
-  $('menu-career').firstChild.textContent = `Career · ${loadGarage().credits} cr`;
+  $('menu-career').firstChild.textContent = `Career · ${loadCareer().credits} cr`;
 }
 
-/** Setup page: career races are in the garage pod, practice races in the pod picked there. Rebuilds only on a change. */
+/** Setup page: career races are in the garage pod or the loaner, practice races in the pod picked there. Rebuilds only on a change. */
 function setupPod() {
   if (setupCareer()) {
-    myPod = loadGaragePod();   // fresh: parts may have changed in the workshop
+    const c = loadCareer(), ready = canRace(c);
+    const loaner = client.careerPod === 'loaner' || !ready;
+    myPod = loaner ? loanerPod() : loadGaragePod();   // fresh: parts may have changed in the workshop
     rebuildSoloRace();
-  } else if (myPod.garage || myPod.name !== choosePod($('title-pod').value).name) setSoloPod($('title-pod').value);
+    $('setup-career-pod').innerHTML = `<button data-setting="career-pod" data-value="garage"${ready ? '' : ' disabled'}${loaner ? '' : ' class="on"'}>Your pod</button>`
+      + `<button data-setting="career-pod" data-value="loaner"${loaner ? ' class="on"' : ''}>Loaner</button>`;
+    $('setup-career-note').textContent = loaner
+      ? `${ready ? '' : `${podSummary(c)} Fix it in the Garage, or take this one. `}The loaner is a Backyard pod from the scrap dealer: free, and its damage isn't yours to fix, but he keeps half the prize.`
+      : podSummary(c);
+  } else if (myPod.garage || myPod.loaner || myPod.name !== choosePod($('title-pod').value).name) setSoloPod($('title-pod').value);
 }
 
-/** Career and Garage pages: credits, when the shop restocks, and what is fitted to your pod and in what condition. */
+/** One line on the garage pod: its condition on the grid, or what is missing. */
+function podSummary(c) {
+  const missing = missingSlots(c);
+  if (missing.length) return `Your pod can't race: no ${SLOTS.filter(([slot]) => missing.includes(slot)).map(([, label]) => label.toLowerCase()).join(', ')}.`;
+  const { engine, cockpit } = startCondition(garageSpec(c));
+  return `Your pod: engines ${percent(engine)}, cockpit ${percent(cockpit)}.`;
+}
+const percent = (v) => `${Math.round(v * 100)}%`;
+
+/** Career and Garage pages: credits, when the shop restocks, and the fitted parts with their condition and repairs. */
 function renderGarage() {
-  const g = loadGarage();
-  const n = g.shop.racesLeft;
-  for (const el of document.querySelectorAll('.career-credits')) el.textContent = `${g.credits} cr`;
+  const c = loadCareer();
+  const n = c.shop.racesLeft;
+  for (const el of document.querySelectorAll('.career-credits')) el.textContent = `${c.credits} cr`;
   for (const el of document.querySelectorAll('.career-restock')) el.textContent = `Junk shop restocks in ${n} race${n === 1 ? '' : 's'}`;
+  for (const el of document.querySelectorAll('.career-pod')) el.textContent = podSummary(c);
   $('garage-parts').innerHTML = SLOTS.map(([slot, label]) => {
-    const item = fittedItem(g, slot);
-    const name = item ? escapeHtml(itemName(item)) : 'None';
-    const cond = item && !isFreePart(slot, item.part) ? ` <span class="cond">${escapeHtml(condWords(item.cond))}</span>` : '';
-    return `<tr><td>${label}</td><td>${name}${cond}</td></tr>`;
+    const item = fittedItem(c, slot);
+    if (!item && c.fitted[slot] === 'none') return `<tr><td>${label}</td><td>None</td><td></td></tr>`;
+    if (!item) {
+      const price = replacementPrice(slot);
+      return `<tr><td>${label}</td><td><span class="cond bad">Scrapped</span></td><td>`
+        + `<button data-garage="replace" data-id="${slot}"${price > c.credits ? ' disabled' : ''}>Stock part ${price} cr</button></td></tr>`;
+    }
+    const level = item.cond < 0.35 ? ' bad' : item.cond < 0.75 ? ' worn' : '';
+    const repair = item.cond < 1 ? `<button data-garage="repair" data-id="${item.id}"${c.credits ? '' : ' disabled'}>Repair ${repairCost(item)} cr</button>` : '';
+    return `<tr><td>${label}</td><td>${escapeHtml(itemName(item))} <span class="cond${level}">${escapeHtml(condWords(item))}</span></td><td>${repair}</td></tr>`;
   }).join('');
+  const cost = fixCost(c);
+  $('garage-fix').disabled = !cost || !c.credits;
+  $('garage-fix').innerHTML = !cost ? 'Nothing to fix<span>Every part is at 100%</span>'
+    : c.credits >= cost ? `Fix everything · ${cost} cr<span>Repairs every part and fills empty slots</span>`
+      : `Fix what you can · ${cost} cr for all<span>Spends what you have: empty slots first, then the most worn parts</span>`;
 }
 
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */

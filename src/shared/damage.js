@@ -8,6 +8,7 @@
  *   affected, so a damaged pod leans on it more.
  * - A crash ends the race: an impact above the wreck speed destroys the pod. Wear lowers the wreck
  *   speed, so scraping walls and trading paint makes the next big hit fatal.
+ * - In a career the damage outlasts the race (career.js): a pod with worn parts starts below 1.
  * - A part worn to 0 destroys the pod too. A destroyed pod slams into the ground and is out.
  *
  * Shared by the browser (solo) and the Node host (LAN), so damage is the same for everyone.
@@ -25,7 +26,7 @@ export function damagePart(pod, part, amount, cause) {
   const c = pod.components[part];
   c.integrity = Math.max(0, c.integrity - amount * tuning.damageScale);
   if (c.integrity > 0) return false;
-  destroyPod(pod, cause);
+  destroyPod(pod, cause, part);
   return true;
 }
 
@@ -67,9 +68,9 @@ export function impactDamage(closing) {
 export function hitPod(pod, x, y, closing, cause, canWreck) {
   if (pod.state !== 'racing') return true;
   if (!canWreck) return true;                             // no damage on the grid during the countdown
-  if (closing > wreckSpeed(pod)) { destroyPod(pod, cause); return false; }
-  // A debris screen shields the engines, cockpit armour the cockpit (podBuild.js).
   const part = partAt(pod, x, y), build = buildOf(pod);
+  if (closing > wreckSpeed(pod)) { destroyPod(pod, cause, part); return false; }
+  // A debris screen shields the engines, cockpit armour the cockpit (podBuild.js).
   const guard = part === 'cockpit' ? build.cockpitDamage : build.engineDamage;
   return !damagePart(pod, part, impactDamage(closing) * guard, cause);
 }
@@ -89,10 +90,10 @@ export function overstressEngine(pod, engine, dt, overheated) {
   if (wear > 0) damagePart(pod, part, wear, 'Engine blew up');
 }
 
-/** The pod is destroyed: it hits the ground hard and is out of the race. */
-export function destroyPod(pod, cause = 'Destroyed') {
+/** The pod is destroyed: it hits the ground hard and is out of the race. part: what took the final blow (career.js scraps parts there). */
+export function destroyPod(pod, cause = 'Destroyed', part = null) {
   if (pod.dnf) return;
   pod.dnf = 'Destroyed';
-  emit('out', { pod, reason: cause === 'Destroyed' ? 'Destroyed' : `Destroyed: ${cause}` });
+  emit('out', { pod, reason: cause === 'Destroyed' ? 'Destroyed' : `Destroyed: ${cause}`, part });
   pod.crash();
 }

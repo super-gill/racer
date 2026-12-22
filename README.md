@@ -215,11 +215,13 @@ Pick the track for practice on the menu's race setup page (Practice, Single race
 - AI drivers carry speed for the ramps and level the nose in the air. Normal and Hard drivers take a shortcut when it is quicker on their racing line (the Crust Cut is; with a good line the twisty Gully and Mine Tunnel are not, so they mostly leave those alone). Easy drivers take them on some laps, each with its own appetite.
 
 ### 5.1.2 Tournaments (Canyon Cup)
+- A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there puts it in the menus and the LAN lobby. So far there is one, the Canyon Cup.
 - Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Career or Practice, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
+- In Career the final top three also win 600, 300 and 150 cr (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs.
 
 ### 5.1.2.1 Sprint
 Our drag race. Career or Practice, then Sprint on the main menu; in the LAN lobby pick a track starting "Sprint:".
@@ -327,7 +329,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - **Wear makes the next crash more likely:** the wreck speed falls with your most worn part, down to 60% of it (about 230 km/h) at 0%. The Condition panel shows the speed that would destroy you now.
 - **Thrust:** worn engines lose dry thrust on both sides together, set by the worse engine (35% less at 0%), so a damaged pod still flies straight but is slower. The afterburner isn't reduced, so you lean on it more, which runs the engines hotter. A worn engine also cools more slowly.
 - **Smoke:** below 75% a part trails light smoke, getting thicker and blacker with flickers of fire as it nears 0%.
-- **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race. Running dry at speed gets the same splash into the ground.
+- **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race, except in a pit lane. In a career the damage stays on the pod afterwards (section 5.8.2). Running dry at speed gets the same splash into the ground.
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Pod build: parts change handling
@@ -345,15 +347,22 @@ Every pod is measured against the **Redline Special**, which handles exactly as 
 Two ways to build. **Career, Garage** on the main menu shows your fitted parts and opens the workshop to fit parts or at the junk shop; **Practice, Free build workshop** opens free build. Both are the Pod Workshop page, and its top buttons switch between them; **< Main menu** goes back:
 
 - **Free build** (free play): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
-- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it to earn credits: every **Career** race is in it, and in the LAN lobby pick "My garage pod". Practice races never pay.
+- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, Canyon Cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
 
 The **junk shop** (garage mode, "Junk shop") is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
 
-A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). Condition doesn't change after you buy a part yet. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
+A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
 
-Credits and parts are kept in this browser (`pod-proto.garage.v1`). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/garage.js`.
+### 5.8.2 Career: lasting damage, repairs and the loaner
+- **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
+- **Repairs** are on the Garage page: per part, or Fix everything. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
+- **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the Garage always sells a stock part reconditioned to 70%.
+- **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize.
+- **The save** also holds unlocks (nothing is locked yet) and your results, overall, per track kind and per cup.
+
+The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
@@ -554,7 +563,9 @@ pod-racer/
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
-    garage.js             credits, owned parts, prices, prize money and the junk shop
+    garage.js             credits, owned parts, repairs, prices, prize money and the junk shop
+    career.js             the career save: lasting damage, towing, the loaner, unlocks, results
+    cups.js               the cups: tracks and prizes
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: loop, keys, events to effects and messages
@@ -576,7 +587,7 @@ pod-racer/
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
     workshop.js           the Pod Workshop page (free build, garage and junk shop)
-    garageStore.js        keeps the garage in the browser; the garage pod
+    careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
 ```
@@ -625,7 +636,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
-- One tournament format: the Canyon Cup, three races in a fixed order. No saving: a tournament lasts as long as the page (solo) or the host (LAN).
+- One cup so far, the Canyon Cup. A cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN).
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.

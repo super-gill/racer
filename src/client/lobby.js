@@ -3,10 +3,12 @@
  * ready button. Pure display and form handling; main.js wires it to the connection.
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
-import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, isSprint } from '../shared/tracks.js';
+import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, trackTags, isSprint } from '../shared/tracks.js';
 import { DEFAULT_DIFFICULTY, sanitizeDifficulty } from '../shared/ai.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
-import { GARAGE_CHOICE, loadGaragePod } from './garageStore.js';
+import { GARAGE_CHOICE, LOANER_CHOICE, loadCareer, loadGaragePod, loanerPod } from './careerStore.js';
+import { canRace } from '../shared/career.js';
+import { CUPS } from '../shared/cups.js';
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
@@ -24,26 +26,30 @@ export function loadWorkshopPod() {
 }
 
 /**
- * Fills a pod <select>: your garage pod (the one that earns credits), your free-build workshop pod,
- * then every preset. Shows the saved choice. withGarage false leaves the garage pod out (the menu's
- * Practice setup: career races are the garage pod's).
+ * Fills a pod <select>: your garage pod and the loaner (the ones that earn credits), your free-build
+ * workshop pod, then every preset. Shows the saved choice; with parts missing from the garage pod that is
+ * the loaner. withGarage false leaves the career pods out (the menu's Practice setup).
  */
 export function fillPodSelect(select, withGarage = true) {
   const workshop = loadWorkshopPod();
-  select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}">My garage pod (earns credits)</option>` : '')
+  const ready = withGarage && canRace(loadCareer());
+  select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}"${ready ? '' : ' disabled'}>My garage pod (${ready ? 'earns credits' : 'parts missing'})</option>`
+    + `<option value="${LOANER_CHOICE}">Scrap dealer's loaner (earns half)</option>` : '')
     + `<option value="${MY_POD}">Free build (${escapeHtml(workshop.name)})</option>`
     + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-  const saved = load(POD_CHOICE_KEY, MY_POD);
-  select.value = saved === MY_POD || (withGarage && saved === GARAGE_CHOICE) || PRESETS[saved] ? saved : MY_POD;
+  let saved = load(POD_CHOICE_KEY, MY_POD);
+  if (saved === GARAGE_CHOICE && !ready) saved = LOANER_CHOICE;
+  select.value = saved === MY_POD || (withGarage && [GARAGE_CHOICE, LOANER_CHOICE].includes(saved)) || PRESETS[saved] ? saved : MY_POD;
 }
 
 /**
- * The pod for a pod <select> value: { name, spec, garage }. garage is true for the garage pod, the
- * only one that earns credits. Remembers the choice for next time (solo and LAN share it).
+ * The pod for a pod <select> value: { name, spec, garage, loaner }. garage is true for the garage pod and
+ * loaner for the scrap dealer's, the only two that earn credits. Remembers the choice for next time (solo and LAN share it).
  */
 export function choosePod(choice) {
   save(POD_CHOICE_KEY, choice);
   if (choice === GARAGE_CHOICE) return loadGaragePod();
+  if (choice === LOANER_CHOICE) return loanerPod();
   return choice === MY_POD || !PRESETS[choice] ? loadWorkshopPod() : { name: choice, spec: PRESETS[choice] };
 }
 
@@ -73,13 +79,15 @@ let myReady = false;
 
 /**
  * Sets up the form. changed(): name or pod edited. readyToggled(ready): ready button.
- * trackPicked(id): track changed. modePicked(mode): single race or tournament.
+ * trackPicked(id): track changed. modePicked(mode, cup): single race ('race') or a cup ('tournament', cup id).
  * difficultyPicked(difficulty): how well the AI drives.
  */
 export function initLobby({ changed, readyToggled, trackPicked, modePicked, difficultyPicked }) {
-  // Race type: two buttons, Single race | Canyon Cup. The host's choice lights one up (renderLobby).
+  // Race type: Single race, then a button per cup. The host's choice lights one up (renderLobby).
+  $('lobby-mode').insertAdjacentHTML('beforeend', CUPS.map((c) =>
+    `<button data-mode="tournament" data-cup="${c.id}">${escapeHtml(c.name)}: ${c.tracks.length} races</button>`).join(''));
   for (const b of $('lobby-mode').querySelectorAll('button')) {
-    b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) modePicked(b.dataset.mode); });
+    b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) modePicked(b.dataset.mode, b.dataset.cup); });
   }
   for (const b of $('lobby-difficulty').querySelectorAll('button')) {
     b.addEventListener('click', () => { b.blur(); if (!b.classList.contains('on')) difficultyPicked(b.dataset.difficulty); });
@@ -103,6 +111,9 @@ export function toggleReady() { onReady(!myReady); }
 export function lobbyChoice() {
   return { name: $('lobby-name').value.trim() || 'Player', pod: choosePod($('lobby-pod').value) };
 }
+
+/** After a LAN race: the garage pod may be more worn, or have parts missing. */
+export const refreshLobbyPods = () => fillPodSelect($('lobby-pod'));
 
 export function showLobby(show) { $('lobby-screen').classList.toggle('show', show); }
 
@@ -136,10 +147,10 @@ export function renderLobby(msg, myId, joinAt) {
   const t = msg.tournament;
   const track = trackDef(msg.track);
   if (document.activeElement !== $('lobby-track')) $('lobby-track').value = track.id;
-  $('lobby-track-blurb').textContent = t && !t.over ? `Race ${t.round + 1} of ${t.tracks.length}. ${track.blurb}` : track.blurb;
+  $('lobby-track-blurb').textContent = t && !t.over ? `Race ${t.round + 1} of ${t.tracks.length}. ${trackTags(track)}. ${track.blurb}` : `${trackTags(track)}. ${track.blurb}`;
   $('lobby-track').disabled = msg.state === 'race' || !me?.seated || !!t;
   for (const b of $('lobby-mode').querySelectorAll('button')) {
-    b.classList.toggle('on', b.dataset.mode === (msg.mode ?? 'race'));
+    b.classList.toggle('on', b.dataset.mode === (msg.mode ?? 'race') && (!t || b.dataset.cup === t.cup));
     b.disabled = msg.state === 'race' || !me?.seated;
   }
   // AI difficulty, picked like the track. Fixed once a tournament is under way.

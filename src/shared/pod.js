@@ -5,6 +5,7 @@
  */
 import { IDLE_SPOOL } from './config.js';
 import { fuelCapacity } from './podBuild.js';
+import { startCondition } from './parts.js';
 import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCentre } from './track.js';
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
@@ -60,6 +61,10 @@ export class Pod {
       tether: { integrity: 1 },
       cockpit: { integrity: 1 },
     };
+    // Worn parts (a career pod's) start the race already damaged.
+    const worn = startCondition(this.spec);
+    this.components.engineL.integrity = this.components.engineR.integrity = worn.engine;
+    this.components.cockpit.integrity = worn.cockpit;
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (out of fuel, sliding to a stop)
     // Tank size comes from the pod's build; a sprint starts part full (fuelLoad in tracks.js).
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * (trackInfo.fuelLoad ?? 1);

@@ -4,23 +4,25 @@
  * own, and racing it is what earns credits.
  *
  *   credits   earned from races in the garage pod (prize by place, scaled by the AI difficulty)
- *   items     the parts you own, each { id, slot, part, cond, roll }. cond is its condition, 0.3 to 1
- *             (1 = new); a Backyard part keeps the roll it came with, for good.
- *   fitted    which owned part is in each slot ('none' for the free "None" fins or air brakes)
+ *   items     the parts you own, each { id, slot, part, cond, used, roll }. cond is its condition, 0.1 to 1;
+ *             used marks one that has raced or was bought used (repaired to 100% it still isn't new);
+ *             a Backyard part keeps the roll it came with, for good.
+ *   fitted    which owned part is in each slot ('none' for the free "None" fins or air brakes, null if
+ *             the part was scrapped and nothing has replaced it)
  *   shop      the junk shop: one hub stocking a rotating mix from every maker, mostly used, some new.
  *             It restocks every SHOP_RESTOCK_RACES paid races.
  *   look      the garage pod's trims, auto-flap target and livery (free to change)
  *
- * Condition is set when you buy a part and doesn't change yet: a used part is cheaper because it is
- * already worn (parts.js WEAR). Racing wear and repairs can come with career mode.
+ * A used part is cheaper because it is already worn (parts.js WEAR). Racing damages and wears the fitted
+ * parts (career.js); repairs here put them right for credits. The career save (career.js) is this garage
+ * plus unlocks and results.
  *
- * Data only, no browser storage (client/garageStore.js keeps it), so the tests can run it.
+ * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, COND_MIN, partStats } from './parts.js';
 import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
 
-export const GARAGE_VERSION = 1;
 export const STARTING_CREDITS = 600;
 export const SHOP_SIZE = 8;
 export const SHOP_RESTOCK_RACES = 3;
@@ -38,6 +40,11 @@ export const PRIZE_OUT = 40;
 /** Harder AI pays more, so the easy grid isn't the way to get rich. */
 export const DIFFICULTY_PAY = { easy: 0.6, normal: 1, hard: 1.4 };
 
+/** Repairing a part from nothing to 100% costs this share of its new price. */
+export const REPAIR_RATE = 0.2;
+/** A replacement for a scrapped part is always to be had: the stock part, reconditioned to this. */
+export const REPLACEMENT_COND = 0.7;
+
 const round10 = (v) => Math.round(v / 10) * 10;
 const round2 = (v) => Math.round(v * 100) / 100;
 
@@ -50,16 +57,16 @@ export function newPrice(slot, id) {
   return round10(SLOT_PRICE[slot] * MAKER_PRICE[PARTS[slot][id].maker]);
 }
 
-/** What a part costs at a condition: used goes for 47% (worn) to 74% (barely used) of new. */
-export function priceAt(slot, id, cond) {
-  return cond >= 1 ? newPrice(slot, id) : round10(newPrice(slot, id) * (0.2 + 0.6 * cond));
+/** What a part costs at a condition: used goes for 47% (worn) to 74% (barely used) of new, 80% if fully repaired. */
+export function priceAt(slot, id, cond, used = cond < 1) {
+  return !used ? newPrice(slot, id) : round10(newPrice(slot, id) * (0.2 + 0.6 * cond));
 }
 
 /** What the junk shop pays for a part you own: half what it would sell it for. */
-export const sellPrice = (item) => round10(priceAt(item.slot, item.part, item.cond) * 0.5);
+export const sellPrice = (item) => round10(priceAt(item.slot, item.part, item.cond, item.used) * 0.5);
 
-/** Words for a condition: 'New' or 'Used, 72%'. */
-export const condWords = (cond) => (cond >= 1 ? 'New' : `Used, ${Math.round(cond * 100)}%`);
+/** Words for a part's condition: 'New', 'Used, 72%' or 'Repaired, 100%'. */
+export const condWords = ({ cond, used }) => (cond < 1 ? `Used, ${Math.round(cond * 100)}%` : used ? 'Repaired, 100%' : 'New');
 
 /** An owned part's or a listing's stats: rolled (Backyard) and worn to its condition. */
 export const itemStats = (item) => partStats(item.slot, PARTS[item.slot][item.part], item.roll, item.cond);
@@ -99,7 +106,7 @@ const newShopSeed = () => 1 + Math.floor(Math.random() * 0x7fffffff);
 
 /** A new garage: some credits, the Redline Special's stock parts (new), and a stocked shop. */
 export function newGarage(shopSeed = newShopSeed()) {
-  const g = { v: GARAGE_VERSION, credits: STARTING_CREDITS, nextId: 1, items: [], fitted: {},
+  const g = { credits: STARTING_CREDITS, nextId: 1, items: [], fitted: {},
     shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed) },
     look: defaultLook(), races: 0, earned: 0 };
   for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: BASE_PARTS[slot], cond: 1 }).id;
@@ -111,24 +118,28 @@ function defaultLook() {
   return { trim: clone(ref.trim), flaps: { target: ref.flaps.target }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
 }
 
-function addItem(g, { slot, part, cond, roll }) {
-  const item = { id: `p${g.nextId++}`, slot, part, cond };
+function addItem(g, { slot, part, cond, used = cond < 1, roll }) {
+  const item = { id: `p${g.nextId++}`, slot, part, cond, used };
   if (PARTS[slot][part].roll) item.roll = roll ?? 1;
   g.items.push(item);
   return item;
 }
 
-/** The owned part fitted in a slot, or null for a free "None". */
+/** The owned part fitted in a slot, or null for a free "None" or a slot with nothing in it. */
 export function fittedItem(g, slot) {
   return g.items.find((it) => it.id === g.fitted[slot]) ?? null;
 }
 
-/** The garage pod's spec: owned parts (with their rolls and condition) plus the look. Safe to race and send. */
+/**
+ * The garage pod's spec: owned parts (with their rolls and condition) plus the look. Safe to race and send.
+ * An empty slot shows as a worn-out stock part: the pod can be looked at but not raced (canRace, career.js).
+ */
 export function garageSpec(g) {
   const parts = {}, rolls = {}, cond = {};
   for (const slot of SLOT_KEYS) {
     const item = fittedItem(g, slot);
-    parts[slot] = item ? item.part : 'none';
+    parts[slot] = item ? item.part : g.fitted[slot] === 'none' ? 'none' : BASE_PARTS[slot];
+    if (!item && g.fitted[slot] !== 'none') cond[slot] = COND_MIN;
     if (item?.roll) rolls[slot] = item.roll;
     if (item && item.cond < 1) cond[slot] = item.cond;
   }
@@ -164,6 +175,60 @@ export function sellItem(g, itemId) {
   return { ok: true, text: `Sold ${PARTS[item.slot][item.part].name} for ${price} cr` };
 }
 
+/** What it costs to repair a part to 100%, in steps of 5 cr. 0 if there is nothing to repair. */
+export const repairCost = (item) => (item.cond >= 1 ? 0 : Math.max(5, Math.ceil(repairPrice(item, 1 - item.cond) / 5) * 5));
+const repairPrice = (item, amount) => newPrice(item.slot, item.part) * REPAIR_RATE * amount;
+
+/** Repairs a part you own to 100%, or as far as your credits go. { ok, text }. */
+export function repairItem(g, itemId) {
+  const item = g.items.find((it) => it.id === itemId);
+  if (!item || item.cond >= 1) return { ok: false, text: 'Nothing to repair' };
+  const name = PARTS[item.slot][item.part].name, full = repairCost(item);
+  if (g.credits >= full) {
+    g.credits -= full;
+    item.cond = 1;
+    return { ok: true, text: `Repaired ${name} for ${full} cr` };
+  }
+  const cond = Math.min(0.99, Math.floor((item.cond + g.credits / repairPrice(item, 1)) * 100) / 100);
+  if (cond <= item.cond) return { ok: false, text: `Not enough credits: repairing it costs ${full} cr` };
+  const cost = g.credits;
+  g.credits = 0;
+  item.cond = cond;
+  return { ok: true, text: `Repaired ${name} to ${Math.round(cond * 100)}% for your last ${cost} cr` };
+}
+
+const replacementItem = (slot) => ({ slot, part: BASE_PARTS[slot], cond: REPLACEMENT_COND });
+export const replacementPrice = (slot) => priceAt(slot, BASE_PARTS[slot], REPLACEMENT_COND);
+
+/** Buys and fits a reconditioned stock part in a slot that has nothing in it. { ok, text }. */
+export function buyReplacement(g, slot) {
+  if (g.fitted[slot] !== null) return { ok: false, text: 'That slot already has a part' };
+  const price = replacementPrice(slot), name = PARTS[slot][BASE_PARTS[slot]].name;
+  if (price > g.credits) return { ok: false, text: `Not enough credits: a ${name} costs ${price} cr` };
+  g.credits -= price;
+  g.fitted[slot] = addItem(g, replacementItem(slot)).id;
+  return { ok: true, text: `Fitted a reconditioned ${name} for ${price} cr` };
+}
+
+const emptySlots = (g) => SLOT_KEYS.filter((slot) => g.fitted[slot] === null);
+const fittedItems = (g) => SLOT_KEYS.map((slot) => fittedItem(g, slot)).filter(Boolean);
+
+/** What it costs to fill every empty slot and repair every fitted part to 100%. 0 if the pod is perfect. */
+export function fixCost(g) {
+  return emptySlots(g).reduce((sum, slot) => sum + replacementPrice(slot) + repairCost(replacementItem(slot)), 0)
+    + fittedItems(g).reduce((sum, it) => sum + repairCost(it), 0);
+}
+
+/** Fixes the whole pod as far as your credits go: empty slots first, then the most worn parts. { ok, text }. */
+export function fixEverything(g) {
+  const before = g.credits;
+  for (const slot of emptySlots(g)) buyReplacement(g, slot);
+  for (const item of fittedItems(g).filter((it) => it.cond < 1).sort((a, b) => a.cond - b.cond)) repairItem(g, item.id);
+  const spent = before - g.credits, left = fixCost(g);
+  if (!spent) return { ok: false, text: left ? `Not enough credits: fixing it all costs ${left} cr` : 'Nothing to fix' };
+  return { ok: true, text: left ? `Spent ${spent} cr. Another ${left} cr would finish the job` : `Fixed everything for ${spent} cr` };
+}
+
 /** Prize money for a race: place is 1 for the winner; out = didn't finish. */
 export function prizeFor(place, out, difficulty) {
   const base = out ? PRIZE_OUT : (PRIZES[place - 1] ?? PRIZE_REST);
@@ -171,11 +236,11 @@ export function prizeFor(place, out, difficulty) {
 }
 
 /**
- * Pays a race in the garage pod and counts it towards the shop's restock.
+ * Pays a career race and counts it towards the shop's restock. share: how much of the prize is yours.
  * Returns { prize, restocked }.
  */
-export function awardRace(g, { place, out, difficulty }, shopSeed = newShopSeed()) {
-  const prize = prizeFor(place, out, difficulty);
+export function awardRace(g, { place, out, difficulty, share = 1 }, shopSeed = newShopSeed()) {
+  const prize = round10(prizeFor(place, out, difficulty) * share);
   g.credits += prize;
   g.earned += prize;
   g.races += 1;
@@ -192,17 +257,18 @@ const validRoll = (r) => (Number.isInteger(r) ? Math.min(ROLL_MAX, Math.max(1, r
 
 /**
  * A safe garage from a saved one (or a new garage). Unknown parts are dropped; a slot left with
- * nothing fitted gets an owned part, or a new stock part if you own none for it, so the pod always races.
+ * nothing valid fitted gets an owned part, or a new stock part if you own none for it. A slot saved as empty
+ * (null: its part was scrapped) stays empty.
  */
 export function sanitizeGarage(raw) {
-  if (!raw || typeof raw !== 'object' || raw.v !== GARAGE_VERSION) return newGarage();
-  const g = { v: GARAGE_VERSION, credits: isCount(raw.credits) ? raw.credits : 0, nextId: 1, items: [], fitted: {},
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return newGarage();
+  const g = { credits: isCount(raw.credits) ? raw.credits : 0, nextId: 1, items: [], fitted: {},
     shop: null, look: null, races: isCount(raw.races) ? raw.races : 0, earned: isCount(raw.earned) ? raw.earned : 0 };
   const ids = new Set();
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
     if (!it || !validPart(it.slot, it.part) || typeof it.id !== 'string' || ids.has(it.id)) continue;
     ids.add(it.id);
-    const item = { id: it.id.slice(0, 16), slot: it.slot, part: it.part, cond: validCond(it.cond) };
+    const item = { id: it.id.slice(0, 16), slot: it.slot, part: it.part, cond: validCond(it.cond), used: it.used === true || validCond(it.cond) < 1 };
     if (PARTS[it.slot][it.part].roll) item.roll = validRoll(it.roll);
     g.items.push(item);
   }
@@ -210,6 +276,7 @@ export function sanitizeGarage(raw) {
   g.nextId = Math.max(isCount(raw.nextId) ? raw.nextId : 1, maxId + 1);
   for (const slot of SLOT_KEYS) {
     const want = raw.fitted?.[slot];
+    if (want === null) { g.fitted[slot] = null; continue; }
     if (!fitItem(g, slot, want)) {
       const owned = g.items.find((it) => it.slot === slot);
       g.fitted[slot] = (owned ?? addItem(g, { slot, part: BASE_PARTS[slot], cond: 1 })).id;

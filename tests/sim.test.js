@@ -34,6 +34,10 @@ import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
+import * as Career from '../src/shared/career.js';
+import { CUPS } from '../src/shared/cups.js';
+import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
+import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 
 function runRace(label, humans) {
@@ -795,7 +799,7 @@ function garageChecks() {
   const worn = sanitizeSpec({ ...clone(PRESETS['Redline Special']), cond: { engines: 0.5 } });
   const bw = podBuild(worn);
   if (!(bw.thrust < 1 && bw.thrust > 0.9 && bw.heat > 1)) errors.push(`a worn engine has thrust ${bw.thrust.toFixed(3)}, heat ${bw.heat.toFixed(3)}`);
-  if (sanitizeSpec({ ...clone(PRESETS['Redline Special']), cond: { engines: -5, fins: 'x' } }).cond.engines !== 0.3) errors.push('condition is not clamped');
+  if (sanitizeSpec({ ...clone(PRESETS['Redline Special']), cond: { engines: -5, fins: 'x' } }).cond.engines !== COND_MIN) errors.push('condition is not clamped');
   // Buying: credits go down, the part is yours with its condition and roll, and it fits.
   const cheap = [...g.shop.stock].sort((a, b) => a.price - b.price)[0];
   const before = g.credits;
@@ -832,6 +836,113 @@ function garageChecks() {
   console.log(`
 Garage: shop ${stock.map((l) => `${l.part} ${l.cond < 1 ? Math.round(l.cond * 100) + '%' : 'new'} ${l.price}`).join(', ')}; worn 50% engine push ${bw.thrust.toFixed(3)}`);
   return errors.map((e) => `garage: ${e}`);
+}
+
+/** The career save, damage that stays, repairs, towing and the loaner (shared/career.js), and the cup and track data. */
+function careerChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const perfect = { engineL: 1, engineR: 1, cockpit: 1 };
+  const mid = () => 0.5;
+  const grid = (c) => new Pod({ id: 0, name: 'test', spec: Garage.garageSpec(c), color: 0, ai: {} });
+  const cond = (c, slot) => Garage.fittedItem(c, slot).cond;
+
+  // Data: every track is tagged, every cup is made of real tracks and pays someone.
+  check(TRACKS.every((t) => t.kinds?.length >= 1 && t.kinds.length <= 2 && t.kinds.every((k) => KINDS[k]) && STYLES[t.style]), 'a track has no valid kind or style');
+  check(CUPS.every((cup) => cup.tracks.length && cup.tracks.every(isTrackId) && cup.prize[0] > 0), 'a cup has an unknown track or no prize');
+  check(Object.values(ZONES).every((z) => Math.abs(Object.values(z).reduce((a, b) => a + b, 0) - 1) < 1e-9), 'zone shares do not add up to 1');
+
+  // A save from v0.23 (the garage on its own) keeps everything it had.
+  const old = json(Garage.newGarage(42));
+  Object.assign(old, { v: 1, credits: 1234, races: 9, earned: 2000 });
+  old.items.forEach((it) => { delete it.used; });
+  old.items.push({ id: 'p50', slot: 'engines', part: 'strada', cond: 0.6 });
+  old.fitted.engines = 'p50';
+  const up = Career.sanitizeCareer(json(old));
+  check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === 12
+    && up.fitted.engines === 'p50' && cond(up, 'engines') === 0.6 && JSON.stringify(up.shop) === JSON.stringify(old.shop), 'an old garage save lost something');
+  check(up.record.races === 0 && Career.STARTING_TRACKS.every((id) => up.unlocks.tracks.includes(id)), 'an upgraded save has no record or unlocks');
+  check(!Career.isCareerSave({ ...old, v: 99 }) && !Career.isCareerSave(null), 'a save from a newer version counts as readable');
+
+  // Damage stays: what the race took off is there on the next grid, and nothing else changes it.
+  let c = Career.newCareer(42);
+  check(grid(c).components.engineL.integrity === 1, 'a new pod starts damaged');
+  Career.settleRace(c, { place: 2, out: false, difficulty: 'normal', track: 'foundry', end: { engineL: 0.6, engineR: 0.8, cockpit: 0.9 } }, { rand: mid, shopSeed: 5 });
+  const next = grid(c).components;
+  check(Math.abs(next.engineL.integrity - (0.7 - Career.RACE_WEAR)) < 0.011 && next.engineL.integrity === next.engineR.integrity
+    && Math.abs(next.cockpit.integrity - (0.9 - Career.RACE_WEAR)) < 0.011, `damage did not carry over (${next.engineL.integrity}, ${next.cockpit.integrity})`);
+  check(c.credits === Garage.STARTING_CREDITS + 220 && c.record.podiums === 1 && c.record.wins === 0 && c.record.kinds.technical?.podiums === 1 && c.record.kinds.heat?.races === 1, 'the race was not paid or recorded');
+  check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'a saved career does not load the same');
+  // A pit crew can't send it home better than it came, and quitting keeps the damage but pays nothing.
+  const before = cond(c, 'engines'), credits = c.credits;
+  Career.settleRace(c, { abandoned: true, track: 'basin', end: perfect }, { rand: mid });
+  check(cond(c, 'engines') <= before && c.credits === credits && c.record.races === 1, 'an abandoned race repaired, paid or counted');
+
+  // Repairs cost credits, in full or as far as they go, and a repaired part doesn't sell as new.
+  const engine = Garage.fittedItem(c, 'engines'), cost = Garage.repairCost(engine);
+  check(cost > 0 && Garage.repairItem(c, engine.id).ok && engine.cond === 1 && c.credits === credits - cost, 'a repair did not work');
+  check(Garage.sellPrice(engine) < Garage.newPrice('engines', engine.part) * 0.5, 'a repaired part sells as new');
+  engine.cond = 0.3; c.credits = 50;
+  check(Garage.repairItem(c, engine.id).ok && engine.cond > 0.3 && engine.cond < 1 && c.credits === 0, 'a part repair with the last credits did not work');
+  check(!Garage.repairItem(c, engine.id).ok, 'repaired with no credits');
+  c.credits = 5000;
+  const all = Garage.fixCost(c);
+  check(Garage.fixEverything(c).ok && c.credits === 5000 - all && Garage.fixCost(c) === 0 && grid(c).components.cockpit.integrity === 1, 'fixing everything did not');
+  // Buying used, repairing and selling can never make money.
+  for (let seed = 1; seed <= 60; seed++) for (const l of Garage.stockShop(seed)) {
+    const fixed = { ...l, used: l.cond < 1, cond: 1 };
+    if (Garage.sellPrice(fixed) >= l.price + Garage.repairCost(l)) errors.push(`flipping a ${l.part} makes money`);
+  }
+
+  // Destroyed: towed home, some parts of the zone that was hit scrapped, most of the pod recoverable.
+  let scrapped = 0, fix = 0;
+  const RUNS = 300;
+  for (let i = 0; i < RUNS; i++) {
+    const t = Career.newCareer(i + 1);
+    const report = Career.applyDamage(t, { end: { engineL: 0.7, engineR: 0.8, cockpit: 0.9 }, wrecked: 'engineL' });
+    scrapped += report.scrapped.length;
+    fix += Garage.fixCost(t);
+    if (report.scrapped.length > Career.TOW_SCRAP_MAX || report.scrapped.some((p) => !ZONES.engine[p.slot])) errors.push('scrapped too much, or parts away from the crash');
+    if (Career.missingSlots(t).length !== report.scrapped.length || t.items.some((it) => it.cond < COND_MIN)) errors.push('the tow left the pod in a bad state');
+  }
+  check(scrapped / RUNS > 0.5 && scrapped / RUNS < 3, `a crash scraps ${(scrapped / RUNS).toFixed(1)} parts on average`);
+
+  // The worst case, with nothing in the bank: the pod can't race, the save remembers it, and the loaner earns a way back.
+  c = Career.newCareer(3);
+  c.credits = 0;
+  const tow = Career.applyDamage(c, { end: { engineL: 0, engineR: 0.3, cockpit: 0.3 }, wrecked: 'engineL' }, () => 1);
+  check(tow.scrapped.length === Career.TOW_SCRAP_MAX && !Career.canRace(c), 'the worst crash did not ground the pod');
+  const reloaded = Career.sanitizeCareer(json(c));
+  check(Career.missingSlots(reloaded).join() === Career.missingSlots(c).join(), 'an empty slot is filled for free by a reload');
+  const parts = JSON.stringify(c.items);
+  const paid = Career.settleRace(c, { loaner: true, place: 1, out: false, difficulty: 'normal', track: 'desert', end: { engineL: 0, engineR: 0, cockpit: 0 }, wrecked: 'cockpit' }, { shopSeed: 5 });
+  check(paid.prize === 150 && paid.damage === null && JSON.stringify(c.items) === parts, 'the loaner did not pay half, or damaged your own parts');
+  let races = 0;
+  while (Garage.fixCost(c) > 0 && races < 100) { races++; Career.settleRace(c, { loaner: true, place: 4, out: false, difficulty: 'normal', track: 'desert', end: perfect }, { shopSeed: 5 }); Garage.fixEverything(c); }
+  check(Career.canRace(c) && races < 100, 'loaner races never got the pod fixed');
+  check(JSON.stringify(sanitizeSpec(Career.LOANER_SPEC)) === JSON.stringify(Career.LOANER_SPEC), 'the loaner spec is not valid');
+
+  // A spare on the rack goes on in place of a scrapped part.
+  c = Career.newCareer(3);
+  const spare = { id: 'p90', slot: 'engines', part: 'warden', cond: 0.8, used: true };
+  c.items.push(spare);
+  Garage.fittedItem(c, 'engines').cond = 0.1;
+  Career.applyDamage(c, { end: { engineL: 0, engineR: 0.5, cockpit: 1 }, wrecked: 'engineL' }, () => 1);
+  check(c.fitted.engines === 'p90', 'a spare engine was not fitted after the crash');
+
+  // Cups pay their prize and are recorded.
+  c = Career.newCareer(3);
+  check(Career.settleCup(c, 'canyon-cup', 1) === CUPS[0].prize[0] && Career.settleCup(c, 'canyon-cup', 5) === 0 && c.record.cups['canyon-cup'].wins === 1 && c.record.cups['canyon-cup'].races === 2, 'the cup prize or record is wrong');
+
+  // The crash tells the career which part took it.
+  const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  drainEvents();
+  hitPod(pod, pod.x - Math.cos(pod.heading) * 4.4, pod.y - Math.sin(pod.heading) * 4.4, 500, 'test', true);
+  check(drainEvents().find((e) => e.type === 'out')?.part === 'cockpit', 'a crash does not say what it hit');
+
+  console.log(`Career: a crash scraps ${(scrapped / RUNS).toFixed(1)} parts and costs ${Math.round(fix / RUNS)} cr to fix fully on average; the worst one took ${races} loaner races at 4th`);
+  return errors.map((e) => `career: ${e}`);
 }
 
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
@@ -943,6 +1054,7 @@ const failures = [
   ...aiFuelMapChecks(),
   ...presetChecks(),
   ...garageChecks(),
+  ...careerChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
@@ -958,7 +1070,7 @@ const failures = [
  */
 function sprintChecks() {
   const errors = [];
-  if (trackInfo.kind !== 'sprint') return errors;
+  if (!trackInfo.kinds.includes('sprint')) return errors;
   if (track.closed || raceLaps !== 1) errors.push('not an open, one-run track');
   setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }]);
   if (!pods.every((p) => p.progress < 0 && p.progress > -12)) errors.push('grid is not just behind the start line');
