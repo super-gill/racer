@@ -23,6 +23,7 @@ import { finishField } from '../src/shared/race.js';
 import { podBuild, podStats, compareBuilds } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
+import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
@@ -147,6 +148,15 @@ function steeringChecks() {
   if (!(Math.abs(flick.coast) < 0.45) || flick.back > 0.25 || flick.spin > 0.05) errors.push(`mouse: centring after a flick coasts ${flick.coast.toFixed(2)} rad, swings back ${flick.back.toFixed(2)}, spin ${flick.spin.toFixed(2)}`);
   const lan = sanitizeInput({ mode: 'mouse', balance: 3 });
   if (lan.balance !== 1 || sanitizeInput({ mode: 'mouse', balance: 'x' }).balance !== 0) errors.push('LAN input does not clamp the mouse balance');
+
+  // Steering amount: sprints turn far less for the same wheel, and no amount asks for more than full lock.
+  const sprintWheel = mouseDrive(steerLimit(steerRate('sprint')), 2);
+  if (!(sprintWheel.rate < fullWheel.rate * 0.4 && sprintWheel.rate > 0.2)) errors.push(`steering amount: full wheel on a sprint turns at ${sprintWheel.rate.toFixed(2)} rad/s, against ${fullWheel.rate.toFixed(2)} on a circuit`);
+  if (STEER_RATES.some((r) => steerLimit(r) > 1 || steerTravel(r) < 1)) errors.push('steering amount: a setting goes past full lock');
+  const kinds = Object.fromEntries(TRACKS.map((d) => [d.id, steerKind(d)]));
+  if (kinds['salt-dash'] !== 'sprint' || kinds['canyon-dash'] !== 'circuit' || kinds.desert !== 'circuit') errors.push(`steering amount: wrong kinds ${JSON.stringify(kinds)}`);
+  for (let i = 0; i < 20; i++) stepSteerRate('sprint', -1);
+  if (steerRate('sprint') !== STEER_RATES[0] || steerRate('circuit') !== 1) errors.push('steering amount: stepping down does not stop at the lowest, or changes circuits too');
 
   // LAN: the host keeps each player's scheme.
   for (const mode of ['assisted', 'linked', 'manual', 'mouse']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);

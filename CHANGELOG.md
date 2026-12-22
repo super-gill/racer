@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.27.0] - 2026-12-22
+
+### Added
+- **Steering amount** for mouse steering, 15% to 200%: scroll the mouse wheel during a race, or pick it in Settings. Lower turns the pod less for the same mouse movement, higher reaches full steering sooner. The pod's build still sets how hard it can turn
+- Circuits and sprints each keep their own amount
+
+### Changed
+- Sprints now start at 30% steering, so small corrections at speed are easy. Canyon Dash, which has real bends, uses the circuits amount (100% unless you change it)
+
 ## [0.26.0] - 2026-12-22
 
 ### Added
