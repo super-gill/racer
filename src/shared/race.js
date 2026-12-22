@@ -76,7 +76,9 @@ export function resetRace() {
   const grid = trackInfo.grid ?? GRID;
   pods.forEach((pod, i) => {
     pod.reset(wrapIndex(startIndex + grid[i][0]), grid[i][1]);
-    pod.ai.sprintLane = track.closed ? null : grid[i][1];   // on a sprint the AI keeps to the lane it started in
+    // On a sprint with lanes the AI keeps to the one it started in; without, it moves over to the racing line (ai.js).
+    pod.ai.sprintLane = !track.closed && trackInfo.lanes ? grid[i][1] : null;
+    pod.ai.gridLane = !track.closed && !trackInfo.lanes ? grid[i][1] : null;
   });
   Object.assign(race, { phase: 'countdown', countdown: 3.2, time: 0, finishOrder: [] });
 }

@@ -36,7 +36,8 @@
  *   startAt                distance from the start of the centreline to the start line (the grid is behind it)
  *   runOff                 distance past the finish line to stop in, before the barrier at the end
  *   grid                   starting places [samples behind the line, lateral offset], one per pod, all abreast
- *   lanes                  lane markings painted down the road (visual only, nobody has to keep to them)
+ *   lanes                  lane markings painted down the road (visual only for you; the AI keeps to its lane).
+ *                          Left out: no lanes, and the AI spreads from the grid onto its racing line
  *   fuelLoad               fraction of a full tank everyone starts with (fuel is weight, and the sprint is short)
  *   dryLapSeconds          here: rough time from start to finish without afterburner
  *   dryPower               average revs for the fuel estimate: 1, flat out all the way (circuits use DRY_CRUISE_POWER)
@@ -60,15 +61,16 @@
  */
 
 /** Rubble rows that leave the left side open; mirror the laterals to leave the right side open. */
-const RUBBLE_LEFT_OPEN = [[5, [-5.5, 0, 5.5, 11]], [6, [-7, -2.5, 3, 8.5]]];
+const RUBBLE_LEFT_OPEN = [[5, [-11, -5.5, 0, 5.5, 11, 16.5]], [6, [-12.5, -7, -1.5, 4, 9.5, 15]]];
 const mirror = (rows) => rows.map(([ahead, lats]) => [ahead, lats.map((l) => -l)]);
 
 /**
  * Control points for a track laid out like a purpose-built circuit: straights and constant-radius bends.
  * start: [x, z], heading: degrees (0 = +x, 90 = +z). legs: ['straight', length] or
  * ['left' | 'right', degrees, radius]. Points come every 30 units or so; the last leg should end back at start.
+ * open: a point-to-point track (a sprint) instead, which ends wherever the last leg does.
  */
-function layout(start, heading, legs) {
+function layout(start, heading, legs, { open = false } = {}) {
   const out = [];
   let [x, y] = start, h = heading * Math.PI / 180;
   for (const [kind, a, radius] of legs) {
@@ -86,6 +88,7 @@ function layout(start, heading, legs) {
       x = cx + Math.sin(h) * radius * sign; y = cy - Math.cos(h) * radius * sign;
     }
   }
+  if (open) out.push([x, y]);
   return out.map(([px, py]) => [Math.round(px * 10) / 10, Math.round(py * 10) / 10]);
 }
 
@@ -102,6 +105,47 @@ const STADIUM_LOOK = {
   dust: [0.80, 0.68, 0.52],
 };
 
+/** Look shared by Desert Canyon and the Canyon Dash: sandstone canyon. */
+const DESERT_LOOK = {
+  sky: 0xe9c9a0, fogNear: 260, fogFar: 950,
+  hemiSky: 0xfff1dc, hemiGround: 0x9a6a40, hemiIntensity: 1.0, sunColor: 0xffe2b8, sunIntensity: 2.4,
+  ground: { base: '#c89a6a', speckles: [['#a77a4f', 900, 1.6], ['#e0b88a', 500, 1.2], ['#8a5f3c', 160, 2.2]] },
+  surface: { base: '#a8805a', streak: '#5a3a22', band: '#5b3b22', speckles: [['#7d5a3a', 700, 1.4], ['#c79f75', 400, 1.1]] },
+  walls: 'canyon',
+  wallLow: [0.62, 0.32, 0.19], wallHigh: [0.80, 0.46, 0.27], wallTop: [0.86, 0.62, 0.40],
+  scenery: 'mesas', sceneryColor: 0xb8714a,
+  rock: 0x8a5a3c,
+  dust: [0.84, 0.69, 0.50],
+};
+
+/** Look shared by Foundry Canyon and the Slag Run: dark mining country, glowing slag. */
+const FOUNDRY_LOOK = {
+  sky: 0x9e8474, fogNear: 220, fogFar: 850,
+  hemiSky: 0xffd6b8, hemiGround: 0x4a2a20, hemiIntensity: 0.85, sunColor: 0xffc898, sunIntensity: 2.1,
+  ground: { base: '#5b4038', speckles: [['#3e2a24', 900, 1.6], ['#7a5a48', 500, 1.2], ['#2a1c18', 200, 2.4]] },
+  surface: { base: '#5d4a42', streak: '#241a16', band: '#2a1c18', speckles: [['#3c2e28', 800, 1.4], ['#7d665a', 400, 1.1]] },
+  walls: 'canyon',
+  wallLow: [0.22, 0.20, 0.19], wallHigh: [0.46, 0.32, 0.25], wallTop: [0.38, 0.33, 0.30],
+  wallScale: 1.3,
+  scenery: 'spoil', sceneryColor: 0x4d3a33,
+  rock: 0x3a2e2a,
+  dust: [0.45, 0.38, 0.34],
+  glow: 0xff6a1a,
+};
+
+/** Look shared by the salt sprints: a long lake bed under a clear sky. */
+const SALT_SPRINT_LOOK = {
+  sky: 0xcfe2ee, fogNear: 500, fogFar: 2000,
+  hemiSky: 0xffffff, hemiGround: 0xb8c4cc, hemiIntensity: 1.1, sunColor: 0xfff6e8, sunIntensity: 2.2,
+  ground: { base: '#f0eee9', speckles: [['#dcd8cf', 900, 1.6], ['#ffffff', 600, 1.4], ['#c9c3b8', 160, 2.0]] },
+  surface: { base: '#b8b0a2', streak: '#6e675c', band: '#8a8276', speckles: [['#a39b8d', 700, 1.4], ['#d4cec3', 400, 1.1]] },
+  walls: 'berm',
+  wallLow: [0.70, 0.68, 0.64], wallHigh: [0.86, 0.85, 0.82], wallTop: [0.98, 0.98, 0.96],
+  scenery: 'mountains', sceneryColor: 0x8c97a6,
+  rock: 0xc8c2b6,
+  dust: [0.95, 0.95, 0.93],
+};
+
 /** Track kinds: what a race there tests. Results are counted by kind in the career record. */
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
@@ -116,38 +160,28 @@ export const TRACKS = [
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Desert Canyon',
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
-    halfWidth: 18,
-    dryLapSeconds: 54,
+    halfWidth: 24,
+    dryLapSeconds: 45,
     controlPoints: [
-      [0, -300], [250, -320], [420, -220], [430, -40], [300, 40], [260, 160],
-      [380, 280], [300, 400], [80, 380], [-60, 250], [-200, 320], [-380, 260],
-      [-420, 60], [-300, -80], [-380, -220], [-220, -320],
+      [0, -300], [250, -320], [420, -220], [430, -40], [315, 45], [285, 160],
+      [370, 280], [300, 400], [80, 380], [-60, 275], [-200, 325], [-380, 260],
+      [-420, 60], [-335, -75], [-385, -205], [-235, -315],
     ],
     obstacles: [
-      [0.12, -7, 3.5], [0.20, 8, 3.0], [0.33, 0, 4.0],
-      [0.52, 6, 3.5], [0.63, -4, 3.0], [0.75, 9, 4.0], [0.86, -8, 3.2],
+      [0.12, -9, 3.5], [0.20, 11, 3.0], [0.33, 0, 4.0],
+      [0.53, 12, 3.5], [0.63, -5, 3.0], [0.75, 12, 4.0], [0.86, -11, 3.2],
     ],
     shortcuts: [
-      { name: 'Gully', from: 0.18, to: 0.372, halfWidth: 10, via: [[462, -40], [490, 20], [468, 90], [492, 160], [452, 236]] },
+      { name: 'Gully', from: 0.18, to: 0.405, halfWidth: 12, via: [[462, -20], [468, 60], [462, 150], [430, 245]] },
     ],
     ramps: [
       { route: 0, at: 0.445, rubble: mirror(RUBBLE_LEFT_OPEN) },
-      { route: 0, at: 0.895, rubble: RUBBLE_LEFT_OPEN },
-      { route: 1, at: 0.63, rubble: [[5, [-7.5, -3, 1.5]], [6, [-5.5, -1]]] },
+      { route: 0, at: 0.89, rubble: RUBBLE_LEFT_OPEN },
+      { route: 1, at: 0.32, rubble: [[5, [-9.5, -5, -0.5, 4]], [6, [-7.5, -3, 1.5]]] },
     ],
     hotZones: [],
     crust: [],
-    look: {
-      sky: 0xe9c9a0, fogNear: 260, fogFar: 950,
-      hemiSky: 0xfff1dc, hemiGround: 0x9a6a40, hemiIntensity: 1.0, sunColor: 0xffe2b8, sunIntensity: 2.4,
-      ground: { base: '#c89a6a', speckles: [['#a77a4f', 900, 1.6], ['#e0b88a', 500, 1.2], ['#8a5f3c', 160, 2.2]] },
-      surface: { base: '#a8805a', streak: '#5a3a22', band: '#5b3b22', speckles: [['#7d5a3a', 700, 1.4], ['#c79f75', 400, 1.1]] },
-      walls: 'canyon',
-      wallLow: [0.62, 0.32, 0.19], wallHigh: [0.80, 0.46, 0.27], wallTop: [0.86, 0.62, 0.40],
-      scenery: 'mesas', sceneryColor: 0xb8714a,
-      rock: 0x8a5a3c,
-      dust: [0.84, 0.69, 0.50],
-    },
+    look: DESERT_LOOK,
   },
 
   {
@@ -156,46 +190,34 @@ export const TRACKS = [
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
     name: 'Foundry Canyon',
-    blurb: 'Narrow mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
-    halfWidth: 13,
-    dryLapSeconds: 55,
+    blurb: 'Mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
+    halfWidth: 18,
+    dryLapSeconds: 50,
     controlPoints: [
-      [0, -330], [170, -340], [300, -280], [340, -160], [260, -70], [170, -50],
-      [140, 30], [220, 100], [330, 160], [370, 300], [260, 400],
-      [100, 370], [-20, 300], [-120, 380], [-280, 390], [-370, 290], [-300, 170],
+      [0, -330], [170, -340], [300, -280], [340, -160], [255, -70], [172, -38],
+      [160, 35], [225, 100], [330, 160], [370, 300], [260, 400],
+      [100, 370], [-20, 318], [-120, 380], [-280, 390], [-375, 285], [-318, 170],
       [-380, 60], [-410, -80], [-330, -210], [-180, -310],
     ],
     obstacles: [
-      [0.10, 5, 2.6], [0.32, -4, 2.4], [0.605, 4, 2.6], [0.70, -5, 2.4], [0.785, 4, 2.5],
+      [0.10, 7, 2.6], [0.32, -5.5, 2.4], [0.605, 5.5, 2.6], [0.70, -7, 2.4], [0.785, 5.5, 2.5],
     ],
     shortcuts: [
       // Straight through the ridge instead of round the loop: shorter, but narrow and dark.
-      { name: 'Mine Tunnel', from: 0.15, to: 0.33, halfWidth: 9, covered: true, via: [[375, -95], [330, -30], [370, 30], [335, 95]] },
+      { name: 'Mine Tunnel', from: 0.14, to: 0.345, halfWidth: 10, covered: true, via: [[352, -120], [347, -30], [337, 70]] },
     ],
     ramps: [
       // Each on one of the few straight runs, so a pod in the air lands before the next bend. None on the
       // start straight, where it would sit among the grid.
-      { route: 0, at: 0.457, rubble: [[5, [-5.5, -1, 3.5]], [6, [-7.5, -3, 1.5]]] },
-      { route: 0, at: 0.862, rubble: [[5, [-3.5, 1, 5.5]], [6, [-1.5, 3, 7.5]]] },
+      { route: 0, at: 0.457, rubble: [[5, [-10, -5.5, -1, 3.5, 8]], [6, [-12, -7.5, -3, 1.5, 6]]] },
+      { route: 0, at: 0.862, rubble: [[5, [-8, -3.5, 1, 5.5, 10]], [6, [-6, -1.5, 3, 7.5, 12]]] },
     ],
     hotZones: [[0.36, 0.47], [0.72, 0.80]],
     heatMult: 1.4,
     crust: [],
     // Overhead rail bridges across the gorge (lap fractions). Scenery only: pods pass underneath.
     bridges: [0.08, 0.52, 0.64],
-    look: {
-      sky: 0x9e8474, fogNear: 220, fogFar: 850,
-      hemiSky: 0xffd6b8, hemiGround: 0x4a2a20, hemiIntensity: 0.85, sunColor: 0xffc898, sunIntensity: 2.1,
-      ground: { base: '#5b4038', speckles: [['#3e2a24', 900, 1.6], ['#7a5a48', 500, 1.2], ['#2a1c18', 200, 2.4]] },
-      surface: { base: '#5d4a42', streak: '#241a16', band: '#2a1c18', speckles: [['#3c2e28', 800, 1.4], ['#7d665a', 400, 1.1]] },
-      walls: 'canyon',
-      wallLow: [0.22, 0.20, 0.19], wallHigh: [0.46, 0.32, 0.25], wallTop: [0.38, 0.33, 0.30],
-      wallScale: 1.3,
-      scenery: 'spoil', sceneryColor: 0x4d3a33,
-      rock: 0x3a2e2a,
-      dust: [0.45, 0.38, 0.34],
-      glow: 0xff6a1a,
-    },
+    look: FOUNDRY_LOOK,
   },
 
   {
@@ -249,8 +271,8 @@ export const TRACKS = [
     music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Crossroads Stadium',
     blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
-    halfWidth: 18,
-    dryLapSeconds: 44,
+    halfWidth: 24,
+    dryLapSeconds: 43,
     controlPoints: layout([166.7, 121.1], 36, [
       ['straight', 103], ['right', 252, 224.5], ['straight', 618], ['left', 252, 224.5], ['straight', 515],
     ]),
@@ -395,17 +417,97 @@ export const TRACKS = [
     ramps: [],
     hotZones: [],
     crust: [[0.18, 0.24], [0.47, 0.52], [0.70, 0.74]],
-    look: {
-      sky: 0xcfe2ee, fogNear: 500, fogFar: 2000,
-      hemiSky: 0xffffff, hemiGround: 0xb8c4cc, hemiIntensity: 1.1, sunColor: 0xfff6e8, sunIntensity: 2.2,
-      ground: { base: '#f0eee9', speckles: [['#dcd8cf', 900, 1.6], ['#ffffff', 600, 1.4], ['#c9c3b8', 160, 2.0]] },
-      surface: { base: '#b8b0a2', streak: '#6e675c', band: '#8a8276', speckles: [['#a39b8d', 700, 1.4], ['#d4cec3', 400, 1.1]] },
-      walls: 'berm',
-      wallLow: [0.70, 0.68, 0.64], wallHigh: [0.86, 0.85, 0.82], wallTop: [0.98, 0.98, 0.96],
-      scenery: 'mountains', sceneryColor: 0x8c97a6,
-      rock: 0xc8c2b6,
-      dust: [0.95, 0.95, 0.93],
-    },
+    look: SALT_SPRINT_LOOK,
+  },
+
+  {
+    // The shortest race there is: dead straight, no steering to speak of. Get off the line, then hold the
+    // afterburner on as long as the engines will take it.
+    id: 'salt-dash',
+    kinds: ['sprint'],
+    style: 'point-to-point',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Salt Dash',
+    blurb: 'Dead straight and over in seconds. It is all launch and red line: how long dare you hold the afterburner?',
+    open: true,
+    laps: 1,
+    startAt: 120,
+    runOff: 500,
+    halfWidth: 34,
+    lanes: 6,
+    grid: [[-6, -28.3], [-6, -17], [-6, -5.7], [-6, 5.7], [-6, 17], [-6, 28.3]],
+    fuelLoad: 0.4,
+    dryLapSeconds: 20,
+    dryPower: 1,
+    controlPoints: layout([-1210, 0], 0, [['straight', 2420]], { open: true }),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [[0.22, 0.32], [0.5, 0.58]],
+    look: SALT_SPRINT_LOOK,
+  },
+
+  {
+    // A sprint down a canyon that bends. No lanes: once off the line everyone wants the same racing line.
+    id: 'canyon-dash',
+    kinds: ['sprint', 'technical'],
+    style: 'point-to-point',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'Canyon Dash',
+    blurb: 'Six abreast into a canyon that bends. Flat out is too fast for the kinks: you have to lift, but when?',
+    open: true,
+    laps: 1,
+    startAt: 120,
+    runOff: 450,
+    halfWidth: 22,
+    grid: [[-6, -17.5], [-6, -10.5], [-6, -3.5], [-6, 3.5], [-6, 10.5], [-6, 17.5]],
+    fuelLoad: 0.5,
+    dryLapSeconds: 44,
+    dryPower: 1,
+    controlPoints: layout([-1500, 0], 0, [
+      ['straight', 460], ['right', 60, 85], ['straight', 60], ['left', 60, 85], ['straight', 400], ['left', 80, 75], ['straight', 220],
+      ['right', 95, 85], ['straight', 420], ['left', 55, 75], ['straight', 50], ['right', 110, 75], ['straight', 50], ['left', 55, 75],
+      ['straight', 460], ['right', 70, 85], ['straight', 120], ['left', 55, 85], ['straight', 900],
+    ], { open: true }),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    look: DESERT_LOOK,
+  },
+
+  {
+    // Fast sweepers across the slag fields. The left and right turns add up to the same, so no lane is shorter.
+    id: 'slag-run',
+    kinds: ['sprint', 'heat'],
+    style: 'point-to-point',
+    music: 'foundry',      // playlist in public/music/playlist.json
+    name: 'Slag Run',
+    blurb: 'Point to point across the slag fields. The air is hot enough to cook your engines: use the cool gaps.',
+    open: true,
+    laps: 1,
+    startAt: 120,
+    runOff: 450,
+    halfWidth: 30,
+    lanes: 6,
+    grid: [[-6, -25], [-6, -15], [-6, -5], [-6, 5], [-6, 15], [-6, 25]],
+    fuelLoad: 0.5,
+    dryLapSeconds: 43,
+    dryPower: 1,
+    controlPoints: layout([-2250, 0], 0, [
+      ['straight', 620], ['right', 30, 400], ['straight', 650], ['left', 45, 350], ['straight', 650], ['right', 40, 350],
+      ['straight', 650], ['left', 25, 400], ['straight', 1100],
+    ], { open: true }),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [[0.15, 0.32], [0.41, 0.58], [0.66, 0.83]],
+    heatMult: 1.4,
+    crust: [],
+    bridges: [0.365, 0.62],
+    look: FOUNDRY_LOOK,
   },
 ];
 
