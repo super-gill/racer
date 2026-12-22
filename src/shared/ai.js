@@ -178,8 +178,8 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     for (const s of shortcuts) {
       const past = indexDelta(s.entry, pod.trackIndex);
       // The pit lane peels away gently, so its mouth runs further.
-      if (!takes(s) || past < 0 || past >= (s.pit ? 60 : 25)) continue;
-      const q = nearestOnRoute(s, pod.x, pod.y, 0, s.pit ? 70 : 30);
+      if (!takes(s) || past < 0 || past >= (s.pit ? 60 : s.mouth)) continue;
+      const q = nearestOnRoute(s, pod.x, pod.y, 0, s.pit ? 70 : s.mouth + 5);
       if (Math.abs(q.lateral) < s.halfWidth + (s.pit ? 16 : 4)) { from = { route: s.id, index: q.index }; break; }
     }
   }

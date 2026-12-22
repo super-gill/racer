@@ -115,6 +115,7 @@ export function setMenuTrack(id) {
   menu.track = id;
   if (menu.page === 'setup' && menu.mode !== 'cup') menu.lastTrack[menu.mode] = id;
   for (const b of root().querySelectorAll('#setup-tracks button')) b.classList.toggle('on', b.dataset.track === id);
+  root().querySelector('#setup-tracks button.on')?.scrollIntoView({ block: 'nearest' });   // the list scrolls
 }
 
 /** Marks the picked AI difficulty and says what it means. */

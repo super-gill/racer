@@ -178,6 +178,7 @@ function renderPanel() {
   const [title, body] = { slot: slotPanel, board: boardPanel, shop: shopPanel, bench: benchPanel, home: homePanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
+  panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
 }
 
 /** Gains and costs in two short lines. */

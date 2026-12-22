@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.27.0] - 2026-12-22
+
+### Added
+- **Mirror Lake Oval** (Speed): five laps round a still salt lake, flat out all the way. Half width 34, so there is room to tow and pass. Everyone carries 30% extra fuel
+- **Mesa Loop** (Long haul): three laps of about 95 s through desert mesas on one load of fuel, no pits. Two jumps, two buttes in the road, and **Smuggler's Cut**, a narrow shortcut with a jump of its own that saves time and fuel. Everyone carries 50% extra fuel, and a pod that ignores its fuel gauge runs dry before half distance
+- Long races strap extra tanks on every pod, in proportion to its own tank (`fuelLoad` above 1 in tracks.js). The extra fuel weighs what fuel weighs
+- `node tests/sim.test.js mesa` runs one part of the tests ('general', 'tournament' or track ids)
+
+### Changed
+- The track lists (Practice and the race board) scroll by themselves, so Start stays in view
+
+### Fixed
+- AI drivers could turn back out of a shortcut whose mouth runs a long way beside the main track
+
 ## [0.26.0] - 2026-12-22
 
 ### Added
