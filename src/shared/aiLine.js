@@ -27,6 +27,9 @@ const ROCK_REACH = 4;
 /** Fastest the plan ever asks for (well above any pod's top speed, so straights are "flat out"). */
 export const PLAN_TOP_SPEED = 400;
 
+/** Most an AI carries into the pit lane's mouth (units/s). */
+export const PIT_ENTRY_SPEED = 55;
+
 let cachedFor = null;
 let lines = [];              // per route id: { offset, x, y, curve, dist }
 const plans = new Map();     // `${route}:${rate}:${brake}` -> Float64Array of speed limits
@@ -155,9 +158,6 @@ function buildLine(route) {
  * Speed limits along a route for a driver that holds `rate` rad/s through bends and brakes at `brake`
  * units/s². A shortcut's plan ends at the main track's limit where it rejoins. Cached per track.
  */
-/** Most an AI carries into the pit lane's mouth (units/s). */
-const PIT_ENTRY_SPEED = 55;
-
 export function speedPlan(routeId, rate, brake) {
   const key = `${routeId}:${rate.toFixed(3)}:${brake.toFixed(1)}`;
   linesForTrack();

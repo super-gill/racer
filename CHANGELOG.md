@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.27.1] - 2026-12-22
+
+### Fixed
+- **AI pods missing their pit stop** on Wreckers Basin, then running out of fuel. Two pods could lock together side by side at the pit entry, so the one coming in couldn't turn into the lane. The one behind now brakes and drops back
+- AI pods brake before the pit entry instead of in its mouth, where a fast one could run wide and miss it
+
 ## [0.27.0] - 2026-12-22
 
 ### Added
