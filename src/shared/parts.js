@@ -240,7 +240,29 @@ export const WEAR = {
   tank: { fuel: 0.08 },
 };
 /** The worst condition a part can be in (sanitizeSpec clamps to it). */
-export const COND_MIN = 0.3;
+export const COND_MIN = 0.1;
+
+/**
+ * Which damage zone (damage.js) each slot belongs to, and how much of the zone's condition it is. The
+ * engine zone counts for both engines: a pod's engines are one part.
+ */
+export const ZONES = {
+  engine: { engines: 0.5, compressor: 0.1, intakes: 0.1, nozzle: 0.1, flaps: 0.1, airBrakes: 0.1 },
+  cockpit: { cockpit: 0.3, plating: 0.3, rigging: 0.2, tank: 0.1, fins: 0.1 },
+};
+
+/**
+ * The condition a pod starts a race in, by zone: { engine, cockpit }, 1 = perfect. Worn parts bring their
+ * zone down, so damage carried over from the last race is there on the grid. Free builds, presets and the
+ * AI have no worn parts and start at 1.
+ */
+export function startCondition(spec) {
+  const out = {};
+  for (const [zone, slots] of Object.entries(ZONES)) {
+    out[zone] = 1 - Object.entries(slots).reduce((lost, [slot, share]) => lost + share * (1 - (spec?.cond?.[slot] ?? 1)), 0);
+  }
+  return out;
+}
 
 /** A part's stats with its roll applied (seed: spec.rolls[slot]). */
 export function rolledStats(part, seed = 1) {

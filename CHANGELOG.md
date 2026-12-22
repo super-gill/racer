@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.24.0] - 2026-12-22
+
+### Added
+- **Career save**: credits, parts, unlocks and results in one save. Your v0.19 to v0.23 garage (credits, parts, shop, paint) is carried over the first time you open the game, and the old save is left where it was. Unlocks are stored but nothing is locked yet; results are counted overall, by track kind and by cup
+- **Lasting damage**: in career races, damage and a little wear stay on your parts. The next race starts with the Condition you brought home. Restarting or quitting part way keeps the damage and pays nothing
+- **Repairs** on the Garage page, per part or **Fix everything**, for credits (100% to nothing costs 20% of a new part). Between the races of a career cup, R on the standings does the same
+- **Towing**: a destroyed pod comes home with at most two parts scrapped, from the end that took the hit; the rest are badly worn but repairable. Spares are fitted if you have them, otherwise the Garage always sells a reconditioned stock part
+- **Loaner**: the scrap dealer's Backyard pod, free on any career race and in the LAN lobby. Its damage isn't yours to fix, and he keeps half the prize
+- **Track kinds and styles** (for example Technical + Heat, Canyon) on the race setup page and in the LAN lobby
+- The Canyon Cup now pays a prize for the final top three in Career: 600, 300 and 150 cr
+
+### Changed
+- Cups are data (`cups.js`): a new one is a list of tracks and a prize, and shows up in Career, Practice and the LAN lobby by itself
+- Used parts from the junk shop now lower the Condition your pod starts a race with, until you repair them. A repaired part is still used, so it sells for less than a new one
+- A LAN race's damage goes back on your garage pod too
+
 ## [0.23.0] - 2026-12-21
 
 ### Added

@@ -10,7 +10,8 @@ import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
 import { podStats } from '../shared/podBuild.js';
 import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, newRollSeed, applyParts, TRIMS, TRIM_RANGE } from '../shared/parts.js';
 import { garageSpec, fitItem, buyListing, sellItem, sellPrice, condWords, itemStats, itemName, isFreePart, SHOP_RESTOCK_RACES } from '../shared/garage.js';
-import { loadGarage, saveGarage, GARAGE_CHOICE, GARAGE_POD_NAME } from './garageStore.js';
+import { canRace } from '../shared/career.js';
+import { loadCareer, saveCareer, GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
 
@@ -100,7 +101,7 @@ let mode = (() => {
   if (['garage', 'free'].includes(params.get('mode'))) return params.get('mode');
   try { return localStorage.getItem(MODE_KEY) === 'garage' ? 'garage' : 'free'; } catch { return 'free'; }
 })();
-let garage = loadGarage();
+let garage = loadCareer();
 let freeSpec = clone(PRESETS['Redline Special']);   // the free build, kept while you look at the garage
 let spec = mode === 'garage' ? garageSpec(garage) : freeSpec;
 let mainPod = null;
@@ -177,7 +178,7 @@ function showPartTradeOffs(host) {
     const row = document.createElement('div');
     row.className = 'part-stat';
     row.innerHTML = `<div><span class="slot">${label}</span> ${escapeHtml(part.name)} <span class="maker">${MAKERS[part.maker].short}</span></div>`
-      + (cond < 1 ? `<div class="cond">${condWords(cond)}: worn, so a little off its best</div>` : '')
+      + (cond < 1 ? `<div class="cond">${condWords({ cond })}: worn, so a little off its best</div>` : '')
       + (roll ? `<div class="roll">Rolled ${roll.word} (#${seed})</div>` : '')
       + (gains.length ? `<div class="gain">Gains: ${gains.join(', ')}</div>` : '')
       + (costs.length ? `<div class="cost">Costs: ${costs.join(', ')}</div>` : '')
@@ -312,7 +313,7 @@ function queueRebuild() {
 function fitPart(slot, id) {
   if (mode === 'garage') {
     if (!fitItem(garage, slot, id)) return;
-    saveGarage(garage);
+    saveCareer(garage);
     spec = garageSpec(garage);
     buildControls();
     queueRebuild();
@@ -345,12 +346,13 @@ function buildControls() {
     select.dataset.slot = slot;
     if (mode === 'garage') {
       // Your own parts for this slot, with their condition (and the free "None", where there is one).
+      if (garage.fitted[slot] === null) select.add(new Option('Empty: the part was scrapped', ''));
       for (const item of garage.items.filter((it) => it.slot === slot)) {
         const roll = rollQuality(PARTS[slot][item.part], item.roll);
-        select.add(new Option(`${itemName(item)} (${condWords(item.cond).toLowerCase()}${roll ? `, ${roll.word}` : ''})`, item.id));
+        select.add(new Option(`${itemName(item)} (${condWords(item).toLowerCase()}${roll ? `, ${roll.word}` : ''})`, item.id));
       }
       if (isFreePart(slot, 'none')) select.add(new Option('None', 'none'));
-      select.value = garage.fitted[slot];
+      select.value = garage.fitted[slot] ?? '';
     } else {
       for (const [id, part] of Object.entries(PARTS[slot])) {
         select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
@@ -403,7 +405,7 @@ function buildControls() {
       applyParts(spec);                      // trims change the model (fin size, rigging length)
       if (mode === 'garage') {               // the garage pod keeps its look
         garage.look = clone({ trim: spec.trim, flaps: { target: spec.flaps.target }, livery: spec.livery });
-        saveGarage(garage);
+        saveCareer(garage);
       } else document.getElementById('preset').value = '';
       queueRebuild();
     });
@@ -475,15 +477,16 @@ function readMyPod() {
 function showMyPod() {
   let choice = WORKSHOP_CHOICE;
   try { choice = localStorage.getItem(POD_CHOICE_KEY) ?? WORKSHOP_CHOICE; } catch { /* storage blocked */ }
-  document.getElementById('my-pod').textContent = choice === GARAGE_CHOICE ? GARAGE_POD_NAME
+  document.getElementById('my-pod').textContent = choice === GARAGE_CHOICE ? GARAGE_POD_NAME : choice === LOANER_CHOICE ? LOANER_NAME
     : PRESETS[choice] ? choice : `Free build (${readMyPod().name})`;
 }
 showMyPod();
 
 document.getElementById('btn-mine').onclick = () => {
   if (mode === 'garage') {
+    if (!canRace(garage)) { toast('Your pod has an empty slot: fit a part, or buy a replacement on the Garage page'); return; }
     try {
-      if (!saveGarage(garage)) throw new Error('storage');
+      if (!saveCareer(garage)) throw new Error('storage');
       localStorage.setItem(POD_CHOICE_KEY, GARAGE_CHOICE);   // the game races the garage pod next, solo and LAN
       showMyPod();
       toast('Saved. Career races use your garage pod; picked for the LAN lobby too');
@@ -514,7 +517,7 @@ function setMode(next) {
   document.body.classList.toggle('garage', mode === 'garage');
   document.getElementById('btn-mode-free').classList.toggle('on', mode === 'free');
   document.getElementById('btn-mode-garage').classList.toggle('on', mode === 'garage');
-  if (mode === 'garage') { garage = loadGarage(); spec = garageSpec(garage); } else spec = freeSpec;
+  if (mode === 'garage') { garage = loadCareer(); spec = garageSpec(garage); } else spec = freeSpec;
   if (mode !== 'garage') showShop(false);
   // Title and the way back follow the mode: the Garage returns to the menu's Garage page.
   document.getElementById('workshop-title').textContent = mode === 'garage' ? 'Garage' : 'Free build workshop';
@@ -544,7 +547,7 @@ function listingHtml(item, price, action, label, enabled) {
   return `<div class="listing"><div><span class="name">${escapeHtml(part.name)}</span> <span class="maker">${MAKERS[part.maker].short}</span>
       <span class="slot">${slotLabel}</span></div>
     <button data-${action}="${item.id}"${enabled ? '' : ' disabled'}>${label} ${price} cr</button>
-    <div><span class="cond${item.cond >= 1 ? ' new' : ''}">${condWords(item.cond)}</span>${roll ? ` <span class="roll">· rolled ${roll.word}</span>` : ''}
+    <div><span class="cond${item.cond >= 1 && !item.used ? ' new' : ''}">${condWords(item)}</span>${roll ? ` <span class="roll">· rolled ${roll.word}</span>` : ''}
       ${gains.length ? `<div class="gain">${gains.join(', ')}</div>` : ''}${costs.length ? `<div class="cost">${costs.join(', ')}</div>` : ''}
       ${!gains.length && !costs.length ? '<div class="slot">Baseline</div>' : ''}</div></div>`;
 }
@@ -569,7 +572,7 @@ document.getElementById('shop').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
   const result = button.dataset.buy ? buyListing(garage, button.dataset.buy) : sellItem(garage, button.dataset.sell);
-  if (result.ok) saveGarage(garage);
+  if (result.ok) saveCareer(garage);
   toast(result.ok && result.item ? `${result.text}. Fit it from the parts list` : result.text);
   showCredits();
   renderShop();
@@ -582,7 +585,7 @@ document.getElementById('btn-mode-garage').onclick = () => setMode('garage');
 // Credits earned in the game (another tab) show up when you come back to this one.
 addEventListener('focus', () => {
   if (mode !== 'garage') return;
-  garage = loadGarage();
+  garage = loadCareer();
   showCredits();
   if (document.getElementById('shop-panel').classList.contains('show')) renderShop();
 });

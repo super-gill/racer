@@ -106,7 +106,7 @@ const DEFAULT_LIVERY = { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pa
 
 /**
  * Returns a safe, complete spec: known parts (anything else falls back to the stock part), a roll
- * seed for every Backyard part, the condition of any used part (0.3 to 1), numbers clamped to their
+ * seed for every Backyard part, the condition of any used part (0.1 to 1), numbers clamped to their
  * range, colours in #rrggbb form, and the model fields worked out from the parts. A spec saved before the parts catalogue (shape fields,
  * no parts) gets the nearest parts. Used for saved pods and pods sent over the network.
  */

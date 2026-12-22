@@ -1,5 +1,5 @@
 /**
- * Tournaments: a series of races, one on each track, with points for where you finish and a running
+ * Tournaments: a cup (cups.js) is a series of races, one track after another, with points for where you finish and a running
  * table between races. Pure data, no graphics or network, so the solo client and the LAN host keep
  * score the same way.
  *
@@ -7,17 +7,16 @@
  * uses the player's name, so a refreshed tab keeps its points). A player who joins halfway starts on zero.
  */
 import { TRACKS } from './tracks.js';
+import { CUPS } from './cups.js';
 
-export const TOURNAMENT_NAME = 'Canyon Cup';
-/** The series: every track, in this order. */
-export const TOURNAMENT_TRACKS = ['desert', 'foundry', 'flats'];
 /** Points for 1st to 6th. A pod that is out of the race (wrecked, out of fuel) scores nothing. */
 export const POINTS = [10, 8, 6, 5, 4, 3];
 /** After the humans are done, the rest of the field is raced to the line for up to this long. */
 export const FINISH_FIELD_LIMIT = 90;
 
-export function newTournament() {
-  return { round: 0, tracks: [...TOURNAMENT_TRACKS], entries: [], lastRound: null };
+/** Starts a cup from cups.js. */
+export function newTournament(cup = CUPS[0]) {
+  return { cup: cup.id, name: cup.name, round: 0, tracks: [...cup.tracks], entries: [], lastRound: null };
 }
 
 /** Track id of the next race, or null once the series is over. */
@@ -74,7 +73,8 @@ export function table(t) {
  */
 export function standingsView(t) {
   return {
-    name: TOURNAMENT_NAME,
+    cup: t.cup,
+    name: t.name,
     round: t.round,
     tracks: t.tracks.map((id) => ({ id, name: trackName(id) })),
     over: isOver(t),

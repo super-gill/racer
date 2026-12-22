@@ -105,12 +105,13 @@
     <div class="menu-page" data-page="career">
       <h2>Career</h2>
       <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
-      <div class="sub">Every race here is in your garage pod and pays credits: more for a better place, more on harder AI.</div>
+      <div class="sub">Every race here is in your garage pod and pays credits: more for a better place, more on harder AI. Damage stays on the pod until you repair it.</div>
+      <div class="sub career-pod"></div>
       <div class="menu-buttons">
         <button data-go="setup" data-mode="practice" data-career>Race<span>One race on any circuit</span></button>
         <button data-go="setup" data-mode="sprint" data-career>Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
-        <button data-go="setup" data-mode="cup" data-career>Canyon Cup<span>Three races against the AI, points for each</span></button>
-        <button data-go="garage">Garage<span>Your pod's parts, fit the ones you own, the junk shop</span></button>
+        <div data-cups="career"></div>
+        <button data-go="garage">Garage<span>Repair your pod, fit parts, the junk shop</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -119,8 +120,11 @@
     <div class="menu-page" data-page="garage">
       <h2>Garage</h2>
       <div class="garage-credits"><b class="career-credits">0 cr</b> <span class="sub career-restock"></span></div>
+      <div class="sub career-pod"></div>
       <table id="garage-parts" class="garage-parts"></table>
+      <div class="sub" id="garage-note"></div>
       <div class="menu-buttons">
+        <button data-garage="fix" id="garage-fix"></button>
         <button data-href="/workshop.html?mode=garage">Fit parts<span>Swap in parts you own, trim fins and rigging, paint it</span></button>
         <button data-href="/workshop.html?mode=garage&amp;shop=1">Junk shop<span>Buy used and new parts, sell your spares</span></button>
         <button data-back class="back">Back</button>
@@ -133,7 +137,7 @@
       <div class="menu-buttons">
         <button data-go="setup" data-mode="practice">Single race<span>One race on any circuit</span></button>
         <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
-        <button data-go="setup" data-mode="cup">Canyon Cup<span>Three races against the AI, points for each</span></button>
+        <div data-cups="practice"></div>
         <button data-href="/workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
         <button data-back class="back">Back</button>
       </div>
@@ -170,7 +174,10 @@
       <div class="menu-buttons track-list" id="setup-tracks"></div>
       <h2>Your pod</h2>
       <div class="title-pod" id="setup-pod-pick"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
-      <div class="sub" id="setup-pod-career">Your garage pod (earns credits)</div>
+      <div id="setup-pod-career">
+        <div class="menu-tabs setting-row" id="setup-career-pod"></div>
+        <div class="sub" id="setup-career-note"></div>
+      </div>
       <h2>AI drivers</h2>
       <div class="menu-tabs setting-row" id="setup-difficulty">
         <button data-difficulty="easy">Easy</button>
@@ -196,6 +203,7 @@
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
         <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more on harder AI), which you spend on parts in the junk shop and fit in the Garage. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
+        <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (Garage). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
         <h2>Mouse steering (default): right hand drives, left hand runs the engines</h2>
@@ -242,7 +250,7 @@
         <div class="sub" style="margin-top:8px">Slipstream: tuck in behind a fast pod and your drag drops (the Tow tag under the fuel bar fills blue), so you close up and can slingshot past. Its engines blow a narrow core of hot wash straight back: intakes in it heat your engines (Hot wash), and right up close they can stall, coughing for a moment with a bang. Smoke from a damaged pod is worse. The best tow is a little to one side. Braking fans out the air brakes on your engines for a bit more stopping.</div>
       </div>
       <div class="menu-tab" data-tab-page="damage">
-        <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race.</div>
+        <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race, except in a pit lane. In Career the damage is still there next race: repair it in the Garage.</div>
       </div>
       <div class="menu-tab" data-tab-page="sprint">
         <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast, a lane each, on a long course with only gentle kinks. There is little steering to do. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank (60%), which keeps the pod light but won't run the afterburner the whole way, so save some for the end if you want a big trap speed.</div>
@@ -268,7 +276,6 @@
     <div class="lobby-form">
       <div class="menu-tabs" id="lobby-mode">
         <button data-mode="race">Single race</button>
-        <button data-mode="tournament">Canyon Cup: three races</button>
       </div>
     </div>
     <div class="lobby-form" style="margin-top:8px">
@@ -346,10 +353,11 @@
 
 <div id="standings-screen" class="overlay">
   <div class="card">
-    <h1 id="standings-title">Canyon Cup</h1>
+    <h1 id="standings-title">Standings</h1>
     <div class="sub" id="standings-summary"></div>
     <h2>Standings</h2>
     <table id="standings-table" class="standings-table"></table>
+    <div class="sub" id="standings-pay"></div>
     <div class="prompt blink" id="standings-prompt">Enter: next race</div>
   </div>
 </div>

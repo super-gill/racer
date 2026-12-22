@@ -3,6 +3,8 @@
  * and the client's scene.js dresses it with the look described under `look`.
  *
  *   id, name, blurb        what the menus show
+ *   kinds                  what the track tests (KINDS below): its main kind, then at most one more
+ *   style                  how it is laid out (STYLES below)
  *   halfWidth              distance from the main track's centre to its walls
  *   controlPoints          main track centreline (x, z). A closed Catmull-Rom curve runs through them
  *   dryLapSeconds          rough lap time without afterburner, for the fuel-to-finish estimate (measured with
@@ -28,7 +30,7 @@
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
  *   look                   colours and set dressing for the client (see scene.js)
  *
- * Sprints (kind: 'sprint') are point-to-point instead of a circuit, for the Sprint race type:
+ * Sprints (kinds: ['sprint', ...]) are point-to-point instead of a circuit, for the Sprint race type:
  *   open                   the centreline runs from the first control point to the last, it doesn't loop
  *   laps                   1: a sprint is one run from the start line to the finish line
  *   startAt                distance from the start of the centreline to the start line (the grid is behind it)
@@ -100,9 +102,17 @@ const STADIUM_LOOK = {
   dust: [0.80, 0.68, 0.52],
 };
 
+/** Track kinds: what a race there tests. Results are counted by kind in the career record. */
+export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
+  endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
+/** Track styles: how it is laid out and looks, whatever it tests. */
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point' };
+
 export const TRACKS = [
   {
     id: 'desert',
+    kinds: ['all-rounder'],
+    style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Desert Canyon',
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
@@ -142,6 +152,8 @@ export const TRACKS = [
 
   {
     id: 'foundry',
+    kinds: ['technical', 'heat'],
+    style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
     name: 'Foundry Canyon',
     blurb: 'Narrow mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
@@ -188,6 +200,8 @@ export const TRACKS = [
 
   {
     id: 'flats',
+    kinds: ['speed', 'long-haul'],
+    style: 'berms',
     music: 'flats',      // playlist in public/music/playlist.json
     name: 'Salt Flats',
     blurb: 'Wide open lake bed: long straights and fast sweepers. Speed is cheap, fuel is not.',
@@ -230,6 +244,8 @@ export const TRACKS = [
     // Two 252 degree bowls joined by straights that cross in the middle at 72 degrees. Half the field
     // is always coming across the other way.
     id: 'crossroads',
+    kinds: ['technical'],
+    style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Crossroads Stadium',
     blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
@@ -250,6 +266,8 @@ export const TRACKS = [
     // A trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls.
     // Each straight jumps the first crossroads it meets and runs under the jumpers at the second.
     id: 'leapfrog',
+    kinds: ['all-rounder', 'hazard'],
+    style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Leapfrog Stadium',
     blurb: 'The circuit crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
@@ -277,6 +295,8 @@ export const TRACKS = [
     // Fast sweepers in the open, a tight canyon set piece, a hairpin through an old wreck field, two jumps,
     // a ravine shortcut that pays if you get it right, checkpoint gates, and a pit lane for fuel and repairs.
     id: 'basin',
+    kinds: ['endurance', 'hazard'],
+    style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Wreckers Basin',
     blurb: 'Open course across a wide basin: follow the road, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
@@ -351,7 +371,8 @@ export const TRACKS = [
     // The Sprint: a long run down the lake bed, a lane each, with a few gentle kinks where the course
     // follows the firm salt. Flat out the whole way, if the engines and the fuel will stand it.
     id: 'salt-mile',
-    kind: 'sprint',
+    kinds: ['sprint'],
+    style: 'point-to-point',
     music: 'flats',      // playlist in public/music/playlist.json
     name: 'Salt Flat Sprint',
     blurb: 'Point to point down the lake bed, six abreast. A few gentle kinks, a speed trap at the finish.',
@@ -390,6 +411,8 @@ export const TRACKS = [
 
 export const DEFAULT_TRACK = 'desert';
 /** Is this a sprint (point to point, one run) rather than a circuit? */
-export const isSprint = (def) => def?.kind === 'sprint';
+export const isSprint = (def) => !!def?.kinds?.includes('sprint');
+/** A track's tags in words, e.g. 'Technical + Heat · Canyon'. */
+export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}`;
 export const trackDef = (id) => TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK);
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

@@ -20,7 +20,8 @@ import { WebSocketServer } from 'ws';
 import { FIXED_DT, VERSION, AI_DRIVERS, GRID } from '../src/shared/config.js';
 import { setupRace, simStep, finishField, standings, pods, race, IDLE_INPUT } from '../src/shared/race.js';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_NAMES } from '../src/shared/ai.js';
-import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT, TOURNAMENT_NAME } from '../src/shared/tournament.js';
+import { newTournament, nextTrack, scoreRace, standingsView, isOver, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
+import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
 import { drainEvents } from '../src/shared/events.js';
 import { tuning, TUNING_META } from '../src/shared/tuning.js';
 import { versionMismatchText } from '../src/shared/netState.js';
@@ -57,6 +58,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     track: DEFAULT_TRACK,             // track id for the next race (tracks.js), picked in the lobby
     mode: 'race',                     // 'race' (single race) | 'tournament'
     difficulty: DEFAULT_DIFFICULTY,   // how well the AI drives: 'easy' | 'normal' | 'hard' (shared/ai.js)
+    cup: CUPS[0].id,                  // which cup (cups.js) a tournament runs
     tournament: null,                 // the series in progress when mode is 'tournament'
   };
 
@@ -149,7 +151,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
   }
 
   function startTournament() {
-    room.tournament = newTournament();
+    room.tournament = newTournament(cupDef(room.cup));
     room.track = nextTrack(room.tournament);
   }
 
@@ -167,7 +169,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     }));
     room.track = nextTrack(t) ?? t.tracks[0];
     const leader = standingsView(t).table[0];
-    log(`${TOURNAMENT_NAME} after race ${t.round} of ${t.tracks.length}: ${leader?.name} leads on ${leader?.points}`);
+    log(`${t.name} after race ${t.round} of ${t.tracks.length}: ${leader?.name} leads on ${leader?.points}`);
   }
 
   function raceStep() {
@@ -292,16 +294,20 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
         p.pod = sanitizeSavedPod(msg.pod);
         sendLobby();
         break;
-      case 'mode':
-        // Single race or tournament, picked like the track. Switching away from a tournament ends it.
-        if (room.state === 'race' || !seated().includes(p) || !['race', 'tournament'].includes(msg.mode) || msg.mode === room.mode) return;
+      case 'mode': {
+        // Single race or a cup (msg.cup), picked like the track. Switching away from a cup ends it.
+        const cup = isCupId(msg.cup) ? msg.cup : CUPS[0].id;
+        if (room.state === 'race' || !seated().includes(p) || !['race', 'tournament'].includes(msg.mode)
+          || (msg.mode === room.mode && (msg.mode === 'race' || cup === room.cup))) return;
         room.mode = msg.mode;
+        room.cup = cup;
         if (room.mode === 'tournament') startTournament();
         else room.tournament = null;
         for (const other of players.values()) other.ready = false;
-        log(`${p.name} picked ${room.mode === 'tournament' ? `the ${TOURNAMENT_NAME}` : 'a single race'}`);
+        log(`${p.name} picked ${room.mode === 'tournament' ? `the ${room.tournament.name}` : 'a single race'}`);
         checkReady();
         break;
+      }
       case 'track':
         // Any seated player can change the track before the race. Everyone has to ready up again,
         // so nobody is started on a track they didn't see. In a tournament the series sets the track.
