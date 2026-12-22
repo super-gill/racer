@@ -1269,6 +1269,27 @@ function openCourseChecks() {
     check(!!served && pod.pitStops === 1, `came in for fuel and repairs (stop of ${served?.total.toFixed(1)} s)`);
     check(pod.fuel > 60 && Math.min(pod.components.engineL.integrity, pod.components.cockpit.integrity) === 1, `refuelled to ${pod.fuel.toFixed(0)} and repaired`);
     check(limiterTop > 0 && limiterTop <= tuning.pitSpeed + 0.5, `pit lane limiter holds (${limiterTop.toFixed(1)} against ${tuning.pitSpeed})`);
+    // Two pods locked side by side at the pit entry, the one in front coming in: it must still get in.
+    let madeIt = 0;
+    const tries = 6;
+    for (let k = 0; k < tries; k++) {
+      setupRace([{ name: 'In', spec: PRESETS['Redline Special'] }, { name: 'By', spec: PRESETS['Redline Special'] }]);
+      const pair = pods.filter((p) => p.human);
+      pods.splice(0, pods.length, ...pair);
+      race.phase = 'racing'; race.countdown = 0;
+      const at = wrapIndex(pitLane.entry - 38), p = track.pts[at], speed = 70 + 3 * k;
+      pair.forEach((pod, i) => {
+        const back = i * -4.2, side = 8 - i * 3.2;   // the second one's nose tucked in behind the first one's
+        Object.assign(pod, { autodrive: true, x: p.x + p.tx * back + p.nx * side, y: p.y + p.ty * back + p.ny * side, heading: p.angle, vx: p.tx * speed, vy: p.ty * speed, trackIndex: at, routeIndex: at, progress: at });
+        pod.levers.left = pod.levers.right = pod.levers.base = 0.9;
+        pod.components.engineL.spool = pod.components.engineR.spool = 0.9;
+        pod.ai.pitLap = i === 0 ? 1 : null;          // held from here on: inside 40 samples the plan is fixed
+      });
+      for (let t = 0; t < 20 && !pair[0].pitStops; t += FIXED_DT) simStep(FIXED_DT);
+      if (pair[0].pitStops) madeIt++;
+      drainEvents();
+    }
+    check(madeIt === tries, `a pod with another locked alongside still makes the pit lane (${madeIt} of ${tries})`);
     // The new state goes over the LAN.
     pod.pit = { phase: 'service', time: 1.5, total: 6 }; pod.penalty = 2; pod.rough = 0.5; pod.gatesMissed = 2;
     const copy = new Pod({ id: pod.id, name: 'copy', spec: PRESETS['Redline Special'], color: 0, ai: {} });
