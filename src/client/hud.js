@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { SAMPLE_SPACING, SPEED_DISPLAY } from '../shared/config.js';
 import { isSprint } from '../shared/tracks.js';
 import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
-import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt, faults } from '../shared/track.js';
+import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt, faults, gardens, vents, rockfalls, indexDelta } from '../shared/track.js';
+import { inVent, gardenDepth } from '../shared/hazards.js';
 import { inPitLimiter } from '../shared/pits.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -138,6 +139,23 @@ function drawMapImage() {
     const [ax, ay] = toMap(p.x, p.y), [bx, by] = toMap(q.x, q.y);
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   });
+  // Hazards: rock gardens in brown and furnace vents in red, on their side of the road; rockfalls as dots.
+  const patchOnMap = (patch, colour) => {
+    g.strokeStyle = colour;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    const mid = (patch.lo + patch.hi) / 2;
+    for (let k = 0; k <= indexDelta(patch.from, patch.to); k++) {
+      const p = track.pts[(patch.from + k) % track.count];
+      const [x, y] = toMap(p.x + p.nx * mid, p.y + p.ny * mid);
+      k ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  };
+  for (const patch of gardens) patchOnMap(patch, '#7a4a28');
+  for (const patch of vents) patchOnMap(patch, '#ff3b1e');
+  g.fillStyle = '#e04a2a';
+  for (const r of rockfalls) { const [x, y] = toMap(r.x, r.y); g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); }
   // Shortcuts: thinner, as they are narrower. Ramps: a short bar across the track.
   g.strokeStyle = 'rgba(255, 207, 138, 0.55)';
   g.lineWidth = 3;
@@ -338,7 +356,9 @@ export function updateHud(dt, modes) {
   setText('dmg-wreck', String(Math.round(wreckSpeed(me) * SPEED_DISPLAY)));
   updateAeroRow(me, dt);
   $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
-  $('heat-tag').style.visibility = me.state === 'racing' && heatAt[me.trackIndex] > 1 ? 'visible' : 'hidden';
+  const vent = me.state === 'racing' && inVent(me, race.time);
+  $('heat-tag').style.visibility = vent || (me.state === 'racing' && heatAt[me.trackIndex] > 1) ? 'visible' : 'hidden';
+  setText('heat-tag', vent ? 'Vent blast' : 'Slag heat');
   updateCourseTag(me);
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const tank = fuelCapacity(me);                    // percent of this pod's own tank (podBuild.js)
@@ -408,7 +428,7 @@ function updateCourseTag(me) {
   const tag = $('course-tag');
   tag.style.visibility = kind ? 'visible' : 'hidden';
   if (!kind) return;
-  setText('course-tag', kind === 'penalty' ? 'Gate missed' : kind === 'pit' ? 'Pit limiter' : 'Rough ground');
+  setText('course-tag', kind === 'penalty' ? 'Gate missed' : kind === 'pit' ? 'Pit limiter' : gardenDepth(me) > 0.3 ? 'Rock garden' : 'Rough ground');
   if (hudCache.courseTag !== kind) { hudCache.courseTag = kind; tag.className = kind === 'rough' ? '' : kind; }
 }
 

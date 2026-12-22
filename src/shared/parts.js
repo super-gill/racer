@@ -72,7 +72,7 @@ export const PARTS = {
       stats: { spool: 0.14, thrust: 0.01, drag: 0.05, mass: -0.03, cooling: 0.08, wear: 0.2 } },
     haulmaster: { name: 'Haulmaster', maker: 'deepcut', blurb: 'Mining-rig turbine. Runs very cool and shrugs off hits; slow to spool, slow on top.',
       look: { length: 5.4, bodyRadius: 0.76 },
-      stats: { thrust: 0.08, spool: -0.12, drag: 0.04, mass: 0.05, heat: -0.25, cooling: 0.1, engineDamage: 0.8, toughness: 0.06, fuel: 0.04 } },
+      stats: { thrust: 0.02, spool: -0.12, drag: 0.04, mass: 0.05, heat: -0.25, cooling: 0.1, engineDamage: 0.8, toughness: 0.06, fuel: 0.04 } },
     frankenjet: { name: 'Frankenjet', maker: 'backyard', blurb: 'Bits of three engines. Could be anything.',
       look: { length: 5.2, bodyRadius: 0.68 },
       stats: { mass: 0.03 },

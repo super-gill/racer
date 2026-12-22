@@ -14,7 +14,7 @@
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
-import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, obstacles, ramps, roadAt, pitLane, startIndex, faults } from './track.js';
+import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, avoidRocks, ramps, vents, roadAt, pitLane, startIndex, faults } from './track.js';
 import { podCondition } from './damage.js';
 import { clamp, wrapAngle } from './utils.js';
 import { dryLapFuel } from './physics.js';
@@ -24,6 +24,7 @@ import { fuelMapEffect } from './fuelMap.js';
 import { tuning } from './tuning.js';
 import { lineOf, speedPlan, shortcutGain, PIT_ENTRY_SPEED } from './aiLine.js';
 import { assistedSplit } from './steeringAssist.js';
+import { ventAt } from './hazards.js';
 
 /**
  * How well the AI drives at each difficulty.
@@ -40,14 +41,15 @@ import { assistedSplit } from './steeringAssist.js';
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
  *   pass        pulls out to pass slower pods
  *   draft       tucks into the slipstream of a pod ahead on a straight (aero.js)
+ *   dodgeVents  steers round a furnace vent that will be blasting when it gets there (hazards.js)
  *   pitEager    stops for fuel to race hard rather than stretching it on the lean map (pits.js, planPit)
  *   draftSide   how far to one side of the leader it sits: far enough keeps its intakes out of the hot
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3, pitEager: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
@@ -205,7 +207,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   };
   // Rocks coming up: the racing line already threads past them, so every driver keeps to it there
   // (and doesn't pull out to pass).
-  const rocksAhead = path.slice(0, 30).some((step) => obstacles.some((o) => !o.jumpable && o.route === step.route && Math.abs(o.index - step.index) <= 2));
+  const rocksAhead = path.slice(0, 30).some((step) => avoidRocks.some((o) => !o.jumpable && o.route === step.route && Math.abs(o.index - step.index) <= 2));
   const lineWeight = rocksAhead ? 1 : skill.line;
   const toPit = pitLane && pod.route === 0 ? indexDelta(pod.trackIndex, pitLane.entry) : -1;
   const pitting = toPit >= 0 && toPit < 60 && wantsPit(pod);
@@ -230,6 +232,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const tow = skill.draft && straight && !rocksAhead && !pitting && !faultRamp && passing === 0 ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
   if (tow != null) lane = tow;
   lane = faultRamp ? lineOf(aim.route).offset[aim.index] : dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
+  if (skill.dodgeVents && !faultRamp) lane = dodgeVents(path, k, lane, time, speed);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
   const dx = tx - pod.x, dy = ty - pod.y;
@@ -403,7 +406,7 @@ function draftLane(pod, p, field, skill, road) {
   if (!lead) return null;
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   const smoky = Math.min(lead.components.engineL.integrity, lead.components.engineR.integrity) < 0.75;
-  const offset = skill.draftSide * (hottest > boostHeat(pod, skill) - 0.08 || smoky ? 1.6 : 1);
+  const offset = skill.draftSide * (hottest > boostHeat(pod, skill) || smoky ? 1.6 : 1);
   const leadLat = (lead.x - p.x) * p.nx + (lead.y - p.y) * p.ny;
   const dir = leadSide > 0 ? -1 : 1;                                // stay on the side it is already on
   return clamp(leadLat + dir * offset, road.lo + 5, road.hi - 5);
@@ -414,7 +417,7 @@ function dodgeRocks(steps, lane, speed, road) {
   const narrow = (road.hi - road.lo) / 2 / LANE_WIDTH_REFERENCE;
   const lo = road.lo + 4, hi = road.hi - 4;
   for (const step of steps) {
-    for (const o of obstacles) {
+    for (const o of avoidRocks) {
       if (o.route !== step.route || o.index !== step.index) continue;
       if (o.jumpable && speed > SAFE_JUMP_SPEED) continue;     // going to fly over it
       const needed = o.radius + Math.max(4, 6 * narrow);
@@ -427,6 +430,24 @@ function dodgeRocks(steps, lane, speed, road) {
     }
   }
   return clamp(lane, lo, hi);
+}
+
+/**
+ * Round a furnace vent coming up, on the side with more road, if it will be blasting by the time the pod
+ * is over it (or is now, for a pod already beside it). A quiet one is driven straight over.
+ */
+function dodgeVents(path, k, lane, time, speed) {
+  for (const v of vents) {
+    const ahead = path.findIndex((s) => s.route === 0 && indexDelta(v.from, s.index) >= 0 && indexDelta(s.index, v.to) >= 0);
+    if (ahead < 0 || ahead > k + 12) continue;
+    const at = time + ahead * SAMPLE_SPACING / Math.max(20, speed);
+    const across = (indexDelta(v.from, v.to) * SAMPLE_SPACING) / Math.max(20, speed);
+    if (![at, at + across / 2, at + across].some((t) => ventAt(v, t).on)) continue;
+    const road = roadAt(0, v.from);
+    if (lane < v.lo - 4 || lane > v.hi + 4) continue;
+    lane = road.hi - v.hi > v.lo - road.lo ? Math.min(v.hi + 5, road.hi - 5) : Math.max(v.lo - 5, road.lo + 5);
+  }
+  return lane;
 }
 
 /** Respawns AI pods that are stuck or facing the wrong way. */
