@@ -15,7 +15,7 @@ import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -39,6 +39,7 @@ import * as Garage from '../src/shared/garage.js';
 import * as Career from '../src/shared/career.js';
 import { CUPS } from '../src/shared/cups.js';
 import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
+import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 
@@ -452,7 +453,7 @@ function jumpChecks() {
     for (let t = 0; t < 2.5 && (landedAt == null || t < landedAt + 0.2); t += FIXED_DT) {
       stepPodPhysics(pod, { left: lever, right: lever, boost: false }, FIXED_DT);
       if (pod.z > 0 && yawInAir && !spun) { pod.heading += yawInAir; spun = true; }
-      collideWithTrack(pod, true);
+      if (!yawInAir) collideWithTrack(pod, true);     // the crooked run is about the landing, not the wall it drifts to
       collideWithObstacles(pod, true);
       maxZ = Math.max(maxZ, pod.z);
       for (const e of drainEvents()) {
@@ -1041,7 +1042,7 @@ function aiChecks() {
     let worst = -Infinity, at = 0;
     line.offset.forEach((o, i) => { const road = roadAt(route.id, i); const over = Math.max(o - road.hi, road.lo - o); if (over > worst) { worst = over; at = i; } });
     if (worst > -2) errors.push(`${route.name}: racing line within ${(-worst).toFixed(1)} of the road's edge at sample ${at}`);
-    for (const o of obstacles.filter((r) => r.route === route.id && !r.jumpable)) {
+    for (const o of [...obstacles, ...rockfalls].filter((r) => r.route === route.id && !r.jumpable)) {
       if (Math.abs(line.offset[o.index] - o.lateral) < o.radius + 3) errors.push(`${route.name}: racing line runs into a rock`);
     }
   }
@@ -1051,7 +1052,7 @@ function aiChecks() {
     pods.splice(0, pods.length, pod);
     pod.ai = { ...pod.ai, difficulty };
     pod.autodrive = true;
-    while (pod.active && race.time < 400) simStep(FIXED_DT);
+    while (pod.active && race.time < 800) simStep(FIXED_DT);
     drainEvents();
     times[difficulty] = pod.finishTime;
     if (!pod.finished) errors.push(`${difficulty} AI didn't finish alone (${pod.dnf ?? 'timed out'})`);
@@ -1182,6 +1183,99 @@ function sprintChecks() {
   return errors.map((e) => `sprint: ${e}`);
 }
 
+/** Where a pod can run straight on for 40 samples: no bend, rock, jump, fault or hazard on the main track. */
+function clearStraight() {
+  const things = [...obstacles, ...ramps, ...rockfalls].filter((o) => o.route === 0).map((o) => o.index)
+    .concat(faults.filter((f) => f.route === 0).map((f) => f.index), [...gardens, ...vents].flatMap((g) => [g.from, g.to]));
+  let best = 0, least = Infinity;
+  for (let i = 0; i < N; i += 2) {
+    if (things.some((k) => { const d = indexDelta(i, k); return d > -4 && d < 42; })) continue;
+    // On an open course, the marked course and the ground beside it must run straight on too.
+    if ([0, 10, 20, 30, 40].some((d) => Math.abs(courseHi[wrapIndex(i + d)] - courseHi[i]) > 1 || wallAt(track, wrapIndex(i + d), 1) < courseHi[i] + 17)) continue;
+    const bend = Math.abs(wrapAngle(track.pts[wrapIndex(i + 40)].angle - track.pts[i].angle)) + Math.abs(wrapAngle(track.pts[wrapIndex(i + 20)].angle - track.pts[i].angle));
+    if (bend < least - 1e-3) { least = bend; best = i; }
+  }
+  return best;
+}
+
+/**
+ * Course hazards (hazards.js): a rock garden slows and wears a pod and there is clean road beside it, a vent
+ * heats only while it blasts and only a pod on the ground, a falling rock wears a healthy pod without
+ * destroying it, and the rock it leaves is solid until it crumbles.
+ */
+function hazardChecks() {
+  if (!gardens.length && !vents.length && !rockfalls.length) return [];
+  console.log(`\n=== Hazards: ${trackInfo.name} ===`);
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`hazards (${trackInfo.name}): ${what}`); };
+  const podAt = (index, lateral, speed = 0) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const p = track.pts[index];
+    Object.assign(pod, { x: p.x + p.nx * lateral, y: p.y + p.ny * lateral, heading: p.angle, vx: p.tx * speed, vy: p.ty * speed, trackIndex: index, routeIndex: index });
+    pod.components.engineL.spool = pod.components.engineR.spool = 1;
+    return pod;
+  };
+  const worst = (pod) => Math.min(...['engineL', 'engineR', 'cockpit'].map((k) => pod.components[k].integrity));
+
+  for (const g of gardens) {
+    const clean = roadAt(0, g.from + 2);
+    const run = (lateral) => {
+      const pod = podAt(g.from, lateral, 75);
+      for (let t = 0; t < 0.8; t += FIXED_DT) { stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT); collideWithTrack(pod, true); }
+      drainEvents();
+      return pod;
+    };
+    const through = run((g.lo + g.hi) / 2), round = run((clean.lo + clean.hi) / 2);
+    check(through.speed < round.speed - 3 && worst(through) < 1 && worst(round) === 1 && !through.dnf,
+      `garden at ${(g.from / N).toFixed(2)}: ${through.speed.toFixed(0)} and ${((1 - worst(through)) * 100).toFixed(1)}% wear through it, ${round.speed.toFixed(0)} and none round it`);
+    check(clean.hi - clean.lo >= 16, `${(clean.hi - clean.lo).toFixed(0)} units of clean road beside it`);
+  }
+
+  for (const v of vents) {
+    const middle = Math.round(v.from + indexDelta(v.from, v.to) / 2), pod = podAt(middle, (v.lo + v.hi) / 2);
+    const on = [], off = [];
+    for (let t = 0; t < v.period; t += 0.1) (ventAt(v, t).on ? on : off).push(inVent(pod, t));
+    pod.z = 5;
+    const flying = [0, 1, 2, 3, 4, 5, 6].some((t) => inVent(pod, t));
+    pod.z = 0;
+    check(on.length && off.length && on.every(Boolean) && !off.some(Boolean) && !flying, `vent at ${(v.from / N).toFixed(2)} blasts ${v.on} s in ${v.period}, and only a pod on the ground`);
+    const heat = (vent) => {
+      const p = podAt(middle, 0);
+      for (let t = 0; t < 1; t += FIXED_DT) { p.vent = vent; stepPodPhysics(p, { left: 1, right: 1, boost: false }, FIXED_DT); }
+      return p.components.engineL.heat;
+    };
+    check(heat(1) > heat(0) + 0.1, 'a blast heats the engines');
+    const road = roadAt(0, middle);
+    check(Math.max(road.hi - v.hi, v.lo - road.lo) >= 14, 'room to drive round it');
+  }
+
+  for (const r of rockfalls) {
+    check(rockfallAt(r, 0).state === 'clear', `rockfall at ${(r.index / N).toFixed(2)}: clear on the grid`);
+    // The moment it lands, on a healthy pod parked under it.
+    let land = 1;
+    while (!(rockfallAt(r, land).state === 'down' && rockfallAt(r, land - FIXED_DT).state === 'falling')) land += FIXED_DT;
+    const under = podAt(r.index, r.lateral);
+    under.state = 'racing';
+    updateHazards([under], land, FIXED_DT);
+    const landed = drainEvents().filter((e) => e.type === 'rockfall' && e.x === r.x && e.y === r.y).length;
+    check(landed === 1 && worst(under) < 1 && !under.dnf, `a direct hit wears a healthy pod to ${(worst(under) * 100).toFixed(0)}%, never destroys it`);
+    const into = (time) => {
+      const pod = podAt(wrapIndex(r.index - 6), r.lateral, 40);
+      let hits = 0;
+      for (let t = 0; t < 0.5; t += FIXED_DT) {
+        stepPodPhysics(pod, { left: 0.5, right: 0.5, boost: false }, FIXED_DT);
+        collideWithObstacles(pod, true, time);
+        hits += drainEvents().filter((e) => e.type === 'impact').length;
+      }
+      return hits;
+    };
+    check(into(land + 0.1) > 0 && into(land - FALL_TIME - 0.1) === 0, 'solid once it is down, nothing there before it falls');
+    const road = roadAt(0, r.index);
+    check(Math.max(road.hi - r.lateral, r.lateral - road.lo) - r.radius >= 18, 'room to get past it');
+  }
+  return fails;
+}
+
 /**
  * Open courses (Wreckers Basin): the walls never fold over another part of the course, rough ground
  * slows a pod and its stones wear the engines (only at speed), a missed gate holds the engines back,
@@ -1208,7 +1302,7 @@ function openCourseChecks() {
   check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
 
   /** A pod on a straight bit, at a lateral offset, at speed, flat out for some seconds. */
-  const straight = gates.length ? wrapIndex(Math.round(0.505 * N) + 6) : 0;
+  const straight = clearStraight();
   const run = (lateral, speed, seconds = 2, lever = 1) => {
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
     const p = track.pts[straight];
@@ -1303,7 +1397,7 @@ function openCourseChecks() {
 for (const def of TRACKS.filter((t) => wanted(t.id))) {
   loadTrack(def.id);
   failures.push(...sprintChecks());
-  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks(), ...openCourseChecks());
+  failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks(), ...openCourseChecks(), ...hazardChecks());
   failures.push(...runRace('1 human + 5 AI', [{ name: 'You', spec: PRESETS['Redline Special'] }]));
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));

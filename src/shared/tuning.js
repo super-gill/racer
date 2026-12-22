@@ -111,6 +111,10 @@ export const TUNING_DEFAULTS = {
   pitJackTime: 2,          // seconds the crew takes to get the pod up and set down again, whatever the work
   pitFuelRate: 12,         // fuel units a second into the tank
   pitRepairRate: 0.22,     // integrity a second the crew puts back, part after part
+  // Hazards (hazards.js): rock gardens, falling rocks, furnace vents
+  gardenWear: 2.5,         // how much harder a rock garden is on the pod than plain rough ground
+  rockfallHit: 45,         // a rock landing on a pod hits it like an impact at this speed
+  ventHeat: 0.3,           // heat per second a blasting furnace vent adds to the engines over it (full dry revs heat at 0.10)
   // Visual
   hoverHeight: 1.6,
   bobAmount: 0.25,
@@ -231,6 +235,9 @@ export const TUNING_META = [
   ['Open courses', 'pitJackTime', 'Pit stop: jack time', 0, 10, 0.5],
   ['Open courses', 'pitFuelRate', 'Pit stop: fuel per second', 1, 50, 1],
   ['Open courses', 'pitRepairRate', 'Pit stop: repair per second', 0.02, 2, 0.01],
+  ['Hazards', 'gardenWear', 'Rock garden: wear x rough ground', 0, 8, 0.25],
+  ['Hazards', 'rockfallHit', 'Falling rock: hit strength', 0, 100, 5],
+  ['Hazards', 'ventHeat', 'Furnace vent: heat per second', 0, 1, 0.05],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],
