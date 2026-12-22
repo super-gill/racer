@@ -22,7 +22,7 @@ import { fuelCapacity, buildOf, redLineOf } from './podBuild.js';
 import { aiFlapKeys } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { tuning } from './tuning.js';
-import { lineOf, speedPlan, shortcutGain } from './aiLine.js';
+import { lineOf, speedPlan, shortcutGain, PIT_ENTRY_SPEED } from './aiLine.js';
 import { assistedSplit } from './steeringAssist.js';
 import { ventAt } from './hazards.js';
 
@@ -158,6 +158,9 @@ const STRAIGHT_SPEED = 90;
 /** Speed fast enough to clear ramp rubble, with some to spare. Slower than this the AI steers round it. */
 const SAFE_JUMP_SPEED = 64;
 
+/** How far under its own speed (units/s) an AI aims to drop back from a pod it is level with at the pit entry: enough to brake. */
+const PIT_YIELD = 9;
+
 /** Samples past the start line over which an abreast grid funnels onto the racing line (a sprint without lanes). */
 const GRID_SPREAD = 100;
 
@@ -252,11 +255,11 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
   const rampAhead = faultRamp || path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
-  // Heading in to pit with a pod alongside: ease off (no braking, which gets it rammed) and tuck in behind it,
-  // or it can't get across to the lane.
-  const enteringPit = pitting || (pitLane && pod.route === 0 && from.route === pitLane.id);
-  if (enteringPit && podAlongside(pod, field)) targetSpeed = Math.min(targetSpeed, speed - 5);
-
+  // Coming in to pit: brake on the way to the entry. The main track's plan knows nothing of the pit lane's.
+  if (pitting) targetSpeed = Math.min(targetSpeed, Math.sqrt(PIT_ENTRY_SPEED ** 2 + 2 * skill.brake * toPit * SAMPLE_SPACING));
+  // Two pods side by side at the pit entry, one of them coming in: the one behind brakes and drops back,
+  // or the pair stay locked together and the one coming in can't get across to the lane.
+  if (toPit < 60 && toPit > -60 && pod.route === 0 && mustYieldAtPit(pod, field)) targetSpeed = Math.min(targetSpeed, speed - PIT_YIELD);
 
   const over = speed - targetSpeed;
   let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
@@ -340,19 +343,26 @@ function aiFuelMap(pod, time, skill) {
 }
 
 /**
- * Pulling out to pass: a slower pod just ahead and roughly in the way moves this driver's lane to
- * whichever side has more room. Returns the lane shift (units, positive to the right).
+ * Near the pit entry: is there a pod level with this one, close beside it, that it should drop in behind?
+ * Only if one of the two is coming in to pit, and only the one further back gives way. Pods that lean on
+ * each other lock together, so if both eased off, or the one behind kept pushing, neither could steer.
  */
-/** Another pod level with this one, close beside it. */
-function podAlongside(pod, field) {
+function mustYieldAtPit(pod, field) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   return field.some((other) => {
-    if (other === pod || other.state !== 'racing') return false;
+    if (other === pod || other.state !== 'racing' || other.route !== 0) return false;
+    if (!wantsPit(pod) && !wantsPit(other)) return false;
     const dx = other.x - pod.x, dy = other.y - pod.y;
-    return Math.abs(dx * fx + dy * fy) < 10 && Math.abs(dx * -fy + dy * fx) < 10;
+    if (Math.abs(dx * fx + dy * fy) >= 10 || Math.abs(dx * -fy + dy * fx) >= 10) return false;
+    // Measured along both headings together, so the two pods always agree on which is ahead.
+    return dx * (fx + Math.cos(other.heading)) + dy * (fy + Math.sin(other.heading)) > 0;
   });
 }
 
+/**
+ * Pulling out to pass: a slower pod just ahead and roughly in the way moves this driver's lane to
+ * whichever side has more room. Returns the lane shift (units, positive to the right).
+ */
 function passOffset(pod, from, field) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   let shift = 0;
