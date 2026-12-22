@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -236,15 +236,15 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 - The numbers are in the tuning panel under "Hazards".
 
 ### 5.1.2 Tournaments (cups)
-- A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there puts it in the menus and the LAN lobby. There are two:
+- A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there makes it a championship (section 5.8.3), and `quick: true` also puts it in Practice and the LAN lobby. Two are:
   - **Canyon Cup**, for an all-round pod: Desert Canyon, Foundry Canyon, Salt Flats. Career prize 600, 300, 150 cr.
-  - **Salt Week**, for a sprint pod: Salt Dash, Canyon Dash, Slag Run, Salt Flat Sprint. Career prize 500, 250, 125 cr.
-- The races run in that order. Solo: pick the cup on the race board in your hangar (Career), or under Practice on the main menu. LAN: pick it in the lobby (section 3.4).
+  - **Salt Week**, for a sprint pod: Salt Dash, Canyon Dash, Slag Run, Salt Flat Sprint. Career prize 900, 450, 225 cr.
+- The races run in that order. Solo: pick the cup under Practice on the main menu; in a career it is a championship on the season board. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
-- In Career the final top three also win the cup's prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs. If your pod is destroyed, the rest of the cup is in the loaner, unless you fix everything on your pod first.
+- In a career championship the final top three also win its prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs. If your pod is destroyed, the rest of the cup is in the loaner, unless you fix everything on your pod first.
 
 ### 5.1.2.1 Sprint
 Our drag race. Sprint on the race board in your hangar (Career), or under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
@@ -400,7 +400,8 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 |---|---|
 | A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own and what the junk shop has for it |
 | A spare on the racks | The same panel, on that spare, ready to fit or sell |
-| Race board (R) | Race, Sprint or a cup, the track, the AI drivers, your pod or the loaner |
+| Season board (S) | The season's calendar and next event, your league's table, the ranking of 60, the titles (section 5.8.3) |
+| Race board (R) | Any other race or sprint for prize money: the track, the AI drivers, your pod or the loaner |
 | Junk shop door (1) | Everything in stock |
 | Workbench (2) | Trims, the flap target and paint |
 | Map on the wall (H) | Your home track |
@@ -420,9 +421,30 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
-- **The save** also holds your home track and test times, unlocks (nothing is locked yet) and your results, overall, per track kind and per cup.
+- **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
 
 The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
+
+### 5.8.3 Seasons, the ranking and titles
+There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.
+
+| League (ranks) | Tracks it opens | Championships | Bonus for winning it |
+|---|---|---|---|
+| Yard League (60 to 49) | Desert Canyon, Crossroads Stadium, Salt Flat Sprint | Scrap Derby, Surplus Series | 500 cr |
+| Territory Series (48 to 37) | Salt Flats, Foundry Canyon, Salt Dash, Canyon Dash | Canyon Cup, Dash Trophy | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Mirror Lake Oval | Salt Week, Stadium Series | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers Basin, Rockfall Pass, Mesa Loop, Badlands Marathon | Iron Cup, Basin Endurance | 3,500 cr |
+| Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
+
+- **A season** is five events at your league's level: ranked event (one race), championship, ranked event, championship, ranked event. The calendar moves only when you race the next event or skip it (no points). Between events, repair, shop, test and race for money as much as you like.
+- **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
+- **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
+- **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League. Tracks you have opened stay open.
+- **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
+- **The loaner** earns full ranking points, but still half the prize money.
+- Quitting after the start, or closing the page, retires you from that race only. A championship under way is saved after each race.
+
+The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
@@ -629,7 +651,9 @@ pod-racer/
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     garage.js             credits, owned parts, repairs, prices, prize money and the junk shop
     career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
-    cups.js               the cups: tracks and prizes
+    cups.js               the championships and cups: tracks, prizes and titles
+    season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
+    racers.js             the 59 racers you share the ranking with, and their pods
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: loop, keys, events to effects and messages
@@ -649,7 +673,7 @@ pod-racer/
     steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
-    hangar.js             the hangar's panels: parts, race board, junk shop, workbench, home track
+    hangar.js             the hangar's panels: parts, season board, race board, junk shop, workbench, home track
     hangarScene.js        the hangar room in 3D: the pod on stands, the racks, what a click lands on
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
@@ -704,7 +728,8 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
-- A cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN).
+- A Practice or LAN cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN). Career championships are.
+- The AI drivers' level is still your pick in every league, and rivals higher up don't yet bring better pods.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod (five in a row against another pod), the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.

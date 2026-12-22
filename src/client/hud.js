@@ -471,7 +471,7 @@ function renderResults() {
     const third = sprint ? `Trap ${pod.trapSpeed == null ? '--' : Math.round(pod.trapSpeed * SPEED_DISPLAY)} km/h` : `Best ${formatTime(pod.bestLap)}`;
     const fourth = sprint ? `Top ${Math.round(pod.topSpeed * SPEED_DISPLAY)}`
       : pitLane ? `Stops ${pod.pitStops ?? 0} · Wrecks ${pod.crashCount}` : `Wrecks ${pod.crashCount}`;
-    return `<tr${style}><td>${i + 1}. ${escapeHtml(pod.name)}</td><td>${total}</td><td>${third}</td><td>${fourth}</td></tr>`;
+    return `<tr${style}><td>${i + 1}. ${escapeHtml(pod.name)}${pod.title ? `<div class="title">${escapeHtml(pod.title)}</div>` : ''}</td><td>${total}</td><td>${third}</td><td>${fourth}</td></tr>`;
   }).join('');
   const table = $('results-table');
   if (table.dataset.last !== rows) { table.innerHTML = rows; table.dataset.last = rows; }

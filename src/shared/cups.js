@@ -1,17 +1,39 @@
 /**
- * The cups: each is a series of races scored by tournament.js. Data only, so a new cup is one entry here:
+ * The championships: each is a series of races scored by tournament.js. Data only, so a new one is one entry here:
  *
- *   id, name, blurb   what the menus and the LAN lobby show (id is also what the career save records)
+ *   id, name, blurb   what the menus, the season board and the LAN lobby show (id is also what the career save records)
  *   tracks            track ids (tracks.js), raced in this order
- *   prize             career credits for finishing the cup 1st, 2nd, 3rd... on top of each race's prize money
+ *   prize             career credits for finishing it 1st, 2nd, 3rd... on top of each race's prize money
+ *   title             what its champion is called until somebody else wins it (season.js)
+ *   quick             also offered as a cup in Practice and the LAN lobby
+ * Which league races which is in season.js (LEAGUES).
  */
-export const CUPS = [
-  { id: 'canyon-cup', name: 'Canyon Cup', blurb: 'An all-round pod wins it: canyon, gorge and open salt.',
+const CHAMPIONSHIPS = [
+  { id: 'canyon-cup', name: 'Canyon Cup', blurb: 'An all-round pod wins it: canyon, gorge and open salt.', title: 'Canyon Champion', quick: true,
     tracks: ['desert', 'foundry', 'flats'], prize: [600, 300, 150] },
-  { id: 'salt-week', name: 'Salt Week', blurb: 'Four sprints for a pod with top speed and cool engines: salt, canyon, slag and salt again.',
-    tracks: ['salt-dash', 'canyon-dash', 'slag-run', 'salt-mile'], prize: [500, 250, 125] },
+  { id: 'salt-week', name: 'Salt Week', blurb: 'Four sprints for a pod with top speed and cool engines: salt, canyon, slag and salt again.', title: 'Salt Flats Champion', quick: true,
+    tracks: ['salt-dash', 'canyon-dash', 'slag-run', 'salt-mile'], prize: [900, 450, 225] },
+  { id: 'scrap-derby', name: 'Scrap Derby', blurb: 'Where everybody starts: a canyon, the salt and the crossover.', title: 'Scrap Derby Champion',
+    tracks: ['desert', 'salt-mile', 'crossroads'], prize: [300, 150, 75] },
+  { id: 'surplus-series', name: 'Surplus Series', blurb: 'The same three yards, the other way round the calendar.', title: 'Surplus Champion',
+    tracks: ['crossroads', 'desert', 'salt-mile'], prize: [300, 150, 75] },
+  { id: 'dash-trophy', name: 'Dash Trophy', blurb: 'Three sprints: straight salt, a bending canyon and the long lake bed.', title: 'Salt Flats Amateur Champion',
+    tracks: ['salt-dash', 'canyon-dash', 'salt-mile'], prize: [600, 300, 150] },
+  { id: 'stadium-series', name: 'Stadium Series', blurb: 'Short laps in front of a crowd, ending flat out on the oval.', title: 'Stadium Champion',
+    tracks: ['crossroads', 'leapfrog', 'mirror'], prize: [900, 450, 225] },
+  { id: 'iron-cup', name: 'Iron Cup', blurb: 'Rocks, jumps and rough ground. Bring a tough pod home four times.', title: 'Iron Champion',
+    tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375] },
+  { id: 'basin-endurance', name: 'Basin Endurance', blurb: 'Two long races at Wreckers Basin, won and lost in the pit lane.', title: 'Basin Champion',
+    tracks: ['basin', 'basin'], prize: [1500, 750, 375] },
+  { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion',
+    tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625] },
+  { id: 'grand-championship', name: 'Grand Championship', blurb: 'One track of every kind, eight races, the best twelve pilots there are.', title: 'Grand Champion',
+    tracks: ['desert', 'crossroads', 'salt-dash', 'smelter', 'mirror', 'rockfall', 'mesa', 'basin'], prize: [4000, 2000, 1000] },
 ];
 
-/** The cup with this id, or the first one. */
-export const cupDef = (id) => CUPS.find((c) => c.id === id) ?? CUPS[0];
-export const isCupId = (id) => CUPS.some((c) => c.id === id);
+/** The ones you can also race on their own, in Practice and on a LAN. */
+export const CUPS = CHAMPIONSHIPS.filter((c) => c.quick);
+
+/** The championship with this id, or the first one. */
+export const cupDef = (id) => CHAMPIONSHIPS.find((c) => c.id === id) ?? CHAMPIONSHIPS[0];
+export const isCupId = (id) => CHAMPIONSHIPS.some((c) => c.id === id);
