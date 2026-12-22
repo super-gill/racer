@@ -1,13 +1,10 @@
 /**
  * Main menu: small pages shown one at a time inside the title screen (index.html, .menu-page).
  *
- *   home     by type of play: Career, Practice, Multiplayer; then Settings and How to play, smaller
- *   career   your credits; Race, Sprint or a cup in your garage pod or the loaner (earns credits), or the Garage
- *   garage   your pod's fitted parts, with repairs and replacements; Fit parts and Junk shop (both in the workshop, garage mode)
+ *   home     by type of play: Career (your credits on it; goes to the hangar, hangar.js), Practice, Multiplayer; then Settings and How to play, smaller
  *   practice Single race, Sprint or a cup in any other pod (earns nothing), or the Free build workshop
  *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
- *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start.
- *            From Career the pod is the garage pod or the loaner; from Practice it is picked here
+ *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
  *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js)
  *   howto    the rules, in tabs
  *
@@ -29,31 +26,27 @@ const menu = {
   history: [],      // pages to go back to
   mode: 'practice', // setup page: 'practice' | 'sprint' | 'cup'
   cup: CUPS[0].id,  // setup page: which cup, in 'cup' mode
-  career: false,    // setup page: opened from Career (races the garage pod) rather than Practice
   track: null,      // the track shown as picked
   lastTrack: {},    // per mode, the track picked last time on its setup page
 };
-let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {}, setting: () => {}, garage: () => {}, pageShown: () => {} };
+let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {}, setting: () => {}, pageShown: () => {} };
 
 /** Which kind of race the setup page is for: 'practice', 'sprint' or 'cup'. */
 export const setupMode = () => menu.mode;
 export const setupCup = () => cupDef(menu.cup);
 export const menuPage = () => menu.page;
-/** Is the setup page for a career race (in the garage pod or the loaner)? */
-export const setupCareer = () => menu.career;
 
 /**
- * Wires the buttons. action(name): data-action buttons ('start', 'lan').
+ * Wires the buttons. action(name): data-action buttons ('hangar', 'start', 'lan').
  * trackPicked(id): a practice track was clicked. difficultyPicked(d): an AI difficulty was clicked.
  * setting(name, value): a Settings button (data-setting, data-value) was clicked.
- * garage(what, id): a Garage page button: 'repair' an item, 'replace' what was in a slot, or 'fix' everything.
- * pageShown(name): a page is about to show, to fill it in (garage, settings, home's credits).
+ * pageShown(name): a page is about to show, to fill it in (settings, home's credits).
  */
 export function initMenu(h) {
   handlers = { ...handlers, ...h };
-  // A button per cup, where the Career and Practice pages have a place for them.
+  // A button per cup, where the Practice page has a place for them.
   for (const place of root().querySelectorAll('[data-cups]')) {
-    place.outerHTML = CUPS.map((c) => `<button data-go="setup" data-mode="cup" data-cup="${c.id}"${place.dataset.cups === 'career' ? ' data-career' : ''}>`
+    place.outerHTML = CUPS.map((c) => `<button data-go="setup" data-mode="cup" data-cup="${c.id}">`
       + `${escapeHtml(c.name)}<span>${c.tracks.length} races against the AI, points for each</span></button>`).join('');
   }
   root().addEventListener('click', (e) => {
@@ -68,10 +61,9 @@ export function initMenu(h) {
     } else if (button.dataset.setting) {
       handlers.setting(button.dataset.setting, button.dataset.value);
       button.focus();
-    } else if (button.dataset.garage) handlers.garage(button.dataset.garage, button.dataset.id);
-    else if (button.dataset.tab) showTab(button.dataset.tab);
+    } else if (button.dataset.tab) showTab(button.dataset.tab);
     else if (button.dataset.go) {
-      if (button.dataset.mode) { menu.mode = button.dataset.mode; menu.career = 'career' in button.dataset; menu.cup = button.dataset.cup ?? menu.cup; }
+      if (button.dataset.mode) { menu.mode = button.dataset.mode; menu.cup = button.dataset.cup ?? menu.cup; }
       openPage(button.dataset.go);
     } else if ('back' in button.dataset) back();
     else if (button.dataset.href) location.href = button.dataset.href;
@@ -106,7 +98,7 @@ export function showPage(name) {
 function focusFirst() {
   const page = currentPage();
   const first = page?.querySelector('button.primary') ?? page?.querySelector('.setting-row button.on')
-    ?? page?.querySelector('button:not(.back):not([data-tab]):not([data-garage])') ?? page?.querySelector('button');
+    ?? page?.querySelector('button:not(.back):not([data-tab])') ?? page?.querySelector('button');
   first?.focus();
 }
 
@@ -135,12 +127,9 @@ export function setMenuDifficulty(d) {
 function renderSetup() {
   const series = cupDef(menu.cup);
   const cup = menu.mode === 'cup', sprint = menu.mode === 'sprint';
-  $('setup-title').textContent = (menu.career ? 'Career: ' : '') + (cup ? cupDef(menu.cup).name : sprint ? 'Sprint' : menu.career ? 'Race' : 'Practice');
-  $('setup-pod-pick').style.display = menu.career ? 'none' : '';
-  $('setup-pod-career').style.display = menu.career ? '' : 'none';
+  $('setup-title').textContent = cup ? series.name : sprint ? 'Sprint' : 'Practice';
   $('setup-note').textContent = cup
     ? `${series.blurb} ${series.tracks.length} races in this order. Points for 1st to 6th (${POINTS.join(', ')}), none if you are out. No restarts.`
-      + (menu.career ? ` The final top ${series.prize.length} also win ${series.prize.join(', ')} cr. Damage carries over: pay for repairs between races.` : '')
     : sprint
       ? 'One flat-out run, point to point, on a part-full tank. Manage heat, flaps, fuel map and afterburner for the best time and trap speed. R restarts.'
       : 'Pick a track. R restarts the race any time.';

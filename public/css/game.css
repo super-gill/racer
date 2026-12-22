@@ -200,19 +200,7 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .menu-small button:focus { outline: none; border-color: var(--hud-fg); color: #fff2dc; background: rgba(255, 207, 138, 0.18); }
 /* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
 .setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
-/* Garage page: credits, then the fitted parts. */
-.garage-credits { margin: 4px 0 6px; font-size: 13px; }
-.garage-credits b { color: #fff2dc; font-size: 20px; letter-spacing: 0.08em; margin-right: 8px; }
-.garage-parts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-.garage-parts td { padding: 2px 6px 2px 0; color: #fff2dc; vertical-align: top; }
-.garage-parts td:first-child { color: var(--hud-dim); white-space: nowrap; width: 1%; }
-.garage-parts .cond { color: var(--hud-dim); }
-.garage-parts .cond.worn { color: #ffb347; }
-.garage-parts .cond.bad { color: #e07a52; }
-.garage-parts td:last-child { text-align: right; white-space: nowrap; padding-right: 0; }
-.garage-parts button { padding: 1px 8px; border: 1px solid rgba(255, 207, 138, 0.35); background: none; color: var(--hud-fg); font: inherit; font-size: 11px; cursor: pointer; }
-.garage-parts button:hover, .garage-parts button:focus { outline: none; border-color: var(--hud-fg); background: rgba(255, 207, 138, 0.18); }
-.garage-parts button:disabled, .menu-buttons button:disabled, .menu-tabs button:disabled { opacity: 0.4; cursor: default; }
+.menu-buttons button:disabled, .menu-tabs button:disabled { opacity: 0.4; cursor: default; }
 /* What a track tests, on its button. */
 .menu-buttons button span.tags, .track-row span.tags { color: var(--hud-fg); opacity: 0.8; }
 
@@ -239,9 +227,10 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 #lobby-standings-box.show { display: block; }
 #lobby-screen .card { max-height: 96vh; overflow-y: auto; }
 
-/* No race HUD behind the main menu or the LAN lobby: just the pods and the track. */
+/* No race HUD behind the main menu, the LAN lobby or in the hangar. */
 body:has(#title-screen.show) .hud, body:has(#title-screen.show) #minimap,
-body:has(#lobby-screen.show) .hud:not(#net-banner), body:has(#lobby-screen.show) #minimap { display: none; }
+body:has(#lobby-screen.show) .hud:not(#net-banner), body:has(#lobby-screen.show) #minimap,
+body:has(#hangar.show) .hud:not(#toast), body:has(#hangar.show) #minimap { display: none; }
 
 /* Results: prize money and damage for a career pod, a line each. */
 #results-pay, #standings-pay { margin-top: 8px; }

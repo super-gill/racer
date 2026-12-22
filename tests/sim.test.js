@@ -20,7 +20,7 @@ import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
-import { podBuild, podStats } from '../src/shared/podBuild.js';
+import { podBuild, podStats, compareBuilds } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
@@ -944,6 +944,34 @@ function careerChecks() {
   check(drainEvents().find((e) => e.type === 'out')?.part === 'cockpit', 'a crash does not say what it hit');
 
   console.log(`Career: a crash scraps ${(scrapped / RUNS).toFixed(1)} parts and costs ${Math.round(fix / RUNS)} cr to fix fully on average; the worst one took ${races} loaner races at 4th`);
+  // Home track and test times: only open tracks, and a tampered save is made safe.
+  const h = Career.newCareer(5);
+  check(h.home === null && !Career.setHome(h, 'nowhere') && h.home === null, 'a home track that is not open was accepted');
+  check(Career.setHome(h, h.unlocks.tracks[1]) && h.home === h.unlocks.tracks[1], 'an open track could not be made home');
+  check(Career.recordTest(h, h.home, 40) === null && Career.recordTest(h, h.home, 42).best === 40
+    && h.times[h.home].best === 40 && h.times[h.home].last === 42, 'test times are not kept as best and latest');
+  check(JSON.stringify(Career.sanitizeCareer(json(h))) === JSON.stringify(h), 'a home track and test times do not load the same');
+  const bad = Career.sanitizeCareer({ ...json(h), home: 'nowhere', times: { nowhere: { best: 1, last: 1 }, [h.home]: { best: -3, last: 'x' } } });
+  check(bad.home === null && Object.keys(bad.times).length === 0, 'a tampered home track or test time is not made safe');
+
+  // A test run is you alone; an ordinary race still has a full field.
+  const solo = setupRace([{ name: 'You', spec: Garage.garageSpec(h) }], h.home, undefined, { alone: true });
+  check(solo.length === 1 && pods.length === 1, 'a test run is not alone on the track');
+  setupRace([{ name: 'You', spec: Garage.garageSpec(h) }], h.home);
+  check(pods.length > 1, 'an ordinary race lost its AI drivers');
+
+  // What a part would change: comparing leaves the garage alone, and matches the pod once it is fitted.
+  const now = Garage.garageSpec(h), same = compareBuilds(now, now);
+  check(!same.better.length && !same.worse.length, 'a build differs from itself');
+  const rack = { id: 'spare', slot: 'engines', part: 'strada', cond: 0.6 };
+  h.items.push(rack);
+  const kept = JSON.stringify(h), would = Garage.specWith(h, 'engines', rack);
+  check(JSON.stringify(h) === kept, 'comparing a part changed the garage');
+  check(Garage.spareItems(h).length === 1 && Garage.spareItems(h, 'fins').length === 0, 'the racks do not hold just the spares');
+  Garage.fitItem(h, 'engines', 'spare');
+  check(JSON.stringify(podBuild(Garage.garageSpec(h))) === JSON.stringify(podBuild(would)), 'the comparison is not the pod you get');
+  const gain = compareBuilds(now, would), back = compareBuilds(would, now);
+  check(gain.better.length + gain.worse.length > 0 && gain.better.every((r) => back.worse.some((q) => q.key === r.key)), 'swapping back does not undo the gains');
   return errors.map((e) => `career: ${e}`);
 }
 

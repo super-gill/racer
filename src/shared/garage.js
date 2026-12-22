@@ -1,5 +1,5 @@
 /**
- * Credits, owned parts and the junk shop: the garage. Free play (the workshop's "Free build" and every
+ * Credits, owned parts and the junk shop: the garage. Free play (the workshop and every
  * preset) keeps every part unlocked. The garage pod is the one you pay for: it can only fit parts you
  * own, and racing it is what earns credits.
  *
@@ -145,6 +145,21 @@ export function garageSpec(g) {
   }
   return sanitizeSpec({ ...clone(g.look), parts, rolls, cond });
 }
+
+/**
+ * The garage pod's spec with another part in one slot: item is anything with a part, cond and maybe a roll
+ * (an owned part, a shop listing), or 'none'. For comparing before you fit or buy; changes nothing.
+ */
+export function specWith(g, slot, item) {
+  const spec = garageSpec(g);
+  const { [slot]: _roll, ...rolls } = spec.rolls, { [slot]: _cond, ...cond } = spec.cond;
+  if (item !== 'none' && item.roll) rolls[slot] = item.roll;
+  if (item !== 'none' && item.cond < 1) cond[slot] = item.cond;
+  return sanitizeSpec({ ...spec, parts: { ...spec.parts, [slot]: item === 'none' ? 'none' : item.part }, rolls, cond });
+}
+
+/** The parts you own that aren't fitted: what is on the racks. */
+export const spareItems = (g, slot = null) => g.items.filter((it) => g.fitted[it.slot] !== it.id && (!slot || it.slot === slot));
 
 /** Fits an owned part (by item id) or a free "None" in a slot. Returns false if you can't. */
 export function fitItem(g, slot, id) {
@@ -294,5 +309,5 @@ export function sanitizeGarage(raw) {
   return g;
 }
 
-/** For the workshop: the maker's short name and the part, e.g. 'Warden J4 · Garrison'. */
+/** For lists: the maker's short name and the part, e.g. 'Warden J4 · Garrison'. */
 export const itemName = (item) => `${PARTS[item.slot][item.part].name} · ${MAKERS[PARTS[item.slot][item.part].maker].short}`;

@@ -35,13 +35,14 @@ export const pods = [];
  * humans: [{ name, spec }] where spec is a Pod Workshop spec (sanitised here).
  * trackId: which track (tracks.js) to race on; left out, the track already loaded.
  * difficulty: how well the AI drives, 'easy' | 'normal' | 'hard' (ai.js).
+ * alone: no AI field, just the humans against the clock (a test run on the home track).
  * Returns the human pods in the same order.
  */
-export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY) {
+export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY, { alone = false } = {}) {
   difficulty = sanitizeDifficulty(difficulty);
   loadTrack(trackId);
   pods.length = 0;
-  const aiCount = Math.max(0, GRID.length - humans.length);
+  const aiCount = alone ? 0 : Math.max(0, GRID.length - humans.length);
   AI_DRIVERS.slice(0, aiCount).forEach((d, i) => {
     const spec = clone(PRESETS[d.pod]);
     pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty, phase: i * 2.1 } }));

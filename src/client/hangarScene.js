@@ -1,0 +1,507 @@
+/**
+ * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
+ * you own (one bay per slot), the race board, the workbench, your home track's map and the junk shop door.
+ * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
+ *
+ * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
+ * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'board' | 'shop' | 'bench' | 'home' }.
+ */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { renderer } from './scene.js';
+import { PodFactory } from './podFactory.js';
+import { SLOTS } from '../shared/parts.js';
+
+const HOVER = 1.75;                      // how high the pod sits on its stands
+const BACK = -12;                        // the back wall
+const POD_AT = new THREE.Vector3(-0.4, 0, 2), POD_TURN = -0.42;
+
+/**
+ * The rack: lower row, then upper, each bay [slot, width, columns, shelves of its own]. Bays in a row run left
+ * to right. Long parts (engines, cockpits, tanks) lie lengthways, stacked; the rest stand side by side.
+ */
+const RACK = [
+  { y: 0.35, height: 3.05, bays: [['engines', 7.6, 2, 2], ['cockpit', 4.6, 1, 2], ['plating', 3.3, 2, 1], ['tank', 3.4, 1, 3], ['rigging', 3.3, 2, 1]] },
+  { y: 4.05, height: 2.35, bays: [['intakes', 3.7, 2, 1], ['compressor', 3.7, 2, 1], ['nozzle', 3.7, 2, 1], ['flaps', 3.7, 2, 1], ['airBrakes', 3.7, 2, 1], ['fins', 3.7, 2, 1]] },
+];
+const RACK_WIDTH = 22.2, RACK_DEPTH = 2.2;
+
+/** Camera places: [position, look at]. A slot's own view is worked out from its bay. */
+const VIEWS = {
+  pod: [[0, 7.4, 19.5], [0, 3.1, -2]],
+  board: [[5.2, 4.6, 1.8], [12.2, 3.7, -5.6]],
+  shop: [[-5.4, 4.4, 3.6], [-12.2, 3.1, -5.8]],
+  bench: [[2.5, 5.4, 14], [6.5, 2, 2]],
+  home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
+};
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const camPos = new THREE.Vector3(...VIEWS.pod[0]), camLook = new THREE.Vector3(...VIEWS.pod[1]);
+const wantPos = camPos.clone(), wantLook = camLook.clone();
+const inset = { left: 0, right: 0, wantLeft: 0, wantRight: 0 };        // screen width covered by panels, in pixels
+
+let built = false;
+let pod = null, stands = null, brakesOpen = 0;
+const spares = new THREE.Group();
+let spareModels = [];
+const bays = {};                         // slot: { centre, frame material, label sign }
+let credits, board, map;                 // painted signs
+const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
+let hovered = null;
+
+const std = (color, roughness = 0.8, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+function box(w, h, d, material, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/** A flat sign painted on a canvas. draw(g, w, h) paints it; paint(draw) paints it again. */
+function sign(w, h, pixels = 96, lit = true) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * pixels); canvas.height = Math.round(h * pixels);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const material = lit ? new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  return { mesh, paint(draw) { const g = canvas.getContext('2d'); g.save(); draw(g, canvas.width, canvas.height); g.restore(); texture.needsUpdate = true; } };
+}
+const STENCIL = '"Courier New", "Consolas", monospace';
+
+/** A tiling texture of stains and scuffs over a base colour, with optional ribs or slab joints. */
+function surface(base, stains, repeat, lines) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  g.filter = 'blur(9px)';                 // stains have soft edges
+  for (const [color, count, r] of stains) {
+    g.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      g.globalAlpha = 0.03 + Math.random() * 0.1;
+      g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, r * Math.random() + 1, r * Math.random() + 1, Math.random() * 3, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+  g.filter = 'none';
+  lines?.(g);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(...repeat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0.05 });
+}
+
+function build() {
+  built = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pmrem.dispose();
+  scene.background = new THREE.Color(0x14100c);
+
+  // The shell: slab floor, ribbed walls, the roof lost in the dark.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), surface('#6f675c', [['#2a221a', 90, 60], ['#a89a84', 60, 40]], [4, 4], (g) => {
+    g.strokeStyle = 'rgba(20,14,10,0.55)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
+  }));
+  floor.position.z = 6;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const ribs = (g) => { for (let x = 0; x < 512; x += 32) { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x, 0, 7, 512); g.fillStyle = 'rgba(255,240,210,0.09)'; g.fillRect(x + 9, 0, 6, 512); } };
+  const wall = surface('#6b5640', [['#2a1c10', 80, 50], ['#a5703f', 50, 40]], [6, 2], ribs);
+  box(40, 14, 0.4, wall, 0, 7, BACK - 0.2);
+  for (const side of [-1, 1]) box(0.4, 14, 40, wall, side * 18, 7, 7);
+  const steel = std(0x3a332b, 0.6, 0.5), darkSteel = std(0x211c17, 0.6, 0.5);
+  for (const z of [-8, 0, 8]) { box(37, 0.5, 0.5, darkSteel, 0, 11.6, z); for (const side of [-1, 1]) box(0.5, 12, 0.5, steel, side * 17.5, 6, z); }
+  // A painted bay on the floor round the pod.
+  const paint = new THREE.MeshStandardMaterial({ color: 0xd9a21b, roughness: 0.9, transparent: true, opacity: 0.55 });
+  for (const [w, d, x, z] of [[17, 0.18, 0, 6.6], [17, 0.18, 0, -2.6], [0.18, 9.2, -8.5, 2], [0.18, 9.2, 8.5, 2]]) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), paint);
+    line.position.set(x, 0.012, z);
+    scene.add(line);
+  }
+
+  // Lights: a work lamp over the pod (the only one with shadows), strip lights on the rack, daylight from the door behind you.
+  scene.add(new THREE.HemisphereLight(0xffe6c4, 0x3a2a1c, 0.55));
+  const key = new THREE.SpotLight(0xffe2b4, 900, 40, 0.75, 0.6, 2);
+  key.position.set(3, 11, 7);
+  key.target.position.copy(POD_AT);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = -0.0005; key.shadow.normalBias = 0.04;
+  scene.add(key, key.target);
+  for (const x of [-7, 0, 7]) {
+    const strip = new THREE.PointLight(0xffd9a0, 55, 14, 2);
+    strip.position.set(x, 7.4, BACK + 4.4);
+    scene.add(strip);
+  }
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffe9c4 });
+  for (const [x, z] of [[-3.5, 2], [3.5, 2]]) {
+    box(3.6, 0.12, 0.5, lamp, x, 9.8, z).castShadow = false;
+    box(3.9, 0.2, 0.8, darkSteel, x, 9.96, z).castShadow = false;
+  }
+
+  buildRack(steel);
+  buildPlaces(steel, darkSteel);
+  outline.material.toneMapped = false;
+  outline.visible = false;
+  scene.add(spares, outline);
+}
+
+function buildRack(steel) {
+  const shelf = std(0x7a5a38, 0.85), z = BACK + 0.2 + RACK_DEPTH / 2;
+  const post = (x) => { for (const dz of [-1, 1]) box(0.14, 6.9, 0.14, steel, x, 3.45, z + dz * RACK_DEPTH / 2); };
+  post(-RACK_WIDTH / 2); post(RACK_WIDTH / 2);
+  for (const row of RACK) {
+    box(RACK_WIDTH, 0.12, RACK_DEPTH, shelf, 0, row.y - 0.06, z);
+    let x = -RACK_WIDTH / 2;
+    for (const [slot, width, cols, rows] of row.bays) {
+      const centre = new THREE.Vector3(x + width / 2, row.y + row.height / 2, z);
+      if (x > -RACK_WIDTH / 2) box(0.1, row.height + 0.5, RACK_DEPTH, steel, x, row.y + row.height / 2, z);
+      for (let k = 1; k < rows; k++) box(width - 0.1, 0.06, RACK_DEPTH, shelf, centre.x, row.y + (k / rows) * row.height, z);
+      // The whole bay takes clicks, empty or not.
+      const area = new THREE.Mesh(new THREE.BoxGeometry(width - 0.15, row.height, RACK_DEPTH), new THREE.MeshBasicMaterial({ visible: false }));
+      area.position.copy(centre);
+      area.userData.spot = { kind: 'slot', slot };
+      scene.add(area);
+      const backing = new THREE.MeshStandardMaterial({ color: 0x2b2119, roughness: 0.95, emissive: 0xffa040, emissiveIntensity: 0 });
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, row.height), backing);
+      panel.position.set(centre.x, centre.y, BACK + 0.25);
+      scene.add(panel);
+      const label = sign(width - 0.15, 0.42);
+      label.mesh.position.set(centre.x, row.y + row.height + 0.2, z + RACK_DEPTH / 2 + 0.09);
+      label.mesh.userData.spot = { kind: 'slot', slot };
+      scene.add(label.mesh);
+      bays[slot] = { centre, width, cols, rows, height: row.height, floor: row.y, backing, label, area, count: 0 };
+      x += width;
+    }
+  }
+}
+
+function buildPlaces(steel, darkSteel) {
+  const place = (kind, x, z, turn) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = turn;
+    g.userData.spot = { kind };
+    scene.add(g);
+    return g;
+  };
+  const wood = std(0x5b3d24, 0.9);
+
+  // Credits, painted on a sign over the rack.
+  credits = sign(7.4, 1.15);
+  credits.mesh.position.set(0, 8.35, BACK + 0.3);
+  scene.add(credits.mesh);
+  box(7.7, 1.4, 0.12, darkSteel, 0, 8.35, BACK + 0.15);
+
+  // Race board: a chalkboard on two posts in the right-hand corner.
+  const b = place('board', 12.4, -5.4, -0.85);
+  box(6.3, 4.4, 0.18, wood, 0, 3.9, -0.12, b);
+  for (const x of [-2.9, 2.9]) box(0.22, 6.2, 0.22, wood, x, 3.1, -0.3, b);
+  board = sign(5.9, 4);
+  board.mesh.position.set(0, 3.9, 0);
+  b.add(board.mesh);
+
+  // Junk shop: a way out into the glare on the left.
+  const d = place('shop', -12.4, -5.6, 0.8);
+  box(5.4, 5.6, 0.3, steel, 0, 2.8, -0.3, d);
+  const glare = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.5), new THREE.MeshBasicMaterial({ color: 0xffdca0 }));
+  glare.position.set(0, 2.3, -0.13);
+  d.add(glare);
+  // Heaps of wrecks against the light.
+  const heap = new THREE.MeshBasicMaterial({ color: 0x9a6a3a });
+  const pile = new THREE.Shape([[-2.1, 0], [-1.7, 0.9], [-1.1, 0.7], [-0.7, 1.5], [-0.2, 1.1], [0.4, 1.9], [0.9, 1.2], [1.3, 1.4], [2.1, 0.3], [2.1, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const piles = new THREE.Mesh(new THREE.ShapeGeometry(pile), heap);
+  piles.position.set(0, 0.06, -0.11);
+  d.add(piles);
+  const shopSign = sign(4.4, 0.8);
+  shopSign.mesh.position.set(0, 5.1, -0.1);
+  shopSign.paint((g, w, h) => plate(g, w, h, 'JUNK SHOP', '#3a2413', '#ffcf8a'));
+  d.add(shopSign.mesh);
+  const glow = new THREE.PointLight(0xffc880, 60, 13, 2);
+  glow.position.set(0, 2.6, 2);
+  d.add(glow);
+
+  // Workbench, front right: trims and paint.
+  const w = place('bench', 10.4, 3.4, -0.5);
+  box(5, 0.22, 1.9, wood, 0, 1.75, 0, w);
+  for (const x of [-2.2, 2.2]) for (const z of [-0.7, 0.7]) box(0.2, 1.7, 0.2, wood, x, 0.85, z, w);
+  box(1.5, 0.7, 0.7, std(0xa8231b, 0.4, 0.4), -1.4, 2.2, 0, w);
+  box(1.55, 0.08, 0.75, std(0x7a1812, 0.4, 0.4), -1.4, 2.58, 0, w);
+  ['#b8261c', '#f2e6d0', '#3d7fc1', '#d9a21b'].forEach((color, i) => {
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.46, 14), std(color, 0.4, 0.3));
+    can.position.set(0.1 + i * 0.5, 2.09, -0.35 + (i % 2) * 0.4);
+    can.castShadow = true;
+    w.add(can);
+  });
+  box(0.5, 0.4, 0.5, darkSteel, 2.1, 2.05, 0.3, w);
+
+  // Home track: its map, framed on the wall over the rack.
+  const h = place('home', -7.7, BACK + 0.2, 0);
+  box(5, 3, 0.14, wood, 0, 8.75, 0, h);
+  map = sign(4.7, 2.7, 110);
+  map.mesh.position.set(0, 8.75, 0.09);
+  h.add(map.mesh);
+}
+
+function plate(g, w, h, text, back, front) {
+  g.fillStyle = back; g.fillRect(0, 0, w, h);
+  g.fillStyle = front;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = h * 0.72;
+  do { g.font = `700 ${size}px ${STENCIL}`; size -= 1; } while (g.measureText(text).width > w * 0.94 && size > 8);
+  g.fillText(text, w / 2, h * 0.54);
+}
+
+/** The credits sign. */
+export function showSign(text) { credits?.paint((g, w, h) => plate(g, w, h, text, '#1c130b', '#ffcf8a')); }
+
+/** The race board: a heading and chalk lines under it. */
+export function showBoard(lines) {
+  board?.paint((g, w, h) => {
+    g.fillStyle = '#1d2a22'; g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffcf8a'; g.font = `700 58px ${STENCIL}`;
+    g.fillText('RACE BOARD', w / 2, 52);
+    g.fillRect(40, 92, w - 80, 3);
+    lines.forEach((line, i) => {
+      g.fillStyle = i ? '#cfd8c8' : '#fff6e4';
+      let size = i ? 34 : 46;
+      do { g.font = `${i ? 400 : 700} ${size}px ${STENCIL}`; size--; } while (g.measureText(line).width > w - 50 && size > 12);
+      g.fillText(line, w / 2, 145 + i * 54);
+    });
+  });
+}
+
+/** The home track's map: points is its centreline [[x, y], ...], or null before one is picked. */
+export function showMap({ name, points, open, lines }) {
+  map?.paint((g, w, h) => {
+    g.fillStyle = '#d9c7a0'; g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#3a2413';
+    g.font = `700 32px ${STENCIL}`;
+    g.fillText(name, w / 2, 30, w - 20);
+    if (points) {
+      const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+      const minX = Math.min(...xs), minY = Math.min(...ys), spanX = Math.max(...xs) - minX || 1, spanY = Math.max(...ys) - minY || 1;
+      const s = Math.min((w - 60) / spanX, (h - 125) / spanY);
+      g.beginPath();
+      for (const [x, y] of points) g.lineTo(w / 2 + (x - minX - spanX / 2) * s, h / 2 - 5 + (y - minY - spanY / 2) * s);
+      if (!open) g.closePath();
+      g.lineJoin = g.lineCap = 'round';
+      g.strokeStyle = '#8a4b2a'; g.lineWidth = 13; g.stroke();
+      g.strokeStyle = '#f2e6d0'; g.lineWidth = 6; g.stroke();
+    }
+    g.font = `700 24px ${STENCIL}`;
+    lines.forEach((line, i) => g.fillText(line, w / 2, h - 24 - (lines.length - 1 - i) * 28, w - 20));
+  });
+}
+
+/** Puts a pod (a spec) on the stands. */
+export function showPod(spec) {
+  if (!built) build();
+  if (pod) { scene.remove(pod.root, stands); pod.dispose(); stands.traverse((o) => o.geometry?.dispose()); }
+  pod = PodFactory.buildPod(spec);
+  pod.root.position.copy(POD_AT);
+  pod.root.rotation.y = POD_TURN;
+  for (const e of pod.engines) { e.group.position.y = HOVER; e.exhaust.visible = false; }
+  pod.cockpit.position.y = HOVER * 0.92;
+  pod.updateLinks();
+  pod.root.userData.spec = spec;
+  scene.add(pod.root);
+  // Trestles under both engines and the cockpit.
+  stands = new THREE.Group();
+  const trestle = (x, z, top, width) => {
+    box(0.25, 0.16, width, standMetal, x, top - 0.08, z, stands);
+    for (const dz of [-1, 1]) for (const dx of [-1, 1]) {
+      const leg = box(0.1, top, 0.1, standMetal, x + dx * 0.22, top / 2, z + dz * width * 0.4, stands);
+      leg.rotation.z = dx * 0.22;
+    }
+  };
+  const e = spec.engine, c = spec.cockpit;
+  for (const engine of pod.engines) for (const dx of [-0.25, 0.22]) trestle(engine.base.x + e.length * dx, engine.base.z, HOVER - e.bodyRadius, 1.1);
+  for (const dx of [-0.2, 0.2]) trestle(pod.cockpitBase.x + c.length * dx, 0, HOVER * 0.92 - c.width * 0.6, 1.3);
+  stands.position.copy(POD_AT);
+  stands.rotation.y = POD_TURN;
+  scene.add(stands);
+  brakesOpen = 1;                         // the air brakes fold shut after a rebuild: something to look at
+}
+const standMetal = std(0xc8641e, 0.6, 0.3);
+
+/** Fills the racks: items is every spare, each { id, slot, part }. */
+export function showSpares(items) {
+  if (!built) build();
+  hovered = null;
+  outline.visible = false;
+  for (const m of spareModels) { spares.remove(m.root); m.dispose(); }
+  spareModels = [];
+  for (const [slot, name] of SLOTS) {
+    const bay = bays[slot], mine = items.filter((it) => it.slot === slot);
+    bay.count = mine.length;
+    bay.name = name;
+    paintLabel(bay, false);
+    const long = bay.rows > 1, cols = Math.max(1, Math.min(bay.cols, long ? bay.cols : mine.length));
+    const room = { x: (bay.width - 0.3) / bay.cols, y: bay.height / bay.rows };
+    mine.slice(0, bay.cols * bay.rows).forEach((item, i) => {
+      const model = PodFactory.buildPart(slot, item.part);
+      model.root.rotation.y = long ? -0.12 : ['plating', 'flaps', 'fins', 'airBrakes'].includes(slot) ? 0.25 : -0.8;
+      // Scaled to fit its place on the shelf, standing on it.
+      const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
+      model.root.scale.setScalar(Math.min(1.25, room.x * 0.92 / size.x, room.y * 0.84 / size.y, RACK_DEPTH / size.z));
+      const bounds = new THREE.Box3().setFromObject(model.root);
+      const middle = bounds.getCenter(new THREE.Vector3());
+      const col = i % cols, shelf = Math.floor(i / cols);
+      model.root.position.set(bay.centre.x + (col - (cols - 1) / 2) * room.x - middle.x, bay.floor + shelf * room.y + (shelf ? 0.03 : 0) - bounds.min.y, bay.centre.z - middle.z);
+      model.root.userData.spot = { kind: 'slot', slot, item: item.id };
+      spares.add(model.root);
+      spareModels.push(model);
+    });
+  }
+}
+
+function paintLabel(bay, lit) {
+  bay.label.paint((g, w, h) => plate(g, w, h, `${bay.name}${bay.count ? ` x${bay.count}` : ''}`.toUpperCase(), lit ? '#ffcf8a' : '#2a1d12', lit ? '#20140a' : bay.count ? '#ffcf8a' : '#8f7250'));
+}
+
+/** Lights up a slot's bay on the rack (null for none). */
+export function lightBay(slot) {
+  for (const [key, bay] of Object.entries(bays)) {
+    const lit = key === slot;
+    if (bay.lit === lit) continue;
+    bay.lit = lit;
+    bay.backing.emissiveIntensity = lit ? 0.3 : 0;
+    paintLabel(bay, lit);
+  }
+}
+
+/** Where the camera goes: 'pod', a place, or a slot's bay on the rack. */
+export function lookAt(view, slot = null) {
+  if (slot) {
+    const x = bays[slot].centre.x;
+    wantPos.set(x * 0.3, 7.6, 18.2);
+    wantLook.set(x * 0.22, 3.3, -3);
+  } else {
+    wantPos.set(...VIEWS[view][0]);
+    wantLook.set(...VIEWS[view][1]);
+  }
+}
+export function snap() { camPos.copy(wantPos); camLook.copy(wantLook); inset.left = inset.wantLeft; inset.right = inset.wantRight; }
+
+/** How much of the screen the panels cover, so the view is centred in what is left. */
+export function setInset(left, right) { inset.wantLeft = left; inset.wantRight = right; }
+
+const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), local = new THREE.Vector3();
+
+/** What is under a point on the screen: a spot, or null. */
+export function spotAt(x, y) {
+  if (!built || !pod) return null;
+  pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+  ray.setFromCamera(pointer, camera);
+  for (const hit of ray.intersectObjects(scene.children, true)) {
+    if (hit.object === outline) continue;
+    let slot = null;
+    for (let o = hit.object; o; o = o.parent) {
+      if (o.userData.spot) {
+        // The bay's own click area is in front of the parts standing in it: a part wins.
+        if (o === bays[o.userData.spot.slot]?.area) {
+          const on = ray.intersectObjects(spareModels.map((m) => m.root), true)[0];
+          for (let p = on?.object; p; p = p.parent) if (p.userData.spot) return { spot: p.userData.spot, object: p };
+        }
+        return { spot: o.userData.spot, object: o };
+      }
+      slot ??= o.userData.slot ?? null;
+      if (o === pod.root) return { spot: { kind: 'slot', slot: slot ?? podSlot(hit) }, object: slot ? hit.object : hit.object.parent };
+    }
+    return null;                                    // a wall or the floor
+  }
+  return null;
+}
+
+/** Which slot a piece of the pod without its own tag belongs to: along an engine it goes nozzle, body, compressor, intake. */
+function podSlot(hit) {
+  const spec = pod.root.userData.spec;
+  for (const engine of pod.engines) {
+    for (let o = hit.object; o; o = o.parent) if (o === engine.group) {
+      const e = spec.engine, x = engine.group.worldToLocal(local.copy(hit.point)).x;
+      if (x < -e.length / 2 + e.nozzleLength) return 'nozzle';
+      if (x > e.length / 2 - 0.55) return 'intakes';
+      return x > e.length * 0.1 ? 'compressor' : 'engines';
+    }
+  }
+  return 'cockpit';
+}
+
+/** Draws a frame round whatever the mouse is over (from spotAt), or takes it away. */
+export function hover(found) {
+  const object = found?.object ?? null;
+  if (object === hovered) return;
+  hovered = object;
+  outline.visible = !!object;
+  if (object) outline.setFromObject(object);
+}
+
+/** Points on the pod its slot tags hang from, in pod space. The near engine carries the engine tags. */
+function anchors() {
+  const { engine: e, cockpit: c, fins } = pod.root.userData.spec;
+  const near = pod.engines[1].base, back = near.x - e.length / 2, front = near.x + e.length / 2, R = e.bodyRadius;
+  const cx = pod.cockpitBase.x;
+  return {
+    intakes: [front, HOVER, near.z + R * 0.6],
+    compressor: [back + e.length * 0.66, HOVER + R, near.z],
+    engines: [back + e.length * 0.5, HOVER, near.z + R],
+    flaps: [back + e.length * 0.58, HOVER - R * 0.6, near.z + R * 0.8],
+    airBrakes: [back + e.nozzleLength + 0.9, HOVER + R * 0.8, near.z + R * 0.6],
+    fins: [back + e.nozzleLength + 0.6, HOVER, near.z + R + (fins.layout === 'none' ? 0 : 0.7)],
+    nozzle: [back + 0.2, HOVER + R * 0.4, near.z],
+    rigging: [(back + cx + c.length * 0.3) / 2, HOVER, near.z * 0.6],
+    cockpit: [cx + c.length * 0.1, HOVER + c.width * 0.7, 0],
+    plating: [cx - c.length * 0.05, HOVER * 0.9, c.width],
+    tank: [cx - c.length * 0.35, HOVER * 0.85, c.width * 0.8],
+  };
+}
+/** Where each place's name tag hangs, in the hangar. */
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], home: [-7.7, 10.7, BACK + 0.4] };
+
+const project = (v) => {
+  v.project(camera);
+  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: v.z < 1 };
+};
+/** Screen positions for the tags: { slot or place: { x, y, front } }. */
+export function tagPoints() {
+  const out = {};
+  if (!pod) return out;
+  const v = new THREE.Vector3();
+  for (const [slot, p] of Object.entries(anchors())) out[slot] = project(pod.root.localToWorld(v.set(...p)));
+  for (const [kind, p] of Object.entries(PLACE_ANCHORS)) out[kind] = project(v.set(...p));
+  return out;
+}
+
+/** Moves the camera and draws the hangar. */
+export function drawHangar(dt) {
+  if (!pod) return;
+  const ease = 1 - Math.exp(-5 * dt);
+  camPos.lerp(wantPos, ease);
+  camLook.lerp(wantLook, ease);
+  inset.left += (inset.wantLeft - inset.left) * ease;
+  inset.right += (inset.wantRight - inset.right) * ease;
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
+  // A narrower gap between the panels: a wider lens, so the same things stay in view.
+  const free = Math.max(0.35, (w - inset.left - inset.right) / w);
+  camera.fov = Math.min(66, 2 * Math.atan(Math.tan(0.367) * Math.max(1, (inset.wantLeft ? 1.45 : 1.75) / (camera.aspect * free))) * 180 / Math.PI);
+  camera.setViewOffset(w, h, (inset.right - inset.left) / 2, 0, w, h);      // also updates the projection
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  camera.updateMatrixWorld();
+  if (brakesOpen > 0) {
+    brakesOpen = Math.max(0, brakesOpen - dt * 1.6);
+    for (const e of pod.engines) for (const hinge of e.airBrakes) hinge.rotation.z = -brakesOpen * PodFactory.AIR_BRAKE_SWING;
+  }
+  renderer.render(scene, camera);
+}
