@@ -260,7 +260,7 @@ function updateBalance(m) {
 }
 
 /**
- * Updates everything on screen. modes: { control, camera, onGrid, mouse, flapKeys } names for the mode panel;
+ * Updates everything on screen. modes: { control, camera, onGrid, mouse, catchKeys, flapKeys } names for the mode panel;
  * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
  * racing on mouse steering, otherwise null.
  */
@@ -298,6 +298,7 @@ export function updateHud(dt, modes) {
   const flapWord = (e) => (e.flapPos < 0.2 ? 'shut' : e.flapPos > 0.8 ? 'open' : 'part');
   // On auto, the target heat too: Q / E move it during a race (and the marker on the gauge with it).
   setText('mode-flaps', flapSys.system === 'auto' ? `Auto ${Math.round(flapSys.target * 100)}% [Q E]` : FLAP_SYSTEM_NAMES[flapSys.system]);
+  if (modes.catchKeys) setText('mode-catch-keys', modes.catchKeys);
   if (modes.flapKeys) setText('mode-flap-keys', modes.flapKeys);
   // Fuel map (fuelMap.js): picked with 1 / 2 / 3.
   const fuelMap = sanitizeFuelMap(me.fuelMap);

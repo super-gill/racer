@@ -24,7 +24,7 @@
  * Shared by the browser (solo) and the Node host (LAN), so it is the same for everyone.
  */
 import { tuning } from './tuning.js';
-import { clamp } from './utils.js';
+import { clamp, wrapAngle } from './utils.js';
 import { buildOf } from './podBuild.js';
 import { emit } from './events.js';
 
@@ -153,13 +153,31 @@ export const stallThrust = (engine) => ((engine.stall ?? 0) > 0 ? 1 - tuning.sta
 
 /**
  * Moves the air brakes for one step. They open with the levers in reverse (either lever: braking
- * on one engine is still braking), quicker to open than to close. controls: { left, right }.
+ * on one engine is still braking) or while the slide catch is held, quicker to open than to close.
+ * controls: { left, right, slideCatch }.
  */
 export function updateAirBrakes(pod, controls, dt) {
-  const want = clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
+  const want = controls.slideCatch ? 1 : clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
   // Heavy slab or clamshell brakes swing slower than light petals (build.airBrakeRate, parts.js).
   const rate = (want > (pod.airBrake ?? 0) ? tuning.airBrakeOpen : tuning.airBrakeClose) * buildOf(pod).airBrakeRate;
   pod.airBrake = clamp((pod.airBrake ?? 0) + clamp(want - (pod.airBrake ?? 0), -rate * dt, rate * dt), 0, 1);
+}
+
+/** Can this pod's air brakes straighten it? Not without any fitted: then the button only centres the controls. */
+export const canCatch = (pod) => buildOf(pod).airBrake > 0;
+
+/**
+ * Slide catch: while the player holds the button, the crew chief's trick of fanning each petal just
+ * enough to push the tail back in line. Returns the turning push (rad/s per second): against the spin,
+ * and towards the way the pod is travelling. It needs air going past and the brakes actually open, and
+ * bigger brakes do it harder. The price is the brakes' drag (airBrakeDrag); the engines keep their thrust.
+ */
+export function slideCatchTurn(pod, controls) {
+  if (!controls.slideCatch) return 0;
+  const bite = (pod.airBrake ?? 0) * buildOf(pod).airBrake * clamp(pod.speed / tuning.catchFullSpeed, 0, 1);
+  if (bite <= 0) return 0;
+  const slip = wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading);
+  return bite * (tuning.catchStraighten * Math.sin(slip) - tuning.catchDamping * pod.angVel);
 }
 
 /** Drag multiplier from open air brakes (1 when shut). */

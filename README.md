@@ -117,7 +117,7 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 | Input | Action |
 |---|---|
 | Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
-| Right mouse button | Wheel back to centre |
+| Right mouse button | Tap: wheel back to centre. Hold: slide catch (section 4.4) |
 | Scroll wheel | Steering amount up / down, 15% to 200% (see below) |
 | Left mouse button (hold) | Afterburner (Shift works too) |
 | W / S | Both levers forward / back, as linked levers (they stay where you leave them) |
@@ -176,6 +176,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Key | Action |
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
+| G (hold) | Slide catch, in every scheme (section 4.4) |
 | F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch control scheme: mouse steering (default), linked levers, manual levers (saved in this browser; also on the main menu's Settings page) |
@@ -192,6 +193,17 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | R | Restart race (solo only) |
 | Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
 | Esc | Menu: back a page |
+
+### 4.4 Slide catch
+A button for catching a fishtail: the **right mouse button** with mouse steering, or **G** in any scheme.
+
+- **Tap:** the mouse wheel is back in the centre at once, which costs next to nothing.
+- **Hold:** the levers come level and the air brakes open. Fanned just so, they stop the spin and pull the nose round to the way the pod is travelling. The engines keep their thrust; the price is the air brakes' drag for as long as you hold it (at top speed about 24 km/h in half a second, 42 km/h in a second). Steering does nothing while it is held.
+- It pulls harder the faster you go (full bite from 350 km/h) and with bigger air brakes. Pods with no air brakes (Copperhead, Grey Ghost) only get the centring.
+- With manual levers the lower lever comes up to the higher one and stays there.
+- The engines still take their moment to even out, so letting go early lets a little of the swing back.
+
+AI drivers don't use it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
 
 ## 5. Gameplay rules in this build
 
@@ -515,6 +527,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Aero | Stall: seconds / thrust lost | 0.25 / 0.7 | How long an engine coughs, and how much push it loses |
 | Aero | Smoke: stall multiple / reach multiple | 1.5 / 1.6 | Smoke from a damaged pod stalls engines this much more readily, from this much further back |
 | Aero | Air brakes: drag / open speed / close speed | 0.2 / 5 / 2.5 | Extra drag fully open, and how fast they fan out and fold away |
+| Slide catch | Stops the spin / straightens the nose / full bite at speed | 10 / 45 / 50 | How hard the air brakes stop a spin and line the nose up with the travel, and the speed they reach full strength |
 | Levers | Lever speed | 8 | How fast keys move a lever. Kept fast so the spool provides the lag |
 | Levers | Linked: split speed | 12 | How fast steering pulls the inside lever back |
 | Levers | Linked: return speed | 14 | How fast the levers come back into line after steering |

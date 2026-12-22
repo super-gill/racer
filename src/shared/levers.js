@@ -1,6 +1,7 @@
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
 import { assistedSplit } from './steeringAssist.js';
+import { canCatch } from './aero.js';
 
 /**
  * Two thrust levers, one per engine, from -1 (full reverse) to 1 (full forward).
@@ -82,6 +83,21 @@ export class Levers {
     this.steerDemand = 0;
   }
 
+  /**
+   * Slide catch held: both levers come level, whatever the scheme, so the engines stop feeding the swing
+   * and give all their thrust while the air brakes straighten the pod (aero.js slideCatchTurn).
+   */
+  level(dt, throttle, full, cut, manual) {
+    if (manual) {
+      // The lower lever comes up to the higher one, and they stay there.
+      const step = tuning.leverRate * dt, top = Math.max(this.left, this.right);
+      this.manual(dt, clamp((top - this.left) / step, 0, 1), clamp((top - this.right) / step, 0, 1), full, cut);
+      return;
+    }
+    this.steerDemand = 0;
+    this.linked(dt, throttle, 0, full, cut);
+  }
+
   moveSplit(dt, steer) {
     const step = (steer !== 0 ? tuning.splitRate : tuning.splitReturnRate) * dt;
     this.split += clamp(steer - this.split, -step, step);
@@ -99,13 +115,17 @@ export class Levers {
  * Applies one human player's raw input to their levers.
  * input: { mode: 'assisted' | 'linked' | 'manual' | 'mouse', throttle, steer, left, right (each -1, 0 or 1),
  *          balance (mouse mode: the wheel, -1 full left to 1 full right),
- *          full, cut, boost (true / false), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
+ *          full, cut, boost (true / false), slideCatch (true while the slide catch button is held), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt, pod) {
-  if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
-  else if (input.mode === 'mouse' && pod) levers.mouse(dt, input.throttle, Number.isFinite(input.balance) ? input.balance : 0, input.full, input.cut, pod);
-  else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, input.steer, input.full, input.cut, pod);
-  else levers.linked(dt, input.throttle, input.steer, input.full, input.cut);
-  return { left: levers.left, right: levers.right, boost: input.boost, flapL: input.flapL === true, flapR: input.flapR === true };
+  const slideCatch = input.slideCatch === true;
+  const steer = slideCatch ? 0 : input.steer;
+  const balance = !slideCatch && Number.isFinite(input.balance) ? input.balance : 0;
+  if (slideCatch && pod && canCatch(pod)) levers.level(dt, input.throttle, input.full, input.cut, input.mode === 'manual');
+  else if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
+  else if (input.mode === 'mouse' && pod) levers.mouse(dt, input.throttle, balance, input.full, input.cut, pod);
+  else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, steer, input.full, input.cut, pod);
+  else levers.linked(dt, input.throttle, steer, input.full, input.cut);
+  return { left: levers.left, right: levers.right, boost: input.boost, slideCatch, flapL: input.flapL === true, flapR: input.flapR === true };
 }
