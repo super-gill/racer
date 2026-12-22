@@ -179,6 +179,9 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .menu-buttons button.primary { color: #20140a; background: var(--hud-fg); }
 .menu-buttons button.primary:focus { background: #ffe2b0; }
 .track-list { gap: 6px; margin-top: 10px; }
+/* A long list of tracks scrolls by itself, so the pod, the AI and Start stay in view. */
+.track-list:has(button) { max-height: 44vh; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--hud-dim) transparent; }
+.track-list button { flex-shrink: 0; }
 .track-list button { font-size: 13px; padding: 8px 12px; }
 .track-list button.on { border-color: var(--hud-ok); }
 .track-list button.on::after { content: 'PICKED'; float: right; color: var(--hud-ok); font-size: 10px; margin-top: 3px; }

@@ -171,6 +171,9 @@ function stripGeometry(rows, colorFor) {
   return geo;
 }
 
+/** A route longer than this many samples has its road and walls built in pieces of LONG_CHUNK, for drawing speed. */
+const LONG_ROUTE = 1500, LONG_CHUNK = 60;
+
 /** Wall height varies smoothly along a route. Whole-number frequencies keep the main track seamless at the start line. */
 function wallHeight(route, i, side) {
   const u = (i / route.count) * Math.PI * 2;
@@ -212,13 +215,13 @@ function buildCanyonWalls(route, { keep = () => true } = {}) {
   for (const side of [-1, 1]) {
     // The wall runs in stretches: it stops wherever another route opens out of this one.
     let rows = [];
-    const flush = () => {
+    const flush = (keepLast = false) => {
       if (rows.length >= 2) {
         const mesh = new THREE.Mesh(stripGeometry(rows, strata), material);
         mesh.castShadow = mesh.receiveShadow = true;
         add(mesh);
       }
-      rows = [];
+      rows = keepLast ? rows.slice(-1) : [];
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
@@ -235,6 +238,7 @@ function buildCanyonWalls(route, { keep = () => true } = {}) {
         at(hw + reach - Math.min(6, reach * 0.3), rim),   // far side of the rim
         at(hw + reach, 0),                                // back down to the desert floor
       ]);
+      if (n > LONG_ROUTE && rows.length > LONG_CHUNK) flush(true);   // in pieces, so those out of view aren't drawn
     }
     flush();
   }
@@ -279,9 +283,14 @@ function buildScenery() {
   const reach = trackInfo.halfWidth + RIM_WIDTH + 11;
   // A circuit sits in the middle of its scenery; a sprint has it down both sides, all the way along.
   const along = !track.closed;
-  const count = along ? Math.round(track.length / 30) : 80, maxStacks = along ? 20 : 9;
-  for (let tries = 0; tries < 3000 && placed < count; tries++) {
-    let x = worldRange(-950, 950), z = worldRange(-850, 950);
+  // A big circuit (Mesa Loop) needs the scenery spread over its own, wider ground, and more of it.
+  const xs = track.pts.map((p) => p.x), zs = track.pts.map((p) => p.y);
+  const box = trackInfo.look.wideScenery
+    ? [Math.min(...xs) - 350, Math.max(...xs) + 350, Math.min(...zs) - 350, Math.max(...zs) + 350] : [-950, 950, -850, 950];
+  const area = (box[1] - box[0]) * (box[3] - box[2]) / (1900 * 1800);
+  const count = along ? Math.round(track.length / 30) : Math.round(80 * area), maxStacks = along ? 20 : 9;
+  for (let tries = 0; tries < 3000 * Math.max(1, area) && placed < count; tries++) {
+    let x = worldRange(box[0], box[1]), z = worldRange(box[2], box[3]);
     const radius = worldRange(12, 50);
     if (along) {
       const p = track.pts[Math.floor(worldRandom() * track.count)];
@@ -309,6 +318,33 @@ function buildScenery() {
     add(mesh);
     placed++;
   }
+}
+
+/**
+ * A still lake filling the inside of an oval (look.lake): flat water with a pale shore round it.
+ * color: the water's. inset: how far inside the inner wall the shore starts.
+ */
+function buildLake() {
+  const { lake } = look;
+  if (!lake) return;
+  // The infield is on the side the lap bends towards.
+  const turn = track.pts.reduce((sum, p, i) => {
+    const q = track.pts[(i + 1) % N];
+    return sum + Math.atan2(Math.sin(q.angle - p.angle), Math.cos(q.angle - p.angle));
+  }, 0);
+  const side = Math.sign(turn);
+  const pool = (inset, y, material) => {
+    const points = track.pts.filter((_, i) => i % 4 === 0).map((p) => {
+      const off = side * (track.halfWidth + inset);
+      return new THREE.Vector2(p.x + p.nx * off, -(p.y + p.ny * off));
+    });
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(points)).rotateX(-Math.PI / 2), material);
+    mesh.position.y = y;
+    mesh.receiveShadow = true;
+    add(mesh);
+  };
+  pool(lake.inset, 0.02, new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 1 }));
+  pool(lake.inset + 10, 0.1, new THREE.MeshStandardMaterial({ color: lake.color, roughness: 0.12, metalness: 0.35 }));
 }
 
 function buildObstacles() {
@@ -1142,7 +1178,10 @@ export function ensureWorld() {
   wreckMat = null;
   for (const route of routes) {
     if (route === track && openCourse) buildOpenGround(surfaceTexture);
-    else buildTrackSurface(route, surfaceTexture, { layer: openCourse ? 1 : 0 });
+    else if (route.count > LONG_ROUTE) {
+      const last = route.closed ? route.count : route.count - 1;
+      for (let a = 0; a < last; a += LONG_CHUNK) buildTrackSurface(route, surfaceTexture, { rows: [a, Math.min(last, a + LONG_CHUNK)] });
+    } else buildTrackSurface(route, surfaceTexture, { layer: openCourse ? 1 : 0 });
   }
   buildCrust();
   buildJunctions();
@@ -1161,6 +1200,7 @@ export function ensureWorld() {
   if (look.walls === 'stadium') { buildStands(); buildFloodlights(); }
   buildRamps();
   buildScenery();
+  buildLake();
   buildObstacles();
   buildGates();
   buildBridges();

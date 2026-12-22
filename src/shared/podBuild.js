@@ -73,8 +73,11 @@ export function buildOf(pod) {
  */
 export const redLineOf = (pod) => clamp(tuning.overstressHeat + buildOf(pod).redLine - 1, 0.5, 0.98);
 
-/** How much fuel a pod's tank holds when full (fuel units). */
-export const fuelCapacity = (pod) => FUEL_CAPACITY * buildOf(pod).tank;
+/**
+ * How much fuel a pod's tank holds when full (fuel units). pod.tankScale: on a long race everyone gets
+ * extra tanks strapped on, in proportion to their own (fuelLoad above 1 in tracks.js, set in pod.js).
+ */
+export const fuelCapacity = (pod) => FUEL_CAPACITY * buildOf(pod).tank * (pod.tankScale ?? 1);
 
 /** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
 export function topSpeed(build, T = TUNING_DEFAULTS) {

@@ -185,6 +185,17 @@ function buildShortcut(def, id) {
 }
 
 
+/**
+ * How many samples a shortcut runs inside the main corridor before it is clear of it: until then a pod
+ * heading into it still counts as on the main track (locate). At least 25; an open course's walls are
+ * too far out to tell, and pods there are on the shortcut once off the marked course.
+ */
+function mouthLength(def, s) {
+  let k = 0;
+  if (!def.course) while (k < s.count - 1 && insideRoute(track, nearestOnRoute(track, s.pts[k].x, s.pts[k].y, wrapIndex(s.entry + k), 40), 0)) k++;
+  return Math.max(25, k + 4);
+}
+
 /** Main track sample that a sample on a route counts as, for lap progress. */
 export function mainIndexFor(route, index) {
   if (route.closed) return index;
@@ -562,6 +573,7 @@ export function loadTrack(id = DEFAULT_TRACK) {
   const routeDefs = [...def.shortcuts, ...(def.pit ? [{ name: 'Pit lane', ...def.pit, pit: true }] : [])];
   shortcuts = routeDefs.map((s, i) => buildShortcut(s, i + 1));
   routes = [track, ...shortcuts];
+  for (const s of shortcuts) s.mouth = mouthLength(def, s);
   openCourse = !!def.course;
   courseLo = new Float64Array(N); courseHi = new Float64Array(N);
   const band = openCourse ? keyframes(def.course, N, track.closed) : null;

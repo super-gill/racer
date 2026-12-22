@@ -66,8 +66,10 @@ export class Pod {
     this.components.engineL.integrity = this.components.engineR.integrity = worn.engine;
     this.components.cockpit.integrity = worn.cockpit;
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (engines off for good, coasting to a stop)
-    // Tank size comes from the pod's build; a sprint starts part full (fuelLoad in tracks.js).
-    this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * (trackInfo.fuelLoad ?? 1);
+    // Tank size comes from the pod's build; a sprint starts part full, a long race adds extra tanks (fuelLoad in tracks.js).
+    const load = trackInfo.fuelLoad ?? 1;
+    this.tankScale = Math.max(1, load);
+    this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
     this.crashTimer = 0;

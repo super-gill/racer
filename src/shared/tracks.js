@@ -28,7 +28,14 @@
  *   hotZones               stretches of the main track [from, to] (lap fractions) where the air is so hot the
  *                          engines heat up faster (heatMult). Only changes heat, never handling
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
- *   look                   colours and set dressing for the client (see scene.js)
+ *   look                   colours and set dressing for the client (see scene.js). wideScenery: spread the mesas over
+ *                          the whole track's ground (a big circuit). lake: water inside the lap { color, inset }
+ *
+ *   fuelLoad               fuel for the race, as a fraction of a full tank. Below 1 (a sprint): everyone starts part
+ *                          full. Above 1 (a long race): everyone gets extra tanks strapped on, in proportion to
+ *                          their own, so a pod with a bigger tank still carries more. Fuel is weight either way
+ *   dryPower               average revs for the fuel estimate (left out: DRY_CRUISE_POWER, a circuit with bends to
+ *                          lift for; 1 is flat out all the way)
  *
  * Sprints (kinds: ['sprint', ...]) are point-to-point instead of a circuit, for the Sprint race type:
  *   open                   the centreline runs from the first control point to the last, it doesn't loop
@@ -38,9 +45,7 @@
  *   grid                   starting places [samples behind the line, lateral offset], one per pod, all abreast
  *   lanes                  lane markings painted down the road (visual only for you; the AI keeps to its lane).
  *                          Left out: no lanes, and the AI spreads from the grid onto its racing line
- *   fuelLoad               fraction of a full tank everyone starts with (fuel is weight, and the sprint is short)
  *   dryLapSeconds          here: rough time from start to finish without afterburner
- *   dryPower               average revs for the fuel estimate: 1, flat out all the way (circuits use DRY_CRUISE_POWER)
  *   The finish line is the speed trap: every pod's speed across it is recorded (race.js).
  *
  * Open courses (Wreckers Basin): wide walled ground with a marked course through it.
@@ -63,6 +68,19 @@
 /** Rubble rows that leave the left side open; mirror the laterals to leave the right side open. */
 const RUBBLE_LEFT_OPEN = [[5, [-11, -5.5, 0, 5.5, 11, 16.5]], [6, [-12.5, -7, -1.5, 4, 9.5, 15]]];
 const mirror = (rows) => rows.map(([ahead, lats]) => [ahead, lats.map((l) => -l)]);
+
+/**
+ * Two rows of rubble across a wider road, 5.5 apart, leaving a way round about 12 wide on one side.
+ * half: the road's half width. open: the side left open, 1 (positive lateral) or -1.
+ */
+function rubbleRows(half, open) {
+  const row = (shift) => {
+    const out = [];
+    for (let lat = -half + 3 + shift; lat <= half - 12; lat += 5.5) out.push(Math.round(lat * open * 10) / 10);
+    return out;
+  };
+  return [[5, row(0)], [6, row(2.5)]];
+}
 
 /**
  * Control points for a track laid out like a purpose-built circuit: straights and constant-radius bends.
@@ -145,6 +163,19 @@ const SALT_SPRINT_LOOK = {
   rock: 0xc8c2b6,
   dust: [0.95, 0.95, 0.93],
 };
+
+/** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
+const MIRROR_LEGS = [
+  ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
+];
+const MESA_LEGS = [
+  ['straight', 480], ['left', 55, 220], ['straight', 430], ['right', 95, 75], ['straight', 110], ['left', 150, 75],
+  ['straight', 686.8], ['right', 35, 150], ['left', 70, 130], ['right', 105, 140], ['straight', 420], ['left', 110, 90],
+  ['straight', 420], ['left', 60, 320], ['straight', 560], ['right', 90, 75], ['straight', 240], ['left', 120, 120],
+  ['straight', 230], ['left', 75, 130], ['straight', 420], ['right', 150, 85], ['straight', 260], ['left', 90, 160],
+  ['straight', 178.4], ['left', 45, 260], ['straight', 480], ['right', 45, 180], ['straight', 260], ['left', 105, 110],
+  ['straight', 420],
+];
 
 /** Track kinds: what a race there tests. Results are counted by kind in the career record. */
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
@@ -387,6 +418,61 @@ export const TRACKS = [
       rock: 0x8a5a3c,
       dust: [0.84, 0.69, 0.50],
     },
+  },
+
+  {
+    // Three gentle bends and a long back straight, none of them slow: the whole lap is flat out, so the
+    // only ways past are a tow, cooler engines or more fuel left for the afterburner.
+    id: 'mirror',
+    kinds: ['speed'],
+    style: 'berms',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Mirror Lake Oval',
+    blurb: 'Five laps round a still lake, flat out all the way. Nobody gets away alone: tuck into a slipstream and time your pass.',
+    halfWidth: 34,
+    laps: 5,
+    fuelLoad: 1.3,
+    dryLapSeconds: 46,
+    dryPower: 0.94,
+    controlPoints: layout([-250, -420], 0, MIRROR_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [[0.14, 0.20], [0.52, 0.60], [0.84, 0.90]],
+    look: { ...SALT_SPRINT_LOOK, sky: 0xbfdcec, fogNear: 450, fogFar: 1800, lake: { color: 0x9cc4d8, inset: 60 } },
+  },
+
+  {
+    // The long haul: three long laps between the mesas on one tankful, no pits.
+    id: 'mesa',
+    kinds: ['long-haul'],
+    style: 'canyon',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'Mesa Loop',
+    blurb: 'Three long laps through mesa country on one load of fuel, with no pits. Flat out will not get you home.',
+    halfWidth: 30,
+    laps: 3,
+    fuelLoad: 1.5,
+    dryLapSeconds: 104,
+    dryPower: 0.86,
+    controlPoints: layout([-900, -900], 0, MESA_LEGS),
+    // Two buttes standing in the middle of the road (pick a side), and pillars near the edges.
+    obstacles: [
+      [0.415, -3, 7], [0.874, 4, 7], [0.345, 15, 4], [0.36, -14, 3.5], [0.668, -13, 4], [0.745, 13, 3.5], [0.91, -16, 4],
+    ],
+    shortcuts: [
+      // Straight on across the mouth of the first spur instead of up it and back: shorter, so it saves fuel too.
+      { name: "Smuggler's Cut", from: 0.108, to: 0.25, halfWidth: 14, via: [[-13, -482], [73, -359], [144, -258], [187, -148], [175, -29]] },
+    ],
+    ramps: [
+      { route: 0, at: 0.836, rubble: rubbleRows(30, -1) },
+      { route: 0, at: 0.497, rubble: rubbleRows(30, 1) },
+      { route: 1, at: 0.36, rubble: [[5, [-11, -6, -1, 4]], [6, [-8.5, -3.5, 1.5]]] },
+    ],
+    hotZones: [],
+    crust: [],
+    look: { ...DESERT_LOOK, fogNear: 300, fogFar: 1150, wideScenery: true },
   },
 
   {

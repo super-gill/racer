@@ -3,6 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament' or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -47,7 +48,7 @@ function runRace(label, humans) {
   for (const pod of humanPods) pod.autodrive = true;
   const counts = {};
   const shortcutRuns = new Map();
-  for (let t = 0; t < 400 && pods.some((p) => p.active); t += FIXED_DT) {
+  for (let t = 0; t < 800 && pods.some((p) => p.active); t += FIXED_DT) {
     const before = pods.map((p) => p.route);
     simStep(FIXED_DT);
     pods.forEach((p, i) => { if (p.route > 0 && before[i] === 0) shortcutRuns.set(p.name, (shortcutRuns.get(p.name) ?? 0) + 1); });
@@ -215,7 +216,9 @@ function fuelChecks() {
     // With a pit lane (pits.js) the race is meant to be tight: a dry run just makes it, anything more means a stop.
     // A very short sprint is run on the afterburner most of the way, with the heat as the limit, not the fuel.
     const short = def.open && def.dryLapSeconds < 25;
-    const [lo, hi] = def.pit ? [0.6, 1] : short ? [0.15, 0.8] : [0.35, 0.8];
+    // A long haul has no pits and is all about the fuel: a dry run makes it, with little to spare for the afterburner.
+    const longHaul = def.kinds[0] === 'long-haul';
+    const [lo, hi] = def.pit ? [0.6, 1] : short ? [0.15, 0.8] : longHaul ? [0.75, 0.9] : [0.35, 0.8];
     if (!(need > load * lo && need < load * hi)) errors.push(`${def.name}: a dry race needs ${(need / load * 100).toFixed(0)}% of the starting fuel (want ${lo * 100} to ${hi * 100})`);
     const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
     if (!def.pit && !(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
@@ -1121,8 +1124,14 @@ function aiFuelMapChecks() {
   return errors;
 }
 
+// Named on the command line, only those parts run (track ids, 'general', 'tournament'), so they can run side by side.
+const only = process.argv.slice(2);
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+const wanted = (part) => !only.length || only.includes(part);
+const general = wanted('general');
+
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
-const failures = [
+const failures = !general ? [] : [
   ...systemsChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),
@@ -1260,6 +1269,27 @@ function openCourseChecks() {
     check(!!served && pod.pitStops === 1, `came in for fuel and repairs (stop of ${served?.total.toFixed(1)} s)`);
     check(pod.fuel > 60 && Math.min(pod.components.engineL.integrity, pod.components.cockpit.integrity) === 1, `refuelled to ${pod.fuel.toFixed(0)} and repaired`);
     check(limiterTop > 0 && limiterTop <= tuning.pitSpeed + 0.5, `pit lane limiter holds (${limiterTop.toFixed(1)} against ${tuning.pitSpeed})`);
+    // Two pods locked side by side at the pit entry, the one in front coming in: it must still get in.
+    let madeIt = 0;
+    const tries = 6;
+    for (let k = 0; k < tries; k++) {
+      setupRace([{ name: 'In', spec: PRESETS['Redline Special'] }, { name: 'By', spec: PRESETS['Redline Special'] }]);
+      const pair = pods.filter((p) => p.human);
+      pods.splice(0, pods.length, ...pair);
+      race.phase = 'racing'; race.countdown = 0;
+      const at = wrapIndex(pitLane.entry - 38), p = track.pts[at], speed = 70 + 3 * k;
+      pair.forEach((pod, i) => {
+        const back = i * -4.2, side = 8 - i * 3.2;   // the second one's nose tucked in behind the first one's
+        Object.assign(pod, { autodrive: true, x: p.x + p.tx * back + p.nx * side, y: p.y + p.ty * back + p.ny * side, heading: p.angle, vx: p.tx * speed, vy: p.ty * speed, trackIndex: at, routeIndex: at, progress: at });
+        pod.levers.left = pod.levers.right = pod.levers.base = 0.9;
+        pod.components.engineL.spool = pod.components.engineR.spool = 0.9;
+        pod.ai.pitLap = i === 0 ? 1 : null;          // held from here on: inside 40 samples the plan is fixed
+      });
+      for (let t = 0; t < 20 && !pair[0].pitStops; t += FIXED_DT) simStep(FIXED_DT);
+      if (pair[0].pitStops) madeIt++;
+      drainEvents();
+    }
+    check(madeIt === tries, `a pod with another locked alongside still makes the pit lane (${madeIt} of ${tries})`);
     // The new state goes over the LAN.
     pod.pit = { phase: 'service', time: 1.5, total: 6 }; pod.penalty = 2; pod.rough = 0.5; pod.gatesMissed = 2;
     const copy = new Pod({ id: pod.id, name: 'copy', spec: PRESETS['Redline Special'], color: 0, ai: {} });
@@ -1270,7 +1300,7 @@ function openCourseChecks() {
   return fails;
 }
 
-for (const def of TRACKS) {
+for (const def of TRACKS.filter((t) => wanted(t.id))) {
   loadTrack(def.id);
   failures.push(...sprintChecks());
   failures.push(...jumpChecks(), ...shortcutChecks(), ...crossingChecks(), ...bigJumpChecks(), ...aiChecks(), ...openCourseChecks());
@@ -1338,7 +1368,7 @@ function tournamentChecks() {
   }
   return fails;
 }
-failures.push(...tournamentChecks());
+if (wanted('tournament')) failures.push(...tournamentChecks());
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);
