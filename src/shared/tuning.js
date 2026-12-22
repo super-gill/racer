@@ -30,7 +30,7 @@ export const TUNING_DEFAULTS = {
   slipSpread: 0.08,        // how much wider it gets per unit further back
   slipMinSpeed: 20,        // a pod slower than this leaves no slipstream
   slipFullSpeed: 50,       // speed above slipMinSpeed at which the slipstream is full strength
-  washHeat: 0.16,          // heat per second an intake right in the hot jet core picks up (full dry revs heat at 0.10)
+  washHeat: 0.07,          // heat per second an intake right in the hot jet core picks up (full dry revs make 0.045)
   washAfterburner: 1,      // how much hotter the jet core is with the afterburner lit
   washLength: 16,          // how far back the jet core stays hot (it fades to about a third over this distance)
   washWidth: 0.9,          // jet core half width at the nozzle
@@ -58,14 +58,16 @@ export const TUNING_DEFAULTS = {
   assistGain: 3,           // how hard the assist corrects the spin towards the rate asked for
   assistLookahead: 1,      // how much it counts the spin the engines are already pushing for (0 = only the spin now, 1 = all of it)
   assistStraighten: 1,     // with no key held, how hard it turns the nose towards the way the pod is travelling
-  // Heat
-  heatRate: 0.10,          // heat gained per second at full dry revs
-  afterburnerHeatMult: 3.2, // heat with the afterburner lit, as a multiple of full dry
-  coolRate: 0.14,          // heat lost per second
+  // Heat: a running engine always makes heat, and sheds more the hotter it is, so it settles where the two match
+  heatRate: 0.045,         // heat made per second at full dry revs
+  heatIdle: 0.4,           // heat made at idle, as a fraction of full dry
+  afterburnerHeatMult: 5,  // heat with the afterburner lit, as a multiple of full dry
+  coolRate: 0.09,          // share of its heat an engine sheds per second, flaps half open (full dry settles at heatRate / coolRate = 50%)
+  flameoutCooling: 3.5,    // cooling while an engine is out and cold air blows through it, whatever the flaps, as a multiple of half open
   flameoutTime: 1.5,       // seconds before an overheated engine relights
   // Cooling flaps (flaps.js): a hot engine makes more power, the flaps trade cooling against thrust and drag
   heatPowerBonus: 0.15,    // extra dry thrust at full heat (0.15 = 15%, so 7.5% at half heat); 0 turns it off
-  flapCoolClosed: 0.55,    // cooling with the flaps closed, as a fraction of half open (the old balance)
+  flapCoolClosed: 0,       // cooling with the flaps closed, as a fraction of half open (0 = none: a running engine only gets hotter)
   flapCoolOpen: 1.6,       // cooling with the flaps open, as a multiple of half open
   flapDrag: 0.02,          // drag added fully open, and taken off fully closed (0.02 = 2%)
   flapMoveTime: 0.6,       // seconds for the flaps to go from closed to open
@@ -111,6 +113,10 @@ export const TUNING_DEFAULTS = {
   pitJackTime: 2,          // seconds the crew takes to get the pod up and set down again, whatever the work
   pitFuelRate: 12,         // fuel units a second into the tank
   pitRepairRate: 0.22,     // integrity a second the crew puts back, part after part
+  // Hazards (hazards.js): rock gardens, falling rocks, furnace vents
+  gardenWear: 2.5,         // how much harder a rock garden is on the pod than plain rough ground
+  rockfallHit: 45,         // a rock landing on a pod hits it like an impact at this speed
+  ventHeat: 0.2,           // heat per second a blasting furnace vent adds to the engines over it (full dry revs make 0.045)
   // Visual
   hoverHeight: 1.6,
   bobAmount: 0.25,
@@ -182,9 +188,11 @@ export const TUNING_META = [
   ['Assisted steering', 'assistGain', 'Spin correction', 0, 8, 0.1],
   ['Assisted steering', 'assistLookahead', 'Look-ahead', 0, 1, 0.05],
   ['Assisted steering', 'assistStraighten', 'Straighten slides', 0, 5, 0.1],
-  ['Heat', 'heatRate', 'Heat at full dry revs', 0, 0.5, 0.01],
+  ['Heat', 'heatRate', 'Heat at full dry revs', 0, 0.3, 0.005],
+  ['Heat', 'heatIdle', 'Heat at idle (of full dry)', 0, 1, 0.05],
   ['Heat', 'afterburnerHeatMult', 'Afterburner heat multiple', 1, 8, 0.1],
   ['Heat', 'coolRate', 'Cooling', 0, 0.5, 0.01],
+  ['Heat', 'flameoutCooling', 'Cooling while flamed out', 0, 8, 0.1],
   ['Heat', 'flameoutTime', 'Relight seconds', 0.2, 5, 0.1],
   ['Cooling flaps', 'heatPowerBonus', 'Power bonus at full heat', 0, 0.6, 0.01],
   ['Cooling flaps', 'flapCoolClosed', 'Cooling, closed', 0, 1, 0.05],
@@ -231,6 +239,9 @@ export const TUNING_META = [
   ['Open courses', 'pitJackTime', 'Pit stop: jack time', 0, 10, 0.5],
   ['Open courses', 'pitFuelRate', 'Pit stop: fuel per second', 1, 50, 1],
   ['Open courses', 'pitRepairRate', 'Pit stop: repair per second', 0.02, 2, 0.01],
+  ['Hazards', 'gardenWear', 'Rock garden: wear x rough ground', 0, 8, 0.25],
+  ['Hazards', 'rockfallHit', 'Falling rock: hit strength', 0, 100, 5],
+  ['Hazards', 'ventHeat', 'Furnace vent: heat per second', 0, 1, 0.05],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],

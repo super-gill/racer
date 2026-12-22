@@ -6,7 +6,7 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { COLLISION_CIRCLES, POD_CONTACT_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
-import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder } from './track.js';
+import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder, rockfalls } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
@@ -16,6 +16,7 @@ import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes } from './aero.js';
 import { limiterOn } from './pits.js';
+import { gardenDepth, rockfallAt } from './hazards.js';
 
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
@@ -61,19 +62,27 @@ export function updateEngine(pod, engine, lever, dt) {
   engine.spool += diff * (1 - Math.exp(-rate * dt));
   engine.power = clamp((engine.spool - IDLE_SPOOL) / (1 - IDLE_SPOOL), 0, 1);
 
-  // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
+  // Heat: a running engine always makes heat, a little at idle, more with revs, much more on the
+  // afterburner. It sheds a share of the heat it holds, so it warms up from cold and settles where the
+  // two match: at full dry revs about 50% with the flaps half open, about 30% wide open. Shut flaps shed
+  // nothing, so the heat only climbs. Full heat flames the engine out.
   // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
   const ambient = heatAt[pod.trackIndex] ?? 1;
   // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
   // Hot jet wash from a pod just ahead heats it too (aero.js).
   // Some engines and compressors make more heat than others (build.heat, parts.js).
-  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient * build.heat
-    + (running ? washHeat(pod, engine) : 0);
+  // The fuel map makes the dry engine heat up faster or slower (fuelMap.js).
+  const dryHeat = running ? T.heatIdle + (1 - T.heatIdle) * engine.power : 0;
+  const heatGain = (T.heatRate * dryHeat * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient * build.heat
+    + (running ? washHeat(pod, engine) : 0)
+    + (pod.vent ? T.ventHeat * build.heat : 0);             // over a furnace vent while it blasts (hazards.js)
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
-  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(engine, build);
-  engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
+  // An engine that is out has cold air blowing through it, so it cools quickly even with its flaps shut.
+  const airflow = engine.flameout > 0 ? T.flameoutCooling : flapCooling(engine, build);
+  const cooling = T.coolRate * build.cooling * (0.5 + 0.5 * engine.integrity) * airflow;
+  engine.heat = clamp(engine.heat + (heatGain - cooling * engine.heat) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
   if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
   // Running past the red line wears the engine; an overheat flameout costs a chunk (damage.js).
@@ -149,7 +158,9 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const mass = podMass(pod);
   const build = buildOf(pod);
   // Off the marked course on an open course: rough ground drags at the pod and gives less grip.
-  const rough = roughness(pod);
+  // A rock garden is the same underfoot, and harder still on the pod (hazards.js).
+  const garden = gardenDepth(pod);
+  const rough = Math.max(roughness(pod), garden);
   pod.rough = rough;
 
   // Linear motion: thrust along heading, minus drag, divided by mass. Air drag is cut in another
@@ -180,7 +191,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;
   updateHeight(pod, ox, oy, dt);
-  if (rough > 0) clatter(pod, rough, dt);
+  if (rough > 0) clatter(pod, rough, garden, dt);
   // On the ground over a fault: into the crack. A wreck without damage; the crew lifts it out past the far edge.
   const fault = pod.state === 'racing' ? faultUnder(pod) : null;
   if (fault) {
@@ -195,11 +206,11 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
  * intakes and cockpit armour keep some of it off (podBuild.js). Now and then it makes a 'clatter' event,
  * for the rattle and the stones flying.
  */
-function clatter(pod, rough, dt) {
+function clatter(pod, rough, garden, dt) {
   const T = tuning;
   const over = (pod.speed - T.clatterSpeed) / 40;
   if (over <= 0) return;
-  const wear = T.clatterWear * rough * over * dt;
+  const wear = T.clatterWear * rough * over * (1 + (T.gardenWear - 1) * garden) * dt;
   const build = buildOf(pod);
   for (const part of ['engineL', 'engineR']) if (damagePart(pod, part, wear * build.engineDamage, 'Shaken apart on the rough')) return;
   if (damagePart(pod, 'cockpit', wear * 0.4 * build.cockpitDamage, 'Shaken apart on the rough')) return;
@@ -272,7 +283,7 @@ export function stepDeadPod(pod, dt) {
   for (const e of [pod.components.engineL, pod.components.engineR]) {
     e.spool *= Math.exp(-1.5 * dt);
     e.power = 0; e.afterburner = 0; e.thrust = 0; e.dryThrust = 0; e.stall = 0;
-    e.heat = Math.max(0, e.heat - tuning.coolRate * dt);
+    e.heat *= Math.exp(-tuning.coolRate * dt);
     e.flameout = Math.max(0, e.flameout - dt);
   }
 }
@@ -288,7 +299,7 @@ export function collisionCircles(pod, circles = COLLISION_CIRCLES) {
  * nx, ny point from the obstacle into the pod. canWreck is false during the countdown.
  * Returns false if the pod wrecked.
  */
-const IMPACT_CAUSES = { wall: 'Hit a wall', rock: 'Hit a rock' };
+const IMPACT_CAUSES = { wall: 'Hit a wall', rock: 'Hit a rock', rockfall: 'Hit a fallen rock' };
 
 function resolveImpact(pod, nx, ny, penetration, contactX, contactY, kind, canWreck) {
   pod.x += nx * penetration;
@@ -296,7 +307,9 @@ function resolveImpact(pod, nx, ny, penetration, contactX, contactY, kind, canWr
   const closing = -(pod.vx * nx + pod.vy * ny);
   if (closing <= 0) return true;
   // Damages the part that hit; hard enough and the pod wrecks or is destroyed (damage.js).
-  if (!hitPod(pod, contactX, contactY, closing, IMPACT_CAUSES[kind], canWreck)) return false;
+  // A fallen rock is loose and gives a little: it wears a healthy pod but only destroys one that is already worn.
+  const force = kind === 'rockfall' ? Math.min(closing, fullWreckSpeed(pod)) : closing;
+  if (!hitPod(pod, contactX, contactY, force, IMPACT_CAUSES[kind], canWreck)) return false;
   pod.vx += (1 + tuning.wallBounce) * closing * nx;
   pod.vy += (1 + tuning.wallBounce) * closing * ny;
   pod.vx *= 0.985; pod.vy *= 0.985;                        // scrape friction
@@ -345,16 +358,18 @@ export function collideWithTrack(pod, canWreck) {
   return mainIndex;
 }
 
-export function collideWithObstacles(pod, canWreck) {
+/** time: the race clock, for the rocks that come and go (hazards.js). */
+export function collideWithObstacles(pod, canWreck, time = 0) {
+  const fallen = rockfalls.filter((r) => rockfallAt(r, time).state === 'down');
   for (const c of collisionCircles(pod)) {
-    for (const o of obstacles) {
+    for (const o of fallen.length ? [...obstacles, ...fallen] : obstacles) {
       if (pod.z >= o.height) continue;                       // flying over it
       const dx = c.x - o.x, dy = c.y - o.y;
       const dist = Math.hypot(dx, dy);
       const minDist = c.r + o.radius;
       if (dist >= minDist || dist === 0) continue;
       const nx = dx / dist, ny = dy / dist;
-      if (!resolveImpact(pod, nx, ny, minDist - dist, o.x + nx * o.radius, o.y + ny * o.radius, 'rock', canWreck)) return;
+      if (!resolveImpact(pod, nx, ny, minDist - dist, o.x + nx * o.radius, o.y + ny * o.radius, o.kind === 'rockfall' ? 'rockfall' : 'rock', canWreck)) return;
     }
   }
 }

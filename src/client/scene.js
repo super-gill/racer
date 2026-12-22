@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
 import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
+import { buildHazards } from './hazardView.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.domElement.id = 'view';
@@ -1209,6 +1210,9 @@ export function ensureWorld() {
   if (openCourse) { buildCheckpointGates(); buildArches(); }
   buildFaults();
   buildPits();
+  buildHazards({ look, add, range: worldRange,
+    surface: (tex, options) => buildTrackSurface(track, tex, options),
+    texture: () => makeSpeckleTexture({ ...(look.rough ?? look.ground), repeat: 1 }) });
   return true;
 }
 ensureWorld();
