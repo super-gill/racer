@@ -62,20 +62,27 @@ export function updateEngine(pod, engine, lever, dt) {
   engine.spool += diff * (1 - Math.exp(-rate * dt));
   engine.power = clamp((engine.spool - IDLE_SPOOL) / (1 - IDLE_SPOOL), 0, 1);
 
-  // Heat: revs warm the engine, the afterburner much more. Full heat flames it out.
+  // Heat: a running engine always makes heat, a little at idle, more with revs, much more on the
+  // afterburner. It sheds a share of the heat it holds, so it warms up from cold and settles where the
+  // two match: at full dry revs about 50% with the flaps half open, about 30% wide open. Shut flaps shed
+  // nothing, so the heat only climbs. Full heat flames the engine out.
   // In a hot zone (slag pools beside the track) the air is so hot the engines heat up faster.
   const ambient = heatAt[pod.trackIndex] ?? 1;
   // A plain nozzle heats up less on afterburner (build.reheatHeat, podBuild.js).
   // Hot jet wash from a pod just ahead heats it too (aero.js).
   // Some engines and compressors make more heat than others (build.heat, parts.js).
-  const heatGain = (T.heatRate * engine.power * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient * build.heat
+  // The fuel map makes the dry engine heat up faster or slower (fuelMap.js).
+  const dryHeat = running ? T.heatIdle + (1 - T.heatIdle) * engine.power : 0;
+  const heatGain = (T.heatRate * dryHeat * map.heat + T.heatRate * (T.afterburnerHeatMult - 1) * engine.afterburner * build.reheatHeat) * ambient * build.heat
     + (running ? washHeat(pod, engine) : 0)
     + (pod.vent ? T.ventHeat * build.heat : 0);             // over a furnace vent while it blasts (hazards.js)
   // A damaged engine sheds heat less well, so it runs hotter and gets closer to the red line.
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
-  const cooling = T.coolRate * build.cooling * (engine.flameout > 0 ? 1.5 : 1) * (0.5 + 0.5 * engine.integrity) * flapCooling(engine, build);
-  engine.heat = clamp(engine.heat + (heatGain - cooling) * dt, 0, 1);
+  // An engine that is out has cold air blowing through it, so it cools quickly even with its flaps shut.
+  const airflow = engine.flameout > 0 ? T.flameoutCooling : flapCooling(engine, build);
+  const cooling = T.coolRate * build.cooling * (0.5 + 0.5 * engine.integrity) * airflow;
+  engine.heat = clamp(engine.heat + (heatGain - cooling * engine.heat) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
   if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
   // Running past the red line wears the engine; an overheat flameout costs a chunk (damage.js).
@@ -276,7 +283,7 @@ export function stepDeadPod(pod, dt) {
   for (const e of [pod.components.engineL, pod.components.engineR]) {
     e.spool *= Math.exp(-1.5 * dt);
     e.power = 0; e.afterburner = 0; e.thrust = 0; e.dryThrust = 0; e.stall = 0;
-    e.heat = Math.max(0, e.heat - tuning.coolRate * dt);
+    e.heat *= Math.exp(-tuning.coolRate * dt);
     e.flameout = Math.max(0, e.flameout - dt);
   }
 }
