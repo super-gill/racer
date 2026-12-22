@@ -24,7 +24,7 @@
  */
 import { TRACKS, isTrackId, trackDef } from './tracks.js';
 import { cupDef } from './cups.js';
-import { RACERS, racerDef } from './racers.js';
+import { RACERS, racerDef, racerPod } from './racers.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
 /** Your id in the ranking, and your key in an event's table. */
@@ -37,17 +37,26 @@ export const MOVERS = 3;
 export const CUP_POINTS = [100, 80, 60, 50, 40, 30];
 export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
 
-/** The leagues, bottom first. tracks: what reaching it opens. bonus: credits for winning it. */
+/**
+ * The leagues, bottom first. tracks: what reaching it opens. bonus: credits for winning it. win: what winning
+ * a race pays there. level: how well its racers drive (ai.js), which says puts in words; their pods are in
+ * racers.js. makers: whose used parts a ranked event's winner may be given.
+ */
 export const LEAGUES = [
-  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, cups: ['scrap-derby', 'surplus-series'],
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, level: 'club', says: 'Learners in worn scrapyard pods.',
+    makers: ['garrison', 'backyard'], cups: ['scrap-derby', 'surplus-series'],
     tracks: ['desert', 'salt-mile', 'crossroads'] },
-  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, cups: ['canyon-cup', 'dash-trophy'],
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, level: 'normal', says: 'Tidy drivers in working pods, a little worn.',
+    makers: ['garrison', 'deepcut'], cups: ['canyon-cup', 'dash-trophy'],
     tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
-  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, cups: ['salt-week', 'stadium-series'],
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, level: 'pro', says: 'Sharp drivers in good pods, as new.',
+    makers: ['deepcut', 'vellani'], cups: ['salt-week', 'stadium-series'],
     tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
-  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, cups: ['iron-cup', 'basin-endurance'],
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, level: 'hard', says: 'Flat out, in the quicker pods.',
+    makers: ['deepcut', 'vellani'], cups: ['iron-cup', 'basin-endurance'],
     tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
-  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, cups: ['long-road', 'grand-championship'],
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, level: 'hard', says: 'Flat out, in works pods built for nothing but speed.',
+    makers: ['vellani'], cups: ['long-road', 'grand-championship'],
     tracks: [] },
 ];
 const TOP = LEAGUES.length - 1;
@@ -144,8 +153,14 @@ export function eventInfo(event) {
   return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
-/** The racers on your grid for the event that is next or under way (racers.js entries). */
-export const rivals = (s) => s.field.map(racerDef);
+/** A racer as they line up now: their racers.js entry with the pod their league flies. */
+export function lineUp(s, id) {
+  const { name: pod, spec } = racerPod(racerDef(id), leagueOf(s, id));
+  return { ...racerDef(id), pod, spec };
+}
+
+/** The racers on your grid for the event that is next or under way. */
+export const rivals = (s) => s.field.map((id) => lineUp(s, id));
 
 /* ---------- Racing an event ---------- */
 

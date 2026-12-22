@@ -22,7 +22,7 @@ export function loadCareer() {
     raw = JSON.parse(text);
   } catch { /* storage blocked or bad JSON */ }
   const c = sanitizeCareer(raw);
-  if (raw?.v === c.v && raw.season) return c;
+  if (raw?.v === c.v && raw.season && raw.prizes) return c;
   // Never throw away a save this version can't read: keep a copy beside it before starting again.
   if (text && !isCareerSave(raw)) {
     try { localStorage.setItem(`${CAREER_KEY}.unreadable`, text); } catch { return c; }

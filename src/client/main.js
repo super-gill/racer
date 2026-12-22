@@ -42,8 +42,7 @@ import {
 import { loadCareer, saveCareer, loadGaragePod, loanerPod, LOANER_CHOICE } from './careerStore.js';
 import { fixCost, fixEverything } from '../shared/garage.js';
 import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { YOU, startEvent, rivals, leagueOf, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
-import { racerDef } from '../shared/racers.js';
+import { YOU, startEvent, rivals, lineUp, leagueOf, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { initHangar, enterHangar, leaveHangar, hangarKeys, drawHangarFrame, podSummary } from './hangar.js';
@@ -82,6 +81,7 @@ const client = {
   season: false,             // that is a career season event: its progress is in the career save (shared/season.js run)
   scored: false,             // this race of it has been scored
   drivers: null,             // who the AI drives as: racers from your league (shared/racers.js), or null for the usual five
+  league: null,              // with drivers: that league (shared/season.js LEAGUES), which sets how well they drive and what a win pays
   paid: false,               // this race is settled: prize money and damage are in the career save (or it wasn't a career pod)
   wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
   careerPod: 'garage',       // career races and test runs: in the 'garage' pod or the 'loaner'
@@ -173,12 +173,13 @@ const raceOutcome = () => ({
   loaner: careerPod() === 'loaner',
   track: trackInfo.id,
   difficulty: client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty(),
+  win: client.mode === 'solo' && client.drivers ? client.league.win : null,
   end: Object.fromEntries(['engineL', 'engineR', 'cockpit'].map((k) => [k, localPod.components[k].integrity])),
   wrecked: client.wrecked,
 });
 
 /**
- * The race is over for the local pod: pays the prize (by place, scaled by the AI difficulty), puts the
+ * The race is over for the local pod: pays the prize (by place, at your league's rate, or by the AI difficulty on a LAN), puts the
  * damage on the pod and saves the career. Free-build pods and presets earn nothing and keep no damage.
  */
 function payRace(out) {
@@ -194,7 +195,7 @@ function payRace(out) {
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
-  const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI${outcome.loaner ? ', half to the scrap dealer' : ''}). `
+  const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
@@ -301,6 +302,7 @@ function startTournamentRace() {
     saveCareer(c);
     client.tournament = run.t;
     client.drivers = rivals(c.season);
+    client.league = LEAGUES[leagueOf(c.season)];
   }
   loadTrack(nextTrack(client.tournament));
   rebuildSoloRace();
@@ -324,11 +326,12 @@ function scoreTournamentRace() {
 }
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
-function eventLines({ place, points, prize, loaner, title, season, opened }) {
+function eventLines({ place, points, prize, loaner, title, season, opened, gift }) {
   const c = loadCareer(), now = standingOf(c.season), lines = [];
   const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
   lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}`);
   if (title) lines.push(`You are the ${named(title)}!`);
+  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : 'It is on the rack.'}`);
   if (!season) {
     lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);
     return lines;
@@ -407,8 +410,10 @@ function raceFromHangar({ track: id, pod }, test = false) {
 
 /** Five racers from your league, for an ordinary career race. */
 function leagueRivals() {
-  const { season } = loadCareer(), pool = season.leagues[leagueOf(season)].filter((id) => id !== YOU);
-  return Array.from({ length: 5 }, () => racerDef(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]));
+  const { season } = loadCareer();
+  client.league = LEAGUES[leagueOf(season)];
+  const pool = season.leagues[leagueOf(season)].filter((id) => id !== YOU);
+  return Array.from({ length: 5 }, () => lineUp(season, pool.splice(Math.floor(Math.random() * pool.length), 1)[0]));
 }
 
 /** To the main menu, on the practice track picked there. */
@@ -840,7 +845,7 @@ function setupPod() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 function rebuildSoloRace() {
   const autodrive = localPod.autodrive;
-  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id, savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
+  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id, client.drivers ? client.league.level : savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
   const title = seasonTitles();
   for (const pod of pods) pod.title = title?.(pod === localPod ? YOU : pod.ai.id) ?? null;
   localPod.autodrive = autodrive;

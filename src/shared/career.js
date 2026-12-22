@@ -21,12 +21,13 @@
  *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
-import { PARTS, SLOT_KEYS, COND_MIN, ZONES, startCondition } from './parts.js';
-import { sanitizeSpec } from './podPresets.js';
+import { PARTS, SLOT_KEYS, COND_MIN, ROLL_MAX, ZONES, startCondition } from './parts.js';
+import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
-import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost } from './garage.js';
-import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, leagueTracks, leagueOf } from './season.js';
+import { WORKS_PODS } from './racers.js';
+import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost, addItem } from './garage.js';
+import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, leagueTracks, leagueOf, LEAGUES } from './season.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -56,9 +57,12 @@ const newUnlocks = () => ({ tracks: [...STARTING_TRACKS], makers: [], specialist
 const newTally = () => ({ races: 0, podiums: 0, wins: 0 });
 const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 
-/** A career is a garage plus unlocks, a record of results, your home track, your test times and the season. */
-const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}, season = newSeason()) =>
-  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times, season });
+/** Championship prizes: given are the ones whose first win has paid out, owed are the parts still to choose (championship ids). */
+const newPrizes = () => ({ given: [], owed: [] });
+
+/** A career is a garage plus unlocks, a record of results, your home track, your test times, the season and its prizes. */
+const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}, season = newSeason(), prizes = newPrizes()) =>
+  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times, season, prizes });
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -86,7 +90,12 @@ export function sanitizeCareer(raw) {
   for (const [id, t] of Object.entries(isObject(raw.times) ? raw.times : {})) {
     if (isTrackId(id) && isTime(t?.best) && isTime(t?.last)) times[id] = { best: Math.min(t.best, t.last), last: t.last };
   }
-  return withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times, season);
+  const cups = (list) => strings(list).filter((id) => isCupId(id));
+  const given = cups(raw.prizes?.given);
+  const prizes = { given, owed: cups(raw.prizes?.owed).filter((id) => given.includes(id) && cupDef(id).first?.pick) };
+  const c = withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times, season, prizes);
+  grantPrizes(c);                          // a championship won before there were prizes pays out now
+  return c;
 }
 
 const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -163,13 +172,14 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
  * shop's restock and the record.
  *   loaner      raced the scrap dealer's pod
  *   abandoned   quit or restarted part way: the damage stays, but no prize and it doesn't count
+ *   win         what a win pays in your league (season.js), instead of the difficulty's rate
  *   place, out, difficulty, track, end, wrecked   how it went (see prizeFor and applyDamage)
  * Returns { prize, restocked, damage } where damage is applyDamage's report, or null in the loaner.
  */
-export function settleRace(c, { loaner = false, abandoned = false, place, out, difficulty, track, end, wrecked = null }, { rand, shopSeed } = {}) {
+export function settleRace(c, { loaner = false, abandoned = false, place, out, difficulty, win, track, end, wrecked = null }, { rand, shopSeed } = {}) {
   const damage = loaner ? null : applyDamage(c, { end, wrecked }, rand);
   if (abandoned) return { prize: 0, restocked: false, damage };
-  const { prize, restocked } = awardRace(c, { place, out, difficulty, share: loaner ? LOANER_SHARE : 1 }, shopSeed);
+  const { prize, restocked } = awardRace(c, { place, out, difficulty, win, share: loaner ? LOANER_SHARE : 1 }, shopSeed);
   count(c.record, place, out);
   for (const kind of trackDef(track).kinds) count(c.record.kinds[kind] ??= newTally(), place, out);
   return { prize, restocked, damage };
@@ -188,25 +198,71 @@ export function settleCup(c, cupId, place, loaner = false) {
 /**
  * Scores a race of the season event under way (order: see season.js scoreSeasonRace). Returns null while it
  * has more races to come, or what it came to: season.js settleEvent's result plus prize, the credits it paid
- * (a championship's prize and, at the end of a season, the bonus for winning the league), and opened, the
- * tracks a new league brings.
+ * (a championship's), opened, the tracks a new league brings, and gift, the prize that isn't money
+ * (words, or null). A season's bonus for winning the league is paid too.
  */
 export function scoreLeagueRace(c, order, rand) {
   const done = scoreSeasonRace(c.season, order, rand);
-  return done && payEvent(c, done);
+  return done && payEvent(c, done, rand);
 }
 
 /** Lets the next season event go by. Returns the same as scoreLeagueRace. */
-export const skipLeagueEvent = (c, rand) => payEvent(c, skipEvent(c.season, rand));
+export const skipLeagueEvent = (c, rand) => payEvent(c, skipEvent(c.season, rand), rand);
 
-function payEvent(c, done) {
+/** One ranked event win in this many also brings a used part. */
+const PART_CHANCE = 3;
+
+function payEvent(c, done, rand = Math.random) {
   const prize = done.cup && done.place ? settleCup(c, done.cup, done.place, done.loaner) : 0;
   const bonus = done.season?.bonus ?? 0;
   c.credits += bonus;
   c.earned += bonus;
   const opened = leagueTracks(leagueOf(c.season)).filter((id) => !c.unlocks.tracks.includes(id));
   c.unlocks.tracks.push(...opened);
-  return { ...done, prize, opened };
+  let gift = grantPrizes(c);
+  if (!done.cup && done.place === 1 && done.points && rand() < 1 / PART_CHANCE) {
+    // done.season: the event ended the season, so the league you won it in is the one before.
+    const { makers } = LEAGUES[done.season?.league ?? leagueOf(c.season)];
+    const parts = SLOT_KEYS.flatMap((slot) => partsBy(slot, makers));
+    const { slot, part } = parts[Math.floor(rand() * parts.length)];
+    addItem(c, { slot, part, cond: round2(0.6 + 0.3 * rand()), roll: 1 + Math.floor(rand() * ROLL_MAX) });
+    gift = `a used ${PARTS[slot][part].name}`;
+  }
+  return { ...done, prize, opened, gift };
+}
+
+/** The parts these makers sell for a slot: [{ slot, part }]. The free "None" options aren't parts. */
+const partsBy = (slot, makers) => Object.keys(PARTS[slot]).filter((id) => !isFreePart(slot, id) && makers.includes(PARTS[slot][id].maker)).map((part) => ({ slot, part }));
+
+/** Pays out the first win of every championship you have won and not had the prize for. Returns the last one in words, or null. */
+function grantPrizes(c) {
+  let words = null;
+  for (const { title: id } of c.season.won) {
+    const first = isCupId(id) && !c.prizes.given.includes(id) ? cupDef(id).first : null;
+    if (!first) continue;
+    c.prizes.given.push(id);
+    words = first.text;
+    if (first.pick) c.prizes.owed.push(id);
+    else if (first.part) addItem(c, { ...first.part, cond: 1 });
+    else {
+      const { parts, rolls } = PRESETS[first.pod.name] ?? WORKS_PODS[first.pod.name];
+      for (const slot of SLOT_KEYS) if (!isFreePart(slot, parts[slot])) addItem(c, { slot, part: parts[slot], cond: first.pod.cond, roll: rolls[slot] });
+    }
+  }
+  return words;
+}
+
+/** The parts to choose from for a prize you are owed: [{ slot, part }], by slot. Not Backyard ones, whose roll you couldn't see. */
+export function prizeChoices(cupId) {
+  const { pick } = cupDef(cupId).first;
+  return SLOT_KEYS.flatMap((slot) => partsBy(slot, pick === 'any' ? ['garrison', 'deepcut', 'vellani'] : [pick]));
+}
+
+/** Takes a part as the prize you are owed for a championship. { ok, text, item }. */
+export function choosePrize(c, cupId, slot, part) {
+  if (!c.prizes.owed.includes(cupId) || !prizeChoices(cupId).some((p) => p.slot === slot && p.part === part)) return { ok: false, text: 'That is not one of your prizes' };
+  c.prizes.owed = c.prizes.owed.filter((id) => id !== cupId);
+  return { ok: true, text: `${PARTS[slot][part].name} is yours. It is on the rack`, item: addItem(c, { slot, part, cond: 1 }) };
 }
 
 /** Slots with nothing in them because the part was scrapped. The pod can't race until they are filled. */

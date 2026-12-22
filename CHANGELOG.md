@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.33.0] - 2026-12-22
+
+### Added
+- **Rivals get tougher league by league.** Each league sets how well its racers drive and what they fly: learners in worn scrapyard pods in the Yard League, up to flat-out drivers in new works pods in the Grand Circuit. A racer who moves up or down changes pod to match
+- **Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500. It is on your pod in the hangar, on your rivals before a race, and on every part and repair as a change ("Pod rating 500 to 519")
+- **Prizes for a first championship win**, on top of the money: a hot Frankenjet, a Strada 9, a new part of your choice, or a whole pod in parts. The season board shows the prize before you enter. Titles you have already won pay out too
+- Winning a ranked event now and then brings a used part
+
+### Changed
+- **The league replaces Easy, Normal and Hard in the career.** They are still there in Practice and on a LAN
+- **Career race wins pay by league:** 180, 300, 450, 650 and 900 cr, with the other places in proportion
+
 ## [0.32.0] - 2026-12-22
 
 ### Added
