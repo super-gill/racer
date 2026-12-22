@@ -13,7 +13,7 @@
  *   lap         pod, lap, time        completed lap number and its time
  *   finish      pod
  *   out         pod, reason           out of the race, e.g. 'Out of fuel'
- *   grounded    pod                   ran dry slowly and settled to the ground
+ *   grounded    pod                   engines off, and slow enough to settle to the ground
  *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)
  *   land        pod, x, y, strength, slip   touched down after a jump (strength = falling speed, slip = sideways speed)
  *   stall       pod, engine ('engineL' | 'engineR'), smoke   compressor stall from wash (smoke: true if smoke caused it)
