@@ -156,6 +156,9 @@ const STRAIGHT_SPEED = 90;
 /** Speed fast enough to clear ramp rubble, with some to spare. Slower than this the AI steers round it. */
 const SAFE_JUMP_SPEED = 64;
 
+/** Samples past the start line over which an abreast grid funnels onto the racing line (a sprint without lanes). */
+const GRID_SPREAD = 100;
+
 /** Decides where the AI wants its throttle, steering (a spin-rate demand, -1 to 1) and afterburner. */
 export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), field = []) {
   const ai = pod.ai;
@@ -192,7 +195,10 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     const wander = Math.sin(time * 0.3 + (ai.phase ?? 0)) * skill.wander * narrow;
     // Heading for the pit lane: lined up on the middle of the road, where the pit lane leaves it.
     if (pitting && step.route === 0) return clamp(0, road.lo + 4, road.hi - 4);
-    return line * lineWeight + own * (1 - lineWeight) + (rocksAhead ? 0 : wander) + extra;
+    const lane = line * lineWeight + own * (1 - lineWeight) + (rocksAhead ? 0 : wander);
+    // Off an abreast grid (a sprint without lanes) it keeps its place at first, then eases over to its line.
+    const settled = ai.gridLane == null ? 1 : clamp((step.index - startIndex) / GRID_SPREAD, 0, 1);
+    return lane * settled + (ai.gridLane ?? 0) * (1 - settled) + extra;
   };
   // Rocks coming up: the racing line already threads past them, so every driver keeps to it there
   // (and doesn't pull out to pass).

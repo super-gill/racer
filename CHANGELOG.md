@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.25.0] - 2026-12-22
+
+### Added
+- Three new sprints: **Salt Dash** (3.5 km dead straight, about 17 s, all launch and red line), **Canyon Dash** (6.7 km down a bending canyon where you have to lift, no lanes) and **Slag Run** (7.8 km of fast sweepers through hot air, with cool gaps to spend the afterburner in)
+- **Salt Week**, a cup of the four sprints: Salt Dash, Canyon Dash, Slag Run, Salt Flat Sprint. Career prize 500, 250 and 125 cr. In Career, Practice and the LAN lobby
+- AI drivers on a sprint without lanes spread from the grid onto their racing line
+
+### Changed
+- **Wider tracks**: Desert Canyon and Crossroads Stadium from half width 18 to 24, Foundry Canyon from 13 to 18. The tightest bends on Desert and Foundry are opened out a little, and rocks and rubble are spread to match. Laps are quicker: about 8 s on Desert Canyon and 6 s on Foundry Canyon
+- The **Gully** and **Mine Tunnel** shortcuts are straighter and a little wider, and now pay on a good line (about 1 s and 2 to 3 s), so Normal and Hard AI use them. The Gully's jump sits earlier, on its straight
+
+### Fixed
+- Easy AI pods often destroyed themselves landing the Gully's jump into its bend
+- The glowing slag gutters were only drawn along one side of the road
+
 ## [0.24.0] - 2026-12-22
 
 ### Added

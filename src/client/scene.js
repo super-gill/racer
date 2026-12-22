@@ -277,11 +277,19 @@ function buildScenery() {
   const stackMaterial = new THREE.MeshStandardMaterial({ color: 0x5a3f34, roughness: 0.8, flatShading: true });
   let placed = 0, stacks = 0;
   const reach = trackInfo.halfWidth + RIM_WIDTH + 11;
-  for (let tries = 0; tries < 3000 && placed < 80; tries++) {
-    const x = worldRange(-950, 950), z = worldRange(-850, 950);
+  // A circuit sits in the middle of its scenery; a sprint has it down both sides, all the way along.
+  const along = !track.closed;
+  const count = along ? Math.round(track.length / 30) : 80, maxStacks = along ? 20 : 9;
+  for (let tries = 0; tries < 3000 && placed < count; tries++) {
+    let x = worldRange(-950, 950), z = worldRange(-850, 950);
     const radius = worldRange(12, 50);
+    if (along) {
+      const p = track.pts[Math.floor(worldRandom() * track.count)];
+      const off = (worldRandom() < 0.5 ? -1 : 1) * (reach + radius + worldRange(0, 380));
+      x = p.x + p.nx * off; z = p.y + p.ny * off;
+    }
     if (nearestGlobal(x, z).distance < reach + radius) continue;
-    if (spoil && stacks < 9 && worldRandom() < 0.2) {
+    if (spoil && stacks < maxStacks && worldRandom() < 0.2) {
       // A chimney stack from the old smelters.
       const h = worldRange(60, 120);
       const stack = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, h, 8), stackMaterial);
@@ -554,7 +562,7 @@ function buildTunnels() {
  */
 function buildHotZones() {
   if (!trackInfo.hotZones?.length) return;
-  const glow = new THREE.MeshBasicMaterial({ color: look.glow });
+  const glow = new THREE.MeshBasicMaterial({ color: look.glow, side: THREE.DoubleSide });   // one side's strip winds the other way
   const hw = track.halfWidth;
   for (const side of [-1, 1]) {
     const positions = [], indices = [];
@@ -568,7 +576,7 @@ function buildHotZones() {
       }
       positions.length = indices.length = 0; rowCount = 0;
     };
-    for (let i = 0; i <= N; i++) {
+    for (let i = 0; i <= (track.closed ? N : N - 1); i++) {
       if (heatAt[i % N] <= 1 || rimReach(track, i % N, side) < 3) { flush(); continue; }
       const p = track.pts[i % N];
       for (const off of [hw - 1.2, hw - 0.1]) positions.push(p.x + p.nx * side * off, 0.07, p.y + p.ny * side * off);
