@@ -98,10 +98,12 @@ export class PodView {
     this.root.rotation.y = -pod.heading;
     this.root.visible = pod.ghostTimer <= 0 || Math.floor(time * 12) % 2 === 0;
 
-    // Each piece bobs on its own rhythm; faster means more ground buzz. A dead pod drops to the ground.
+    // Each piece bobs on its own rhythm; faster means more ground buzz. A pod with its engines off
+    // glides without bobbing, then drops to the ground.
     const t = time + pod.name.length * 1.3;
     const alive = pod.state !== 'dead';
-    this.hover = damp(this.hover, alive ? T.hoverHeight : 0.45, alive ? 4 : 12, dt);
+    const aloft = alive || pod.coasting;
+    this.hover = damp(this.hover, aloft ? T.hoverHeight : 0.45, aloft ? 4 : 12, dt);
     const bob = alive ? T.bobAmount : 0;
     const buzz = alive ? speedNorm * 0.06 : 0;
     const baseY = this._baseY || (this._baseY = [0, 0, 0]);

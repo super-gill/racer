@@ -171,6 +171,8 @@ export const alarms = {
     volume = (Number(index) - 1 + ALARM_VOLUMES.length) % ALARM_VOLUMES.length;
     return this.cycleVolume();
   },
+  /** Ran dry: both engines wind down at once. */
+  powerDown() { play('flameout', sideOf('engineL')); play('flameout', sideOf('engineR')); },
   label() { return `Alarms: ${ALARM_VOLUMES[volume].name.toLowerCase()}`; },
 
   /**

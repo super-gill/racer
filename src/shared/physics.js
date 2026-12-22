@@ -254,10 +254,12 @@ function land(pod) {
   hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip, fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
-/** A pod out of fuel: on the ground, sliding to a stop. */
+/** A pod with its engines off for good: it glides, losing speed slowly, then settles to the ground and slides to a stop. */
 export function stepDeadPod(pod, dt) {
-  const friction = Math.exp(-1.6 * dt);
+  const gliding = pod.coasting;
+  const friction = Math.exp(-(gliding ? tuning.coastDrag : 1.6) * dt);
   pod.vx *= friction; pod.vy *= friction;
+  if (gliding && !pod.coasting) emit('grounded', { pod });   // slow enough to settle
   pod.angVel *= Math.exp(-3 * dt);
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
@@ -271,6 +273,7 @@ export function stepDeadPod(pod, dt) {
     e.spool *= Math.exp(-1.5 * dt);
     e.power = 0; e.afterburner = 0; e.thrust = 0; e.dryThrust = 0; e.stall = 0;
     e.heat = Math.max(0, e.heat - tuning.coolRate * dt);
+    e.flameout = Math.max(0, e.flameout - dt);
   }
 }
 

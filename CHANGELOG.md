@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.27.0] - 2026-12-22
+## [0.28.0] - 2026-12-22
 
 ### Added
 - **Mirror Lake Oval** (Speed): five laps round a still salt lake, flat out all the way. Half width 34, so there is room to tow and pass. Everyone carries 30% extra fuel
@@ -16,6 +16,21 @@ Versions stay below 1.0 until the first full release.
 
 ### Fixed
 - AI drivers could turn back out of a shortcut whose mouth runs a long way beside the main track
+
+## [0.27.0] - 2026-12-22
+
+### Added
+- **Steering amount** for mouse steering, 15% to 200%: scroll the mouse wheel during a race, or pick it in Settings. Lower turns the pod less for the same mouse movement, higher reaches full steering sooner. The pod's build still sets how hard it can turn
+- Circuits and sprints each keep their own amount
+
+### Changed
+- Sprints now start at 30% steering, so small corrections at speed are easy. Canyon Dash, which has real bends, uses the circuits amount (100% unless you change it)
+
+## [0.26.1] - 2026-12-22
+
+### Changed
+- **Running dry no longer blows the pod up.** Both engines flame out and it coasts to a stop. You are still out of the race, and it still explodes if it hits a wall or rock hard enough on the way. The results wait a little longer so you can see it
+- Tuning: "Dry tank wreck speed" is replaced by "Dry tank: coasting drag" and "Dry tank: settles below"
 
 ## [0.26.0] - 2026-12-22
 

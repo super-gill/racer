@@ -72,6 +72,7 @@
 </div>
 <div id="hud-modes" class="hud panel">
   <div><span>Controls [M]</span> <b id="mode-ctrl">Mouse steering</b></div>
+  <div id="mode-steer-row"><span>Steering [scroll]</span> <b id="mode-steer">100%</b></div>
   <div><span>Camera [C] height [V]</span> <b id="mode-cam">Chase (High)</b></div>
   <div><span>Flaps [<span id="mode-flap-keys">hold A D F</span>]</span> <b id="mode-flaps">Auto</b></div>
   <div><span>Fuel map [1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
@@ -128,6 +129,13 @@
       <h2>Controls [M]</h2>
       <div class="menu-tabs setting-row" id="set-control"></div>
       <div class="sub" id="set-control-note"></div>
+      <div id="set-steer">
+        <h2>Mouse steering, circuits [scroll wheel]</h2>
+        <div class="menu-tabs setting-row" id="set-steer-circuit"></div>
+        <h2>Mouse steering, sprints [scroll wheel]</h2>
+        <div class="menu-tabs setting-row" id="set-steer-sprint"></div>
+        <div class="sub">Lower turns the pod less for the same mouse movement, higher gets to full steering sooner. Your pod's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the circuits setting.</div>
+      </div>
       <h2>Camera [C, V]</h2>
       <div class="menu-tabs setting-row" id="set-camera"></div>
       <h2>HUD size [U]</h2>
@@ -177,7 +185,8 @@
         <table>
           <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
           <tr><td>Mouse left right</td><td>Steer like a wheel: how far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it</td></tr>
-          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right: wheel back to centre. Sensitivity, dead zone and self-centre in tuning [T]</td></tr>
+          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right: wheel back to centre. Dead zone and self-centre in tuning [T]</td></tr>
+          <tr><td>Scroll wheel</td><td>More or less steering, 15% to 200%. Circuits and sprints each keep their own (also in Settings); sprints start at 30%, for small corrections at speed</td></tr>
           <tr><td>W / S</td><td>Push both levers forward / pull them back, past zero into reverse (they stay where you leave them)</td></tr>
           <tr><td>A / D (hold)</td><td>Cooling flaps on the left / right engine (manual flap systems). F works both</td></tr>
           <tr><td>Q / E</td><td>Auto flaps: lower / raise the target heat during the race</td></tr>
@@ -289,7 +298,8 @@
     <h1>Controls</h1>
     <table>
 
-      <tr><td>Mouse steering (default)</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Sensitivity and self-centre in tuning [T]</td></tr>
+      <tr><td>Mouse steering (default)</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button back to centre. Esc frees the mouse (and pauses, solo). Dead zone and self-centre in tuning [T]</td></tr>
+      <tr><td>Scroll wheel (mouse)</td><td>More or less steering, saved separately for circuits and sprints</td></tr>
       <tr><td>A / D (hold, mouse)</td><td>Cooling flaps on the left / right engine</td></tr>
       <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>

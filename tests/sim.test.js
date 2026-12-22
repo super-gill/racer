@@ -24,6 +24,7 @@ import { finishField } from '../src/shared/race.js';
 import { podBuild, podStats, compareBuilds } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
+import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
@@ -149,9 +150,50 @@ function steeringChecks() {
   const lan = sanitizeInput({ mode: 'mouse', balance: 3 });
   if (lan.balance !== 1 || sanitizeInput({ mode: 'mouse', balance: 'x' }).balance !== 0) errors.push('LAN input does not clamp the mouse balance');
 
+  // Steering amount: sprints turn far less for the same wheel, and no amount asks for more than full lock.
+  const sprintWheel = mouseDrive(steerLimit(steerRate('sprint')), 2);
+  if (!(sprintWheel.rate < fullWheel.rate * 0.4 && sprintWheel.rate > 0.2)) errors.push(`steering amount: full wheel on a sprint turns at ${sprintWheel.rate.toFixed(2)} rad/s, against ${fullWheel.rate.toFixed(2)} on a circuit`);
+  if (STEER_RATES.some((r) => steerLimit(r) > 1 || steerTravel(r) < 1)) errors.push('steering amount: a setting goes past full lock');
+  const kinds = Object.fromEntries(TRACKS.map((d) => [d.id, steerKind(d)]));
+  if (kinds['salt-dash'] !== 'sprint' || kinds['canyon-dash'] !== 'circuit' || kinds.desert !== 'circuit') errors.push(`steering amount: wrong kinds ${JSON.stringify(kinds)}`);
+  for (let i = 0; i < 20; i++) stepSteerRate('sprint', -1);
+  if (steerRate('sprint') !== STEER_RATES[0] || steerRate('circuit') !== 1) errors.push('steering amount: stepping down does not stop at the lowest, or changes circuits too');
+
   // LAN: the host keeps each player's scheme.
   for (const mode of ['assisted', 'linked', 'manual', 'mouse']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
   if (sanitizeInput({ mode: 'nonsense' }).mode !== 'linked') errors.push('LAN input accepts an unknown scheme');
+  return errors;
+}
+
+/** Running dry: out of the race and coasting to a stop, whole, unless it hits a wall above its wreck speed. */
+function dryTankChecks() {
+  const errors = [];
+  const runDry = (speed, { finished = false, turn = 0 } = {}) => {
+    const [pod] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'salt-mile', 'normal', { alone: true });
+    race.phase = 'racing';
+    pod.heading += turn;
+    pod.vx = Math.cos(pod.heading) * speed; pod.vy = Math.sin(pod.heading) * speed;
+    pod.finished = finished;
+    pod.fuel = 1e-6;
+    drainEvents();
+    const x = pod.x, y = pod.y, types = [];
+    for (let t = 0; t < 12; t += FIXED_DT) { simStep(FIXED_DT); types.push(...drainEvents().map((e) => e.type)); }
+    const count = (type) => types.filter((t) => t === type).length;
+    return { pod, dist: Math.hypot(pod.x - x, pod.y - y), outs: count('out'), crashes: count('crash'), grounded: count('grounded') };
+  };
+  for (const speed of [0, 10, 60, 100]) {
+    const r = runDry(speed);
+    if (r.pod.dnf !== 'Out of fuel' || r.pod.state !== 'dead' || r.outs !== 1 || r.crashes || r.grounded !== 1 || r.pod.speed > 1) {
+      errors.push(`running dry at ${speed}: ${r.pod.dnf}, ${r.pod.state}, ${r.outs} out, ${r.crashes} crash, ${r.grounded} grounded, speed ${r.pod.speed.toFixed(1)}`);
+    }
+    if (speed >= 60 && r.dist < speed) errors.push(`running dry at ${speed} only coasted ${r.dist.toFixed(0)}`);
+  }
+  const wall = runDry(100, { turn: Math.PI / 2 });
+  if (wall.pod.state !== 'crashed' || wall.crashes !== 1 || wall.outs !== 1 || wall.pod.dnf !== 'Out of fuel') errors.push('coasting hard into a wall did not destroy the pod');
+  const bump = runDry(35, { turn: Math.PI / 2 });
+  if (bump.pod.state !== 'dead') errors.push('coasting gently into a wall destroyed the pod');
+  const done = runDry(100, { finished: true, turn: Math.PI / 2 });
+  if (done.crashes || done.pod.dnf || done.pod.state !== 'dead') errors.push('running dry after the finish changed the result');
   return errors;
 }
 
@@ -187,6 +229,7 @@ function fuelChecks() {
     if (!(small.fuel > fuelToFinish(small) * 1.1)) errors.push(`${def.name}: a small tank on big engines can't finish (${small.fuel.toFixed(0)} for ${fuelToFinish(small).toFixed(0)})`);
   }
   loadTrack('desert');
+  errors.push(...dryTankChecks());
   return errors.map((e) => `fuel: ${e}`);
 }
 
