@@ -7,11 +7,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE } from '../shared/podPresets.js';
 import { PodFactory } from './podFactory.js';
 import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
-import { podStats } from '../shared/podBuild.js';
+import { podStats, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
 import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, newRollSeed, applyParts, TRIMS, TRIM_RANGE } from '../shared/parts.js';
-import { garageSpec, fitItem, buyListing, sellItem, sellPrice, condWords, itemStats, itemName, isFreePart, SHOP_RESTOCK_RACES } from '../shared/garage.js';
-import { canRace } from '../shared/career.js';
-import { loadCareer, saveCareer, GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
+import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
 
@@ -21,7 +19,7 @@ const musicButton = document.getElementById('btn-music');
 musicButton.textContent = music.label();
 musicButton.addEventListener('click', () => { music.cycleVolume(); musicButton.textContent = music.label(); });
 
-document.querySelector('#panel .sub').textContent = `Prototype v${VERSION}`;
+document.getElementById('workshop-version').textContent = `Prototype v${VERSION}`;
 
 /* ===========================================================================
    3. SCENE
@@ -90,36 +88,16 @@ scene.add(ground);
    =========================================================================== */
 
 /*
- * Two modes. Free build: every part, presets, randomise; races as "Free build" and earns nothing.
- * My garage: only the parts you own (shared/garage.js); buy more in the junk shop with credits from
- * racing this pod. The look (trims, flap target, livery) is free in both.
+ * Free build: every part, presets, randomise. Races as "Free build" and earns nothing. The pod you own is
+ * built in the career's hangar (hangar.js), from the parts you have.
  */
-const MODE_KEY = 'pod-proto.workshop-mode';
-// The main menu opens the workshop with ?mode=garage (Garage: Fit parts, Junk shop, with &shop=1) or ?mode=free.
-const params = new URLSearchParams(location.search);
-let mode = (() => {
-  if (['garage', 'free'].includes(params.get('mode'))) return params.get('mode');
-  try { return localStorage.getItem(MODE_KEY) === 'garage' ? 'garage' : 'free'; } catch { return 'free'; }
-})();
-let garage = loadCareer();
-let freeSpec = clone(PRESETS['Redline Special']);   // the free build, kept while you look at the garage
-let spec = mode === 'garage' ? garageSpec(garage) : freeSpec;
+let spec = clone(PRESETS['Redline Special']);
 let mainPod = null;
 let formation = [];            // other presets shown alongside in race view
 let view = 'turntable';        // 'turntable' | 'race'
 let afterburner = false;
 let airBrakes = 0, airBrakesWanted = false;      // air brake petals shown open (Air brakes button), eased in and out
 const HOVER = 1.6;
-
-/* Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */
-const STAT_GROUPS = [
-  ['Handling', [['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
-    ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],
-  ['Engines and fuel', [['response', 'Spool-up'], ['cooling', 'Cooling'], ['reheat', 'Reheat push'],
-    ['range', 'Reheat fuel']]],
-  ['Heat', [['redLine', 'Red line'], ['durability', 'Hard wearing']]],
-];
-const STAT_RANGE = 0.3;        // a full half-bar is 30% better or worse than the reference
 
 /** What each cooling flap system means for the driver (shared/flaps.js). */
 const FLAP_SYSTEM_HELP = {
@@ -129,6 +107,7 @@ const FLAP_SYSTEM_HELP = {
   'normally closed': () => 'Cooling flaps: Normally closed. Hot and fast; hold F to open them and dump heat. Watch the gauge.',
 };
 
+/** Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */
 function showStats() {
   const st = podStats(spec, 1);
   const host = document.getElementById('stats');
@@ -172,13 +151,12 @@ function showPartTradeOffs(host) {
   h.textContent = 'Fitted parts';
   host.appendChild(h);
   for (const [slot, label] of SLOTS) {
-    const part = partIn(spec, slot), seed = spec.rolls?.[slot], cond = spec.cond?.[slot] ?? 1;
-    const { gains, costs } = describeStats(partStats(slot, part, seed, cond), TUNING_DEFAULTS.overstressHeat);
+    const part = partIn(spec, slot), seed = spec.rolls?.[slot];
+    const { gains, costs } = describeStats(partStats(slot, part, seed), TUNING_DEFAULTS.overstressHeat);
     const roll = rollQuality(part, seed);
     const row = document.createElement('div');
     row.className = 'part-stat';
     row.innerHTML = `<div><span class="slot">${label}</span> ${escapeHtml(part.name)} <span class="maker">${MAKERS[part.maker].short}</span></div>`
-      + (cond < 1 ? `<div class="cond">${condWords({ cond })}: worn, so a little off its best</div>` : '')
       + (roll ? `<div class="roll">Rolled ${roll.word} (#${seed})</div>` : '')
       + (gains.length ? `<div class="gain">Gains: ${gains.join(', ')}</div>` : '')
       + (costs.length ? `<div class="cost">Costs: ${costs.join(', ')}</div>` : '')
@@ -306,23 +284,12 @@ function queueRebuild() {
   requestAnimationFrame(() => { rebuildQueued = false; rebuild(); });
 }
 
-/**
- * Fits a part in a slot. Free build: any part, and a Backyard part rolls its stats once, now.
- * Garage: one of your own parts (id is the owned part's id), with the roll and condition it came with.
- */
+/** Fits any part in a slot. A Backyard part rolls its stats once, now. */
 function fitPart(slot, id) {
-  if (mode === 'garage') {
-    if (!fitItem(garage, slot, id)) return;
-    saveCareer(garage);
-    spec = garageSpec(garage);
-    buildControls();
-    queueRebuild();
-    return;
-  }
   spec.parts[slot] = id;
   if (PARTS[slot][id].roll) spec.rolls[slot] = newRollSeed();
   else delete spec.rolls[slot];
-  spec = freeSpec = sanitizeSpec(spec);
+  spec = sanitizeSpec(spec);
   document.getElementById('preset').value = '';
   buildControls();
   queueRebuild();
@@ -344,21 +311,10 @@ function buildControls() {
     row.className = 'part';
     const select = document.createElement('select');
     select.dataset.slot = slot;
-    if (mode === 'garage') {
-      // Your own parts for this slot, with their condition (and the free "None", where there is one).
-      if (garage.fitted[slot] === null) select.add(new Option('Empty: the part was scrapped', ''));
-      for (const item of garage.items.filter((it) => it.slot === slot)) {
-        const roll = rollQuality(PARTS[slot][item.part], item.roll);
-        select.add(new Option(`${itemName(item)} (${condWords(item).toLowerCase()}${roll ? `, ${roll.word}` : ''})`, item.id));
-      }
-      if (isFreePart(slot, 'none')) select.add(new Option('None', 'none'));
-      select.value = garage.fitted[slot] ?? '';
-    } else {
-      for (const [id, part] of Object.entries(PARTS[slot])) {
-        select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
-      }
-      select.value = spec.parts[slot];
+    for (const [id, part] of Object.entries(PARTS[slot])) {
+      select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
     }
+    select.value = spec.parts[slot];
     select.addEventListener('change', () => fitPart(slot, select.value));
     const labelEl = document.createElement('label');
     labelEl.textContent = label;
@@ -403,10 +359,7 @@ function buildControls() {
       if (type === 'number') v = clampInt(parseInt(v, 10), opts[0], opts[1]);
       setPath(spec, path, v);
       applyParts(spec);                      // trims change the model (fin size, rigging length)
-      if (mode === 'garage') {               // the garage pod keeps its look
-        garage.look = clone({ trim: spec.trim, flaps: { target: spec.flaps.target }, livery: spec.livery });
-        saveCareer(garage);
-      } else document.getElementById('preset').value = '';
+      document.getElementById('preset').value = '';
       queueRebuild();
     });
     host.appendChild(row);
@@ -442,7 +395,7 @@ function randomSpec() {
 }
 
 function loadSpec(next) {
-  spec = freeSpec = sanitizeSpec(next);
+  spec = sanitizeSpec(next);
   buildControls();
   rebuild();
 }
@@ -483,16 +436,6 @@ function showMyPod() {
 showMyPod();
 
 document.getElementById('btn-mine').onclick = () => {
-  if (mode === 'garage') {
-    if (!canRace(garage)) { toast('Your pod has an empty slot: fit a part, or buy a replacement on the Garage page'); return; }
-    try {
-      if (!saveCareer(garage)) throw new Error('storage');
-      localStorage.setItem(POD_CHOICE_KEY, GARAGE_CHOICE);   // the game races the garage pod next, solo and LAN
-      showMyPod();
-      toast('Saved. Career races use your garage pod; picked for the LAN lobby too');
-    } catch { toast('Could not save: browser storage is blocked'); }
-    return;
-  }
   const name = presetSelect.value || 'Custom';
   try {
     localStorage.setItem(MY_POD_STORAGE_KEY, JSON.stringify({ name, spec: sanitizeSpec(spec) }));
@@ -507,89 +450,6 @@ document.getElementById('btn-load-mine').onclick = () => {
   loadSpec(mine.spec);
   toast(`Loaded ${mine.name}`);
 };
-/* ===========================================================================
-   6. GARAGE AND JUNK SHOP
-   =========================================================================== */
-
-function setMode(next) {
-  mode = next;
-  try { localStorage.setItem(MODE_KEY, mode); } catch { /* storage blocked */ }
-  document.body.classList.toggle('garage', mode === 'garage');
-  document.getElementById('btn-mode-free').classList.toggle('on', mode === 'free');
-  document.getElementById('btn-mode-garage').classList.toggle('on', mode === 'garage');
-  if (mode === 'garage') { garage = loadCareer(); spec = garageSpec(garage); } else spec = freeSpec;
-  if (mode !== 'garage') showShop(false);
-  // Title and the way back follow the mode: the Garage returns to the menu's Garage page.
-  document.getElementById('workshop-title').textContent = mode === 'garage' ? 'Garage' : 'Free build workshop';
-  document.getElementById('workshop-sub').textContent = mode === 'garage' ? 'Fit the parts you own. Racing this pod earns credits'
-    : 'Every part, no money. Free builds earn nothing';
-  document.getElementById('btn-back').href = mode === 'garage' ? '/?menu=garage' : '/';
-  document.title = mode === 'garage' ? 'Garage' : 'Free build workshop';
-  showCredits();
-  buildControls();
-  rebuild();
-}
-
-const showCredits = () => { document.getElementById('credits').textContent = `${garage.credits} cr`; };
-
-function showShop(show = true) {
-  document.getElementById('shop-panel').classList.toggle('show', show);
-  document.getElementById('btn-shop').classList.toggle('on', show);
-  if (show) renderShop();
-}
-
-/** One shop row: the part, its maker and condition, what it gains and costs, and a button. */
-function listingHtml(item, price, action, label, enabled) {
-  const part = PARTS[item.slot][item.part];
-  const slotLabel = SLOTS.find(([k]) => k === item.slot)[1];
-  const { gains, costs } = describeStats(itemStats(item), TUNING_DEFAULTS.overstressHeat);
-  const roll = rollQuality(part, item.roll);
-  return `<div class="listing"><div><span class="name">${escapeHtml(part.name)}</span> <span class="maker">${MAKERS[part.maker].short}</span>
-      <span class="slot">${slotLabel}</span></div>
-    <button data-${action}="${item.id}"${enabled ? '' : ' disabled'}>${label} ${price} cr</button>
-    <div><span class="cond${item.cond >= 1 && !item.used ? ' new' : ''}">${condWords(item)}</span>${roll ? ` <span class="roll">· rolled ${roll.word}</span>` : ''}
-      ${gains.length ? `<div class="gain">${gains.join(', ')}</div>` : ''}${costs.length ? `<div class="cost">${costs.join(', ')}</div>` : ''}
-      ${!gains.length && !costs.length ? '<div class="slot">Baseline</div>' : ''}</div></div>`;
-}
-
-function renderShop() {
-  const host = document.getElementById('shop');
-  const n = garage.shop.racesLeft;
-  const stock = garage.shop.stock;
-  const spare = garage.items.filter((it) => garage.fitted[it.slot] !== it.id);
-  host.innerHTML = `<div class="note">You have <b style="color:#fff2dc">${garage.credits} cr</b>. A rotating mix from every maker, mostly used:
-      worn parts are cheaper but a little off their best. Backyard parts keep the roll you see. New stock every
-      ${SHOP_RESTOCK_RACES} races in your garage pod; next in ${n} race${n === 1 ? '' : 's'}.</div>`
-    + '<h3>For sale</h3>'
-    + (stock.length ? stock.map((l) => listingHtml(l, l.price, 'buy', 'Buy', l.price <= garage.credits)).join('')
-      : '<div class="note">Sold out. Race to restock.</div>')
-    + '<h3>Your spare parts</h3>'
-    + (spare.length ? spare.map((it) => listingHtml(it, sellPrice(it), 'sell', 'Sell', true)).join('')
-      : '<div class="note">Nothing spare: every part you own is fitted.</div>');
-}
-
-document.getElementById('shop').addEventListener('click', (e) => {
-  const button = e.target.closest('button');
-  if (!button) return;
-  const result = button.dataset.buy ? buyListing(garage, button.dataset.buy) : sellItem(garage, button.dataset.sell);
-  if (result.ok) saveCareer(garage);
-  toast(result.ok && result.item ? `${result.text}. Fit it from the parts list` : result.text);
-  showCredits();
-  renderShop();
-  buildControls();
-});
-document.getElementById('btn-shop').onclick = () => showShop(!document.getElementById('shop-panel').classList.contains('show'));
-document.getElementById('btn-shop-close').onclick = () => showShop(false);
-document.getElementById('btn-mode-free').onclick = () => setMode('free');
-document.getElementById('btn-mode-garage').onclick = () => setMode('garage');
-// Credits earned in the game (another tab) show up when you come back to this one.
-addEventListener('focus', () => {
-  if (mode !== 'garage') return;
-  garage = loadCareer();
-  showCredits();
-  if (document.getElementById('shop-panel').classList.contains('show')) renderShop();
-});
-
 document.getElementById('btn-turntable').onclick = () => setView('turntable');
 document.getElementById('btn-race').onclick = () => setView('race');
 document.getElementById('btn-ab').onclick = (e) => { afterburner = !afterburner; e.target.classList.toggle('on', afterburner); };
@@ -597,13 +457,11 @@ document.getElementById('btn-brakes').onclick = (e) => { airBrakesWanted = !airB
 document.getElementById('btn-spin').onclick = (e) => { controls.autoRotate = !controls.autoRotate; e.target.classList.toggle('on', controls.autoRotate); };
 
 onResize();
-setMode(mode);
-if (mode === 'garage' && params.get('shop')) showShop(true);
-history.replaceState(null, '', location.pathname);   // a reload keeps the mode (saved) but not the shop
+buildControls();
+rebuild();
 setView('turntable');
 frame();
 
 // Developer hook, e.g. __workshop.load('Bluebird') or __workshop.view('race').
-window.__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec, mode: setMode, shop: showShop,
-  garage: () => garage,
+window.__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec,
   afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; } };

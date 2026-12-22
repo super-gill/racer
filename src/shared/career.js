@@ -11,6 +11,10 @@
  * pod can't race until they are replaced, so the scrap dealer always lends a Backyard pod (LOANER_SPEC):
  * free, nothing on it is yours to repair, but the dealer keeps half the prize money.
  *
+ * Home track: one of your open tracks, picked by you (home). It is always open for test runs: you alone
+ * against the clock, no prize, and the crew puts the pod back as it was. times keeps your best and latest
+ * lap per track, so a change of parts can be judged on the stopwatch.
+ *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { PARTS, SLOT_KEYS, COND_MIN, ZONES, startCondition } from './parts.js';
@@ -47,8 +51,9 @@ const newUnlocks = () => ({ tracks: [...STARTING_TRACKS], makers: [], specialist
 const newTally = () => ({ races: 0, podiums: 0, wins: 0 });
 const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 
-/** A career is a garage plus unlocks and a record of results. */
-const withCareer = (garage, unlocks = newUnlocks(), record = newRecord()) => ({ ...garage, v: CAREER_VERSION, unlocks, record });
+/** A career is a garage plus unlocks, a record of results, your home track and your test times. */
+const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}) =>
+  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times });
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -70,7 +75,30 @@ export function sanitizeCareer(raw) {
   const record = { ...tally(raw.record), kinds: {}, cups: {} };
   for (const [kind, t] of Object.entries(isObject(raw.record?.kinds) ? raw.record.kinds : {})) if (Object.hasOwn(KINDS, kind)) record.kinds[kind] = tally(t);
   for (const [id, t] of Object.entries(isObject(raw.record?.cups) ? raw.record.cups : {})) if (isCupId(id)) record.cups[id] = tally(t);
-  return withCareer(garage, unlocks, record);
+  const times = {};
+  for (const [id, t] of Object.entries(isObject(raw.times) ? raw.times : {})) {
+    if (isTrackId(id) && isTime(t?.best) && isTime(t?.last)) times[id] = { best: Math.min(t.best, t.last), last: t.last };
+  }
+  return withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times);
+}
+
+const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/** Makes one of your open tracks your home track. Returns false if it isn't open to you. */
+export function setHome(c, id) {
+  if (!c.unlocks.tracks.includes(id)) return false;
+  c.home = id;
+  return true;
+}
+
+/**
+ * Notes a test run's best lap (a sprint's one run counts as its lap). Returns { best, last }: your best lap
+ * and the latest run's as they were before this one, or null on your first run there.
+ */
+export function recordTest(c, id, lap) {
+  const before = c.times[id] ?? null;
+  c.times[id] = { best: Math.min(lap, before?.best ?? lap), last: lap };
+  return before;
 }
 
 /** Adds one result to a tally. */

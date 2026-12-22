@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
 
 /* ===========================================================================
    2. POD FACTORY
@@ -390,6 +391,7 @@ export const PodFactory = (() => {
       for (const [angle, l, w, thick, outside, inside] of plates) {
         const length = baseLength * l, width = baseWidth * w;
         const around = new THREE.Group();
+        around.userData.slot = 'airBrakes';
         around.rotation.x = angle;
         around.position.x = back + e.nozzleLength + 0.45 + baseLength;
         const hinge = new THREE.Group();
@@ -430,12 +432,14 @@ export const PodFactory = (() => {
       if (f.layout === 'vertical' || f.layout === 'both') {
         const fin = new THREE.Mesh(geo, finMaterial);
         fin.position.set(finX, e.bodyRadius * 0.85, 0);
+        fin.userData.slot = 'fins';
         group.add(fin);
       }
       if (f.layout === 'outboard' || f.layout === 'both') {
         const fin = new THREE.Mesh(geo, finMaterial);
         fin.rotation.x = side * Math.PI / 2;      // shape's "up" now points out to this engine's side
         fin.position.set(finX, 0, side * e.bodyRadius * 0.85);
+        fin.userData.slot = 'fins';
         group.add(fin);
       }
     }
@@ -486,10 +490,12 @@ export const PodFactory = (() => {
         const slab = new THREE.Mesh(new THREE.BoxGeometry(c.length * 0.55, c.width * 0.42, 0.08), darkMetal);
         slab.position.set(-c.length * 0.02, c.width * 0.02, side * c.width * 0.97);
         slab.rotation.x = side * 0.12;
+        slab.userData.slot = 'plating';
         group.add(slab);
       }
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, c.width * 0.36, c.width * 0.9), darkMetal);
       nose.position.set(c.length * 0.38, c.width * 0.1, 0);
+      nose.userData.slot = 'plating';
       group.add(nose);
     }
     // Long-range tank: a pannier slung on each side. Small and standard tanks sit inside the hull.
@@ -498,6 +504,7 @@ export const PodFactory = (() => {
       for (const side of [-1, 1]) {
         const pannier = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 12).rotateZ(Math.PI / 2), coneMetal);
         pannier.position.set(-c.length * 0.12, -c.width * 0.12, side * (c.width + r * 0.9));
+        pannier.userData.slot = 'tank';
         group.add(pannier);
       }
     }
@@ -531,6 +538,7 @@ export const PodFactory = (() => {
    */
   function buildLinks(spec, engines, cockpit) {
     const group = new THREE.Group();
+    group.userData.slot = 'rigging';
     const links = [];
     const e = spec.engine, c = spec.cockpit;
     const strut = spec.links.tether === 'struts';
@@ -603,6 +611,114 @@ export const PodFactory = (() => {
     return { group, update, list: links };
   }
 
+  /* ---------- Loose parts, for the hangar's racks ---------- */
+
+  /** Unpainted parts come in their maker's colour. */
+  const MAKER_FINISH = Object.fromEntries(Object.entries({ stock: [0x9aa0a4, 0.7, 0.4], garrison: [0x5d6244, 0.35, 0.6],
+    vellani: [0xa8231b, 0.4, 0.3], deepcut: [0xd9a21b, 0.3, 0.5], backyard: [0x8a4b2a, 0.4, 0.8] })
+    .map(([maker, [color, metalness, roughness]]) => [maker, new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide })]));
+
+  /**
+   * One part off the pod, as it sits on a rack: a group about the size it is on the pod, centred, lying
+   * along X. Shape follows the part's look (parts.js), colour its maker.
+   */
+  function buildPart(slot, id) {
+    const part = PARTS[slot][id], look = part.look, finish = MAKER_FINISH[part.maker];
+    const root = new THREE.Group();
+    const mesh = (geo, material = finish, x = 0, y = 0, z = 0) => {
+      const m = new THREE.Mesh(geo, material);
+      m.position.set(x, y, z);
+      root.add(m);
+      return m;
+    };
+    const ring = (r, tube, x, material = chrome) => mesh(new THREE.TorusGeometry(r, tube, 8, 28).rotateY(Math.PI / 2), material, x);
+    // The whole pod's model fields with this part in it, everything else stock.
+    const spec = applyParts({ parts: { ...BASE_PARTS, [slot]: id }, trim: {}, flaps: {} });
+    if (slot === 'engines') {
+      spec.engine.airBrake = 'none';
+      spec.fins.layout = 'none';
+      const { group, exhaust, flame } = buildEngine(spec, 1, finish);
+      for (const glow of [exhaust, flame]) { group.remove(glow); freeModel(glow); }
+      root.add(group);
+    } else if (slot === 'compressor') {
+      const r = 0.55 + look.bulge * 1.2;
+      mesh(latheAlongX([[0.45, -0.5], [r, -0.1], [r, 0.2], [0.5, 0.5]], 24));
+      for (const x of [-0.42, 0, 0.42]) ring(x ? 0.5 : r, 0.05, x);
+      const blades = Array.from({ length: 12 }, (_, i) => new THREE.BoxGeometry(0.05, 0.42, 0.14).translate(0.46, 0.25, 0).rotateX((i / 12) * Math.PI * 2));
+      mesh(mergeGeometries(blades), coneMetal);
+      blades.forEach((g) => g.dispose());
+    } else if (slot === 'intakes') {
+      const r = 0.6 * look.intakeScale;
+      mesh(latheAlongX([[0.6, -0.4], [r, 0.2], [r * 1.03, 0.32], [r * 0.9, 0.38], [r * 0.8, 0]], 24));
+      ring(r * 0.98, 0.05, 0.34);
+      if (look.intake === 'shock cone') mesh(new THREE.ConeGeometry(r * 0.56, r * 1.7, 20).rotateZ(-Math.PI / 2), coneMetal, 0.55);
+      if (look.intake === 'screen') for (let k = -2; k <= 2; k++) {
+        const span = 2 * Math.sqrt(r * r - (k * r / 2.6) ** 2);
+        mesh(new THREE.CylinderGeometry(0.025, 0.025, span, 4), darkMetal, 0.42, 0, k * r / 2.6);
+        mesh(new THREE.CylinderGeometry(0.025, 0.025, span, 4).rotateX(Math.PI / 2), darkMetal, 0.42, k * r / 2.6, 0);
+      }
+    } else if (slot === 'nozzle') {
+      const n = look.nozzleLength, exit = look.nozzle === 'afterburner' ? 0.5 : 0.36;
+      mesh(latheAlongX([[exit * 0.86, -n / 2 + 0.1], [exit, -n / 2], [0.53, n / 2], [0.6, n / 2 + 0.3]], 24));
+      ring(0.6, 0.04, n / 2 + 0.3, darkMetal);
+      if (look.nozzle === 'afterburner') {
+        const petals = Array.from({ length: 14 }, (_, i) => new THREE.BoxGeometry(0.4, 0.035, 0.22).translate(-n / 2 - 0.15, exit, 0).rotateX((i / 14) * Math.PI * 2));
+        mesh(mergeGeometries(petals), darkMetal);
+        petals.forEach((g) => g.dispose());
+      }
+    } else if (slot === 'flaps') {
+      // A framed vent panel: slats shut, or standing open on normally open systems.
+      for (const y of [-0.55, 0.55]) mesh(new THREE.BoxGeometry(1.3, 0.1, 0.12), finish, 0, y);
+      for (const x of [-0.65, 0.65]) mesh(new THREE.BoxGeometry(0.1, 1.2, 0.12), finish, x);
+      for (let k = -2; k <= 2; k++) mesh(new THREE.BoxGeometry(1.2, 0.2, 0.04), darkMetal, 0, k * 0.21).rotation.x = look.system === 'normally open' ? 0.9 : 0.15;
+      if (look.system === 'auto') mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), chrome, 0.5, 0.3, 0.12);   // the thermostat box
+    } else if (slot === 'airBrakes') {
+      AIR_BRAKE_STYLES[look.airBrake].slice(0, 3).forEach(([, l, w, thick, outside], i) =>
+        mesh(new THREE.BoxGeometry(1.5 * l, 0.8 * w, thick), outside, i * 0.18, 0, i * 0.3 - 0.3).rotation.y = 0.2 * (i - 1));
+    } else if (slot === 'fins') {
+      const count = look.layout === 'both' ? 4 : 2;
+      for (let i = 0; i < count; i++) mesh(finGeometry(look.shape, look.size), finish, 0, -0.5, (i - (count - 1) / 2) * 0.35);
+    } else if (slot === 'rigging') {
+      if (look.tether === 'struts') for (let i = 0; i < 4; i++) {
+        mesh(new THREE.CylinderGeometry(0.09, 0.09, look.distance * 0.32, 8).rotateZ(Math.PI / 2), finish, 0, i < 2 ? -0.15 : 0.08, (i % 2) * 0.3);
+      } else {
+        for (let i = 0; i < 4; i++) mesh(new THREE.TorusGeometry(0.62 - (i % 2) * 0.05, 0.07, 6, 28), i % 2 ? cable : finish, 0, 0, i * 0.12);   // a coil of cable
+      }
+    } else if (slot === 'cockpit') {
+      const hull = mesh(latheAlongX(cockpitProfile(spec.cockpit), 24));
+      hull.scale.y = 0.62;
+      const c = spec.cockpit;
+      const canopy = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, c.length * 0.1, c.width * 0.45);
+      canopy.scale.set(c.length * 0.22, c.width * 0.5, c.width * 0.55);
+    } else if (slot === 'plating') {
+      const thick = { light: 0.03, standard: 0.07, heavy: 0.15 }[look.armour], sheets = { light: 1, standard: 2, heavy: 3 }[look.armour];
+      for (let i = 0; i < sheets; i++) {
+        const sheet = mesh(new THREE.BoxGeometry(1.6, 1.3, thick), finish, i * 0.14, -i * 0.05, i * 0.28);
+        sheet.rotation.set(-0.18, 0, i * 0.04);
+      }
+    } else if (slot === 'tank') {
+      const len = { small: 0.8, standard: 1.3, 'long range': 2.1 }[look.tank];
+      mesh(new THREE.CapsuleGeometry(0.42, len, 6, 18).rotateZ(Math.PI / 2));
+      for (const x of [-len * 0.35, len * 0.35]) ring(0.43, 0.03, x, darkMetal);
+      mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), chrome, 0, 0.46);
+    }
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return { root, dispose: () => freeModel(root) };
+  }
+
+  /** Materials shared by every model: never freed. */
+  const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust,
+    ...Object.values(MAKER_FINISH)]);
+  function freeModel(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      if (SHARED.has(o.material)) return;
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    });
+  }
+
   /* ---------- Whole pod ---------- */
 
   /**
@@ -617,6 +733,7 @@ export const PodFactory = (() => {
    *   linkList              the individual links, for the game's pod rig to bend (see buildLinks)
    *   updateLinks()         call after moving engines or cockpit so links stay attached
    *   dispose()             frees GPU memory
+   * Pieces that belong to one part slot carry it in userData.slot (the hangar uses it for clicks).
    */
   function buildPod(spec, { textureSize = 1024 } = {}) {
     const root = new THREE.Group();          // position and heading
@@ -652,14 +769,7 @@ export const PodFactory = (() => {
       root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
       linkList: links.list, updateLinks: links.update,
       dispose() {
-        const shared = [chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust];
-        root.traverse((o) => {
-          if (!o.isMesh) return;
-          o.geometry.dispose();
-          if (shared.includes(o.material)) return;
-          if (o.material.map) o.material.map.dispose();
-          o.material.dispose();
-        });
+        freeModel(root);
       },
     };
   }
@@ -667,5 +777,5 @@ export const PodFactory = (() => {
   /** How far the air brake petals swing out when fully open (radians). */
   const AIR_BRAKE_SWING = 1.15;
 
-  return { buildPod, AIR_BRAKE_SWING };
+  return { buildPod, buildPart, AIR_BRAKE_SWING };
 })();

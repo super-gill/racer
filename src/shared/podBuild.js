@@ -16,8 +16,8 @@
  */
 import { tuning, TUNING_DEFAULTS } from './tuning.js';
 import { clamp } from './utils.js';
-import { FUEL_CAPACITY } from './config.js';
-import { specStats, MULTIPLY_STATS } from './parts.js';
+import { FUEL_CAPACITY, SPEED_DISPLAY } from './config.js';
+import { specStats, MULTIPLY_STATS, STAT_WORDS } from './parts.js';
 
 /** Every build multiplier, each 1 on the reference pod. */
 const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
@@ -123,4 +123,56 @@ export function podStats(spec, effect = tuning.buildEffect) {
     redLineHeat: clamp(T.overstressHeat + b.redLine - 1, 0.5, 0.98),
     durability: 1 / b.wear,                                           // how slowly it wears past the red line
   };
+}
+
+/** The stat bars, in groups: [title, [[podStats key, label], ...]]. More is better in every one. */
+export const STAT_GROUPS = [
+  ['Handling', [['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
+    ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],
+  ['Engines and fuel', [['response', 'Spool-up'], ['cooling', 'Cooling'], ['reheat', 'Reheat push'],
+    ['range', 'Reheat fuel']]],
+  ['Heat', [['redLine', 'Red line'], ['durability', 'Hard wearing']]],
+];
+/** A full half-bar is this much better or worse than the reference pod. */
+export const STAT_RANGE = 0.3;
+
+/** Build multipliers the bars don't show, listed in words when a change of part moves them. */
+const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapOpen', 'flapDrag', 'flapSpeed'];
+
+/** What a lap time is made of, so these lead the list however small the change. */
+const PACE_STATS = ['speed', 'accel', 'turning'];
+
+/** Top speed as the HUD shows it, km/h. */
+export const topSpeedKmh = (stats) => Math.round(stats.topSpeed * SPEED_DISPLAY);
+
+/**
+ * What changes on the whole pod between two builds, e.g. before and after fitting a part. Returns
+ * { better: [...], worse: [...] }, pace first (top speed, acceleration, turning), then the biggest changes,
+ * each { key, label, change, text }. change is a signed fraction of what the pod has now (for the extras, of
+ * the reference pod). text is ready to show, with real units where there are any
+ * ('+18 km/h top speed', '-4% cooling'). Changes too small to notice (under half a percent) are left out.
+ */
+export function compareBuilds(before, after) {
+  const a = podStats(before, 1), b = podStats(after, 1);
+  const rows = [];
+  const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+  for (const [, bars] of STAT_GROUPS) for (const [key, label] of bars) {
+    const change = b[key] / a[key] - 1;
+    if (Math.abs(change) < 0.005) continue;
+    const text = key === 'speed' ? `${signed(topSpeedKmh(b) - topSpeedKmh(a))} km/h top speed`
+      : key === 'redLine' ? `red line ${Math.round(a.redLineHeat * 100)}% to ${Math.round(b.redLineHeat * 100)}%`
+        : `${signed(Math.round(change * 100))}% ${{ range: 'reheat time', durability: 'life past the red line' }[key] ?? label.toLowerCase()}`;
+    rows.push({ key, label, change, text, good: change > 0 });
+  }
+  const x = podBuild(before, 1), y = podBuild(after, 1);
+  for (const key of EXTRA_STATS) {
+    const change = y[key] - x[key];                     // amounts of the stock pod's: air brakes can be 0
+    if (Math.abs(change) < 0.005) continue;
+    const [words, good] = STAT_WORDS[key];
+    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
+  }
+  const rank = (r) => { const k = PACE_STATS.indexOf(r.key); return k < 0 ? PACE_STATS.length : k; };
+  rows.sort((p, q) => rank(p) - rank(q) || Math.abs(q.change) - Math.abs(p.change));
+  const pick = (good) => rows.filter((r) => r.good === good).map(({ good: _, ...r }) => r);
+  return { better: pick(true), worse: pick(false) };
 }

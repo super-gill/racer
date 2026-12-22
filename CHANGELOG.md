@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.26.0] - 2026-12-22
+
+### Added
+- **The hangar**: Career now opens a 3D hangar with your pod on stands, your spare parts on racks, a race board, the junk shop door, a workbench for trims and paint, and a map of your home track. Click a part, a spare or a tag; keys work too (R, H, 1, 2, Tab, Esc)
+- **What a part does, before you fit it**: every spare and every part for sale lists what gets better and what gets worse on your pod, with top speed in km/h, and the stat bars show before and after
+- **Home track**: pick one of your open tracks. Test runs there are you alone against the clock, with no prize, no damage and no wear, and the hangar keeps your best and latest lap
+
+### Changed
+- Career races start at the race board and come back to the hangar: Enter on the results goes to the hangar, R races again
+- Repairs are in the hangar, on the part itself, or Fix everything along the bottom
+- The Pod Workshop is now only the Free build workshop
+
+### Removed
+- The Career and Garage menu pages, the workshop's garage mode and the junk shop inside it. Your career save carries on as it is
+
 ## [0.24.0] - 2026-12-22
 
 ### Added

@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) races your garage pod and pays credits: Race, Sprint or Canyon Cup, plus the **Garage** (fitted parts and their condition, Fit parts, Junk shop; section 5.8.1). **Practice** is Single race, Sprint or Canyon Cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or Canyon Cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -190,12 +190,12 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the pod you saved (garage or free build) for the lobby and practice. Each AI driver races one of the original six presets.
+- **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the free build you saved for the lobby and practice. Each AI driver races one of the original six presets.
 - **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
-Pick the track for practice on the menu's race setup page (Practice, Single race, or Career, Race); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
+Pick the track on the menu's race setup page (Practice, Single race) or on the hangar's race board (Career); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
 
 | Track | What it's like |
 |---|---|
@@ -216,7 +216,7 @@ Pick the track for practice on the menu's race setup page (Practice, Single race
 
 ### 5.1.2 Tournaments (Canyon Cup)
 - A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there puts it in the menus and the LAN lobby. So far there is one, the Canyon Cup.
-- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Career or Practice, then Canyon Cup on the main menu. LAN: pick it in the lobby (section 3.4).
+- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Canyon Cup on the race board in your hangar (Career), or under Practice on the main menu. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
@@ -224,7 +224,7 @@ Pick the track for practice on the menu's race setup page (Practice, Single race
 - In Career the final top three also win 600, 300 and 150 cr (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs.
 
 ### 5.1.2.1 Sprint
-Our drag race. Career or Practice, then Sprint on the main menu; in the LAN lobby pick a track starting "Sprint:".
+Our drag race. Sprint on the race board in your hangar (Career), or under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
 - **Salt Flat Sprint:** one run, point to point, about 9 km down the lake bed with a few gentle kinks. Six abreast on the grid, one painted lane each. A barrier at each end.
 - Everyone starts on a **60% tank** (fuel is weight, and it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
@@ -233,7 +233,7 @@ Our drag race. Career or Practice, then Sprint on the main menu; in the LAN lobb
 - Not in the Canyon Cup.
 
 ### 5.1.3 AI drivers and difficulty
-Pick how well the AI drives on the race setup page (Practice, Sprint or Canyon Cup, from Career or Practice), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
+Pick how well the AI drives on the race setup page (Practice) or the race board (Career), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
 
 All AI drivers:
 - follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks;
@@ -343,24 +343,39 @@ Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) an
 
 Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
-### 5.8.1 Credits, the garage and the junk shop
-Two ways to build. **Career, Garage** on the main menu shows your fitted parts and opens the workshop to fit parts or at the junk shop; **Practice, Free build workshop** opens free build. Both are the Pod Workshop page, and its top buttons switch between them; **< Main menu** goes back:
+### 5.8.1 Credits, the hangar and the junk shop
+Two ways to build:
 
-- **Free build** (free play): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
-- **My garage:** only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race it to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
+- **Your hangar** (Career): only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
+- **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
+
+In the hangar your pod sits on stands with its spare parts on the racks behind it. Click things, or use the keys (Tab moves between the tags, Esc closes a panel, then goes back to the main menu):
+
+| Where | What it does |
+|---|---|
+| A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own and what the junk shop has for it |
+| A spare on the racks | The same panel, on that spare, ready to fit or sell |
+| Race board (R) | Race, Sprint or Canyon Cup, the track, the AI drivers, your pod or the loaner |
+| Junk shop door (1) | Everything in stock |
+| Workbench (2) | Trims, the flap target and paint |
+| Map on the wall (H) | Your home track |
+
+**What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
+
+**Home track:** pick one of the tracks open to you. It is always there for **test runs**: you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap there, so you can try a part and see what it did.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, Canyon Cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
 
-The **junk shop** (garage mode, "Junk shop") is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
+The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
 
 A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
 
 ### 5.8.2 Career: lasting damage, repairs and the loaner
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
-- **Repairs** are on the Garage page: per part, or Fix everything. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
-- **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the Garage always sells a stock part reconditioned to 70%.
+- **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
+- **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize.
-- **The save** also holds unlocks (nothing is locked yet) and your results, overall, per track kind and per cup.
+- **The save** also holds your home track and test times, unlocks (nothing is locked yet) and your results, overall, per track kind and per cup.
 
 The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
@@ -542,7 +557,7 @@ pod-racer/
   public/                 pages and styles
     index.html            the game
     workshop.html         the Pod Workshop
-    css/game.css, css/workshop.css, favicon.svg
+    css/game.css, css/hangar.css, css/workshop.css, favicon.svg
   src/shared/             simulation: runs in the browser and in Node, no graphics
     config.js             fixed constants: laps, AI drivers, grid
     tracks.js             the tracks: centrelines, rocks, shortcuts, ramps, hot zones, looks
@@ -564,7 +579,7 @@ pod-racer/
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     garage.js             credits, owned parts, repairs, prices, prize money and the junk shop
-    career.js             the career save: lasting damage, towing, the loaner, unlocks, results
+    career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
     cups.js               the cups: tracks and prizes
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
@@ -582,11 +597,13 @@ pod-racer/
     input.js              keyboard to raw input
     mouse.js              mouse steering: pointer lock, the wheel, afterburner button
     net.js                LAN connection: sends input, plays back the host's snapshots
-    menu.js               main menu pages (home, single player, multiplayer, race setup, how to play)
+    menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
+    hangar.js             the hangar's panels: parts, race board, junk shop, workbench, home track
+    hangarScene.js        the hangar room in 3D: the pod on stands, the racks, what a click lands on
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
-    workshop.js           the Pod Workshop page (free build, garage and junk shop)
+    workshop.js           the Free build workshop page
     careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
@@ -668,10 +685,10 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
 
-## 10. Pod Workshop (`/workshop.html`)
+## 10. Free build workshop (`/workshop.html`)
 
 ### 10.1 Purpose
-Designs how pods look. The game builds every pod with the same Pod Factory, so a design you save here is the pod you race.
+Designs a pod from every part, for free. The pod you own is built in the hangar instead (section 5.8.1). The game builds every pod with the same Pod Factory, so a design you save here is the pod you race.
 
 ### 10.2 Art direction
 **Salvaged military jet engines, hot-rodded by their crews.** This explains why the pods run low-bypass afterburning jets: surplus fighter engines. It also brings hot-rod culture into the look: flame paint, racing numbers, chrome intakes, exposed afterburner nozzles, riveted panels and wear. It's a deliberate move away from the sleek alien pods of the films.
@@ -686,7 +703,7 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Trim | Fin size and rigging length, plus or minus 10% |
 | Randomise | Random parts, trims and paint |
 | Copy JSON / Paste JSON | Export or import a pod spec through the clipboard. Pasted specs are checked, and missing or out-of-range values are replaced with safe ones |
-| Race this pod | Saves the current design as your pod for the game (garage mode: picks your garage pod for the LAN lobby; career races always use it). Saved in this browser, per host address |
+| Race this pod | Saves the current design as your pod for the game. Saved in this browser, per host address |
 | Load my pod | Brings your saved pod back into the workshop to edit |
 | Close-up | Turntable view. Drag to orbit, scroll to zoom |
 | Race view | The game's camera height (70 units), with the other presets in formation, to judge readability at race distance |
