@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.31.0] - 2026-12-22
+
+### Changed
+- **AI drivers keep clear of other pods**, yours included. They hold a gap from a pod beside them, brake for one in front, and pick a side and stick to it to go round a slower one. When there isn't room for two, the one further back drops in behind. In test races AI pods touched each other for about 1 s a race, down from about 46 s, at about the same lap times
+- **Contact is now a choice**: on Normal and Hard three of the drivers are rough (Juno Vex most, then Mira Kade and Hale Brannock) and now and then lean on a rival they are level with. One shove, then they leave everyone alone for a while. Never into a wall
+
+### Fixed
+- **Pods locking together.** One pod's nose could drop into the gap between another's engines and cockpit and hold there, for minutes at worst. Pods now slide along each other and come apart
+
 ## [0.30.1] - 2026-12-22
 
 ### Fixed

@@ -5,7 +5,7 @@
  * clears low rocks and other pods, and lands again under gravity (updateHeight).
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { COLLISION_CIRCLES, POD_CONTACT_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
 import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder, rockfalls } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
@@ -289,9 +289,9 @@ export function stepDeadPod(pod, dt) {
 }
 
 /** World positions of a pod's collision circles. */
-export function collisionCircles(pod) {
+export function collisionCircles(pod, circles = COLLISION_CIRCLES) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
-  return COLLISION_CIRCLES.map(([offset, r]) => ({ x: pod.x + fx * offset, y: pod.y + fy * offset, r }));
+  return circles.map(([offset, r]) => ({ x: pod.x + fx * offset, y: pod.y + fy * offset, r }));
 }
 
 /**
@@ -383,36 +383,39 @@ export function collidePods(a, b, canDamage = true) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
   if (Math.abs(a.z - b.z) > 2) return;                       // one is flying over the other
   if (pitLane && (a.route === pitLane.id || b.route === pitLane.id)) return;   // the crews keep the pit lane clear
-  for (const ca of collisionCircles(a)) {
-    for (const cb of collisionCircles(b)) {
-      const dx = ca.x - cb.x, dy = ca.y - cb.y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = ca.r + cb.r;
-      if (dist >= minDist || dist === 0) continue;
-      const nx = dx / dist, ny = dy / dist;
-      const push = (minDist - dist) / 2;
-      a.x += nx * push; a.y += ny * push;
-      b.x -= nx * push; b.y -= ny * push;
-      const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-      if (closing > 0) {
-        const impulse = closing * (1 + 0.4) / 2;            // per pod when the masses are equal
-        const ma = podMass(a), mb = podMass(b);
-        const ia = impulse * 2 * mb / (ma + mb), ib = impulse * 2 * ma / (ma + mb);
-        a.vx += nx * ia; a.vy += ny * ia;
-        b.vx -= nx * ib; b.vy -= ny * ib;
-        a.angVel += randRange(-0.5, 0.5) * closing * 0.05;
-        b.angVel += randRange(-0.5, 0.5) * closing * 0.05;
-        const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
-        if (closing > 6) emit('impact', { pod: a, other: b, x: hx, y: hy, strength: closing, kind: 'pod' });
-        if (canDamage) {
-          // Each pod feels the speed change it takes (the impulse), not the whole closing speed.
-          // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
-          // (with a lower wreck speed, see damage.js) can be knocked out.
-          hitPod(a, hx, hy, Math.min(ia, fullWreckSpeed(a)), `Hit by ${b.name}`, true);
-          hitPod(b, hx, hy, Math.min(ib, fullWreckSpeed(b)), `Hit by ${a.name}`, true);
-          if (a.state !== 'racing' || b.state !== 'racing') return;
-        }
-      }
+  if (Math.hypot(a.x - b.x, a.y - b.y) > 12) return;
+  // One contact a step, where they overlap most, so sliding along each other is smooth and nothing catches.
+  const theirs = collisionCircles(b, POD_CONTACT_CIRCLES);
+  let hit = null, depth = 0;
+  for (const ca of collisionCircles(a, POD_CONTACT_CIRCLES)) {
+    for (const cb of theirs) {
+      const dist = Math.hypot(ca.x - cb.x, ca.y - cb.y);
+      if (dist === 0 || ca.r + cb.r - dist <= depth) continue;
+      depth = ca.r + cb.r - dist;
+      hit = { nx: (ca.x - cb.x) / dist, ny: (ca.y - cb.y) / dist, cb };
+    }
+  }
+  if (!hit) return;
+  const { nx, ny, cb } = hit;
+  a.x += nx * depth / 2; a.y += ny * depth / 2;
+  b.x -= nx * depth / 2; b.y -= ny * depth / 2;
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (closing > 0) {
+    const impulse = closing * (1 + 0.4) / 2;            // per pod when the masses are equal
+    const ma = podMass(a), mb = podMass(b);
+    const ia = impulse * 2 * mb / (ma + mb), ib = impulse * 2 * ma / (ma + mb);
+    a.vx += nx * ia; a.vy += ny * ia;
+    b.vx -= nx * ib; b.vy -= ny * ib;
+    a.angVel += randRange(-0.5, 0.5) * closing * 0.05;
+    b.angVel += randRange(-0.5, 0.5) * closing * 0.05;
+    const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
+    if (closing > 6) emit('impact', { pod: a, other: b, x: hx, y: hy, strength: closing, kind: 'pod' });
+    if (canDamage) {
+      // Each pod feels the speed change it takes (the impulse), not the whole closing speed.
+      // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
+      // (with a lower wreck speed, see damage.js) can be knocked out.
+      hitPod(a, hx, hy, Math.min(ia, fullWreckSpeed(a)), `Hit by ${b.name}`, true);
+      hitPod(b, hx, hy, Math.min(ib, fullWreckSpeed(b)), `Hit by ${a.name}`, true);
     }
   }
 }
