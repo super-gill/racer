@@ -355,7 +355,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 |---|---|
 | A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own and what the junk shop has for it |
 | A spare on the racks | The same panel, on that spare, ready to fit or sell |
-| Race board (R) | Race, Sprint or Canyon Cup, the track, the AI drivers, your pod or the loaner |
+| Race board (R) | Race, Sprint or a cup, the track, the AI drivers, your pod or the loaner |
 | Junk shop door (1) | Everything in stock |
 | Workbench (2) | Trims, the flap target and paint |
 | Map on the wall (H) | Your home track |
