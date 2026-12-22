@@ -1,0 +1,298 @@
+/**
+ * The career's racing seasons: one ranking of 60 pod racers (you and racers.js), in five leagues of twelve.
+ *
+ * A season is five events at your own league's level: ranked event, championship, ranked event,
+ * championship, ranked event. Only these score ranking points. The calendar waits for you: it moves on when
+ * you race the next event or skip it. Each event splits the league into two grids of six. You race yours;
+ * the other grid and the other four leagues are settled by the racers' skill and some luck.
+ *
+ * After the last event the top three of each league go up and the bottom three go down, the points start
+ * again from zero, and the next season is drawn up. Championships and leagues each have a title, held by
+ * whoever won it last.
+ *
+ * Everything here works on the season object kept in the career save (career.js), data only:
+ *   n                season number, from 1
+ *   leagues          five lists of twelve ids, Yard League first, each best first as the season began
+ *   points           { id: ranking points this season }
+ *   calendar, at     the five events ({ track } or { cup }) and which is next
+ *   field            the five racers on your grid for the next event
+ *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked }), or null
+ *   results          how each event went for you: { place, points }, or null if you skipped it
+ *   last             last season in brief ({ n, league, place, to, bonus }), or null
+ *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
+ *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
+ */
+import { TRACKS, isTrackId, trackDef } from './tracks.js';
+import { cupDef } from './cups.js';
+import { RACERS, racerDef } from './racers.js';
+import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
+
+/** Your id in the ranking, and your key in an event's table. */
+export const YOU = 'you';
+export const LEAGUE_SIZE = 12;
+const GRID_SIZE = 6;
+/** How many go up and down between leagues after a season. */
+export const MOVERS = 3;
+/** Ranking points for 1st to 6th on your grid: a championship by its final table, a ranked event by the race. */
+export const CUP_POINTS = [100, 80, 60, 50, 40, 30];
+export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
+
+/** The leagues, bottom first. tracks: what reaching it opens. bonus: credits for winning it. */
+export const LEAGUES = [
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, cups: ['scrap-derby', 'surplus-series'],
+    tracks: ['desert', 'salt-mile', 'crossroads'] },
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, cups: ['canyon-cup', 'dash-trophy'],
+    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, cups: ['salt-week', 'stadium-series'],
+    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, cups: ['iron-cup', 'basin-endurance'],
+    tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, cups: ['long-road', 'grand-championship'],
+    tracks: [] },
+];
+const TOP = LEAGUES.length - 1;
+
+/** Every track open to a racer who has reached this league. */
+export const leagueTracks = (league) => LEAGUES.slice(0, league + 1).flatMap((l) => l.tracks);
+/** The league that opens a track. */
+export const leagueOpening = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
+
+/** Every title there is, grandest first: { key, name, league }. */
+export const TITLES = LEAGUES.flatMap((l, league) => [
+  ...l.cups.map((id) => ({ key: id, name: cupDef(id).title, league })), { key: l.id, name: l.title, league },
+]).reverse();
+const titleName = (key) => TITLES.find((t) => t.key === key)?.name ?? null;
+
+function shuffle(list, rand) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The racers' ids best first on a given day: skill, and about a league's worth of luck. */
+function onTheDay(ids, rand) {
+  const luck = () => rand() + rand() + rand() + rand() - 2;      // -2 to 2, mostly within 0.6 of 0
+  return ids.map((id) => [id, racerDef(id).skill + luck() * 1.7]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
+/* ---------- Where everyone stands ---------- */
+
+/** Which league a racer is in (0 to 4). */
+export const leagueOf = (s, id = YOU) => s.leagues.findIndex((l) => l.includes(id));
+
+/** One league's table, best first: [{ id, points }]. Level on points, the one who started the season higher leads. */
+export const leagueTable = (s, league) => s.leagues[league].map((id) => ({ id, points: s.points[id] ?? 0 })).sort((a, b) => b.points - a.points);
+
+/** All sixty, best first: the league tables, one on top of the other. [{ id, points, league }] */
+export const ranking = (s) => s.leagues.flatMap((_, k) => leagueTable(s, TOP - k).map((row) => ({ ...row, league: TOP - k })));
+
+/** A racer's place in the ranking of 60 and in their league. */
+export function standingOf(s, id = YOU) {
+  const league = leagueOf(s, id);
+  return { league, place: leagueTable(s, league).findIndex((r) => r.id === id) + 1, rank: ranking(s).findIndex((r) => r.id === id) + 1 };
+}
+
+/** The title a racer goes by: the one you chose to wear, or the grandest one a rival holds. Null without one. */
+export const titleOf = (s, id) => (id === YOU ? titleName(s.worn) : TITLES.find((t) => s.holders[t.key] === id)?.name ?? null);
+
+/** The titles you have ever won, latest first: [{ title: key, season, name }]. */
+export const wonTitles = (s) => s.won.map((w) => ({ ...w, name: titleName(w.title) })).reverse();
+
+/** Goes by a title you have won, or by none (null). Returns false if you never won it. */
+export function wearTitle(s, key) {
+  if (key !== null && !s.won.some((w) => w.title === key)) return false;
+  s.worn = key;
+  return true;
+}
+
+/* ---------- The calendar ---------- */
+
+function drawCalendar(league, rand) {
+  const own = LEAGUES[league].tracks.length ? LEAGUES[league].tracks : TRACKS.map((t) => t.id);
+  const tracks = shuffle(own, rand), [a, b] = LEAGUES[league].cups;
+  return [{ track: tracks[0] }, { cup: a }, { track: tracks[1] }, { cup: b }, { track: tracks[2] }];
+}
+
+const drawField = (s, rand) => shuffle(s.leagues[leagueOf(s)].filter((id) => id !== YOU), rand).slice(0, GRID_SIZE - 1);
+
+/** Draws up a season for these leagues. keep: the last season's object, for its titles. */
+function drawSeason(leagues, n, rand, keep) {
+  const s = { n, leagues, points: {}, calendar: [], at: 0, field: [], run: null, results: [], last: keep?.last ?? null,
+    holders: keep?.holders ?? {}, won: keep?.won ?? [], worn: keep?.worn ?? null };
+  s.calendar = drawCalendar(leagueOf(s), rand);
+  s.field = drawField(s, rand);
+  return s;
+}
+
+/** A new career's first season: you are 60th of 60, and every title already has a holder. */
+export function newSeason(rand = Math.random) {
+  const order = [...RACERS.map((r) => r.id), YOU];
+  const leagues = LEAGUES.map((_, k) => order.slice((TOP - k) * LEAGUE_SIZE, (TOP - k + 1) * LEAGUE_SIZE));
+  const holders = Object.fromEntries(TITLES.map((t) => [t.key, onTheDay(leagues[t.league].filter((id) => id !== YOU), rand)[0]]));
+  return drawSeason(leagues, 1, rand, { holders });
+}
+
+/** An event for the screen: { name, blurb, cup (or null), tracks, points, title }. */
+export function eventInfo(event) {
+  if (event.cup) {
+    const cup = cupDef(event.cup);
+    return { name: cup.name, blurb: cup.blurb, cup, tracks: cup.tracks, points: CUP_POINTS, title: cup.title };
+  }
+  return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
+}
+
+/** The racers on your grid for the event that is next or under way (racers.js entries). */
+export const rivals = (s) => s.field.map(racerDef);
+
+/* ---------- Racing an event ---------- */
+
+/** Starts the next event, or carries on with the one under way. Returns s.run. */
+export function startEvent(s) {
+  if (!s.run) {
+    const { name, tracks } = eventInfo(s.calendar[s.at]);
+    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, wrecked: false };
+  }
+  return s.run;
+}
+
+/**
+ * Scores a race of the event under way. order: as tournament.js scoreRace, with racers' ids (and YOU) as keys.
+ * Returns null while there are more races to come, or what the event came to once it is over: see settleEvent.
+ */
+export function scoreSeasonRace(s, order, rand = Math.random) {
+  const { t, loaner } = s.run;
+  scoreRace(t, order);
+  if (!isOver(t)) return null;
+  return { loaner, ...settleEvent(s, table(t).map((e) => ({ id: e.key, scored: e.points > 0 })), rand) };
+}
+
+/** Lets the next event go by: no points for you, and the league races it without you. */
+export const skipEvent = (s, rand = Math.random) => settleEvent(s, null, rand);
+
+/**
+ * Shares out the points and the title for an event, in every league, and moves the calendar on.
+ *   grid   your grid's final order [{ id, scored }] (scored false: out of every race, so no points), or null if you skipped it
+ * Returns { cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
+ * season (the season that just ended, see endSeason, or null) }.
+ */
+function settleEvent(s, grid, rand) {
+  const event = s.calendar[s.at], mine = leagueOf(s), round = s.at;
+  const place = grid ? grid.findIndex((e) => e.id === YOU) + 1 : null;
+  const before = s.points[YOU] ?? 0;
+  let title = null;
+  s.leagues.forEach((members, league) => {
+    const cup = event.cup ? LEAGUES[league].cups[LEAGUES[mine].cups.indexOf(event.cup)] : null;
+    const scale = cup ? CUP_POINTS : EVENT_POINTS;
+    const raced = league === mine && grid ? grid : [];
+    raced.forEach((e, i) => { if (e.scored) s.points[e.id] = (s.points[e.id] ?? 0) + scale[i]; });
+    // Everyone else, in grids of six. If you skipped it, one grid is a pod short.
+    const rest = shuffle(members.filter((id) => id !== YOU && !raced.some((e) => e.id === id)), rand);
+    const grids = [];
+    for (let i = 0; i < rest.length; i += GRID_SIZE) grids.push(onTheDay(rest.slice(i, i + GRID_SIZE), rand));
+    for (const g of grids) g.forEach((id, i) => { s.points[id] = (s.points[id] ?? 0) + scale[i]; });
+    if (!cup) return;
+    // The title goes to the winner of your grid if you raced, or of the first grid.
+    const champion = raced.length ? raced[0].id : grids[0][0];
+    s.holders[cup] = champion;
+    if (champion === YOU) { title = cup; winTitle(s, cup); }
+  });
+  const points = (s.points[YOU] ?? 0) - before;
+  s.results.push(grid ? { place, points } : null);
+  s.run = null;
+  s.at++;
+  if (s.at < s.calendar.length) {
+    s.field = drawField(s, rand);
+    return { cup: event.cup ?? null, round, place, points, title, season: null };
+  }
+  return { cup: event.cup ?? null, round, place, points, title, season: endSeason(s, rand) };
+}
+
+function winTitle(s, key) {
+  s.won.push({ title: key, season: s.n });
+  s.worn ??= key;                          // the first one goes straight on
+}
+
+/** Up, down and the next season. Returns s.last: { n, league, place, to, bonus }. */
+function endSeason(s, rand) {
+  const tables = LEAGUES.map((_, k) => leagueTable(s, k).map((r) => r.id));
+  const league = leagueOf(s), place = tables[league].indexOf(YOU) + 1;
+  tables.forEach((ids, k) => {
+    s.holders[LEAGUES[k].id] = ids[0];
+    if (ids[0] === YOU) winTitle(s, LEAGUES[k].id);
+  });
+  // Best first: those who came down from above, those who stayed, those who came up.
+  const next = tables.map((ids, k) => [
+    ...(k < TOP ? tables[k + 1].slice(-MOVERS) : []),
+    ...ids.slice(k < TOP ? MOVERS : 0, k > 0 ? -MOVERS : undefined),
+    ...(k > 0 ? tables[k - 1].slice(0, MOVERS) : []),
+  ]);
+  s.last = { n: s.n, league, place, to: next.findIndex((ids) => ids.includes(YOU)), bonus: place === 1 ? LEAGUES[league].bonus : 0 };
+  Object.assign(s, drawSeason(next, s.n + 1, rand, s));
+  return s.last;
+}
+
+/* ---------- Loading ---------- */
+
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+const isMember = (id) => id === YOU || !!racerDef(id);
+
+/**
+ * A safe season from a saved one, or a new one. Racers this version doesn't know (or knows twice) give up
+ * their places to the ones missing. A calendar that no longer fits starts that season again from its first event.
+ */
+export function sanitizeSeason(raw, rand = Math.random) {
+  if (!isObject(raw) || !Array.isArray(raw.leagues)) return newSeason(rand);
+  const seen = new Set();
+  const places = LEAGUES.map((_, k) => Array.from({ length: LEAGUE_SIZE }, (_, i) => {
+    const id = raw.leagues[k]?.[i];
+    if (!isMember(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  }));
+  const missing = [...RACERS.map((r) => r.id), YOU].filter((id) => !seen.has(id));
+  const leagues = places.map((ids) => ids.map((id) => id ?? missing.pop()));
+
+  const holders = {};
+  for (const { key } of TITLES) holders[key] = isMember(raw.holders?.[key]) ? raw.holders[key] : leagues[TITLES.find((t) => t.key === key).league].find((id) => id !== YOU);
+  const won = (Array.isArray(raw.won) ? raw.won : []).filter((w) => titleName(w?.title) && isCount(w.season)).map(({ title, season }) => ({ title, season }));
+  const l = raw.last, inLeague = (v) => isCount(v) && v <= TOP;
+  const last = isObject(l) && isCount(l.n) && inLeague(l.league) && inLeague(l.to) && isCount(l.place) && isCount(l.bonus)
+    ? { n: l.n, league: l.league, place: l.place, to: l.to, bonus: l.bonus } : null;
+  const s = drawSeason(leagues, isCount(raw.n) && raw.n ? raw.n : 1, rand, { last, holders, won, worn: won.some((w) => w.title === raw.worn) ? raw.worn : null });
+
+  const mine = leagueOf(s), cups = LEAGUES[mine].cups;
+  const fits = Array.isArray(raw.calendar) && raw.calendar.length === s.calendar.length && raw.calendar.every((e, i) => (i % 2 ? e?.cup === cups[(i - 1) / 2] : isTrackId(e?.track)))
+    && isCount(raw.at) && raw.at < s.calendar.length && Array.isArray(raw.results) && raw.results.length === raw.at;
+  if (!fits) return s;
+  s.calendar = raw.calendar.map((e) => (e.cup ? { cup: e.cup } : { track: e.track }));
+  s.at = raw.at;
+  s.results = raw.results.map((r) => (isCount(r?.place) && isCount(r.points) ? { place: r.place, points: r.points } : null));
+  if (isObject(raw.points)) for (const [id, p] of Object.entries(raw.points)) if (isMember(id) && isCount(p)) s.points[id] = p;
+  const field = Array.isArray(raw.field) ? raw.field : [];
+  if (new Set(field).size === GRID_SIZE - 1 && field.every((id) => id !== YOU && leagues[mine].includes(id))) {
+    s.field = [...field];
+    s.run = sanitizeRun(s, raw.run);
+  }
+  return s;
+}
+
+/** The event under way, if every part of it still makes sense; otherwise null, and it starts again. */
+function sanitizeRun(s, raw) {
+  const t = raw?.t, event = s.calendar[s.at], { name, tracks } = eventInfo(event), known = [YOU, ...s.field];
+  if (!isObject(t) || !Array.isArray(t.entries) || !isCount(t.round) || t.round >= tracks.length || t.tracks?.join() !== tracks.join()) return null;
+  const result = (r) => (isCount(r?.pos) && r.pos >= 1 ? { pos: r.pos, points: r.dnf ? 0 : POINTS[r.pos - 1] ?? 0, dnf: r.dnf ? String(r.dnf).slice(0, 40) : null } : null);
+  const entries = [];
+  for (const e of t.entries) {
+    if (!known.includes(e?.key) || entries.some((x) => x.key === e.key) || !Array.isArray(e.results)) return null;
+    const results = e.results.slice(0, t.round).map(result);
+    if (results.length !== t.round || results.includes(null)) return null;
+    entries.push({ key: e.key, name: racerDef(e.key)?.name ?? 'You', human: e.key === YOU, points: results.reduce((n, r) => n + r.points, 0), results });
+  }
+  if (entries.length !== (t.round ? known.length : 0)) return null;
+  // The latest race's own table (lastRound) is only for the screen straight after it.
+  return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true, wrecked: raw.wrecked === true };
+}

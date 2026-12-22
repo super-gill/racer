@@ -89,3 +89,18 @@
 #hangar-bar .sub { flex: 1; }
 #hangar[data-panel]:not([data-panel=""]) #hangar-bar .sub { visibility: hidden; height: 0; }
 #hangar-bar button { padding: 8px 14px; font-size: 12px; white-space: nowrap; }
+
+/* The season board: the calendar, the league table, the ranking and the titles. */
+#hangar .league { width: 100%; border-collapse: collapse; margin: 8px 0; line-height: 1.35; }
+#hangar .league td { padding: 3px 6px 3px 0; color: #e8d9c0; vertical-align: top; }
+#hangar .league td:first-child { width: 2.6em; color: var(--hud-dim); }
+#hangar .league td:last-child { text-align: right; white-space: nowrap; }
+#hangar .league .me td { color: var(--hud-fg); background: rgba(255, 207, 138, 0.1); }
+#hangar .league .up td:first-child { color: var(--hud-ok); }
+#hangar .league .down td:first-child { color: #ff7a55; }
+#hangar .league .cut td { border-top: 1px dashed var(--hud-line); }
+#hangar .league .head td { padding-top: 12px; color: var(--hud-dim); letter-spacing: 0.1em; text-align: left; }
+#hangar .league.titles td:first-child { width: auto; color: #e8d9c0; }
+#hangar .done { opacity: 0.55; }
+#hangar .worn-title { color: var(--hud-dim); font-size: 10px; }
+#hangar .stay { position: sticky; bottom: -20px; margin: 10px -18px 0; padding: 10px 18px 14px; background: #1c130b; border-top: 1px solid var(--hud-line); }

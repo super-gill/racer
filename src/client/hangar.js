@@ -1,7 +1,7 @@
 /**
  * The hangar: the career's home. Everything a career does starts here, by clicking on things in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
- * race board to race, the workbench for trims and paint, your home track's map, and the door to the junk
+ * season board for the season's ranked races, the race board for any other race, the workbench for trims and paint, your home track's map, and the door to the junk
  * shop. Results come back here.
  *
  * One panel at a time opens on the left; your pod's stats stay on the right, and show before and after
@@ -9,16 +9,17 @@
  * buttons, so the keyboard reaches everything the mouse does.
  *
  * The career itself is in shared/career.js and garage.js. main.js runs the races: this calls
- * handlers.race(pick), handlers.testRun(trackId, pod) and handlers.leave().
+ * handlers.seasonRace(pod), handlers.race(pick), handlers.testRun(trackId, pod) and handlers.leave().
  */
 import { SLOTS, PARTS, MAKERS, BASE_PARTS, TRIMS, describeStats, partStats, rollQuality, startCondition } from '../shared/parts.js';
 import { garageSpec, specWith, spareItems, fittedItem, fitItem, isFreePart, itemStats, condWords, repairCost, repairItem, replacementPrice,
   buyReplacement, fixCost, fixEverything, buyListing, sellItem, sellPrice, SHOP_RESTOCK_RACES } from '../shared/garage.js';
-import { canRace, missingSlots, setHome, LOANER_SPEC } from '../shared/career.js';
+import { canRace, missingSlots, setHome, skipLeagueEvent, cupPod, LOANER_SPEC } from '../shared/career.js';
+import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, CUP_POINTS, EVENT_POINTS, leagueTable, leagueOpening, ranking, standingOf, eventInfo, rivals,
+  titleOf, wonTitles, wearTitle } from '../shared/season.js';
+import { racerDef } from '../shared/racers.js';
 import { podStats, compareBuilds, topSpeedKmh, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
 import { TRACKS, trackDef, trackTags, isSprint, isTrackId } from '../shared/tracks.js';
-import { CUPS, cupDef, isCupId } from '../shared/cups.js';
-import { POINTS } from '../shared/tournament.js';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES } from '../shared/ai.js';
 import { SPEC_SCHEMA, clone } from '../shared/podPresets.js';
 import { formatTime } from '../shared/utils.js';
@@ -34,19 +35,21 @@ const slotName = (slot) => SLOTS.find(([k]) => k === slot)[1];
 const percent = (v) => `${Math.round(v * 100)}%`;
 const credits = (n) => `${n.toLocaleString('en-GB')} cr`;
 
-const PLACES = { board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk shop', '1'], bench: ['Workbench', '2'] };
-const PLACE_KEYS = { KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Numpad1: 'shop', Numpad2: 'bench' };
+const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk shop', '1'], bench: ['Workbench', '2'] };
+const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Numpad1: 'shop', Numpad2: 'bench' };
 
 const state = {
   open: false,
-  panel: null,            // 'slot' | 'board' | 'shop' | 'bench' | 'home' | null
+  panel: null,            // 'slot' | 'season' | 'board' | 'shop' | 'bench' | 'home' | null
   slot: null,             // the slot the slot panel is about
   item: null,             // the spare picked on the rack, lit in that panel
   choosing: false,        // the home panel: picking a track
+  page: 'season',         // the season panel: 'season' | 'ranking' | 'titles'
+  skipping: false,        // the season panel: asked to skip, not yet sure
   shownCredits: null,     // what the sign says: counts up to what you have
 };
 let career = null;
-let handlers = { race: () => {}, testRun: () => {}, leave: () => {} };
+let handlers = { race: () => {}, seasonRace: () => {}, testRun: () => {}, leave: () => {} };
 
 /* ---------- The race board's pick, remembered in this browser ---------- */
 
@@ -56,10 +59,14 @@ function loadPick() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(PICK_KEY)); } catch { /* storage blocked or bad JSON */ }
   const track = (id, sprint) => (isTrackId(id) && isSprint(trackDef(id)) === sprint ? id : TRACKS.find((t) => isSprint(t) === sprint).id);
-  return { mode: ['race', 'sprint', 'cup'].includes(raw?.mode) ? raw.mode : 'race', cup: isCupId(raw?.cup) ? raw.cup : CUPS[0].id,
+  return { mode: raw?.mode === 'sprint' ? 'sprint' : 'race',
     race: track(raw?.race, false), sprint: track(raw?.sprint, true), pod: raw?.pod === 'loaner' ? 'loaner' : 'garage' };
 }
 const savePick = () => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* not saved, still applied */ } };
+
+/** The race board's track: the one picked, or the first one open to you while that is locked. */
+const isOpen = (id) => career.unlocks.tracks.includes(id);
+const pickedTrack = () => (isOpen(pick[pick.mode]) ? pick[pick.mode] : TRACKS.find((t) => isSprint(t) === (pick.mode === 'sprint') && isOpen(t.id)).id);
 
 /* ---------- Coming and going ---------- */
 
@@ -119,6 +126,7 @@ function refresh(rebuild = false) {
   room.lightBay(state.panel === 'slot' ? state.slot : null);
   room.showBoard(boardLines());
   showHomeMap();
+  showSeasonSign();
   renderTags();
   renderBar();
   renderPanel();
@@ -142,16 +150,17 @@ function openSpot(spot) {
 }
 
 function openPanel(panel, slot = null, item = null) {
-  Object.assign(state, { panel, slot, item, choosing: panel === 'home' && !career.home });
+  Object.assign(state, { panel, slot, item, choosing: panel === 'home' && !career.home, skipping: false, page: 'season' });
   $('hangar-panel').classList.toggle('show', !!panel);
+  $('hangar-panel').scrollTop = 0;
   $('hangar').dataset.panel = panel ?? '';
   room.lookAt(panel && panel !== 'slot' ? panel : 'pod', panel === 'slot' ? slot : null);
   room.lightBay(panel === 'slot' ? slot : null);
   renderPanel();
   preview(null);
-  $('hangar-panel').scrollTop = 0;
-  if (panel) focusFirst();
-  else document.activeElement?.blur?.();
+  if (!panel) { document.activeElement?.blur?.(); return; }
+  focusFirst();
+  if (panel === 'season') $('hangar-panel').scrollTop = 0;   // the calendar first: its Race button stays in view at the bottom
 }
 
 /** Closes the open panel, with the keyboard back on what opened it. Returns false if none was open. */
@@ -175,7 +184,7 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = document.activeElement, key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body] = { slot: slotPanel, board: boardPanel, shop: shopPanel, bench: benchPanel, home: homePanel }[state.panel]();
+  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, bench: benchPanel, home: homePanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
@@ -259,27 +268,112 @@ function shopPanel() {
 const row = (name, options, current) => `<div class="menu-tabs setting-row">${options.map(([id, label, off]) =>
   `<button data-do="${name}" data-id="${id}"${id === current ? ' class="on"' : ''}${off ? ' disabled' : ''}>${escapeHtml(label)}</button>`).join('')}</div>`;
 
-/** The race board: what to race, where, against whom and in which pod, then Go. */
+/* ---------- The season board ---------- */
+
+const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
+const racerName = (id) => (id === YOU ? 'You' : racerDef(id).name);
+const nameCell = (id) => { const title = titleOf(career.season, id); return `${escapeHtml(racerName(id))}${title ? `<div class="worn-title">${escapeHtml(title)}</div>` : ''}`; };
+
+/** The season: the calendar and the next event, the ranking of 60, or the titles. */
+function seasonPanel() {
+  const page = { season: seasonPage, ranking: rankingPage, titles: titlesPage }[state.page]();
+  return [`Season ${career.season.n}`, `${row('page', [['season', 'Season'], ['ranking', 'Ranking'], ['titles', 'Titles']], state.page)}${page}`];
+}
+
+function seasonPage() {
+  const s = career.season, { league, place, rank } = standingOf(s), event = eventInfo(s.calendar[s.at]);
+  const calendar = s.calendar.map((e, i) => {
+    const result = s.results[i], done = i < s.at;
+    const how = !done ? (i === s.at ? (s.run?.t.round ? 'Under way' : 'Next') : '') : result ? `${ordinal(result.place)}, +${result.points}` : 'Skipped';
+    return `<tr class="${done ? 'done' : i === s.at ? 'me' : ''}"><td>${i + 1}</td><td>${escapeHtml(eventInfo(e).name)}</td><td>${how}</td></tr>`;
+  }).join('');
+  return `${s.at === 0 && !s.run && s.last ? lastSeason(s.last) : ''}
+    <div class="part-name">${escapeHtml(LEAGUES[league].name)}</div>
+    <div class="sub">${ordinal(place)} of ${LEAGUE_SIZE} in the league, <b>ranked ${ordinal(rank)} of ${ranking(s).length}</b>. Only these events score ranking points, and they wait until you are ready.</div>
+    <table class="league">${calendar}</table>
+    ${nextEvent(s, event)}
+    <h2>League table</h2>${leagueRows(league)}`;
+}
+
+function lastSeason({ n, league, place, to, bonus }) {
+  const moved = to > league ? `Up to the ${LEAGUES[to].name}, with its tracks open to you for good.`
+    : to < league ? `Down to the ${LEAGUES[to].name}. Your tracks stay open.` : `Another season in the ${LEAGUES[to].name}.`;
+  return `<div class="card-part fitted"><div class="part-name">Season ${n}: ${ordinal(place)} in the ${escapeHtml(LEAGUES[league].name)}</div>
+    <div class="${to > league ? 'gain' : to < league ? 'cost' : 'even'}">${escapeHtml(moved)}</div>${bonus ? `<div class="gain">League champion: +${credits(bonus)}</div>` : ''}</div>`;
+}
+
+function nextEvent(s, { name, blurb, cup, tracks, points, title }) {
+  const round = s.run?.t.round ?? 0, wrecked = !!s.run?.wrecked, ready = canRace(career), pod = cupPod(career, { picked: pick.pod, wrecked });
+  const list = tracks.map((id, i) => `<div class="track-row${i < round ? ' done' : ''}"><b>${tracks.length > 1 ? `${i + 1}. ` : ''}${escapeHtml(trackDef(id).name)}</b> <span class="tags">${escapeHtml(trackTags(trackDef(id)))}</span></div>`).join('');
+  const go = round ? `Race ${round + 1} of ${tracks.length}` : 'Race';
+  const skip = round ? '' : state.skipping
+    ? '<button data-do="skipyes">Yes, skip it: no points</button><button data-do="skipno">Keep it</button>'
+    : '<button data-do="skip" class="back">Skip this event</button>';
+  return `<h2>${round ? 'Under way' : 'Next'}</h2><div class="part-name">${escapeHtml(name)}</div><div class="sub">${escapeHtml(blurb)}</div>${list}
+    <div class="sub">Ranking points for 1st to 6th: ${points.join(', ')}.${cup ? ` Prize ${cup.prize.join(', ')} cr. The winner is the <b>${escapeHtml(title)}</b>, now ${escapeHtml(racerName(s.holders[cup.id]))}.` : ''}</div>
+    <h2>On your grid</h2><table class="league">${rivals(s).map((r) => ({ ...r, rank: standingOf(s, r.id).rank })).sort((a, b) => a.rank - b.rank).map((r) => `<tr><td>${ordinal(r.rank)}</td><td>${nameCell(r.id)}</td><td>#${r.number}</td></tr>`).join('')}</table>
+    <h2>AI drivers</h2>${difficultyRow()}
+    <h2>Pod</h2>${podRow(pod, ready && !(wrecked && fixCost(career) > 0), 'season')}
+    <div class="menu-buttons stay"><button data-do="seasongo" class="primary">${go}</button>${skip}</div>`;
+}
+
+/** A league's table, with who goes up and who goes down. */
+function leagueRows(league) {
+  const table = leagueTable(career.season, league), top = league === LEAGUES.length - 1;
+  return `<table class="league">${table.map(({ id, points }, i) => {
+    const up = i < MOVERS && !top, down = i >= table.length - MOVERS && league > 0;
+    return `<tr class="${[id === YOU && 'me', up && 'up', down && 'down', i === MOVERS && !top && 'cut', i === table.length - MOVERS && league > 0 && 'cut'].filter(Boolean).join(' ')}">
+      <td>${i + 1}</td><td>${nameCell(id)}</td><td>${points}</td></tr>`;
+  }).join('')}</table><div class="sub">${top ? '' : `The top ${MOVERS} go up to the ${escapeHtml(LEAGUES[league + 1].name)}. `}${league ? `The bottom ${MOVERS} go down to the ${escapeHtml(LEAGUES[league - 1].name)}.` : 'Nobody goes down from here.'}</div>`;
+}
+
+function rankingPage() {
+  let league = null;
+  const rows = ranking(career.season).map((r, i) => {
+    const head = r.league !== league ? `<tr class="head"><td colspan="3">${escapeHtml(LEAGUES[league = r.league].name)}</td></tr>` : '';
+    return `${head}<tr class="${r.id === YOU ? 'me' : ''}"><td>${i + 1}</td><td>${nameCell(r.id)}</td><td>${r.points}</td></tr>`;
+  }).join('');
+  return `<div class="sub">Every pod racer there is, league on league. Points start again each season: a championship is worth ${CUP_POINTS[0]} for the win, a ranked event ${EVENT_POINTS[0]}.</div>
+    <table class="league">${rows}</table>`;
+}
+
+function titlesPage() {
+  const s = career.season, won = wonTitles(s), names = [...new Map(won.map((w) => [w.title, w.name]))];
+  return `<h2>Yours</h2>${won.length ? `${won.map((w) => `<div class="track-row">${escapeHtml(w.name)}, season ${w.season}</div>`).join('')}
+      <div class="sub">Go by:</div><div class="menu-buttons track-list">${[...names, ['', 'No title']].map(([key, name]) =>
+    `<button data-do="wear" data-id="${key}"${key === (s.worn ?? '') ? ' class="on"' : ''}>${escapeHtml(name)}</button>`).join('')}</div>` : '<div class="sub">None yet. Win a championship or a league and its title is yours to wear.</div>'}
+    <h2>Who holds what</h2>${LEAGUES.map((l, i) => `<div class="sub">${escapeHtml(l.name)}</div><table class="league titles">${TITLES.filter((t) => t.league === i).map((t) =>
+    `<tr class="${s.holders[t.key] === YOU ? 'me' : ''}"><td>${escapeHtml(t.name)}</td><td>${escapeHtml(racerName(s.holders[t.key]))}</td></tr>`).join('')}</table>`).reverse().join('')}`;
+}
+
+/** The season on the wall: the top of your league and you. */
+function showSeasonSign() {
+  const s = career.season, { league, place, rank } = standingOf(s), table = leagueTable(s, league);
+  const rows = table.map((r, i) => ({ place: i + 1, who: racerName(r.id), points: r.points, me: r.id === YOU })).filter((r, i) => i < (place <= 5 ? 5 : 4) || r.me);
+  room.showSeason({ name: LEAGUES[league].name.toUpperCase(), rows, foot: `SEASON ${s.n}   EVENT ${s.at + 1} OF ${s.calendar.length}   RANKED ${ordinal(rank).toUpperCase()}` });
+}
+
+/* ---------- The race board, home and the workbench ---------- */
+
+const difficultyRow = () => `${row('difficulty', Object.entries(DIFFICULTY_NAMES), savedDifficulty())}<div class="sub">${escapeHtml(DIFFICULTY_BLURBS[savedDifficulty()])}</div>`;
+
+/** The race board: any open track for prize money, against whom and in which pod, then Go. */
 function boardPanel() {
-  const cup = pick.mode === 'cup' ? cupDef(pick.cup) : null, ready = canRace(career), pod = ready ? pick.pod : 'loaner';
-  const difficulty = savedDifficulty();
-  const modes = [['race', 'Race'], ['sprint', 'Sprint'], ...CUPS.map((c) => [`cup:${c.id}`, c.name])];
-  const tracks = cup
-    ? `<div class="sub">${escapeHtml(cup.blurb)} ${cup.tracks.length} races, points for 1st to 6th (${POINTS.join(', ')}). The final top ${cup.prize.length} also win ${cup.prize.join(', ')} cr. Damage carries over; repairs between races.</div>`
-      + cup.tracks.map((id, i) => `<div class="track-row"><b>${i + 1}. ${escapeHtml(trackDef(id).name)}</b><span class="tags">${escapeHtml(trackTags(trackDef(id)))}</span></div>`).join('')
-    : `<div class="menu-buttons track-list">${TRACKS.filter((t) => isSprint(t) === (pick.mode === 'sprint')).map((t) =>
-      `<button data-do="track" data-id="${t.id}"${t.id === pick[pick.mode] ? ' class="on"' : ''}>${escapeHtml(t.name)}<span class="tags">${escapeHtml(trackTags(t))}</span></button>`).join('')}</div>`;
-  return ['Race board', `${row('mode', modes, cup ? `cup:${cup.id}` : pick.mode)}${tracks}
-    <h2>AI drivers</h2>${row('difficulty', Object.entries(DIFFICULTY_NAMES), difficulty)}<div class="sub">${escapeHtml(DIFFICULTY_BLURBS[difficulty])}</div>
+  const ready = canRace(career), pod = ready ? pick.pod : 'loaner', on = pickedTrack();
+  const tracks = TRACKS.filter((t) => isSprint(t) === (pick.mode === 'sprint')).map((t) =>
+    `<button data-do="track" data-id="${t.id}"${t.id === on ? ' class="on"' : ''}${isOpen(t.id) ? '' : ' disabled'}>${escapeHtml(t.name)}<span class="tags">${isOpen(t.id) ? escapeHtml(trackTags(t)) : `Opens in the ${escapeHtml(leagueOpening(t.id).name)}`}</span></button>`).join('');
+  return ['Race board', `<div class="sub">Races for prize money, as many as you like. Ranked events and championships are on the season board (S).</div>
+    ${row('mode', [['race', 'Race'], ['sprint', 'Sprint']], pick.mode)}<div class="menu-buttons track-list">${tracks}</div>
+    <h2>AI drivers</h2>${difficultyRow()}
     <h2>Pod</h2>${podRow(pod, ready)}
     <div class="menu-buttons"><button data-do="go" class="primary">Go</button></div>`];
 }
 
-/** Your pod or the loaner, with your pod's state and the repairs it needs. */
-function podRow(pod, ready, test = false) {
+/** Your pod or the loaner, with your pod's state and the repairs it needs. kind: 'race', 'season' (full points in either) or 'test'. */
+function podRow(pod, ready, kind = 'race') {
   const cost = fixCost(career);
   return row('pod', [['garage', 'Your pod', !ready], ['loaner', 'Loaner']], pod)
-    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `${ready ? '' : `${podSummary(career)} `}The scrap dealer's Backyard pod: free, its damage isn't yours to fix${test ? '' : ', and he keeps half the prize'}.` : podSummary(career))}</div>`
+    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `${ready ? '' : `${podSummary(career)} `}The scrap dealer's Backyard pod: free, its damage isn't yours to fix${kind === 'test' ? '' : ', and he keeps half the prize'}.${kind === 'season' ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
     + (cost ? `<button class="small" data-do="fix"${career.credits ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '');
 }
 const fixLabel = (cost) => (career.credits >= cost ? `Fix everything · ${credits(cost)}` : `Fix what you can · ${credits(cost)} for all`);
@@ -294,8 +388,7 @@ export function podSummary(c) {
 
 /** What the board in the room says. */
 function boardLines() {
-  const cup = pick.mode === 'cup' ? cupDef(pick.cup) : null;
-  return [cup ? cup.name : trackDef(pick[pick.mode]).name, cup ? `${cup.tracks.length} races for the cup` : pick.mode === 'sprint' ? 'Sprint' : 'Single race',
+  return [trackDef(pickedTrack()).name, pick.mode === 'sprint' ? 'Sprint' : 'Single race',
     `${DIFFICULTY_NAMES[savedDifficulty()]} AI`, '', `Raced ${career.record.races}   Won ${career.record.wins}   Podiums ${career.record.podiums}`];
 }
 
@@ -311,7 +404,7 @@ function homePanel() {
     <table class="times"><tr><td>Your best ${isSprint(t) ? 'run' : 'lap'}</td><td>${times ? formatTime(times.best) : 'Not set yet'}</td></tr>
     <tr><td>Latest test</td><td>${times ? `${formatTime(times.last)}${times.last > times.best ? ` (+${(times.last - times.best).toFixed(2)} s)` : ' (your best)'}` : '--'}</td></tr></table>
     <div class="sub">You alone against the clock. No prize, and the crew puts the pod back as it was, so fit a part and see what it is worth.</div>
-    <h2>Pod</h2>${podRow(ready ? pick.pod : 'loaner', ready, true)}
+    <h2>Pod</h2>${podRow(ready ? pick.pod : 'loaner', ready, 'test')}
     <div class="menu-buttons"><button data-do="test" class="primary">Test run</button><button data-do="movehome" class="back">Pick another home track</button></div>`];
 }
 
@@ -381,11 +474,22 @@ const actions = {
     fitNow(listing.slot, result.item.id, change, result.text);
   },
   sell: (id) => changed(sellItem(career, id), true),
-  mode: (id) => { const [mode, cup] = id.split(':'); pick.mode = mode; if (cup) pick.cup = cup; picked(); },
+  mode: (id) => { pick.mode = id; picked(); },
   track: (id) => { pick[pick.mode] = id; picked(); $('hangar-panel').querySelector('[data-do="go"]').focus(); },
   difficulty: (id) => { saveDifficulty(id); picked(); },
   pod: (id) => { pick.pod = id; picked(); },
-  go: () => handlers.race({ mode: pick.mode, cup: pick.cup, track: pick[pick.mode], pod: canRace(career) ? pick.pod : 'loaner' }),
+  go: () => handlers.race({ track: pickedTrack(), pod: canRace(career) ? pick.pod : 'loaner' }),
+  page: (id) => { state.page = id; state.skipping = false; renderPanel(); $('hangar-panel').scrollTop = 0; },
+  wear: (id) => { wearTitle(career.season, id || null); changed({ ok: true, text: id ? `You go by ${TITLES.find((t) => t.key === id).name}` : 'No title worn' }); },
+  seasongo: () => handlers.seasonRace(pick.pod),
+  skip: () => { state.skipping = true; renderPanel(); $('hangar-panel').querySelector('[data-do="skipno"]').focus(); },
+  skipno: () => { state.skipping = false; renderPanel(); $('hangar-panel').querySelector('[data-do="skip"]').focus(); },
+  skipyes: () => {
+    state.skipping = false;
+    const { season } = skipLeagueEvent(career);
+    changed({ ok: true, text: season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : 'Skipped: the league raced without you' });
+    $('hangar-panel').scrollTop = 0;
+  },
   sethome: (id) => { setHome(career, id); state.choosing = false; changed({ ok: true, text: `${trackDef(id).name} is home` }); focusFirst(); },
   movehome: () => { state.choosing = true; renderPanel(); focusFirst(); },
   test: () => handlers.testRun(career.home, canRace(career) ? pick.pod : 'loaner'),
@@ -476,7 +580,7 @@ function preview(what) {
 }
 
 function renderStats(after, name) {
-  const loaner = !after && (state.panel === 'board' || state.panel === 'home') && (pick.pod === 'loaner' || !canRace(career));
+  const loaner = !after && ['season', 'board', 'home'].includes(state.panel) && (pick.pod === 'loaner' || !canRace(career));
   const spec = loaner ? LOANER_SPEC : garageSpec(career);
   const now = podStats(spec, 1), then = after ? podStats(after, 1) : null;
   const at = (v) => Math.max(0, Math.min(100, 50 + ((v - 1) / STAT_RANGE) * 50));

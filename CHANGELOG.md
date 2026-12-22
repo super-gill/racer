@@ -3,6 +3,23 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.32.0] - 2026-12-22
+
+### Added
+- **Racing seasons.** Your career now has a calendar on the new season board in the hangar (S): ranked event, championship, ranked event, championship, ranked event. It waits for you, so mend, shop, test and race for money in between, or skip an event for no points
+- **One ranking of 60 pod racers**, you included, in five leagues of twelve: Yard League, Territory Series, Homeworld Championship, Sector Tour, Grand Circuit. You start 60th. At the end of a season the top three of each league go up and the bottom three go down, you too, and the points start again
+- **59 named racers**, each with a pod, a number, their own paint and their own way of driving. You race the ones in your league, and they move up and down as well. The usual five drivers are among them, and still make up the field in Practice and on a LAN
+- **Eight new championships**, two to a league with the Canyon Cup and Salt Week: Scrap Derby, Surplus Series, Dash Trophy, Stadium Series, Iron Cup, Basin Endurance, Long Road and Grand Championship
+- **Titles.** Every championship and league has a champion, from "Scrap Derby Champion" to "Champion of the World". Win one and it stays in your record with the season you won it. Pick one to go by: it shows under your name in the results and the ranking
+- Winning a league pays a bonus: 500, 1,000, 2,000, 3,500 or 6,000 cr
+- A championship under way is saved after every race, so you can close the game and carry on
+
+### Changed
+- **Career races only use tracks your league has opened.** You start with Desert Canyon, Crossroads Stadium and Salt Flat Sprint, and each league you reach opens more. They stay open if you go back down. Practice and LAN still have every track
+- In the career, the Canyon Cup and Salt Week are now championships in their league's season, not on the race board. Salt Week pays 900, 450, 225 cr there (was 500, 250, 125)
+- Quitting a season race after the start, or closing the page, counts as retiring from that race
+- A career from an earlier version keeps its credits, parts and record, and joins the ranking in 60th
+
 ## [0.31.0] - 2026-12-22
 
 ### Changed

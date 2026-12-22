@@ -17,7 +17,6 @@ import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { track, trackInfo, loadTrack, raceLaps } from '../shared/track.js';
 import { trackDef } from '../shared/tracks.js';
-import { cupDef } from '../shared/cups.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera, ensureWorld } from './scene.js';
@@ -42,7 +41,9 @@ import {
 } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod, LOANER_CHOICE } from './careerStore.js';
 import { fixCost, fixEverything } from '../shared/garage.js';
-import { settleRace, settleCup, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
+import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
+import { YOU, startEvent, rivals, leagueOf, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { racerDef } from '../shared/racers.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { initHangar, enterHangar, leaveHangar, hangarKeys, drawHangarFrame, podSummary } from './hangar.js';
@@ -77,15 +78,16 @@ const client = {
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
-  tournament: null,          // solo cup in progress (shared/tournament.js), or null
-  cupLoaner: false,          // that cup: any race of it was in the loaner (half the cup prize)
-  cupWrecked: false,         // that cup: your own pod was destroyed in it, so it goes on in the loaner until the pod is fully fixed
+  tournament: null,          // solo cup or season event in progress (shared/tournament.js), or null
+  season: false,             // that is a career season event: its progress is in the career save (shared/season.js run)
+  scored: false,             // this race of it has been scored
+  drivers: null,             // who the AI drives as: racers from your league (shared/racers.js), or null for the usual five
   paid: false,               // this race is settled: prize money and damage are in the career save (or it wasn't a career pod)
   wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
   careerPod: 'garage',       // career races and test runs: in the 'garage' pod or the 'loaner'
   test: false,               // this race is a test run on the home track: alone, no prize, no lasting damage
 };
-const SOLO_KEY = 'you';      // the solo player's row in the tournament table
+const SOLO_KEY = YOU;        // the solo player's row in the tournament table
 
 loadSavedTuning();
 buildTuningPanel();
@@ -143,6 +145,7 @@ function restart() {
   drainEvents();
   client.resultsTimer = 0;
   client.paid = false;
+  client.scored = false;
   client.wrecked = null;
   $('results-pay').textContent = '';
   $('results-screen').classList.remove('show');
@@ -162,8 +165,8 @@ function refreshCareerPod() {
   myPod = client.careerPod === 'loaner' ? loanerPod() : loadGaragePod();
 }
 
-/** Solo cup: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
-const nextCupPod = (c = loadCareer()) => cupPod(c, { picked: client.careerPod, wrecked: client.cupWrecked });
+/** Season event: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
+const nextCupPod = (c) => cupPod(c, { picked: client.careerPod, wrecked: !!c.season.run?.wrecked });
 
 /** How the local pod's race went, for the career (shared/career.js settleRace). */
 const raceOutcome = () => ({
@@ -188,10 +191,11 @@ function payRace(out) {
   const outcome = raceOutcome();
   const c = loadCareer();
   const { prize, restocked, damage } = settleRace(c, { ...outcome, place, out });
+  // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
+  if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
   const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
-  if (client.tournament && client.wrecked && !outcome.loaner) client.cupWrecked = true;
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
     lines.push(...damageLines(damage));
@@ -225,7 +229,37 @@ function settleAbandoned() {
   saveCareer(c);
   toast('Race abandoned: the damage stays on your pod');
 }
-addEventListener('pagehide', settleAbandoned);
+addEventListener('pagehide', () => { settleAbandoned(); settleSeasonRace(); });
+
+/**
+ * Leaving a season race that has started, by quitting or closing the page: it counts. Out part way, you
+ * retire from it with no points; the others score as they stand. Before the start nothing is lost.
+ */
+function settleSeasonRace() {
+  if (!client.season || client.scored || client.screen !== 'race' || race.phase === 'countdown') return;
+  const order = standings();
+  if (localPod.active) {
+    localPod.dnf = 'Retired';
+    order.push(...order.splice(order.indexOf(localPod), 1));
+  }
+  scoreSeason(order);
+}
+
+/** Scores a season race in the career save. Returns what the event came to if that was its last race, or null. */
+function scoreSeason(order) {
+  client.scored = true;
+  const c = loadCareer();
+  if (!c.season.run) return null;                 // already settled, in another tab
+  client.tournament = c.season.run.t;
+  const done = scoreLeagueRace(c, tableRows(order));
+  saveCareer(c);
+  return done;
+}
+
+/** A race's final order as tournament.js scoreRace wants it: racers go by their id, the usual AI drivers by name. */
+const tableRows = (order) => order.map((pod) => ({
+  key: pod === localPod ? SOLO_KEY : pod.ai.id ?? `ai:${pod.name}`, name: pod.name, human: pod === localPod, dnf: pod.dnf,
+}));
 
 const showLines = (el, lines) => { el.innerHTML = lines.map((l) => `<div>${escapeHtml(l)}</div>`).join(''); };
 const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
@@ -236,27 +270,39 @@ function startRace() {
   $('standings-screen').classList.remove('show');
   $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
+  $('pause-quit').textContent = client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
   restart();
 }
 
 // ---------------------------------------------------------------- solo tournament
 
-/** A cup (shared/cups.js), from the race board or Practice: a series of races against the AI. */
+/** A cup (shared/cups.js) from Practice: a series of races against the AI. */
 function startTournament(cup) {
   client.tournament = newTournament(cup);
-  client.cupLoaner = false;
-  client.cupWrecked = false;
+  startTournamentRace();
+}
+
+/** The career's next season event, or the one under way, from the season board. */
+function startSeasonEvent(pod) {
+  takePressed();                                   // the Enter that pressed Go
+  client.careerPod = pod;
+  client.season = true;
+  client.test = false;
+  leaveHangar();
   startTournamentRace();
 }
 
 function startTournamentRace() {
-  loadTrack(nextTrack(client.tournament));
-  if (careerPod()) {
-    // As the last race and any repairs left it. Destroyed and not fixed, or with parts missing, the cup goes on in the loaner.
-    myPod = nextCupPod() === 'loaner' ? loanerPod() : loadGaragePod();
-    if (myPod.loaner) client.cupLoaner = true;
+  if (client.season) {
+    const c = loadCareer(), run = startEvent(c.season);
+    // As the last race and any repairs left it. Destroyed and not fixed, or with parts missing, the event goes on in the loaner.
+    myPod = nextCupPod(c) === 'loaner' ? loanerPod() : loadGaragePod();
+    if (myPod.loaner) run.loaner = true;
+    saveCareer(c);
+    client.tournament = run.t;
+    client.drivers = rivals(c.season);
   }
+  loadTrack(nextTrack(client.tournament));
   rebuildSoloRace();
   startRace();
 }
@@ -266,50 +312,68 @@ function startTournamentRace() {
  * Nothing more happens in this race, so the field doesn't need drawing on the way.
  */
 function scoreTournamentRace() {
+  if (client.scored) { leaveRace(); return; }      // it was settled when the page was put away
   finishField(FINISH_FIELD_LIMIT);
   drainEvents();
-  scoreRace(client.tournament, standings().map((pod) => ({
-    key: pod === localPod ? SOLO_KEY : `ai:${pod.name}`, name: pod.name, human: pod === localPod, dnf: pod.dnf,
-  })));
+  let done = null;
+  if (client.season) done = scoreSeason(standings());
+  else scoreRace(client.tournament, tableRows(standings()));
   $('results-screen').classList.remove('show');
   client.resultsTimer = 0;
-  const view = standingsView(client.tournament);
-  let won = '';
-  if (view.over && careerPod()) {
-    const place = view.table.findIndex((e) => e.key === SOLO_KEY) + 1;
-    const c = loadCareer();
-    const prize = settleCup(c, view.cup, place, client.cupLoaner);
-    saveCareer(c);
-    won = prize ? `+${prize} cr for ${ordinal(place)} in the ${view.name}${client.cupLoaner ? ' (half, for using the loaner)' : ''}. You have ${c.credits} cr.` : '';
-  }
-  showStandings(view, won);
+  showStandings(standingsView(client.tournament), done ? eventLines(done) : []);
 }
 
-/** won: a line about the cup's prize money, once it is over. */
-function showStandings(view, won = '') {
+/** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
+function eventLines({ place, points, prize, loaner, title, season, opened }) {
+  const c = loadCareer(), now = standingOf(c.season), lines = [];
+  const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
+  lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}`);
+  if (title) lines.push(`You are the ${named(title)}!`);
+  if (!season) {
+    lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);
+    return lines;
+  }
+  const was = LEAGUES[season.league], next = LEAGUES[season.to];
+  lines.push(`Season ${season.n} is over: ${ordinal(season.place)} in the ${was.name}.${season.bonus ? ` You are the ${named(was.id)}! +${season.bonus} cr.` : ''}`);
+  lines.push(season.to > season.league ? `Invited up to the ${next.name}.` : season.to < season.league ? `Down to the ${next.name} for next season.` : `Another season in the ${next.name}.`);
+  if (opened.length) lines.push(`New tracks open: ${opened.map((id) => trackDef(id).name).join(', ')}.`);
+  return lines;
+}
+
+/** lines: what a season event brought you, once it is over. */
+function showStandings(view, lines = []) {
   client.screen = 'standings';
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
-  $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY);
+  $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY, seasonTitles());
   $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
-  $('standings-pay').textContent = won;
+  showLines($('standings-pay'), lines);
   if (!view.over) showCupRepairs();
   $('standings-screen').classList.add('show');
 }
 
-/** Between the races of a career cup: what state your pod is in, and R to fix it. */
+/** Titles for the results and standings: career races only. */
+function seasonTitles() {
+  if (!client.drivers) return undefined;
+  const { season } = loadCareer();
+  return (key) => titleOf(season, key);
+}
+
+/** Between the races of a championship: what state your pod is in, and R to fix it. */
 function showCupRepairs(note = '') {
-  if (!careerPod() || client.careerPod === 'loaner') return;
+  if (!client.season || client.careerPod === 'loaner') return;
   const c = loadCareer(), cost = fixCost(c);
   showLines($('standings-pay'), [note, podSummary(c),
-    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${client.cupWrecked ? ', unless you fix everything on your pod first' : ' until the empty slots are filled'}.`,
+    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${c.season.run?.wrecked ? ', unless you fix everything on your pod first' : ' until the empty slots are filled'}.`,
     cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 
 /** Puts away a solo race or tournament, finished or quit. */
 function closeRace() {
   settleAbandoned();
+  settleSeasonRace();
   client.tournament = null;
+  client.season = false;
   client.test = false;
   client.paused = false;
   client.resultsTimer = 0;
@@ -321,28 +385,36 @@ function leaveRace() { if (careerPod()) goHangar(); else backToMenu(); }
 
 /** To the hangar, from the main menu or a career race. */
 function goHangar() {
+  const from = client.season ? 'season' : null;   // back to the season board after one of its races
   closeRace();
   client.screen = 'hangar';
   $('title-screen').classList.remove('show');
-  enterHangar();
+  enterHangar(from);
 }
 
 /** Out of the hangar onto the grid, in your own pod or the loaner. */
-function raceFromHangar({ mode, cup, track: id, pod }, test = false) {
+function raceFromHangar({ track: id, pod }, test = false) {
   takePressed();                                   // the Enter that pressed Go
   client.careerPod = pod;
   client.test = test;
   leaveHangar();
-  if (mode === 'cup') { refreshCareerPod(); startTournament(cupDef(cup)); return; }
+  client.drivers = test ? null : leagueRivals();
   refreshCareerPod();
   loadTrack(id);
   rebuildSoloRace();
   startRace();
 }
 
+/** Five racers from your league, for an ordinary career race. */
+function leagueRivals() {
+  const { season } = loadCareer(), pool = season.leagues[leagueOf(season)].filter((id) => id !== YOU);
+  return Array.from({ length: 5 }, () => racerDef(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]));
+}
+
 /** To the main menu, on the practice track picked there. */
 function backToMenu() {
   closeRace();
+  client.drivers = null;
   leaveHangar();
   client.screen = 'title';
   $('title-screen').classList.add('show');
@@ -571,7 +643,7 @@ function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
-    if (pressed.has('KeyR') && !isOver(client.tournament) && careerPod() && client.careerPod !== 'loaner') {
+    if (pressed.has('KeyR') && !isOver(client.tournament) && client.season && client.careerPod !== 'loaner') {
       const c = loadCareer(), result = fixEverything(c);
       if (result.ok) saveCareer(c);
       showCupRepairs(result.text);
@@ -582,7 +654,7 @@ function handleCommands() {
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
-    if (pressed.has('KeyR')) toast('No restarts in a tournament');
+    if (pressed.has('KeyR')) toast(client.season ? 'No restarts in a ranked race' : 'No restarts in a tournament');
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
@@ -768,7 +840,9 @@ function setupPod() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 function rebuildSoloRace() {
   const autodrive = localPod.autodrive;
-  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id, savedDifficulty(), { alone: client.test });
+  [localPod] = setupRace([{ name: 'You', spec: myPod.spec }], trackInfo.id, savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
+  const title = seasonTitles();
+  for (const pod of pods) pod.title = title?.(pod === localPod ? YOU : pod.ai.id) ?? null;
   localPod.autodrive = autodrive;
   showWorld();
   buildViews();
@@ -797,7 +871,8 @@ function cyclePod(step) {
 }
 initHangar({
   race: (pick) => raceFromHangar(pick),
-  testRun: (id, pod) => raceFromHangar({ mode: 'race', track: id, pod }, true),
+  testRun: (id, pod) => raceFromHangar({ track: id, pod }, true),
+  seasonRace: (pod) => startSeasonEvent(pod),
   leave: () => backToMenu(),
 });
 // /?menu=hangar or settings opens there. Dropped from the address afterwards.

@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament' or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers' or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -37,7 +37,9 @@ import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import * as Career from '../src/shared/career.js';
-import { CUPS } from '../src/shared/cups.js';
+import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
+import * as Season from '../src/shared/season.js';
+import { RACERS, racerDef } from '../src/shared/racers.js';
 import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
@@ -747,6 +749,105 @@ function flapChecks() {
   return errors.map((e) => `flaps: ${e}`);
 }
 
+/** Seasons, the ranking of 60, going up and down, titles, and what they pay (shared/season.js, racers.js). */
+function seasonChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU, LEAGUES, LEAGUE_SIZE, MOVERS } = Season;
+
+  // Data: 59 different racers, and leagues whose championships only use tracks they have opened.
+  check(RACERS.length === 59 && new Set(RACERS.map((r) => r.id)).size === 59 && new Set(RACERS.map((r) => r.number)).size === 59, 'the racers are not 59 different ones');
+  check(RACERS.every((r) => r.spec && JSON.stringify(sanitizeSpec(r.spec)) === JSON.stringify(r.spec)), 'a racer has an invalid pod');
+  LEAGUES.forEach((l, i) => l.cups.forEach((id) => {
+    check(isCupId(id) && cupDef(id).title && cupDef(id).prize[0] > 0, `${l.name}: ${id} is not a championship`);
+    check(cupDef(id).tracks.every((t) => Season.leagueTracks(i).includes(t)), `${l.name}: ${id} needs a track that is still locked`);
+  }));
+  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track is opened by no league, or by two');
+
+  const whole = (s) => s.leagues.length === 5 && s.leagues.every((l) => l.length === LEAGUE_SIZE) && new Set(s.leagues.flat()).size === 60
+    && s.leagues[Season.leagueOf(s)].includes(YOU) && s.field.length === 5 && !s.field.includes(YOU) && s.field.every((id) => s.leagues[Season.leagueOf(s)].includes(id));
+  /** Races the next event, always finishing in this place. */
+  const raceEvent = (c, place) => {
+    Season.startEvent(c.season);
+    for (;;) {
+      const order = [...c.season.field];
+      order.splice(place - 1, 0, YOU);
+      const done = Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })));
+      if (done) return done;
+    }
+  };
+  const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `a season does not load the same: ${what}`);
+
+  // Winning everything: 60th to first in the world in five seasons, with every track open and every title won.
+  let c = Career.newCareer(3);
+  check(whole(c.season) && Season.standingOf(c.season).rank === 60 && Season.TITLES.every((t) => racerDef(c.season.holders[t.key])), 'a new career does not start 60th with every title held');
+  same(c, 'new');
+  const creditsBefore = c.credits;
+  for (let league = 0; league < 5; league++) {
+    let done;
+    for (let i = 0; i < 5; i++) {
+      check(!done?.season, 'a season ended early');
+      done = raceEvent(c, 1);
+      check(done.place === 1 && done.points === (i % 2 ? 100 : 25) && (i % 2 ? done.title === LEAGUES[league].cups[(i - 1) / 2] : done.title === null), `a win in ${LEAGUES[league].name} paid ${done.points} points, title ${done.title}`);
+      check(whole(c.season), 'the leagues do not add up');
+      same(c, `${LEAGUES[league].name}, event ${i + 1}`);
+    }
+    check(done.season?.place === 1 && done.season.to === Math.min(4, league + 1) && c.season.holders[LEAGUES[league].id] === YOU, `winning the ${LEAGUES[league].name} did not move you up`);
+    check(c.season.at === 0 && Object.keys(c.season.points).length === 0 && c.season.n === league + 2, 'the next season did not start clean');
+  }
+  check(TRACKS.every((t) => c.unlocks.tracks.includes(t.id)) && c.season.won.length === 15, `not every track or title came with it (${c.unlocks.tracks.length}, ${c.season.won.length})`);
+  const paid = LEAGUES.reduce((n, l) => n + l.bonus + l.cups.reduce((m, id) => m + cupDef(id).prize[0], 0), 0);
+  check(c.credits - creditsBefore === paid, `five seasons of wins paid ${c.credits - creditsBefore} cr, not ${paid}`);
+  check(c.season.worn === 'scrap-derby' && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
+
+  // A bad season drops you, your tracks stay open, and nobody falls out of the Yard League.
+  for (let league = 4; league >= 0; league--) {
+    let last;
+    for (let i = 0; i < 5; i++) last = Career.skipLeagueEvent(c);
+    check(last.season.place === LEAGUE_SIZE && last.season.to === Math.max(0, league - 1) && last.prize === 0 && whole(c.season), `skipping a season in the ${LEAGUES[league].name} went wrong (${JSON.stringify(last.season)})`);
+  }
+  check(Career.sanitizeCareer(json(c)).unlocks.tracks.length === TRACKS.length, 'going down closed a track');
+  check(c.season.holders['grand'] !== YOU && c.season.won.length === 15, 'a title was not lost, or the record of it was');
+
+  // Exactly three go each way.
+  const was = json(c.season.leagues);
+  for (let i = 0; i < 5; i++) Career.skipLeagueEvent(c);
+  for (let k = 0; k < 4; k++) check(was[k].filter((id) => c.season.leagues[k + 1].includes(id)).length === MOVERS && was[k + 1].filter((id) => c.season.leagues[k].includes(id)).length === MOVERS, `not ${MOVERS} each way between leagues ${k} and ${k + 1}`);
+
+  // Part way through a championship: saved after each race, in the loaner it pays half, out of every race scores nothing.
+  c = Career.newCareer(3);
+  raceEvent(c, 2);
+  const run = Season.startEvent(c.season);
+  run.loaner = true;
+  const out = () => [...c.season.field.map((id) => ({ key: id, name: racerDef(id).name, human: false, dnf: null })), { key: YOU, name: 'You', human: true, dnf: 'Retired' }];
+  check(Career.scoreLeagueRace(c, out()) === null, 'a championship was over after one race');
+  const back = Career.sanitizeCareer(json(c));
+  check(back.season.run?.t.round === 1 && back.season.run.loaner && JSON.stringify(back.season.run.t.entries) === JSON.stringify(c.season.run.t.entries), 'a championship under way was not saved');
+  check(Season.startEvent(back.season) === back.season.run, 'a championship under way started again');
+  Career.scoreLeagueRace(c, out());
+  const nothing = Career.scoreLeagueRace(c, out());
+  check(nothing.place === 6 && nothing.points === 0, `out of every race still paid ${nothing.points} points`);
+  c = Career.newCareer(3);
+  Career.skipLeagueEvent(c);
+  Season.startEvent(c.season).loaner = true;
+  check(raceEvent(c, 1).prize === cupDef('scrap-derby').prize[0] / 2, 'the loaner did not halve the championship prize');
+
+  // Damaged or older saves: no season joins in 60th, a broken one is put right without losing its league or titles.
+  const { season, ...older } = json(Career.newCareer(3));
+  check(Season.standingOf(Career.sanitizeCareer({ ...older, credits: 77 }).season).rank === 60 && Career.sanitizeCareer({ ...older, credits: 77 }).credits === 77, 'a career from before seasons did not join the ranking');
+  const broken = json(c);
+  broken.season.leagues[2][4] = 'nobody';
+  broken.season.leagues[3][0] = broken.season.leagues[3][1];
+  broken.season.calendar = [{ track: 'nowhere' }];
+  broken.season.worn = 'nothing';
+  const mended = Career.sanitizeCareer(broken);
+  check(whole(mended.season) && mended.season.won.length === c.season.won.length && mended.season.worn === null && mended.season.at === 0, 'a broken season was not put right');
+  for (const junk of [null, [], 5, { leagues: 'x' }, { leagues: [[YOU, YOU]], run: { t: 5 }, points: 3, holders: 2, won: [null], last: {} }]) check(whole(Season.sanitizeSeason(junk)), 'junk did not become a season');
+  console.log(`Seasons: 60 racers, ${Season.TITLES.length} titles, five seasons of wins pay ${paid} cr in prizes and bonuses`);
+  return errors.map((e) => `season: ${e}`);
+}
+
 function buildChecks() {
   const errors = [];
   const ref = PRESETS['Redline Special'];
@@ -1229,9 +1330,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -1243,6 +1344,7 @@ const failures = !general ? [] : [
   ...presetChecks(),
   ...garageChecks(),
   ...careerChecks(),
+  ...seasonChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
@@ -1568,6 +1670,33 @@ function tournamentChecks() {
   return fails;
 }
 if (wanted('tournament')) failures.push(...tournamentChecks());
+
+/** The racers' pods get round: each league's own racers, on the tracks it opens. A wreck is a fair result. */
+function racerChecks() {
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
+  console.log('\nLeague racers');
+  let raced = 0, lost = 0;
+  Season.LEAGUES.forEach((league, k) => {
+    const members = Season.newSeason().leagues[k].filter((id) => id !== Season.YOU).map(racerDef);
+    const ids = league.tracks.length ? league.tracks : ['smelter', 'mirror', 'mesa'];
+    ids.slice(0, 3).forEach((id, i) => {
+      const drivers = Array.from({ length: 5 }, (_, j) => members[(i * 5 + j) % members.length]);
+      const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], id, 'normal', { drivers });
+      me.autodrive = true;
+      check(pods.length === 6 && drivers.every((d, j) => pods[j].name === d.name && pods[j].ai.id === d.id), `${id}: the grid is the racers asked for`);
+      finishField(900);
+      drainEvents();
+      raced += 6;
+      lost += pods.filter((p) => p.dnf === 'Destroyed').length;
+      const stuck = pods.filter((p) => !p.finished && p.dnf !== 'Destroyed');
+      check(!stuck.length, `${id}: ${stuck.map((p) => `${p.name} (${p.ai.pod}) ${p.dnf ?? 'still going'}`).join(', ') || 'everyone home'}`);
+    });
+  });
+  console.log(`  League racers: ${raced - lost} of ${raced} finished, the rest were destroyed`);
+  return fails;
+}
+if (wanted('racers')) failures.push(...racerChecks());
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);

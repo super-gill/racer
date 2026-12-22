@@ -16,6 +16,9 @@
  * against the clock, no prize, and the crew puts the pod back as it was. times keeps your best and latest
  * lap per track, so a change of parts can be judged on the stopwatch.
  *
+ * Seasons: ranked events and championships, the ranking of 60 and the titles are in season.js. A career
+ * holds the season under way; this file pays what an event earns and opens the tracks a new league brings.
+ *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { PARTS, SLOT_KEYS, COND_MIN, ZONES, startCondition } from './parts.js';
@@ -23,6 +26,7 @@ import { sanitizeSpec } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost } from './garage.js';
+import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, leagueTracks, leagueOf } from './season.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -32,8 +36,8 @@ export const TOW_SCRAP_MAX = 2;
 /** Your share of the prize money in the loaner. */
 export const LOANER_SHARE = 0.5;
 
-/** Tracks open at the start of a career. Stored only: nothing is locked yet. */
-export const STARTING_TRACKS = ['desert', 'salt-mile', 'crossroads'];
+/** Tracks open at the start of a career. Each league you reach opens more, and they stay open. */
+export const STARTING_TRACKS = leagueTracks(0);
 
 /** The scrap dealer's loaner. Always the same pod, always patched up between races. */
 export const LOANER_SPEC = sanitizeSpec({
@@ -52,9 +56,9 @@ const newUnlocks = () => ({ tracks: [...STARTING_TRACKS], makers: [], specialist
 const newTally = () => ({ races: 0, podiums: 0, wins: 0 });
 const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 
-/** A career is a garage plus unlocks, a record of results, your home track and your test times. */
-const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}) =>
-  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times });
+/** A career is a garage plus unlocks, a record of results, your home track, your test times and the season. */
+const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}, season = newSeason()) =>
+  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times, season });
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -63,14 +67,16 @@ export const isCareerSave = (raw) => isObject(raw) && (raw.v === 1 || raw.v === 
 
 /**
  * A safe career from a saved one. A version 1 save (the garage on its own) keeps its credits, parts,
- * shop and look, and starts an empty record. Anything unreadable starts a new career.
+ * shop and look, and starts an empty record. One from before seasons joins the ranking in 60th. Anything
+ * unreadable starts a new career.
  */
 export function sanitizeCareer(raw) {
   if (!isCareerSave(raw)) return newCareer();
   const garage = sanitizeGarage(raw);
   if (raw.v === 1) return withCareer(garage);
   const strings = (list) => [...new Set((Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && s.length <= 40))];
-  const unlocks = { tracks: strings([...STARTING_TRACKS, ...strings(raw.unlocks?.tracks)]).filter(isTrackId),
+  const season = sanitizeSeason(raw.season);
+  const unlocks = { tracks: strings([...leagueTracks(leagueOf(season)), ...strings(raw.unlocks?.tracks)]).filter(isTrackId),
     makers: strings(raw.unlocks?.makers), specialists: strings(raw.unlocks?.specialists) };
   const tally = (t) => Object.fromEntries(Object.keys(newTally()).map((k) => [k, isCount(t?.[k]) ? t[k] : 0]));
   const record = { ...tally(raw.record), kinds: {}, cups: {} };
@@ -80,7 +86,7 @@ export function sanitizeCareer(raw) {
   for (const [id, t] of Object.entries(isObject(raw.times) ? raw.times : {})) {
     if (isTrackId(id) && isTime(t?.best) && isTime(t?.last)) times[id] = { best: Math.min(t.best, t.last), last: t.last };
   }
-  return withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times);
+  return withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times, season);
 }
 
 const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -177,6 +183,30 @@ export function settleCup(c, cupId, place, loaner = false) {
   c.earned += prize;
   count(c.record.cups[cup.id] ??= newTally(), place, false);
   return prize;
+}
+
+/**
+ * Scores a race of the season event under way (order: see season.js scoreSeasonRace). Returns null while it
+ * has more races to come, or what it came to: season.js settleEvent's result plus prize, the credits it paid
+ * (a championship's prize and, at the end of a season, the bonus for winning the league), and opened, the
+ * tracks a new league brings.
+ */
+export function scoreLeagueRace(c, order, rand) {
+  const done = scoreSeasonRace(c.season, order, rand);
+  return done && payEvent(c, done);
+}
+
+/** Lets the next season event go by. Returns the same as scoreLeagueRace. */
+export const skipLeagueEvent = (c, rand) => payEvent(c, skipEvent(c.season, rand));
+
+function payEvent(c, done) {
+  const prize = done.cup && done.place ? settleCup(c, done.cup, done.place, done.loaner) : 0;
+  const bonus = done.season?.bonus ?? 0;
+  c.credits += bonus;
+  c.earned += bonus;
+  const opened = leagueTracks(leagueOf(c.season)).filter((id) => !c.unlocks.tracks.includes(id));
+  c.unlocks.tracks.push(...opened);
+  return { ...done, prize, opened };
 }
 
 /** Slots with nothing in them because the part was scrapped. The pod can't race until they are filled. */

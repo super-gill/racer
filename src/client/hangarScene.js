@@ -1,10 +1,10 @@
 /**
  * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
- * you own (one bay per slot), the race board, the workbench, your home track's map and the junk shop door.
+ * you own (one bay per slot), the season's table, the race board, the workbench, your home track's map and the junk shop door.
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
  * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
- * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'board' | 'shop' | 'bench' | 'home' }.
+ * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'bench' | 'home' }.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -33,6 +33,7 @@ const VIEWS = {
   shop: [[-5.4, 4.4, 3.6], [-12.2, 3.1, -5.8]],
   bench: [[2.5, 5.4, 14], [6.5, 2, 2]],
   home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
+  season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
 };
 
 const scene = new THREE.Scene();
@@ -46,7 +47,7 @@ let pod = null, stands = null, brakesOpen = 0;
 const spares = new THREE.Group();
 let spareModels = [];
 const bays = {};                         // slot: { centre, frame material, label sign }
-let credits, board, map;                 // painted signs
+let credits, board, map, league;                 // painted signs
 const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
 let hovered = null;
 
@@ -248,6 +249,13 @@ function buildPlaces(steel, darkSteel) {
   map = sign(4.7, 2.7, 110);
   map.mesh.position.set(0, 8.75, 0.09);
   h.add(map.mesh);
+
+  // The season: the league's table, framed on the other side of the credits sign.
+  const s = place('season', 7.7, BACK + 0.2, 0);
+  box(5, 3, 0.14, wood, 0, 8.75, 0, s);
+  league = sign(4.7, 2.7, 110);
+  league.mesh.position.set(0, 8.75, 0.09);
+  s.add(league.mesh);
 }
 
 function plate(g, w, h, text, back, front) {
@@ -276,6 +284,33 @@ export function showBoard(lines) {
       do { g.font = `${i ? 400 : 700} ${size}px ${STENCIL}`; size--; } while (g.measureText(line).width > w - 50 && size > 12);
       g.fillText(line, w / 2, 145 + i * 54);
     });
+  });
+}
+
+/** The season's sign: a heading and rows of [place, name, points], yours marked with me. */
+export function showSeason({ name, rows, foot }) {
+  league?.paint((g, w, h) => {
+    g.fillStyle = '#1c130b'; g.fillRect(0, 0, w, h);
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillStyle = '#ffcf8a';
+    g.font = `700 30px ${STENCIL}`;
+    g.fillText(name, w / 2, 28, w - 20);
+    g.fillRect(20, 50, w - 40, 2);
+    g.font = `400 24px ${STENCIL}`;
+    rows.forEach(({ place, who, points, me }, i) => {
+      const y = 74 + i * 32;
+      g.fillStyle = me ? '#ffcf8a' : '#cfc4b0';
+      g.textAlign = 'left';
+      g.fillText(`${place}.`, 26, y);
+      g.fillText(who, 76, y, w - 190);
+      g.textAlign = 'right';
+      g.fillText(String(points), w - 26, y);
+    });
+    g.textAlign = 'center';
+    g.fillStyle = '#fff6e4';
+    g.font = `700 22px ${STENCIL}`;
+    g.fillText(foot, w / 2, h - 22, w - 20);
   });
 }
 
@@ -466,7 +501,7 @@ function anchors() {
   };
 }
 /** Where each place's name tag hangs, in the hangar. */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], home: [-7.7, 10.7, BACK + 0.4] };
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);

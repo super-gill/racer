@@ -215,6 +215,9 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 /* Straight into a solo race (?solo): no title screen while the game loads. */
 .solo-start #title-screen { display: none; }
 
+/* A driver's title, under their name in the results and standings. */
+.card td .title { color: var(--hud-dim); font-size: 10px; letter-spacing: 0.04em; }
+
 /* Tournament standings (solo standings screen and the LAN lobby) */
 .standings-table td { text-align: center; }
 .standings-table td:nth-child(2) { text-align: left; color: #fff2dc; }
