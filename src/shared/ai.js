@@ -8,7 +8,8 @@
  * have. They light the afterburner where there is room to use it, pace their fuel to the finish, run
  * the engines hot for the heat bonus without crossing the red line, jump the rubble, take a shortcut
  * when it is quicker, tuck into the slipstream of a pod ahead on a straight (a little to one side, out of
- * its hot jet core), and pull out to pass a slower pod.
+ * its hot jet core), and pull out to pass a slower pod. They keep clear of the pods around them, unless
+ * a rough driver means to give someone a shove (lookAtTraffic below).
  *
  * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
  * Each driver also has a little personality from config.js (AI_DRIVERS).
@@ -38,16 +39,17 @@ import { assistedSplit } from './steeringAssist.js';
  *   flapHot / flapCool   manual flaps: opens them above flapHot, closes them again below flapCool
  *   richMaps    runs the rich fuel map when it has the fuel and heat for it (every level goes lean when short)
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
- *   pass        pulls out to pass slower pods
+ *   pass        pulls out to pass slower pods (Easy only goes round one that is much slower)
+ *   shove       how often a rough driver (config.js) means to lean on a rival: times a second it is alongside one
  *   draft       tucks into the slipstream of a pod ahead on a straight (aero.js)
  *   pitEager    stops for fuel to race hard rather than stretching it on the lean map (pits.js, planPit)
  *   draftSide   how far to one side of the leader it sits: far enough keeps its intakes out of the hot
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3, pitEager: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, shove: 0, draft: false, draftSide: 5, pitEager: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, pitEager: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, pitEager: true },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
@@ -73,7 +75,7 @@ function skillOf(pod) {
 export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
   const skill = skillOf(pod);
   pod.fuelMap = aiFuelMap(pod, time, skill);
-  const target = aiTargets(pod, time, throttleCap, skill, field);
+  const target = aiTargets(pod, time, throttleCap, skill, field, dt);
   const levers = pod.levers;
   const step = tuning.leverRate * dt;
   levers.base += clamp(target.throttle - levers.base, -step, step);
@@ -159,11 +161,14 @@ const SAFE_JUMP_SPEED = 64;
 /** How far under its own speed (units/s) an AI aims to drop back from a pod it is level with at the pit entry: enough to brake. */
 const PIT_YIELD = 9;
 
+/** Off its usual lane into a bend: the first few units cost nothing, then each one takes this fraction off its speed. */
+const OFF_LINE_FREE = 6, OFF_LINE_SLOWER = 0.02;
+
 /** Samples past the start line over which an abreast grid funnels onto the racing line (a sprint without lanes). */
 const GRID_SPREAD = 100;
 
 /** Decides where the AI wants its throttle, steering (a spin-rate demand, -1 to 1) and afterburner. */
-export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), field = []) {
+export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), field = [], dt = 0) {
   const ai = pod.ai;
   const speed = pod.speed;
   // Pit plan: rethought as the race goes (fuel and damage change); fixed once in the pit lane.
@@ -189,8 +194,8 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const path = pathAhead(from.route, from.index, 70, takes);
 
   // The lane: mostly the racing line, partly the driver's own lane, drifting about a little.
-  const laneAt = (step, extra) => {
-    if (ai.sprintLane != null) return ai.sprintLane + extra;   // a sprint: its own lane, pulling out only to pass
+  const laneAt = (step) => {
+    if (ai.sprintLane != null) return ai.sprintLane;   // a sprint: its own lane, pulling out only to pass
     const road = roadAt(step.route, step.index);
     const narrow = (road.hi - road.lo) / 2 / LANE_WIDTH_REFERENCE;
     const own = (road.lo + road.hi) / 2 + ai.lane * narrow;
@@ -201,7 +206,7 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     const lane = line * lineWeight + own * (1 - lineWeight) + (rocksAhead ? 0 : wander);
     // Off an abreast grid (a sprint without lanes) it keeps its place at first, then eases over to its line.
     const settled = ai.gridLane == null ? 1 : clamp((step.index - startIndex) / GRID_SPREAD, 0, 1);
-    return lane * settled + (ai.gridLane ?? 0) * (1 - settled) + extra;
+    return lane * settled + (ai.gridLane ?? 0) * (1 - settled);
   };
   // Rocks coming up: the racing line already threads past them, so every driver keeps to it there
   // (and doesn't pull out to pass).
@@ -212,7 +217,12 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   // A fault coming up: pick one of the organisers' ramps on the marked course (the nearest to where it is
   // heading anyway) and line up on it until it is over the edge.
   const faultRamp = rampForFault(pod, from, path);
-  const passing = skill.pass && !rocksAhead && !pitting && !faultRamp ? passOffset(pod, from, field) : 0;
+  // Coming up to where a shortcut leaves or rejoins, or in its mouth: the way ahead shifts sideways there.
+  const forkAhead = from.route !== pod.route || path.slice(0, 20).some((step) => step.route !== from.route);
+  // Room to choose a lane: not threading rocks, lining up on a ramp, coming in to pit, at a fork or in a
+  // shortcut (they are narrow: it waits behind there).
+  const free = !rocksAhead && !pitting && !faultRamp && !forkAhead && from.route === 0;
+  const traffic = lookAtTraffic(pod, from, field, skill, time, dt, free);
 
   // Steering: pure pursuit. Aim at a point on the lane a little way ahead (further the faster it goes)
   // and ask for the spin rate that arcs onto it.
@@ -224,11 +234,12 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const far = clamp(Math.round(speed * 1.5 / 4), 8, path.length);
   for (let i = 0; i < far; i++) roomAhead = Math.min(roomAhead, speedPlan(path[i].route, skill.corner, skill.brake)[path[i].index]);
   const straight = roomAhead > speed + 12;
-  let lane = laneAt(aim, passing);
+  let lane = laneAt(aim);
   // A pod ahead on a straight: tuck into its slipstream (unless already pulling out to pass it).
   const aimRoad = roadAt(aim.route, aim.index);
-  const tow = skill.draft && straight && !rocksAhead && !pitting && !faultRamp && passing === 0 ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
+  const tow = skill.draft && straight && free && !traffic.passing ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
   if (tow != null) lane = tow;
+  if (free) lane = traffic.keepClear(lane, aimRoad);
   lane = faultRamp ? lineOf(aim.route).offset[aim.index] : dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
@@ -249,6 +260,16 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
     const s = path[Math.min(path.length - 1, i)];
     targetSpeed = Math.min(targetSpeed, speedPlan(s.route, skill.corner, skill.brake)[s.index]);
   }
+  // Held off its usual lane by traffic, the bend coming up is tighter than the plan's: a lower speed to be
+  // down to. It only eases off for that (below), as the reversers would cost it the grip to turn.
+  const offLine = !traffic.crowded ? 0 : clamp((Math.abs(traffic.lat - laneAt(from)) - OFF_LINE_FREE) * OFF_LINE_SLOWER, 0, 0.25);
+  let easeSpeed = Infinity;
+  if (offLine > 0) {
+    for (let i = 0; i < far; i++) {
+      const bend = speedPlan(path[i].route, skill.corner, skill.brake)[path[i].index] * (1 - offLine);
+      easeSpeed = Math.min(easeSpeed, Math.sqrt(bend ** 2 + 2 * skill.brake * i * SAMPLE_SPACING));
+    }
+  }
   // Coming up to a ramp with rubble past it, or a big one over a crossroads: carry enough speed to jump the lot.
   const rampAhead = faultRamp || path.slice(0, 35).some((step) => ramps.some((r) => (r.rubble || r.launch > 1) && r.route === step.route && r.index === step.index));
   if (rampAhead) targetSpeed = Math.max(targetSpeed, SAFE_JUMP_SPEED + 6);
@@ -258,8 +279,12 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   // or the pair stay locked together and the one coming in can't get across to the lane.
   if (toPit < 60 && toPit > -60 && pod.route === 0 && mustYieldAtPit(pod, field)) targetSpeed = Math.min(targetSpeed, speed - PIT_YIELD);
 
+  // Someone in the way: ease off rather than run into them.
+  targetSpeed = Math.min(targetSpeed, traffic.speedLimit(lane));
+
   const over = speed - targetSpeed;
   let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
+  if (speed > easeSpeed) throttle = Math.min(throttle, 0.4);
   if (Math.abs(error) > 1.2) throttle = Math.min(throttle, 0.4);
   throttle = Math.min(throttle, throttleCap);
 
@@ -356,30 +381,144 @@ function mustYieldAtPit(pod, field) {
   });
 }
 
+/** Sideways gap (centre to centre) that is just clear of another pod: two engine pairs (config.js, COLLISION_CIRCLES) and a little. */
+const CLEAR_SIDE = 6;
+/** Sideways gap that counts as touching (contact is at 5.2). */
+const TOUCHING = 5.5;
+/** Sideways gap an AI tries to keep from a pod beside it. */
+const COMFORT_SIDE = 8;
+/** Nose to tail gap (centre to centre) with one pod's nose at the other's cockpit. */
+const NOSE_TO_TAIL = 11.5;
+/** How far ahead (units) an AI looks for a slower pod to go round. */
+const PASS_RANGE = 60;
+/** How far under the other pod's speed an AI drops when the two are side by side and there isn't room for both. */
+const YIELD = 6;
+/** A shove (rough drivers): the longest it lasts, and the least time before the same driver tries another (seconds). */
+const SHOVE_TIME = 2, SHOVE_REST = 25;
+
 /**
- * Pulling out to pass: a slower pod just ahead and roughly in the way moves this driver's lane to
- * whichever side has more room. Returns the lane shift (units, positive to the right).
+ * Traffic: keeps an AI off the pods around it, other AI and players alike. Contact is something it means
+ * to do (a shove, below) or can't avoid, not how it drives. Everything is measured across and along the
+ * road where the pod is.
+ *
+ * - A pod beside it: it keeps to its own side, with a gap, whatever its racing line wants. The other
+ *   driver, if it is an AI, does the same.
+ * - A slower pod ahead: it picks the side with more room, sticks to that side, and goes round.
+ * - No room, or still behind: the one further back eases off. Only that one, so a pair always comes apart.
+ *
+ * free: it can choose its lane here (see aiTargets). Returns:
+ *   lat, crowded        where it is across the road, and whether anyone is close
+ *   passing             it is pulling out round someone
+ *   keepClear(lane, road)  the nearest lane to the one wanted that leaves everyone room
+ *   speedLimit(lane)    the fastest it should go, on that lane, so as not to run into anyone
  */
-function passOffset(pod, from, field) {
-  const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
-  let shift = 0;
+function lookAtTraffic(pod, from, field, skill, time, dt, free) {
+  const ai = pod.ai;
+  const p = routes[from.route].pts[from.index];
+  const myLat = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+  const mySpeed = pod.vx * p.tx + pod.vy * p.ty, myDrift = pod.vx * p.nx + pod.vy * p.ny;
+  const road = roadAt(from.route, from.index);
+  const near = [];
   for (const other of field) {
-    if (other === pod || other.state !== 'racing' || other.z > 0 !== pod.z > 0) continue;
+    if (other === pod || other.state !== 'racing' || other.ghostTimer > 0 || pod.ghostTimer > 0 || Math.abs(other.z - pod.z) > 2) continue;
+    if (pitLane && (other.route === pitLane.id || pod.route === pitLane.id)) continue;   // no contact in the pit lane
     const dx = other.x - pod.x, dy = other.y - pod.y;
-    const ahead = dx * fx + dy * fy, side = dx * -fy + dy * fx;
-    if (ahead < 3 || ahead > 32 || Math.abs(side) > 9) continue;
-    const closing = pod.speed - (other.vx * fx + other.vy * fy);
-    if (closing < 2) continue;
-    // Go round on the side away from it, unless that is into the wall.
-    const p = routes[from.route].pts[from.index];
-    const myLat = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
-    const road = roadAt(from.route, from.index);
-    let dir = side > 0 ? -1 : 1;
-    const to = myLat + dir * 8;
-    if (to > road.hi - 5 || to < road.lo + 5) dir = -dir;
-    shift = dir * (9 - Math.abs(side)) * clamp((32 - ahead) / 16, 0, 1);
+    const ahead = dx * p.tx + dy * p.ty, side = dx * p.nx + dy * p.ny;
+    if (ahead < -NOSE_TO_TAIL || ahead > PASS_RANGE || Math.abs(side) > 30) continue;
+    const speed = other.vx * p.tx + other.vy * p.ty;
+    const drift = other.vx * p.nx + other.vy * p.ny;
+    near.push({ other, ahead, side, lat: myLat + side, closing: mySpeed - speed, speed, drift });
   }
-  return shift;
+  if (!near.length) { ai.passSide = null; return { lat: myLat, crowded: false, passing: false, keepClear: (lane) => lane, speedLimit: () => Infinity }; }
+
+  shove(pod, near, road, skill, time, dt, free);
+  const target = ai.shove?.id;
+
+  // Which side of each one to keep to: +1 to its right, -1 to its left.
+  let passing = false, passSide = null;
+  const walls = [];
+  for (const n of near) {
+    if (n.other.id === target) continue;
+    if (Math.abs(n.ahead) < NOSE_TO_TAIL + 1 && Math.abs(n.side) > CLEAR_SIDE * 0.5) {
+      // Beside it. Where the other will be in a moment, if it is coming this way.
+      const dir = n.side > 0 ? -1 : 1;
+      const coming = Math.max(0, n.drift * dir) * 0.35;
+      walls.push({ dir, at: n.lat + dir * (COMFORT_SIDE + coming) });
+      if (ai.passSide?.id === n.other.id) passSide = { id: n.other.id, dir };
+      continue;
+    }
+    // Ahead and slower: go round it.
+    if (!free || n.ahead <= 0 || Math.abs(n.side) > COMFORT_SIDE + 1) continue;
+    const held = ai.passSide?.id === n.other.id ? ai.passSide.dir : 0;
+    const slow = n.closing > (skill.pass ? 2 : 10) || n.speed < 25;
+    if (!slow && !held) continue;
+    if (n.ahead > 16 + Math.max(0, n.closing) * 1.6) continue;
+    let dir = held || (n.side > 0 ? -1 : 1);
+    const room = (d) => (d > 0 ? road.hi - n.lat : n.lat - road.lo);
+    if (room(dir) < (held ? CLEAR_SIDE + 3 : COMFORT_SIDE + 4)) dir = room(-dir) > room(dir) ? -dir : dir;
+    if (room(dir) < CLEAR_SIDE + 3) continue;                  // no way past: wait behind
+    passSide = { id: n.other.id, dir };
+    passing = true;
+    walls.push({ dir, at: n.lat + dir * COMFORT_SIDE });
+  }
+  ai.passSide = passSide;
+
+  const keepClear = (lane, at) => {
+    if (target != null) return clamp(near.find((n) => n.other.id === target).lat, at.lo + 5, at.hi - 5);
+    let lo = at.lo + 4, hi = at.hi - 4;
+    for (const w of walls) { if (w.dir > 0) lo = Math.max(lo, w.at); else hi = Math.min(hi, w.at); }
+    return lo > hi ? clamp((lo + hi) / 2, at.lo + 4, at.hi - 4) : clamp(lane, lo, hi);
+  };
+
+  const speedLimit = (lane) => {
+    let limit = Infinity;
+    for (const n of near) {
+      if (n.other.id === target) continue;
+      // Measured along both headings, so two pods side by side always agree on which one is behind.
+      const dx = n.other.x - pod.x, dy = n.other.y - pod.y;
+      // Dead level with a player it is the AI that gives way: the player can't be counted on to.
+      const courtesy = n.other.human && !n.other.autodrive ? 3 : 0;
+      const lead = courtesy + dx * (Math.cos(pod.heading) + Math.cos(n.other.heading)) + dy * (Math.sin(pod.heading) + Math.sin(n.other.heading));
+      if (lead <= 0) continue;
+      const gap = Math.abs(n.side);
+      if (n.ahead < NOSE_TO_TAIL) {
+        // Overlapping. Touching or as good as, or its lane goes through the other pod: drop back.
+        const crossing = (lane - n.lat) * Math.sign(-n.side || 1) < CLEAR_SIDE - 1;
+        if (gap < TOUCHING || (crossing && gap < COMFORT_SIDE + 2)) limit = Math.min(limit, n.speed - YIELD);
+        continue;
+      }
+      // Behind it: no faster than it can slow down from in the space left, if it would still be in the way.
+      const until = (n.ahead - NOSE_TO_TAIL) / Math.max(1, n.closing);
+      const then = gap + (n.drift - myDrift) * Math.sign(n.side || 1) * Math.min(until, 0.8);
+      if (then > TOUCHING) continue;
+      limit = Math.min(limit, Math.max(0, n.speed) + Math.sqrt(2 * skill.brake * 0.7 * Math.max(0, n.ahead - NOSE_TO_TAIL - 1)));
+    }
+    return limit;
+  };
+  return { lat: myLat, crowded: near.some((n) => Math.abs(n.ahead) < 25), passing, keepClear, speedLimit };
+}
+
+/**
+ * A shove: a rough driver (ai.rough, config.js) level with a rival now and then means to lean on it. It
+ * moves over until they touch, once, then goes back to keeping clear and leaves everyone alone for a
+ * while. Never with a wall or rocks close by on the far side, where a shove would be a wreck.
+ * Sets ai.shove to { id, until } while it lasts.
+ */
+function shove(pod, near, road, skill, time, dt, free) {
+  const ai = pod.ai;
+  if (ai.shove) {
+    const n = near.find((o) => o.other.id === ai.shove.id);
+    const over = !n || !free || time > ai.shove.until || Math.abs(n.ahead) > 9 || Math.hypot(n.ahead, n.side) < CLEAR_SIDE - 0.5;
+    if (!over) return;
+    ai.shove = null;
+    ai.shoveRest = time + SHOVE_REST;
+  }
+  if (!free || !(ai.rough > 0) || !(skill.shove > 0) || pod.finished || time < (ai.shoveRest ?? 10)) return;
+  const n = near.find((o) => o.other.active && Math.abs(o.ahead) < 8 && Math.abs(o.side) > CLEAR_SIDE && Math.abs(o.side) < 12);
+  if (!n) return;
+  const beyond = n.side > 0 ? road.hi - n.lat : n.lat - road.lo;
+  if (beyond < 10 || podCondition(pod) < 0.5) return;
+  if (Math.random() < ai.rough * skill.shove * dt) ai.shove = { id: n.other.id, until: time + SHOVE_TIME };
 }
 
 /**

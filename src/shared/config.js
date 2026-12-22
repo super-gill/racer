@@ -5,7 +5,7 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.28.0';
+export const VERSION = '0.31.0';
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD
@@ -26,12 +26,13 @@ export const DRY_CRUISE_POWER = 0.7;           // average revs over a lap withou
 // pace: how hard they push through bends, about 1 (1.02 = 2% faster cornering than the difficulty's).
 // shortcut: Easy only, chance (0 to 1) of taking each shortcut on a given lap. Normal and Hard
 // drivers take a shortcut when it is quicker.
+// rough: how readily they shove a rival they are level with, 0 (never) to 1. Not on Easy.
 export const AI_DRIVERS = [
-  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, pace: 0.98, shortcut: 0.5 },
-  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, pace: 1.02, shortcut: 0.6 },
-  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, pace: 0.95, shortcut: 0.2 },
-  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, pace: 0.96, shortcut: 0.4 },
-  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, pace: 1.00, shortcut: 0.6 },
+  { name: 'Varrick Sol',   pod: 'Bluebird',       lane: -5, pace: 0.98, shortcut: 0.5, rough: 0 },
+  { name: 'Mira Kade',     pod: 'Copperhead',     lane:  4, pace: 1.02, shortcut: 0.6, rough: 0.5 },
+  { name: 'Dusk Oro',      pod: 'Night Shift',    lane:  0, pace: 0.95, shortcut: 0.2, rough: 0 },
+  { name: 'Hale Brannock', pod: 'Desert Surplus', lane: -8, pace: 0.96, shortcut: 0.4, rough: 0.3 },
+  { name: 'Juno Vex',      pod: 'Rustbucket',     lane:  7, pace: 1.00, shortcut: 0.6, rough: 1 },
 ];
 
 // AI settings used to drive a human's pod after they finish, while their window is away, or in autodrive.
@@ -44,3 +45,7 @@ export const GRID = [[-10, -7], [-10, 7], [-22, -7], [-22, 7], [-34, -7], [-34, 
 
 // Collision circles in pod-local space [forward offset, radius]: engine pair and cockpit.
 export const COLLISION_CIRCLES = [[2.6, 2.6], [-4.4, 1.5]];
+
+// The same shape for pod against pod, with the gap between the engines and the cockpit (the cables) filled
+// in. With only the two circles above, one pod's nose drops into the other's gap and the pair lock together.
+export const POD_CONTACT_CIRCLES = [[2.6, 2.6], [0.9, 2.33], [-0.9, 2.05], [-2.7, 1.77], [-4.4, 1.5]];

@@ -8,14 +8,14 @@
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
  */
-import { FIXED_DT, LAPS } from '../src/shared/config.js';
+import { FIXED_DT, LAPS, POD_CONTACT_CIRCLES } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex } from '../src/shared/track.js';
+import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles } from '../src/shared/physics.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -1063,6 +1063,64 @@ ${trackInfo.name}, AI alone: ${Object.entries(times).map(([d, t]) => `${d} ${for
 }
 
 /**
+ * Pods keep clear of each other: two locked together come apart, a pod goes round a slower one without
+ * touching it (or waits behind on Easy), a whole race has little contact, and shoves are left to rough drivers.
+ */
+function contactChecks() {
+  const was = trackInfo.id;
+  const errors = [];
+  const touching = (a, b) => {
+    const cb = collisionCircles(b, POD_CONTACT_CIRCLES);
+    return collisionCircles(a, POD_CONTACT_CIRCLES).some((c) => cb.some((d) => Math.hypot(c.x - d.x, c.y - d.y) < c.r + d.r + 0.1));
+  };
+  /** Two pods racing on the straight, the second placed relative to the first. human: the first is a player holding this throttle. */
+  const pair = (back, side, seconds, { speed = 70, lead = speed, difficulty = 'normal', human = null } = {}) => {
+    setupRace([{ name: 'A', spec: PRESETS['Redline Special'] }, { name: 'B', spec: PRESETS['Redline Special'] }], 'flats', difficulty);
+    pods.splice(0, pods.length, ...pods.filter((p) => p.human));
+    race.phase = 'racing'; race.countdown = 0; race.time = 1;
+    const at = startIndex, p = track.pts[at];
+    pods.forEach((pod, i) => {
+      const v = i ? speed : lead;
+      Object.assign(pod, { autodrive: i > 0 || human == null, x: p.x - p.tx * back * i + p.nx * side * i, y: p.y - p.ty * back * i + p.ny * side * i, heading: p.angle, vx: p.tx * v, vy: p.ty * v, trackIndex: at, routeIndex: at, progress: 0 });
+      pod.ai = { ...pod.ai, difficulty };
+      pod.levers.left = pod.levers.right = pod.levers.base = i || human == null ? 0.9 : human;
+      pod.components.engineL.spool = pod.components.engineR.spool = 0.9;
+    });
+    let touch = 0, last = 0, hardest = 0;
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      simStep(FIXED_DT, new Map([[pods[0].id, IDLE_INPUT]]));
+      for (const e of drainEvents()) if (e.type === 'impact' && e.kind === 'pod') hardest = Math.max(hardest, e.strength);
+      if (touching(pods[0], pods[1])) { touch += FIXED_DT; last = t; }
+    }
+    return { touch, last, hardest, gained: pods[1].progress - pods[0].progress };
+  };
+  // Locked: the second one's nose in the gap between the first one's engines and cockpit, either side.
+  let longest = 0;
+  for (const side of [-3.6, 3.6]) for (const speed of [40, 70, 90]) longest = Math.max(longest, pair(4, side, 5, { speed }).last);
+  if (longest > 2) errors.push(`two pods locked together were still touching after ${longest.toFixed(1)} s`);
+  // A slower player dead ahead: round it, no contact.
+  const round = pair(40, 0.5, 5, { speed: 90, lead: 60, human: 0.45 });
+  if (round.touch > 0) errors.push(`ran into a slower player ahead (${round.touch.toFixed(2)} s of contact)`);
+  if (!(round.gained > 0)) errors.push('never got past a slower player');
+  const easy = pair(40, 0.5, 5, { speed: 75, lead: 60, human: 0.45, difficulty: 'easy' });
+  if (easy.touch > 0) errors.push(`Easy: ran into a slower player ahead (${easy.touch.toFixed(2)} s of contact)`);
+  // A whole race: seconds each pair of AI pods spends touching, added up.
+  setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'flats');
+  for (const pod of pods) pod.autodrive = true;
+  let contact = 0;
+  for (; race.time < 60;) {
+    simStep(FIXED_DT);
+    if (race.phase === 'countdown') continue;
+    pods.forEach((a, i) => pods.slice(i + 1).forEach((b) => { if (a.state === 'racing' && b.state === 'racing' && Math.abs(a.z - b.z) < 2 && touching(a, b)) contact += FIXED_DT; }));
+  }
+  drainEvents();
+  if (contact > 5) errors.push(`${contact.toFixed(1)} s of contact in the first minute of a race`);
+  console.log(`\n=== Contact ===\n  locked pair apart after ${longest.toFixed(1)} s at most, first minute of a race ${contact.toFixed(1)} s touching`);
+  loadTrack(was);
+  return errors.map((e) => `contact: ${e}`);
+}
+
+/**
  * The left hand's systems: fuel map and the auto flaps' live target heat. Rich must be a little faster,
  * hotter and thirstier than normal, lean the reverse, the effect must stay modest, and it must never turn
  * the pod. The settings arrive in a human's input (also over the LAN) and the AI picks maps itself.
@@ -1132,6 +1190,7 @@ const general = wanted('general');
 
 const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = !general ? [] : [
+  ...contactChecks(),
   ...systemsChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),

@@ -260,7 +260,10 @@ All AI drivers:
 - steer by asking the **steering assist for a turn rate**, exactly as mouse steering does, so they get no handling help a player can't have, and turn no faster than the assist's full rate;
 - pace the afterburner to finish with a small reserve, working out the fuel they need from their own pace so far, and light it only where there is room to use it;
 - run the engines hot for the heat bonus but keep them under the red line, and work whatever flaps their pod has;
-- pull out to pass a slower pod in front (Normal and Hard).
+- **keep clear of other pods**, AI and players alike: a gap from a pod beside them, braking for one in front, and the one further back giving way when there isn't room for two (a dead heat with a player goes to the player);
+- pull out to pass a slower pod in front (Normal and Hard; Easy only goes round a much slower one). In shortcuts, over ramps and among rocks they wait behind.
+
+Contact is something they mean to do. On Normal and Hard the rough drivers (`rough` in config.js: Juno Vex most, then Mira Kade and Hale Brannock) now and then give a rival they are level with one shove, then leave everyone alone for at least 25 s. Never when the rival has a wall or rocks close by, or their own pod is badly damaged.
 
 | | Easy | Normal | Hard |
 |---|---|---|---|
@@ -338,7 +341,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss, and wear the part that hit.
-- **Pod contact:** pods bump each other. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
+- **Pod contact:** pods bump each other and slide along each other's sides: the gap between engines and cockpit counts as solid, so they don't hook together. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ### 5.7 Damage
@@ -677,7 +680,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 - A cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN).
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
-- Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
+- Collision shapes are two circles per pod (five in a row against another pod), the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
 - Tight corners may show small overlaps in the canyon rim mesh.
 - The sound effects are placeholders.
 - Music needs Opus in Ogg, which Chrome, Edge and Firefox play; older Safari may not.
