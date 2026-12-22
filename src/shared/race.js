@@ -19,6 +19,7 @@ import { emit } from './events.js';
 import { FUEL_MAPS } from './fuelMap.js';
 import { sanitizeHeatTarget } from './flaps.js';
 import { updateAero } from './aero.js';
+import { updateHazards } from './hazards.js';
 
 export const race = {
   phase: 'countdown',   // 'countdown' | 'racing' | 'finished' (every human finished or out; AI may still be going)
@@ -157,6 +158,8 @@ export function simStep(dt, inputs = new Map()) {
 
   // Slipstream, jet wash and stalls from the pods ahead, for every pod at once (aero.js).
   updateAero(pods, dt, raceStarted());
+  // Furnace vents and falling rocks (hazards.js).
+  updateHazards(pods, race.time, dt);
 
   for (const pod of pods) {
     if (pod.state === 'crashed') {
@@ -194,7 +197,7 @@ export function simStep(dt, inputs = new Map()) {
   for (const pod of pods) {
     if (pod.state === 'crashed') continue;
     updateProgress(pod, collideWithTrack(pod, raceStarted()));
-    if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted());
+    if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted(), race.time);
   }
   for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j], raceStarted());
 

@@ -27,6 +27,12 @@
  *                          without damage: the crew lifts it out past the far edge)
  *   hotZones               stretches of the main track [from, to] (lap fractions) where the air is so hot the
  *                          engines heat up faster (heatMult). Only changes heat, never handling
+ *   gardens                rock gardens: patches of loose rock on the road, { from, to (lap fractions), lo, hi (laterals) }.
+ *                          Slow, slippery and hard on the pod. Leave clean road beside each
+ *   rockfalls              where boulders come down: { at, lateral, radius, period, rest, phase }. Every period seconds
+ *                          one falls (phase seconds into its cycle at the start), and lies there for rest seconds
+ *   vents                  furnace vents: { from, to, lo, hi, period, on, phase }. Gratings that blast hot air for
+ *                          the first on seconds of every period. Only change heat, like hotZones. Leave road beside them
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
  *   look                   colours and set dressing for the client (see scene.js). wideScenery: spread the mesas over
  *                          the whole track's ground (a big circuit). lake: water inside the lap { color, inset }
@@ -175,6 +181,40 @@ const MESA_LEGS = [
   ['straight', 230], ['left', 75, 130], ['straight', 420], ['right', 150, 85], ['straight', 260], ['left', 90, 160],
   ['straight', 178.4], ['left', 45, 260], ['straight', 480], ['right', 45, 180], ['straight', 260], ['left', 105, 110],
   ['straight', 420],
+];
+
+const SMELTER_LEGS = [
+  ['straight', 360], ['left', 80, 150], ['straight', 220], ['right', 45, 150], ['straight', 220], ['left', 115, 110],
+  ['straight', 155.4], ['left', 60, 200], ['straight', 200], ['right', 60, 130], ['straight', 200], ['left', 110, 95],
+  ['straight', 38.1], ['right', 50, 140], ['straight', 240], ['left', 90, 140], ['straight', 260], ['left', 60, 180],
+  ['straight', 220],
+];
+const ROCKFALL_LEGS = [
+  ['straight', 500], ['left', 70, 130], ['straight', 300], ['right', 100, 85], ['straight', 200], ['left', 160, 80],
+  ['straight', 61.7], ['right', 60, 130], ['straight', 260], ['left', 120, 95], ['straight', 300], ['right', 50, 120],
+  ['straight', 160], ['left', 90, 85], ['straight', 370.8], ['right', 60, 110], ['straight', 260], ['left', 100, 110],
+  ['straight', 540], ['left', 90, 120], ['straight', 200],
+];
+/** Paler and dustier than Wreckers Basin, with the striped hills far off. */
+const BADLANDS_LOOK = {
+  sky: 0xe6d3bd, fogNear: 260, fogFar: 950, wideScenery: true,
+  hemiSky: 0xfff3e2, hemiGround: 0x8f6f58, hemiIntensity: 1.0, sunColor: 0xffe8c8, sunIntensity: 2.3,
+  ground: { base: '#cbb193', speckles: [['#a88a6c', 900, 1.6], ['#e2cdb0', 500, 1.2], ['#86664c', 160, 2.2]] },
+  surface: { base: '#9c7f68', streak: '#54392a', band: '#5b4030', speckles: [['#775c48', 700, 1.4], ['#bda188', 400, 1.1]] },
+  rough: { base: '#d0b698', speckles: [['#8a6a50', 1600, 2.2], ['#ebd8bc', 700, 1.8], ['#5e4434', 500, 3.4]] },
+  walls: 'canyon',
+  wallLow: [0.56, 0.36, 0.28], wallHigh: [0.80, 0.62, 0.48], wallTop: [0.88, 0.76, 0.62],
+  scenery: 'mesas', sceneryColor: 0xb08566,
+  rock: 0x85604a,
+  dust: [0.84, 0.74, 0.60],
+};
+
+const BADLANDS_LEGS = [
+  ['straight', 700], ['left', 60, 280], ['straight', 520], ['right', 80, 180], ['straight', 480], ['left', 130, 180],
+  ['straight', 366.2], ['right', 45, 320], ['straight', 520], ['left', 100, 210], ['straight', 560], ['right', 70, 230],
+  ['straight', 260], ['left', 90, 220], ['straight', 520], ['left', 80, 260], ['straight', 41.6], ['right', 60, 220],
+  ['straight', 640], ['left', 70, 240], ['straight', 780], ['right', 85, 170], ['straight', 360], ['left', 120, 180],
+  ['straight', 600], ['left', 50, 300], ['straight', 420],
 ];
 
 /** Track kinds: what a race there tests. Results are counted by kind in the career record. */
@@ -473,6 +513,123 @@ export const TRACKS = [
     hotZones: [],
     crust: [],
     look: { ...DESERT_LOOK, fogNear: 300, fogFar: 1150, wideScenery: true },
+  },
+
+  {
+    // Wide enough that the corners never matter much: the air is the test. Furnace vents blast across half
+    // the road on the straights, each to its own rhythm, and the slag heat between them leaves little time to cool.
+    id: 'smelter',
+    kinds: ['heat'],
+    style: 'canyon',
+    music: 'foundry',      // playlist in public/music/playlist.json
+    name: 'Smelter Ring',
+    blurb: 'Round the old smelters, where furnace vents blast across the road. Watch the grates, work the flaps, and cool down while you can.',
+    halfWidth: 28,
+    laps: 4,
+    dryLapSeconds: 44,
+    controlPoints: layout([-190, -520], 0, SMELTER_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [[0.13, 0.215], [0.31, 0.42], [0.545, 0.645], [0.79, 0.88]],
+    heatMult: 1.5,
+    // One on each longer run, across the side the racing line wants, with a good half of the road left beside it.
+    vents: [
+      { from: 0.168, to: 0.196, lo: -26, hi: 2, period: 6, on: 3, phase: 0 },
+      { from: 0.256, to: 0.286, lo: -2, hi: 26, period: 5, on: 2.5, phase: 2 },
+      { from: 0.472, to: 0.502, lo: -2, hi: 26, period: 7, on: 3.5, phase: 4 },
+      { from: 0.712, to: 0.742, lo: -2, hi: 26, period: 6, on: 3, phase: 1.5 },
+      { from: 0.838, to: 0.868, lo: -2, hi: 26, period: 5, on: 2.5, phase: 3.5 },
+      { from: 0.05, to: 0.076, lo: -2, hi: 26, period: 7, on: 3, phase: 2 },
+    ],
+    crust: [],
+    bridges: [0.12, 0.44, 0.69],
+    look: FOUNDRY_LOOK,
+  },
+
+  {
+    // Every hazard has a clean way past that costs a little time, so the race is how much of the pod you spend.
+    id: 'rockfall',
+    kinds: ['hazard'],
+    style: 'canyon',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'Rockfall Pass',
+    blurb: 'Loose cliffs, rock gardens on the racing line and rubble behind every jump. There is a clean way past each one, if you can spare the time.',
+    halfWidth: 27,
+    dryLapSeconds: 61,
+    controlPoints: layout([-200, -560], 0, ROCKFALL_LEGS),
+    obstacles: [[0.553, 17, 4], [0.94, -13, 4]],
+    // Each lies across the racing line into a bend, with the outside half of the road clean.
+    gardens: [
+      { from: 0.072, to: 0.098, lo: 0, hi: 27 }, { from: 0.245, to: 0.268, lo: 0, hi: 27 },
+      { from: 0.378, to: 0.405, lo: -1, hi: 27 }, { from: 0.722, to: 0.75, lo: 0, hi: 27 },
+    ],
+    rockfalls: [
+      { at: 0.04, lateral: 10, radius: 4, period: 13, rest: 5, phase: 4 },
+      { at: 0.16, lateral: 12, radius: 4.5, period: 13, rest: 5, phase: 0 }, { at: 0.18, lateral: -13, radius: 4, period: 9, rest: 4, phase: 6 },
+      { at: 0.35, lateral: -9, radius: 4, period: 12, rest: 5, phase: 8 },
+      { at: 0.894, lateral: 14, radius: 4.5, period: 10, rest: 4.5, phase: 5 }, { at: 0.914, lateral: -12, radius: 4, period: 12, rest: 5, phase: 0 },
+    ],
+    shortcuts: [],
+    ramps: [
+      { route: 0, at: 0.47, rubble: rubbleRows(27, 1) },
+      { route: 0, at: 0.628, rubble: rubbleRows(27, -1) },
+      { route: 0, at: 0.842, rubble: rubbleRows(27, 1) },
+    ],
+    hotZones: [],
+    crust: [],
+    look: DESERT_LOOK,
+  },
+
+  {
+    // The long haul through the open: no walls to lean on, no pits, and every pod heavy with fuel at the start.
+    id: 'badlands',
+    kinds: ['long-haul', 'hazard'],
+    style: 'open-course',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'Badlands Marathon',
+    blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the pod down, so what you save is what gets you home.',
+    halfWidth: 28,
+    laps: 4,
+    fuelLoad: 2.5,
+    dryLapSeconds: 120,
+    dryPower: 0.86,
+    controlPoints: layout([-300, -1100], 0, BADLANDS_LEGS),
+    // Open ground nearly everywhere, closing in for the Notch, a gap in the cliffs under an arch.
+    walls: [
+      [0, 60, 60], [0.06, 80, 80], [0.28, 80, 80], [0.38, 80, 80], [0.45, 75, 75], [0.47, 30, 30], [0.492, 30, 30],
+      [0.515, 75, 75], [0.7, 85, 85], [0.8, 80, 80], [0.95, 80, 80], [0.98, 60, 60],
+    ],
+    course: [[0, 0, 24]],
+    gates: [0.03, 0.075, 0.153, 0.228, 0.293, 0.37, 0.452, 0.505, 0.585, 0.615, 0.7, 0.8, 0.863, 0.949],
+    // Spires [lap fraction, lateral, radius]: three in the road to pick a side round, the rest out on the rough.
+    obstacles: [
+      [0.262, 2, 4], [0.549, -2, 4], [0.905, 3, 4],
+      [0.05, 44, 5], [0.09, -40, 5], [0.145, 38, 4], [0.165, -50, 6], [0.2, 42, 5], [0.24, -46, 6], [0.3, 40, 5],
+      [0.32, -38, 4], [0.36, 52, 6], [0.4, -44, 5], [0.44, 40, 4], [0.53, -40, 5], [0.565, 46, 6], [0.6, -36, 4],
+      [0.65, 48, 5], [0.69, -52, 7], [0.725, 40, 4], [0.775, -42, 5], [0.81, 50, 6], [0.84, -38, 4], [0.88, 44, 5], [0.93, -46, 6], [0.965, 38, 4],
+    ],
+    wrecks: [
+      [0.125, -36, 3.5], [0.21, 34, 3.5], [0.345, -36, 4], [0.425, 36, 3.5], [0.575, 34, 3.5], [0.635, -34, 3], [0.76, 38, 4], [0.855, 36, 3.5], [0.92, -34, 3.5],
+    ],
+    shortcuts: [],
+    // The old river bed: a dry channel right across the plain, crossed twice a lap, only in the air.
+    faults: [
+      { route: 0, at: 0.108, span: 18, ramps: [[-48, 5], [-20, 8], [0, 8], [20, 8], [48, 5]] },
+      { route: 0, at: 0.74, span: 18, ramps: [[-48, 5], [-20, 8], [0, 8], [20, 8], [48, 5]] },
+    ],
+    ramps: [],
+    gardens: [
+      { from: 0.182, to: 0.206, lo: -2, hi: 26 }, { from: 0.325, to: 0.348, lo: -2, hi: 26 },
+      { from: 0.405, to: 0.428, lo: -26, hi: 2 }, { from: 0.652, to: 0.68, lo: -26, hi: 2 },
+    ],
+    rockfalls: [
+      { at: 0.476, lateral: 9, radius: 4.5, period: 11, rest: 4.5, phase: 3 }, { at: 0.486, lateral: -9, radius: 4.5, period: 11, rest: 4.5, phase: 8.5 },
+    ],
+    arches: [0.481],
+    hotZones: [],
+    crust: [],
+    look: BADLANDS_LOOK,
   },
 
   {

@@ -123,6 +123,13 @@ export let ramps, obstacles;
  * Each: { route, index (the near edge), samples (how many samples it spans), span (its width along the road) }.
  */
 export let faults;
+/**
+ * Hazards on the main track (hazards.js). gardens, vents: patches of road { from, to (samples), lo, hi (laterals) },
+ * vents with their cycle { period, on, phase }. rockfalls: where rocks come down, shaped like a rock in obstacles
+ * plus { period, rest, phase }.
+ * avoidRocks: every solid rock the AI plans its line round: the obstacles, and the rockfalls whether or not a rock is down.
+ */
+export let gardens, vents, rockfalls, avoidRocks;
 /** Per main track sample: engine heat multiplier (hot zones), and whether it is salt crust. */
 export let heatAt, crustAt;
 /**
@@ -318,16 +325,33 @@ export function respawnIndex(routeId, index) {
 
 /**
  * The part of a route meant to be driven at a sample, as lateral edges { lo, hi }: the marked course
- * on an open course's main track, otherwise wall to wall. The AI keeps its line inside it.
+ * on an open course's main track, otherwise wall to wall, less any rock garden (the wider side of it is
+ * left). The AI keeps its line inside it.
  */
 export function roadAt(routeId, i) {
-  if (routeId === 0) return { lo: courseLo[i], hi: courseHi[i] };
+  if (routeId === 0) return { lo: cleanLo[i], hi: cleanHi[i] };
   const r = routes[routeId];
   return { lo: -r.edgeN[i], hi: r.edgeP[i] };
 }
 
 /** Lateral offset of the middle of the road at a sample (0 except where an open course's marking swings aside). */
 export const roadCentre = (routeId, i) => (routeId === 0 ? (courseLo[i] + courseHi[i]) / 2 : 0);
+
+let cleanLo, cleanHi;
+/** Works out the road's edges clear of the rock gardens (see roadAt), taken in gradually before and after each. */
+function clearGardens() {
+  cleanLo = courseLo.slice(); cleanHi = courseHi.slice();
+  const LEAD = 14;
+  for (const g of gardens) {
+    const count = indexDelta(g.from, g.to);
+    for (let k = -LEAD; k <= count + LEAD; k++) {
+      const i = wrapIndex(g.from + k);
+      const u = k < 0 ? 1 + k / LEAD : k > count ? 1 - (k - count) / LEAD : 1;
+      if (courseHi[i] - g.hi > g.lo - courseLo[i]) cleanLo[i] = Math.max(cleanLo[i], courseLo[i] + (g.hi - courseLo[i]) * u);
+      else cleanHi[i] = Math.min(cleanHi[i], courseHi[i] + (g.lo - courseHi[i]) * u);
+    }
+  }
+}
 
 /**
  * How far onto the rough a pod is, 0 on the marked course to 1 a few units off it. Only on an open
@@ -575,7 +599,7 @@ export function loadTrack(id = DEFAULT_TRACK) {
   routes = [track, ...shortcuts];
   for (const s of shortcuts) s.mouth = mouthLength(def, s);
   openCourse = !!def.course;
-  courseLo = new Float64Array(N); courseHi = new Float64Array(N);
+  courseLo = cleanLo = new Float64Array(N); courseHi = cleanHi = new Float64Array(N);
   const band = openCourse ? keyframes(def.course, N, track.closed) : null;
   for (let i = 0; i < N; i++) {
     const [shift, half] = band ? band[i] : [0, Infinity];
@@ -600,6 +624,13 @@ export function loadTrack(id = DEFAULT_TRACK) {
     ({ route: f.route ?? 0, index: faults[k].index, lateral, halfWidth, launch: f.launch ?? 1, fault: true })));
   ramps = buildRamps([...(def.ramps ?? []), ...faultRamps]);
   obstacles = buildObstacles(def, routeDefs);
+  const patch = ({ from, to, lo, hi, ...rest }) => ({ ...rest, from: wrapIndex(Math.round(from * N)), to: wrapIndex(Math.round(to * N)), lo, hi });
+  gardens = (def.gardens ?? []).map(patch);
+  vents = (def.vents ?? []).map(patch);
+  rockfalls = (def.rockfalls ?? []).map(({ at, lateral, radius, ...cycle }) =>
+    ({ ...rock(track, wrapIndex(Math.round(at * N)), lateral, radius, { height: radius * 1.6, kind: 'rockfall' }), ...cycle }));
+  avoidRocks = [...obstacles, ...rockfalls];
+  clearGardens();
   heatAt = zoneMap(def.hotZones ?? [], def.heatMult ?? 1, 1);
   crustAt = zoneMap(def.crust ?? [], true, false);
   return def;

@@ -12,7 +12,7 @@
  *
  * Pure geometry: no pods, no physics state. ai.js steers along the line and throttles to the plan.
  */
-import { routes, shortcuts, obstacles, trackInfo, roadAt, wallAt, openCourse, pitLane, pitLimiter, faults, ramps } from './track.js';
+import { routes, shortcuts, avoidRocks, trackInfo, roadAt, wallAt, openCourse, pitLane, pitLimiter, faults, ramps } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, wrapAngle } from './utils.js';
 
@@ -61,7 +61,7 @@ function limitsFor(route, free) {
     edgeLo[i] = Math.min(mid - 1, lo); edgeHi[i] = Math.max(mid + 1, hi);
   }
   const lo = edgeLo.slice(), hi = edgeHi.slice();
-  for (const o of obstacles) {
+  for (const o of avoidRocks) {
     if (o.route !== route.id || o.jumpable) continue;
     const clear = o.radius + ROCK_MARGIN;
     if (o.lateral - o.radius > edgeHi[o.index] + 2 || o.lateral + o.radius < edgeLo[o.index] - 2) continue;   // out on the rough, nowhere near the line

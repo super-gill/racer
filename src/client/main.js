@@ -21,6 +21,7 @@ import { cupDef } from '../shared/cups.js';
 import { tuning, applyTuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { renderer, scene, camera, ensureWorld } from './scene.js';
+import { updateHazardView } from './hazardView.js';
 import { particles, effects, clearScorchMarks, COLORS } from './effects.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera, updateCamera, toggleCameraMode, cycleChaseView, cameraName, setCameraView, view, CHASE_VIEWS } from './camera.js';
@@ -501,6 +502,13 @@ function handleEvents() {
       case 'jump':
         effects.dustBurst(e.x, e.y, 8);
         break;
+      case 'rockfall': {
+        // A rock comes down: dust all round it, and a thump if it lands near the pod you're watching.
+        effects.dustBurst(e.x, e.y, 26);
+        const near = followed ? Math.hypot(followed.x - e.x, followed.y - e.y) : Infinity;
+        if (near < 160) audio.bang(0.4 * (1 - near / 160));
+        break;
+      }
       case 'stall':
         // A compressor stall: a bang and a belch of flame from that engine (aero.js).
         views.get(e.pod.id)?.onStall(e.engine, e.smoke);
@@ -832,6 +840,7 @@ function frame(now) {
     const visualDt = running ? dt : 0;
     visualTime += visualDt;
     for (const v of views.values()) v.update(visualDt, visualTime);
+    updateHazardView(race.time, visualDt, camera, { particles, COLORS });
     particles.update(visualDt);
     updateCamera(client.screen === 'race' ? dt : 0.016);
   }
