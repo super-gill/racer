@@ -338,8 +338,10 @@ function aeroChecks() {
   const track0 = trackInfo.id;
   loadTrack('salt-mile');
   const tow = ({ gap, lateral = 0, seconds = 20, smoky = false, leaderBoost = false }) => {
-    const lead = new Pod({ id: 0, name: 'lead', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-    const pod = new Pod({ id: 1, name: 'tow', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    // Flaps wide open, so a thermostat doesn't hide the heat the wash adds.
+    const spec = { ...clone(PRESETS['Redline Special']), flaps: { system: 'normally open', target: 0.6 } };
+    const lead = new Pod({ id: 0, name: 'lead', spec, color: 0, ai: {} });
+    const pod = new Pod({ id: 1, name: 'tow', spec, color: 0, ai: {} });
     for (const p of [lead, pod]) { p.x = p.y = p.heading = 0; p.vx = 60; }
     if (smoky) lead.components.engineL.integrity = lead.components.engineR.integrity = 0.2;
     let stalls = 0, wash = 0, draft = 0, heat = 0, speed = 0, n = 0, ns = 0;
@@ -417,7 +419,8 @@ function aeroChecks() {
     drainEvents();
     return towed / steps;
   };
-  const towNormal = towTime('normal'), towEasy = towTime('easy');
+  // One race can be spread out with hardly any towing in it, so Normal is an average of three.
+  const towNormal = (towTime('normal') + towTime('normal') + towTime('normal')) / 3, towEasy = towTime('easy');
   if (!(towNormal > 0.03)) errors.push(`Normal AI hardly drafts (${(towNormal * 100).toFixed(1)}% of the time in a tow)`);
 
   // The reference pod's aero is unchanged by the build (every multiplier 1).
@@ -672,8 +675,35 @@ function flapChecks() {
   const openHeld = hold('normally open', 20, { key: true }), closedHeld = hold('normally closed', 20, { key: true });
   console.log(`\n=== Cooling flaps ===\n  20 s at full dry: normally closed heat ${closed.heat.toFixed(2)} speed ${closed.speed.toFixed(1)}, normally open ${open.heat.toFixed(2)} / ${open.speed.toFixed(1)}`);
   if (!(closed.heat > 0.3)) errors.push(`normally closed flaps don't warm the engines at full dry (${closed.heat.toFixed(2)})`);
-  if (!(open.heat < 0.01)) errors.push('normally open flaps warm the engines at full dry');
+  if (!(open.heat > 0.2 && open.heat < 0.4)) errors.push(`normally open flaps should settle warm but low at full dry (${open.heat.toFixed(2)})`);
   if (!(closed.speed > open.speed * 1.03)) errors.push('normally closed not faster than normally open');
+  // A running engine always makes heat: from cold it warms up and never goes cold again, even idling with
+  // the flaps wide open. Shut flaps only ever let it climb, at idle too. The fuel map sets how fast it heats.
+  const settle = (system, lever, start, map = 'normal') => {
+    const pod = new Pod({ id: 0, name: 'test', spec: withFlaps(system), color: 0, ai: {} });
+    const { engineL } = pod.components;
+    engineL.heat = start; engineL.flapPos = system === 'normally open' ? 1 : 0; pod.fuelMap = map;
+    let rising = true;
+    for (let t = 0; t < 40; t += FIXED_DT) {
+      const before = engineL.heat;
+      stepPodPhysics(pod, { left: lever, right: lever, boost: false }, FIXED_DT);
+      if (engineL.flameout > 0) break;
+      if (engineL.heat <= before) rising = false;
+      pod.x = pod.y = 0;
+    }
+    return { heat: engineL.heat, rising };
+  };
+  const idleWarm = settle('normally open', 0, 0), idleCooled = settle('normally open', 0, 0.8);
+  const openWarm = settle('normally open', 1, 0), openCooled = settle('normally open', 1, 0.8);
+  console.log(`  flaps open, 40 s from cold / from 80%: idle settles at ${idleWarm.heat.toFixed(2)} / ${idleCooled.heat.toFixed(2)}, full dry at ${openWarm.heat.toFixed(2)} / ${openCooled.heat.toFixed(2)}`);
+  if (!(idleWarm.heat > 0.05 && idleCooled.heat > 0.05 && idleCooled.heat < 0.2)) errors.push('an idling engine with open flaps goes cold, or stays hot');
+  if (!(Math.abs(openWarm.heat - openCooled.heat) < 0.03 && openWarm.heat > idleWarm.heat + 0.1)) errors.push('open flaps do not settle at one heat for the revs');
+  for (const lever of [0, 1]) if (!settle('normally closed', lever, 0.2).rising) errors.push(`shut flaps let the engine cool (lever ${lever})`);
+  const [leanHeat, richHeat] = ['lean', 'rich'].map((m) => settle('normally open', 1, 0, m).heat);
+  if (!(leanHeat < openWarm.heat && openWarm.heat < richHeat)) errors.push('fuel map does not move the heat the engines settle at');
+  // An overheated engine cools while it is out even with its flaps shut, so it doesn't flame out again on relighting.
+  const relit = hold('normally closed', tuning.flameoutTime + 0.05, { setup: (p) => { for (const e of [p.components.engineL, p.components.engineR]) { e.heat = 1; e.flameout = tuning.flameoutTime; } } });
+  if (!(relit.heat < 0.75)) errors.push(`an engine relights nearly as hot as it went out (${relit.heat.toFixed(2)})`);
   // Holding F flips the flaps.
   if (Math.abs(openHeld.heat - closed.heat) > 1e-9 || Math.abs(closedHeld.heat - open.heat) > 1e-9) errors.push('holding F does not flip the flaps');
   if (Math.abs(hold('auto', 5, { key: true }).speed - hold('auto', 5).speed) > 1e-9) errors.push('F changes auto flaps');
@@ -697,7 +727,7 @@ function flapChecks() {
   const oneSide = hold('normally closed', 20, { key: [false, true] });
   const { engineL: oL, engineR: oR } = oneSide.pod.components;
   console.log(`  normally closed, right flap held open 20 s: left heat ${oL.heat.toFixed(2)}, right ${oR.heat.toFixed(2)}`);
-  if (!(oL.heat > 0.3 && oR.heat < 0.01 && oL.flapPos === 0 && oR.flapPos === 1)) errors.push('one flap key worked both engines');
+  if (!(oL.heat > 0.6 && oR.heat < 0.4 && oL.flapPos === 0 && oR.flapPos === 1)) errors.push('one flap key worked both engines');
   if (Math.abs(oneSide.pod.angVel) > 1e-6) errors.push('one engine venting turned the pod');
   const autoSplit = hold('auto', 0.5, { setup: (p) => { p.components.engineL.heat = p.components.engineL.flapSensed = 0.8; } });
   const { engineL: aL, engineR: aR } = autoSplit.pod.components;

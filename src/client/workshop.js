@@ -103,8 +103,8 @@ const HOVER = 1.6;
 const FLAP_SYSTEM_HELP = {
   auto: (t) => `Cooling flaps: Auto. A thermostat holds the engines near ${Math.round(t * 100)}% heat for you. Easy, but it reacts late, `
     + 'so it overshoots on afterburner, and it runs a little under its target. Higher target: faster, closer to the red line.',
-  'normally open': () => 'Cooling flaps: Normally open. Cool and safe; hold F to close them for a heat-up burst, let go to cool off.',
-  'normally closed': () => 'Cooling flaps: Normally closed. Hot and fast; hold F to open them and dump heat. Watch the gauge.',
+  'normally open': () => 'Cooling flaps: Normally open. Safe: the engines settle at a low heat. Hold F to close them and heat up, let go to cool off.',
+  'normally closed': () => 'Cooling flaps: Normally closed. Hot and fast, but the heat keeps climbing while they are shut: hold F to open them and dump it before the red line.',
 };
 
 /** Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */

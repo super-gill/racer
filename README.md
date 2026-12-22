@@ -279,7 +279,7 @@ All AI drivers:
 | Line | wanders, mostly its own lane | close to the racing line | on the racing line |
 | Bends | slow, brakes early | quick | as fast as the assist allows |
 | Throttle on straights | 85% | 96% | flat out |
-| Afterburner | only below 50% heat, keeps 12% fuel | below 66% heat, keeps 7% | below 80% heat, keeps 4% |
+| Afterburner | only below 60% heat, keeps 12% fuel | below 70% heat, keeps 7% | below 80% heat, keeps 4% |
 | Shortcuts | by chance | when quicker (most laps) | when quicker |
 
 Each driver also has a little personality (config.js): its own lane and a cornering pace a few % either side.
@@ -306,23 +306,34 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - Hold **Shift**. The afterburner is shared: it lights on both engines together, once your leading lever is at full with its engine at the top of its revs (95%+), both engines are running and neither reverser is deployed. It takes 0.3 s to light fully.
 - It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
 - Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
-- Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), heat builds 3.2x as fast, and fuel burn is about 6x full dry revs.
+- Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), makes 5x the heat, and fuel burn is about 6x full dry revs.
 
 ### 5.4 Heat
-- Revs warm each engine and the afterburner heats it fast. At full dry revs with default settings, an engine never overheats.
-- At full heat the engine **flames out**. It loses thrust, spools down, and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
+- **A running engine always makes heat:** a little at idle, more with revs, five times full dry with the afterburner lit. It never goes cold while it runs.
+- **It sheds a share of the heat it holds,** so the hotter it is the faster it cools. From a cold start it warms up and settles at a nominal heat where the two match. The cooling flaps (5.4.1) set how low that is, and the revs, the fuel map (5.5.1), slag heat, hot wash and damage move it:
+
+| Stock engine settles at | Flaps open | Flaps half open | Flaps shut |
+|---|---|---|---|
+| Idle | 12% | 20% | Keeps climbing (about 1.8% a second) |
+| Full dry revs, Lean map | 27% | 44% | Keeps climbing (about 4% a second) |
+| Full dry revs, Normal map | 31% | 50% | Keeps climbing (4.5% a second) |
+| Full dry revs, Rich map | 36% | 57% | Keeps climbing (about 5.2% a second) |
+| Afterburner | Overheats in about 5.5 s from 31% | Overheats in about 3 s from 50% | Overheats in about 2 s from 60% |
+
+- **With the flaps shut heat only goes up,** at any revs, until you open them or the engine flames out.
+- At full heat the engine **flames out**. It loses thrust, spools down, cools as cold air blows through it (whatever its flaps), and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
 - Heat is the **short-term** limit on afterburner use: how long you can hold it right now.
 
 ### 5.4.1 Cooling flaps
 - **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
 - **Each engine has its own flaps.** Most tracks turn one way more than the other, so one engine works harder and runs hotter: you can vent just that one without cooling the other. With mouse steering hold **A** for the left engine's flaps and **D** for the right's. In every scheme **Left arrow** works the left engine's, **Right arrow** the right's, **F** both (and **Down** both, except with manual levers).
-- **The flap system is part of the build:** it comes with the cooling flaps part you fit in the workshop (Thermostat = auto, Manual gills and Big louvres = normally open, Quick shutters and Rattle flaps = normally closed). Big louvres cool more open but drag more; Quick shutters move faster. The flaps take 0.6 s to move. Closed: engines cool at 55% of normal, so even full dry revs warm them, and 2% less drag. Open: cooling 60% faster, 2% more drag.
+- **The flap system is part of the build:** it comes with the cooling flaps part you fit in the workshop (Thermostat = auto, Manual gills and Big louvres = normally open, Quick shutters and Rattle flaps = normally closed). Big louvres cool more open but drag more; Quick shutters move faster. The flaps take 0.6 s to move. Closed: the engines shed no heat at all, and 2% less drag. Open: cooling 60% faster than half open, 2% more drag.
 - **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). During a race **Q** and **E** move that target down and up 5% a press (tuning "Auto: Q / E target step"), within the same 30% to 80%; the green marker on the gauge and the bottom-right panel ("Auto 65% [Q E]") follow it, and the next race starts from the workshop value again. It runs a separate thermostat for each engine, so it never chills a cool engine because the other is hot. Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. The flap keys do nothing.
-- **Normally open:** cool and safe. Hold a flap key to close that engine's flaps (or F for both) for a heat-up burst, let go to cool. Without touching them the engines stay cold and you get no heat bonus.
-- **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs the engines reach the red line in under a minute, then wear and flame out. The expert pick.
+- **Normally open:** the safe pick. Without touching them the engines settle at about 30% heat, for a small heat bonus. Hold a flap key to close that engine's flaps (or F for both) and heat up, let go to cool.
+- **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs a stock engine reaches the red line in about 19 s from cold (8 s from 50%), then wears and flames out, again and again. The expert pick.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Over each heat bar a small strip fills green as that engine's flaps open. Under the fuel bar in the centre cluster: each engine's flaps (shut, part or open) and the current power bonus. The bottom-right panel names your flap system.
 - **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has, each engine on its own: on normally closed they open an engine's flaps once it is hot and close them again once it has cooled, at heats set by their difficulty (Hard 82% to 70%, Normal 72% to 55%, Easy 62% to 42%).
-- Roughly: 20 s at full dry, normally closed reaches about 43% heat and about 6% more top speed than normally open. Auto at 60% settles around 50%.
+- Roughly: 20 s at full dry from cold, normally closed reaches about 89% heat and about 7% more top speed than normally open. Auto at 60% settles around 54%.
 
 ### 5.5 Fuel
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
@@ -337,13 +348,13 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 ### 5.5.1 Fuel map
 Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the pod.
 
-| Map | Dry thrust | Heat from revs | Idle and dry fuel burn |
+| Map | Dry thrust | Heat made (idle and revs) | Idle and dry fuel burn |
 |---|---|---|---|
 | Lean | -4% | -12% | -15% |
 | Normal | - | - | - |
 | Rich | +4% | +15% | +20% |
 
-Measured over 20 s at full dry with the flaps open: Lean 91.6, Normal 94.0, Rich 96.3 top speed (about 2.5% either way); with the flaps shut, heat reaches 20% / 43% / 72%, so Rich on normally closed flaps gets hot quickly (and then makes more heat bonus). The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
+Measured over 20 s at full dry with the flaps open: Lean 93.8, Normal 96.5, Rich 99.3 top speed (about 3% either way). The map sets how fast the engines heat up, and so where they settle (section 5.4): on shut flaps from cold a stock engine reaches the red line in 22 s on Lean, 19 s on Normal and 17 s on Rich. The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
 
 The AI picks maps too: it goes Lean when it would otherwise run short (every difficulty), and Normal and Hard run Rich whenever even Rich leaves their fuel reserve at the finish and the engines aren't near the red line. Alone on Desert Canyon Hard spends about 70% of the race on Rich and is about 1 s quicker for it; on Salt Flats, where fuel is tight, it stays on Normal.
 
@@ -416,7 +427,7 @@ Struts make a pod a little heavier and tougher than cables. **Pod build effect**
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods leave behind them matters:
 
 - **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
-- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test, heat 0.57 dead behind against 0.37 alone, and 0.42 to one side). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
+- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the flaps open, heat 0.46 dead behind against 0.29 alone; an auto thermostat opens up and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
 - **Air brakes:** four big petals on each engine, red inside, fan out whenever a lever is in reverse and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's petals flick open too, for show only. The Pod Workshop has an **Air brakes** button to see them open.
 - **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open. Pods in a tow trail faint streaks of air past their nose.
@@ -472,7 +483,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Aero | Slipstream: drag saved | 0.2 | Drag taken off right in the slipstream of a fast pod |
 | Aero | Slipstream: length / width behind / spread | 60 / 3.5 / 0.08 | How far back it reaches, its half width just behind, how much wider per unit back |
 | Aero | Slipstream: from speed / full after | 20 / 50 | A pod slower than 20 leaves none; full strength 50 faster than that |
-| Aero | Jet wash: heat | 0.16 | Heat per second an intake right in the hot jet core picks up (full dry revs: 0.10) |
+| Aero | Jet wash: heat | 0.07 | Heat per second an intake right in the hot jet core picks up (full dry revs: 0.045) |
 | Aero | Jet wash: afterburner extra | 1 | How much hotter the core is with the afterburner lit |
 | Aero | Jet wash: hot length / core width / core spread | 16 / 0.9 / 0.1 | How far back the core stays hot, its half width at the nozzle, its spread |
 | Aero | Stall: range / wash threshold / how often | 18 / 0.2 / 3 | Stalls only within this of the nozzles ahead, once the intake swallows this much wash, this often |
@@ -490,12 +501,14 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Assisted steering | Spin correction | 3 | How hard it corrects the spin towards the rate asked for |
 | Assisted steering | Look-ahead | 1 | How much it counts the spin the engines are already pushing for (1 = all of it). Lower lets it overshoot |
 | Assisted steering | Straighten slides | 1 | With no key held, how hard it turns the nose towards the way the pod is travelling. 0 turns it off |
-| Heat | Heat at full dry revs | 0.10 | Heat gained per second at full revs |
-| Heat | Afterburner heat multiple | 3.2 | Heat with afterburner lit, as a multiple of full dry |
-| Heat | Cooling | 0.14 | Heat lost per second |
+| Heat | Heat at full dry revs | 0.045 | Heat made per second at full revs |
+| Heat | Heat at idle (of full dry) | 0.4 | Heat made at idle, as a fraction of full dry |
+| Heat | Afterburner heat multiple | 5 | Heat with afterburner lit, as a multiple of full dry |
+| Heat | Cooling | 0.09 | Share of its heat an engine sheds per second with the flaps half open. Heat at full dry / Cooling is where it settles (50%) |
+| Heat | Cooling while flamed out | 3.5 | Cooling while an engine is out, whatever its flaps, as a multiple of half open |
 | Heat | Relight seconds | 1.5 | Dead time after a flameout |
 | Cooling flaps | Power bonus at full heat | 0.15 | Extra dry thrust at full heat (both engines, by average heat). 0 turns it off |
-| Cooling flaps | Cooling, closed | 0.55 | Cooling with the flaps closed, as a fraction of half open |
+| Cooling flaps | Cooling, closed | 0 | Cooling with the flaps closed, as a fraction of half open. 0: none, so heat only climbs |
 | Cooling flaps | Cooling, open | 1.6 | Cooling with the flaps open, as a multiple of half open |
 | Cooling flaps | Drag open / saved closed | 0.02 | Drag added fully open, and taken off fully closed |
 | Cooling flaps | Flap move seconds | 0.6 | Time to go from closed to open |

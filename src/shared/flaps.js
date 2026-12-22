@@ -1,7 +1,8 @@
 /**
  * Cooling flaps. A hot engine makes more power, so the flaps trade cooling against thrust and drag:
- * closed, the engines cool slowly and run hot (more push, a touch less drag, but closer to the red
- * line, where they wear and then flame out); open, they cool fast (safe, a little more drag).
+ * closed, the heat is trapped and keeps climbing (more push, a touch less drag, but on towards the red
+ * line, where the engines wear and then flame out); open, they settle at a low heat (safe, a little more
+ * drag). A running engine always makes heat (physics.js), so even wide open it never goes cold.
  *
  * How the flaps are worked comes with the cooling flap part fitted in the workshop (parts.js), which
  * sets spec.flaps.system. The part also sets how fast they move and how well they cool and drag open:
@@ -86,7 +87,7 @@ export function updateFlaps(pod, heldL, heldR, dt) {
 }
 
 /**
- * How well an engine sheds heat at its flap position: 1 at half open, less closed, more open.
+ * How well an engine sheds heat at its flap position: 1 at half open, more open, none closed (flapCoolClosed).
  * build: the pod's build, whose flapOpen scales the extra cooling when open (big louvres cool more).
  */
 export function flapCooling(engine, build = null) {

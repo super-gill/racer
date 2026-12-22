@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.30.0] - 2026-12-22
+
+### Changed
+- **Engine heat reworked.** A running engine always makes heat, even at idle, and sheds more the hotter it gets, so it warms up from cold and settles at a nominal heat instead of dropping back to zero
+- **The cooling flaps set how low the heat can settle:** about 30% wide open and 50% half open at full dry revs on a stock engine. **Shut flaps trap all of it, so the heat only climbs** until you open them. Pods with normally closed flaps now need venting about twice as often
+- **The fuel map sets how fast the engines heat up**, at idle as well as on revs, and so where they settle
+- A flamed-out engine cools as cold air blows through it, even with its flaps shut
+- Haulmaster engines push less (+2%, was +8%). They used to run stone cold and get no heat bonus; now they warm up like any engine, so their top speed is about what it was
+- AI drivers' afterburner heat limits moved up on Easy and Normal, and they sit close in a tow until they are too hot for the afterburner. Their race pace is about the same as before
+- Jet wash and furnace vent heat scaled to the new numbers. New tuning sliders: "Heat at idle" and "Cooling while flamed out"
+
 ## [0.29.0] - 2026-12-22
 
 ### Added

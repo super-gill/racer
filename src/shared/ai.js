@@ -47,8 +47,8 @@ import { ventAt } from './hazards.js';
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.50, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.66, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
   hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
 };
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -406,7 +406,7 @@ function draftLane(pod, p, field, skill, road) {
   if (!lead) return null;
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
   const smoky = Math.min(lead.components.engineL.integrity, lead.components.engineR.integrity) < 0.75;
-  const offset = skill.draftSide * (hottest > boostHeat(pod, skill) - 0.08 || smoky ? 1.6 : 1);
+  const offset = skill.draftSide * (hottest > boostHeat(pod, skill) || smoky ? 1.6 : 1);
   const leadLat = (lead.x - p.x) * p.nx + (lead.y - p.y) * p.ny;
   const dir = leadSide > 0 ? -1 : 1;                                // stay on the side it is already on
   return clamp(leadLat + dir * offset, road.lo + 5, road.hi - 5);
