@@ -8,18 +8,24 @@
  * Click the game to capture the mouse, Esc frees it. While captured:
  *   left button (held)  afterburner
  *   right button        snap the wheel back to centre
+ *   scroll wheel        more or less steering (client/steerRate.js)
  * A dead zone round the centre gives no turn at all, so the pod runs straight without the wheel
  * having to sit exactly in the middle. Sensitivity, the dead zone and an optional self-centre are in the tuning panel (T) under "Mouse steering", and are
  * this player's own (never the LAN host's).
  */
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
+import { steerLimit, steerTravel } from './steerRate.js';
 
 const PIXELS_TO_FULL_LOCK = 400;   // at sensitivity 1
+const SCROLL_NOTCH = 50;           // scroll distance (pixels) that counts as one step; a mouse notch is 100 or more
+const SCROLL_LINE = 40;            // pixels per line, for browsers that report scrolling in lines
 
 export const mouse = {
   wheel: 0,          // -1 full left .. 1 full right
   boost: false,      // left button held while captured
+  rate: 1,           // steering amount for this track (steerRate.js), set every frame by main.js
+  scrolled: 0,       // scroll steps since the last takeScroll(), up is positive
   wanted: false,     // set every frame by main.js: is capturing allowed right now?
   get locked() { return document.pointerLockElement != null; },
 };
@@ -43,7 +49,7 @@ export function releaseMouse() {
 
 addEventListener('mousemove', (e) => {
   if (!mouse.locked) return;
-  mouse.wheel = clamp(mouse.wheel + e.movementX * tuning.mouseSensitivity / PIXELS_TO_FULL_LOCK, -1, 1);
+  mouse.wheel = clamp(mouse.wheel + e.movementX * tuning.mouseSensitivity * steerTravel(mouse.rate) / PIXELS_TO_FULL_LOCK, -1, 1);
 });
 
 addEventListener('mousedown', (e) => {
@@ -57,6 +63,17 @@ addEventListener('mousedown', (e) => {
   e.preventDefault();
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) mouse.boost = false; });
+// One step per event at most, so a mouse notch is always one step; a touchpad's small scrolls add up to one.
+let scrollTravel = 0;
+addEventListener('wheel', (e) => {
+  if (!mouse.locked) return;
+  const travel = -e.deltaY * (e.deltaMode === 0 ? 1 : SCROLL_LINE);
+  if (travel * scrollTravel < 0) scrollTravel = 0;   // changed direction
+  scrollTravel += travel;
+  if (Math.abs(scrollTravel) < SCROLL_NOTCH) return;
+  mouse.scrolled += Math.sign(scrollTravel);
+  scrollTravel = 0;
+});
 addEventListener('contextmenu', (e) => { if (mouse.locked) e.preventDefault(); });
 addEventListener('blur', () => { mouse.boost = false; });
 document.addEventListener('pointerlockchange', () => { if (!mouse.locked) mouse.boost = false; });
@@ -68,14 +85,21 @@ export function updateMouse(dt, wanted) {
   if (tuning.mouseSelfCentre > 0 && mouse.locked) mouse.wheel *= Math.exp(-tuning.mouseSelfCentre * dt);
 }
 
+/** Scroll steps since the last call. */
+export function takeScroll() {
+  const steps = mouse.scrolled;
+  mouse.scrolled = 0;
+  return steps;
+}
+
 /**
  * The steering demand the wheel asks for, after the dead zone: nothing while the wheel is within
- * mouseDeadZone of centre, then rising from 0 so the far end is still full lock.
+ * mouseDeadZone of centre, then rising from 0 to the steering amount at the far end (full lock at 100%).
  */
 export function wheelBalance(wheel = mouse.wheel) {
   const dead = clamp(tuning.mouseDeadZone, 0, 0.9);
   const amount = Math.abs(wheel);
-  return amount <= dead ? 0 : Math.sign(wheel) * (amount - dead) / (1 - dead);
+  return amount <= dead ? 0 : Math.sign(wheel) * steerLimit(mouse.rate) * (amount - dead) / (1 - dead);
 }
 
 /** Back to centre (a new race, or switching to mouse steering). */

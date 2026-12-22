@@ -32,7 +32,8 @@ import { music, settingForTrack, VOLUME_STEPS } from './music.js';
 import { onKeyPress, takePressed, readLocalInput, anyKeyDown, systems, resetSystems } from './input.js';
 import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
-import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance } from './mouse.js';
+import { mouse, updateMouse, centreWheel, captureMouse, wheelBalance, takeScroll } from './mouse.js';
+import { STEER_RATES, steerKind, steerRate, steerRateName, steerLimit, setSteerRate, stepSteerRate } from './steerRate.js';
 import { net, connect, send, sendInput, hostTuning, applySnapshots } from './net.js';
 import {
   initLobby, showLobby, refreshLobbyPods, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
@@ -644,6 +645,17 @@ addEventListener('mousedown', (e) => {
   captureMouse();
 });
 
+/** Every frame: the scroll wheel changes the steering amount of the kind of track you're on, and the mouse uses it. */
+function updateSteerRate() {
+  const kind = steerKind(trackInfo);
+  const steps = takeScroll();
+  if (steps) {
+    stepSteerRate(kind, steps);
+    toast(`Steering: ${steerRateName(steerRate(kind))} (${kind === 'sprint' ? 'sprints' : 'circuits'})`);
+  }
+  mouse.rate = steerRate(kind);
+}
+
 /** Picks a control scheme and remembers it in this browser. */
 function setControlMode(mode) {
   client.controlMode = mode;
@@ -678,6 +690,8 @@ initMenu({
   difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
   setting: (name, value) => {
     if (name === 'control') setControlMode(value);
+    else if (name === 'steer-circuit') setSteerRate('circuit', Number(value));
+    else if (name === 'steer-sprint') setSteerRate('sprint', Number(value));
     else if (name === 'camera') setCameraView(value);
     else if (name === 'hud') setHudSize(value);
     else if (name === 'music') music.setVolume(Number(value));
@@ -702,11 +716,15 @@ initMenu({
 const settingRow = (setting, options, current) => options.map(([value, label]) =>
   `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('');
 
-/** Settings page: control scheme, camera, HUD size, alarm and music volume, each a row of buttons. */
+/** Settings page: control scheme, mouse steering amounts, camera, HUD size, alarm and music volume, each a row of buttons. */
 function renderSettings() {
   const focused = document.activeElement?.dataset?.setting;
   $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
   $('set-control-note').textContent = CONTROL_MODE_NOTES[client.controlMode];
+  const steerOptions = STEER_RATES.map((r) => [r, steerRateName(r)]);
+  $('set-steer').style.display = client.controlMode === 'mouse' ? '' : 'none';
+  $('set-steer-circuit').innerHTML = settingRow('steer-circuit', steerOptions, steerRate('circuit'));
+  $('set-steer-sprint').innerHTML = settingRow('steer-sprint', steerOptions, steerRate('sprint'));
   $('set-camera').innerHTML = settingRow('camera',
     [...CHASE_VIEWS.map((v, i) => [i, `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
     view.cameraMode === 'north' ? 'north' : view.chaseView);
@@ -797,6 +815,7 @@ function frame(now) {
   lastTime = now;
   handleCommands();
   updateMouse(dt, mouseWanted());
+  updateSteerRate();
 
   const running = client.mode === 'lan' || (client.screen === 'race' && !client.paused);
   if (client.mode === 'lan') stepLan(now);
@@ -819,7 +838,7 @@ function frame(now) {
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
     flapKeys: client.controlMode === 'mouse' ? 'hold A D F' : 'hold Left Right F',
-    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
+    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });

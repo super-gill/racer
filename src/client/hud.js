@@ -205,7 +205,8 @@ function updateMinimap() {
 
 // Mouse steering wheel, drawn like [<<<<<<<< O          ]: chevrons run out from the centre to the side
 // the pod is turning (after the dead zone), the last one fading in part way. Along the bottom edge a red tick
-// shows where the wheel itself is, and a dim band the dead zone round the centre.
+// shows where the wheel itself is, and a dim band the dead zone round the centre. With the steering amount
+// below 100% the cells the wheel can't reach are left blank.
 const BALANCE_CELLS = 10;   // per side
 function updateBalance(m) {
   const panel = $('hud-balance');
@@ -217,7 +218,7 @@ function updateBalance(m) {
     setText('balance-text', m.paused ? 'Mouse free' : 'Click to capture mouse');
   } else {
     text.className = '';
-    const key = `w${Math.round(m.balance * 100)}`;
+    const key = `w${Math.round(m.balance * 100)}/${m.limit}`;
     if (hudCache['balance-text'] !== key) {
       hudCache['balance-text'] = key;
       const filled = Math.abs(m.balance) * BALANCE_CELLS;
@@ -225,7 +226,8 @@ function updateBalance(m) {
         const amount = clamp(filled - i, 0, 1);       // i counts out from the centre
         return amount <= 0 ? '<span class="off">·</span>' : `<span class="on" style="opacity:${(0.35 + 0.65 * amount).toFixed(2)}">${glyph}</span>`;
       };
-      const side = (dir) => Array.from({ length: BALANCE_CELLS }, (_, i) => (Math.sign(m.balance) === dir ? cell(i, dir < 0 ? '<' : '>') : '<span class="off">·</span>'));
+      const reach = Math.ceil(m.limit * BALANCE_CELLS - 1e-9);
+      const side = (dir) => Array.from({ length: BALANCE_CELLS }, (_, i) => (i >= reach ? ' ' : Math.sign(m.balance) === dir ? cell(i, dir < 0 ? '<' : '>') : '<span class="off">·</span>'));
       text.innerHTML = `[${side(-1).reverse().join('')} <span class="hub">O</span> ${side(1).join('')}]`;
     }
   }
@@ -241,7 +243,7 @@ function updateBalance(m) {
 
 /**
  * Updates everything on screen. modes: { control, camera, onGrid, mouse, flapKeys } names for the mode panel;
- * onGrid is true on the race screen during the countdown. mouse: { wheel, locked, paused } while
+ * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
  * racing on mouse steering, otherwise null.
  */
 export function updateHud(dt, modes) {
@@ -270,6 +272,8 @@ export function updateHud(dt, modes) {
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
   updateBalance(modes.mouse ?? null);
+  $('mode-steer-row').style.display = modes.mouse ? '' : 'none';
+  if (modes.mouse) setText('mode-steer', modes.mouse.rateName);
   // Cooling flaps: the pod's system, and where each engine's flaps are now.
   const { engineL, engineR } = me.components;
   const flapSys = flapSystem(me);

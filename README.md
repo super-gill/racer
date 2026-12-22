@@ -118,6 +118,7 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 |---|---|
 | Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
 | Right mouse button | Wheel back to centre |
+| Scroll wheel | Steering amount up / down, 15% to 200% (see below) |
 | Left mouse button (hold) | Afterburner (Shift works too) |
 | W / S | Both levers forward / back, as linked levers (they stay where you leave them) |
 | A / D (hold) | Cooling flaps on the left / right engine (manual flap systems, section 5.4.1). F works both; Left / Right / Down arrows work too |
@@ -127,6 +128,12 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 | Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
 
 Mouse steering runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
+
+**Steering amount** (src/client/steerRate.js) is how hard the pod turns for a given turn of the wheel. Scroll during a race, or set it on the Settings page. Circuits and sprints each keep their own, saved in this browser and never the LAN host's.
+
+- **Below 100%** the end of the wheel asks for that share of the full turn rate, over the same mouse travel, so corrections are finer. The wheel panel leaves the part you can't reach blank.
+- **Above 100%** the wheel gets to its end with less mouse travel. The end is still the full turn rate: the engines and the pod's build set what it can really do.
+- **Defaults:** circuits 100%, sprints 30%. AI drivers held to 30% run Salt Dash, Salt Flat Sprint and Slag Run about as fast as with full steering. **Canyon Dash** needs about 70% for its bends, so sprints tagged technical use the circuits amount.
 
 ### 4.2 Assisted steering
 
@@ -607,6 +614,7 @@ pod-racer/
     music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
     mouse.js              mouse steering: pointer lock, the wheel, afterburner button
+    steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, race board, junk shop, workbench, home track
