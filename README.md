@@ -232,7 +232,7 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
-- In Career the final top three also win the cup's prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs.
+- In Career the final top three also win the cup's prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs. If your pod is destroyed, the rest of the cup is in the loaner, unless you fix everything on your pod first.
 
 ### 5.1.2.1 Sprint
 Our drag race. Sprint on the race board in your hangar (Career), or under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
@@ -393,7 +393,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
-- **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize.
+- **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, unlocks (nothing is locked yet) and your results, overall, per track kind and per cup.
 
 The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.

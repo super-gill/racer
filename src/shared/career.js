@@ -9,7 +9,8 @@
  * A destroyed pod is towed home. Parts in the zone that took the crash can hit zero and are scrapped,
  * TOW_SCRAP_MAX at most; everything else comes back badly worn but repairable. With parts missing the
  * pod can't race until they are replaced, so the scrap dealer always lends a Backyard pod (LOANER_SPEC):
- * free, nothing on it is yours to repair, but the dealer keeps half the prize money.
+ * free, nothing on it is yours to repair, but the dealer keeps half the prize money. A pod destroyed in a
+ * cup sits out the rest of it, and you carry on in the loaner, unless you repair it fully (cupPod).
  *
  * Home track: one of your open tracks, picked by you (home). It is always open for test runs: you alone
  * against the clock, no prize, and the crew puts the pod back as it was. times keeps your best and latest
@@ -21,7 +22,7 @@ import { PARTS, SLOT_KEYS, COND_MIN, ZONES, startCondition } from './parts.js';
 import { sanitizeSpec } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
-import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost } from './garage.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -181,6 +182,15 @@ export function settleCup(c, cupId, place, loaner = false) {
 /** Slots with nothing in them because the part was scrapped. The pod can't race until they are filled. */
 export const missingSlots = (c) => SLOT_KEYS.filter((slot) => !fittedItem(c, slot) && !(c.fitted[slot] === 'none' && isFreePart(slot, 'none')));
 export const canRace = (c) => missingSlots(c).length === 0;
+
+/**
+ * The pod for the next race of a cup: 'garage' or 'loaner'.
+ *   picked  the pod you entered the cup with
+ *   wrecked your own pod was destroyed earlier in this cup: it stays in the hangar until everything on it is fixed
+ */
+export function cupPod(c, { picked = 'garage', wrecked = false } = {}) {
+  return picked === 'loaner' || !canRace(c) || (wrecked && fixCost(c) > 0) ? 'loaner' : 'garage';
+}
 
 /** A damage report in words, for the results screen: a list of short lines. */
 export function damageLines(report) {
