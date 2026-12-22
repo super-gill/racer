@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.30.1] - 2026-12-22
+
+### Fixed
+- **Destroyed in a cup, you now get the loaner for the next race**, not your own pod back as a near wreck. Fix everything on your pod (R on the standings) to race it again. In a LAN cup the lobby switches you to the loaner, and you can switch back
+
 ## [0.30.0] - 2026-12-22
 
 ### Changed

@@ -40,9 +40,9 @@ import {
   initLobby, showLobby, refreshLobbyPods, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
+import { loadCareer, saveCareer, loadGaragePod, loanerPod, LOANER_CHOICE } from './careerStore.js';
 import { fixCost, fixEverything } from '../shared/garage.js';
-import { settleRace, settleCup, damageLines, canRace, recordTest } from '../shared/career.js';
+import { settleRace, settleCup, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { initHangar, enterHangar, leaveHangar, hangarKeys, drawHangarFrame, podSummary } from './hangar.js';
@@ -79,6 +79,7 @@ const client = {
   recoverRequested: false,
   tournament: null,          // solo cup in progress (shared/tournament.js), or null
   cupLoaner: false,          // that cup: any race of it was in the loaner (half the cup prize)
+  cupWrecked: false,         // that cup: your own pod was destroyed in it, so it goes on in the loaner until the pod is fully fixed
   paid: false,               // this race is settled: prize money and damage are in the career save (or it wasn't a career pod)
   wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
   careerPod: 'garage',       // career races and test runs: in the 'garage' pod or the 'loaner'
@@ -161,6 +162,9 @@ function refreshCareerPod() {
   myPod = client.careerPod === 'loaner' ? loanerPod() : loadGaragePod();
 }
 
+/** Solo cup: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
+const nextCupPod = (c = loadCareer()) => cupPod(c, { picked: client.careerPod, wrecked: client.cupWrecked });
+
 /** How the local pod's race went, for the career (shared/career.js settleRace). */
 const raceOutcome = () => ({
   loaner: careerPod() === 'loaner',
@@ -187,6 +191,7 @@ function payRace(out) {
   saveCareer(c);
   const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk shop has new stock.' : `Junk shop restocks in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  if (client.tournament && client.wrecked && !outcome.loaner) client.cupWrecked = true;
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
     lines.push(...damageLines(damage));
@@ -241,14 +246,15 @@ function startRace() {
 function startTournament(cup) {
   client.tournament = newTournament(cup);
   client.cupLoaner = false;
+  client.cupWrecked = false;
   startTournamentRace();
 }
 
 function startTournamentRace() {
   loadTrack(nextTrack(client.tournament));
   if (careerPod()) {
-    // As the last race and any repairs left it. With parts missing the cup goes on in the loaner.
-    refreshCareerPod();
+    // As the last race and any repairs left it. Destroyed and not fixed, or with parts missing, the cup goes on in the loaner.
+    myPod = nextCupPod() === 'loaner' ? loanerPod() : loadGaragePod();
     if (myPod.loaner) client.cupLoaner = true;
   }
   rebuildSoloRace();
@@ -296,7 +302,7 @@ function showCupRepairs(note = '') {
   if (!careerPod() || client.careerPod === 'loaner') return;
   const c = loadCareer(), cost = fixCost(c);
   showLines($('standings-pay'), [note, podSummary(c),
-    canRace(c) ? '' : 'With parts missing, the next race is in the scrap dealer\'s loaner (half the prizes).',
+    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${client.cupWrecked ? ', unless you fix everything on your pod first' : ' until the empty slots are filled'}.`,
     cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 
@@ -395,6 +401,11 @@ function startLan() {
     },
     end: () => {
       client.screen = 'lobby';
+      // Destroyed in a cup: the next race is in the loaner, unless you pick your own pod again.
+      if (client.wrecked && net.lobby?.tournament && careerPod() === 'garage') {
+        choosePod(LOANER_CHOICE);
+        toast('Your pod was destroyed: you have the loaner for the next race');
+      }
       refreshLobbyPods();                          // the race's damage goes to the host with the pod
       send({ type: 'setup', ...lobbyChoice() });
       client.resultsTimer = 0;

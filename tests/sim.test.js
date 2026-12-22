@@ -1002,6 +1002,18 @@ function careerChecks() {
   check(Career.canRace(c) && races < 100, 'loaner races never got the pod fixed');
   check(JSON.stringify(sanitizeSpec(Career.LOANER_SPEC)) === JSON.stringify(Career.LOANER_SPEC), 'the loaner spec is not valid');
 
+  // Destroyed in a cup but still in one piece: the loaner, until everything on the pod is fixed.
+  c = Career.newCareer(3);
+  Career.applyDamage(c, { end: { engineL: 0.9, engineR: 0.9, cockpit: 0.9 }, wrecked: 'engineL' }, () => 0);
+  check(Career.canRace(c) && Career.cupPod(c, { wrecked: true }) === 'loaner', 'a destroyed pod came back for the next cup race');
+  check(Career.cupPod(c) === 'garage' && Career.cupPod(c, { picked: 'loaner' }) === 'loaner', 'a damaged pod that was not destroyed lost its place in the cup, or the picked loaner did');
+  c.credits = 50;
+  Garage.fixEverything(c);
+  check(Career.cupPod(c, { wrecked: true }) === 'loaner', 'a half fixed pod was let back into the cup');
+  c.credits = 5000;
+  Garage.fixEverything(c);
+  check(Career.cupPod(c, { wrecked: true }) === 'garage', 'a fully fixed pod was not let back into the cup');
+
   // A spare on the rack goes on in place of a scrapped part.
   c = Career.newCareer(3);
   const spare = { id: 'p90', slot: 'engines', part: 'warden', cond: 0.8, used: true };
