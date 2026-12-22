@@ -171,7 +171,9 @@ function fuelChecks() {
     // A sprint starts part full (fuelLoad), so it is measured against what's in the tank at the start.
     const load = pod.fuel;
     // With a pit lane (pits.js) the race is meant to be tight: a dry run just makes it, anything more means a stop.
-    const [lo, hi] = def.pit ? [0.6, 1] : [0.35, 0.8];
+    // A very short sprint is run on the afterburner most of the way, with the heat as the limit, not the fuel.
+    const short = def.open && def.dryLapSeconds < 25;
+    const [lo, hi] = def.pit ? [0.6, 1] : short ? [0.15, 0.8] : [0.35, 0.8];
     if (!(need > load * lo && need < load * hi)) errors.push(`${def.name}: a dry race needs ${(need / load * 100).toFixed(0)}% of the starting fuel (want ${lo * 100} to ${hi * 100})`);
     const spareSeconds = (pod.fuel - need) / ((lit - dry) / 4);
     if (!def.pit && !(spareSeconds > 8 && spareSeconds < 40)) errors.push(`${def.name}: spare fuel buys ${spareSeconds.toFixed(0)} s of afterburner (want 8 to 40)`);
@@ -1276,6 +1278,21 @@ function tournamentChecks() {
   check(v.table.length === 6 && v.table.every((e) => e.results.every(Boolean)), 'six drivers, three results each');
   const maxTotal = 3 * POINTS.reduce((a, b) => a + b, 0);
   check(v.table.reduce((n, e) => n + e.points, 0) <= maxTotal && v.table[0].points > 0, 'points add up');
+
+  // Every cup in the list runs from start to finish, and somebody always scores.
+  for (const cup of CUPS.slice(1)) {
+    const series = newTournament(cup);
+    while (!isOver(series)) {
+      const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], nextTrack(series));
+      me.autodrive = true;
+      finishField(400);
+      drainEvents();
+      scoreRace(series, standings().map((p) => ({ key: p.human ? 'you' : `ai:${p.name}`, name: p.name, human: p.human, dnf: p.dnf })));
+    }
+    const view = standingsView(series);
+    console.log(`  ${cup.name}: ${view.table.map((e) => `${e.name} ${e.points}`).join(', ')}`);
+    check(view.tracks.length === cup.tracks.length && view.table.length === 6 && view.table[0].points > 0, `${cup.name} runs all ${cup.tracks.length} rounds`);
+  }
   return fails;
 }
 failures.push(...tournamentChecks());

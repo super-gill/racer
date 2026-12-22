@@ -54,7 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or Canyon Cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -75,7 +75,7 @@ Other machines join from the "Other machines" address, which the lobby also show
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
 1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
-2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or Canyon Cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a Canyon Cup is under way.
+2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or a cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a cup is under way.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.
 
@@ -83,7 +83,7 @@ The race runs on the host. Every browser sends its keys to the host and shows th
 - **Leaving:** if a player closes their tab or loses the connection, the AI drives their pod. Reloading the same tab gets them their pod back.
 - **Window not focused:** while your game window isn't focused, the AI drives your pod. Click the window to take over again.
 - **No pause or restart** in a LAN race.
-- **Tournament:** press "Canyon Cup" under Race in the lobby (any seated player can, which un-readies everyone) to race a series of three, one on each track, with points. The track is set by the series. Between races everyone comes back to the lobby, which shows the standings; ready up for the next race. Players who join halfway start on zero, and points follow your name, so a reloaded tab keeps them. After the last race, readying up starts a new Canyon Cup. Switching back to "Single race" ends the tournament, and so does everyone leaving the lobby.
+- **Tournament:** press a cup ("Canyon Cup" or "Salt Week") under Race in the lobby (any seated player can, which un-readies everyone) to race its series of tracks, with points. The track is set by the series. Between races everyone comes back to the lobby, which shows the standings; ready up for the next race. Players who join halfway start on zero, and points follow your name, so a reloaded tab keeps them. After the last race, readying up starts a new Canyon Cup. Switching back to "Single race" ends the tournament, and so does everyone leaving the lobby.
 - **After updating the code, restart the host** (Ctrl+C, then `npm start`). The host only loads its code when it starts, but browsers always get the newest files, so a host left running would send snapshots the new page can't read. The lobby says so if the host and page versions differ, and won't join.
 - **Tuning:** handling sliders (engines, afterburner, handling, levers, heat, fuel, crashes) change the host's values, for everyone, straight away. Visual and camera sliders are each player's own. The host starts with the default tuning each time it starts, and LAN changes aren't saved into your solo tuning.
 
@@ -199,10 +199,10 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 
 | Track | What it's like |
 |---|---|
-| **Desert Canyon** | The original: sandstone canyon, half width 18, rock pillars, two jumps on the main track and the Gully shortcut with its own jump. Dry lap about 54 s. |
-| **Foundry Canyon** | An old mining gorge. Narrow (half width 13) with tight bends, two jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 9, winding, about 1 to 2 s quicker clean). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 55 s. |
+| **Desert Canyon** | The original: sandstone canyon, half width 24 (18 before 0.25.0), rock pillars, two jumps on the main track and the Gully shortcut with its own jump. Dry lap about 40 s. |
+| **Foundry Canyon** | An old mining gorge. The narrowest circuit (half width 18, 13 before 0.25.0) with tight bends, two jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 10, about 2 to 3 s quicker clean). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 40 s. |
 | **Salt Flats** | A wide (half width 26) white lake bed edged by low salt banks with red and white posts. Long straights and fast sweepers, so it is the fastest track (over 800 km/h on afterburner) and the longest lap: a dry race needs about 65% of the tank, leaving about 23 s of afterburner, the least of the three. One jump over a pressure ridge, and the **Crust Cut** shortcut straight across the crust outside the east kink (half width 12, its own jump, about 3 s quicker clean). Cracked crust patches throw up big sprays of salt (visual only). Dry lap about 64 s. |
-| **Crossroads Stadium** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 18: two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 44 s. |
+| **Crossroads Stadium** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 24 (18 before 0.25.0): two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 35 s. |
 | **Leapfrog Stadium** | The same arena, laid out as a trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls. Each straight has a **big ramp** 40 units before its first crossroads that throws you clean over it from about 350 km/h on full throttle (about 15 units high and 140 long at 600 km/h, 23 high at 770), then runs flat across its second crossroads underneath the next straight's jumpers. Come off the ramp slow and you land in the junction, in the cross traffic. Pods in the air pass over pods on the ground. Dry lap about 56 s. |
 | **Wreckers Basin** | The first **open course**: a wide walled basin (up to 90 either side of the line) with a marked course 44 units wide through it: raceway kerbs along the pit straight, plain desert road everywhere else. Past the red and white kerbs is rough ground: slower, less grip, and above about 245 km/h it shakes the pod apart (clatter wear on engines and cockpit). Nine checkpoint gates (beacon towers): miss one and you lose about half your power for 3 s. Fast sweepers, two **fault lines** (cracks right across the basin, 20 units wide) with five ramps the organisers have laid over each and gaps between, so you have to pick a ramp and line up on it (miss and you drop in: no damage, but the crew has to lift you out), a slalom between spires on the west plains, **the Narrows** (a short walled S, half width 14), the **Boneyard** hairpin among old pod wrecks, and the **Rattler Ravine** shortcut across the inside of the west loop (half width 14, its own single ramp over the fault, about 3 s quicker clean). 4 laps, with a **pit lane** beside the start straight: drive in, keep to the 280 km/h limiter, stop in the box and the crew refuels, repairs and cools the pod on their own. Dry lap about 64 s. |
 
@@ -210,27 +210,37 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 - **Jumps:** three ramps (yellow and black lip, yellow bars on the minimap), two on the main track and one in the Gully. Cross one going forwards and you're thrown into the air: the faster you hit it, the higher and further you fly (about 6 units up and 80 along at 80 units per second, about 560 km/h).
 - **In the air** you have almost no sideways grip, so you carry on the way you left the ramp. The engines still push and still turn the pod, but turning only swings the nose: land with the nose off your line of travel and you dig in sideways, which wears the cockpit like a scrape (more the more crooked you are; it can finish off a worn pod but never destroys a perfect one). Line up before the lip and keep the levers even in the air.
 - **Rubble:** a field of low rocks lies just past each ramp. A pod in the air flies over it and over other pods. Hit the ramp slower than about 56 units per second (about 390 km/h) and you come down in the rubble. Each field leaves a narrow way round on one side for anyone who has to take it slowly. Rock pillars are taller than any jump.
-- **The Gully** is a shortcut. It forks off on the east side of the map, where the main track swings into the chicane, and rejoins it after the chicane. It is about 60 units shorter than the main track's chicane and avoids its slow corners, but it is only a little over half as wide, winds, and its ramp rubble covers almost the whole width (a slow way round on the right only). Clean through it gains about 2 to 3 s; a fumble costs more than that.
+- **The Gully** is a shortcut. It forks off on the east side of the map, where the main track swings into the chicane, and rejoins it after the chicane. It is about 65 units shorter than the main track's chicane and avoids its slow corners, but it is only half as wide, and its ramp rubble covers almost the whole width (a slow way round on the right only). Clean through it gains about 1 s; a fumble costs more than that.
 - Laps count the same way through a shortcut. Recover (Backspace) in the Gully puts you back on the Gully's centreline (past the rubble if you were in it).
-- AI drivers carry speed for the ramps and level the nose in the air. Normal and Hard drivers take a shortcut when it is quicker on their racing line (the Crust Cut is; with a good line the twisty Gully and Mine Tunnel are not, so they mostly leave those alone). Easy drivers take them on some laps, each with its own appetite.
+- AI drivers carry speed for the ramps and level the nose in the air. Normal and Hard drivers take a shortcut when it is quicker on their racing line (all of them are, since the Gully and Mine Tunnel were straightened in 0.25.0). Easy drivers take them on some laps, each with its own appetite.
 
-### 5.1.2 Tournaments (Canyon Cup)
-- A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there puts it in the menus and the LAN lobby. So far there is one, the Canyon Cup.
-- Three races, one per track in this order: Desert Canyon, Foundry Canyon, Salt Flats. Solo: Canyon Cup on the race board in your hangar (Career), or under Practice on the main menu. LAN: pick it in the lobby (section 3.4).
+### 5.1.2 Tournaments (cups)
+- A cup is a list of tracks and a prize in `src/shared/cups.js`; adding one there puts it in the menus and the LAN lobby. There are two:
+  - **Canyon Cup**, for an all-round pod: Desert Canyon, Foundry Canyon, Salt Flats. Career prize 600, 300, 150 cr.
+  - **Salt Week**, for a sprint pod: Salt Dash, Canyon Dash, Slag Run, Salt Flat Sprint. Career prize 500, 250, 125 cr.
+- The races run in that order. Solo: pick the cup on the race board in your hangar (Career), or under Practice on the main menu. LAN: pick it in the lobby (section 3.4).
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A pod that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
-- In Career the final top three also win 600, 300 and 150 cr (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs.
+- In Career the final top three also win the cup's prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs.
 
 ### 5.1.2.1 Sprint
 Our drag race. Sprint on the race board in your hangar (Career), or under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
-- **Salt Flat Sprint:** one run, point to point, about 9 km down the lake bed with a few gentle kinks. Six abreast on the grid, one painted lane each. A barrier at each end.
-- Everyone starts on a **60% tank** (fuel is weight, and it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
+Four courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
+
+| Sprint | Length | Tank | Normal AI | What it's like |
+|---|---|---|---|---|
+| **Salt Dash** | 3.5 km | 40% | 17 s | Dead straight, a painted lane each. All launch and red line: the engines give out before the fuel does. |
+| **Canyon Dash** | 6.7 km | 50% | 42 s | Down a bending canyon (half width 22), no lanes: everyone funnels onto the same line, and flat out is too fast for the bends. |
+| **Slag Run** | 7.8 km | 50% | 41 s | Fast sweepers with a lane each. About half the course is slag heat (engines heat 1.4x faster), with cool gaps between to spend the afterburner in. |
+| **Salt Flat Sprint** | 9 km | 60% | 46 s | The original: a lane each down the lake bed, a few gentle kinks. |
+
+- Everyone starts **part full** (fuel is weight, and on the longer ones it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
 - Past the finish both reversers deploy and the pod stops in the run-off.
-- AI drivers keep to their own lane and pull out only to pass.
-- Not in the Canyon Cup.
+- AI drivers keep to their own lane, where there are lanes, and pull out only to pass. On the Canyon Dash they spread from the grid onto their racing line.
+- All four make up the Salt Week cup (section 5.1.2).
 
 ### 5.1.3 AI drivers and difficulty
 Pick how well the AI drives on the race setup page (Practice) or the race board (Career), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
@@ -253,14 +263,14 @@ All AI drivers:
 
 Each driver also has a little personality (config.js): its own lane and a cornering pace a few % either side.
 
-Measured alone on Redline Special, 3 laps (version 0.14.0):
+Measured alone on Redline Special, 3 laps (version 0.14.0; Desert, Foundry and Crossroads measured again in 0.25.0 after they were widened, with the old AI's times from before that):
 
 | Track | Old AI (0.13.2) | Easy | Normal | Hard |
 |---|---|---|---|---|
-| Desert Canyon | 2:39 | 2:46 | 2:18 | 2:09 |
-| Foundry Canyon | 2:43 | 2:46 | 2:12 | 2:08 |
+| Desert Canyon | 2:39 | 2:20 | 1:52 | 1:45 |
+| Foundry Canyon | 2:43 | 2:26 | 1:53 | 1:47 |
 | Salt Flats | 3:04 | 2:56 | 2:24 | 2:18 |
-| Crossroads Stadium | 2:12 | 1:52 | 1:43 | 1:40 |
+| Crossroads Stadium | 2:12 | 1:52 | 1:41 | 1:38 |
 | Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
 
 The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
@@ -364,7 +374,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 **Home track:** pick one of the tracks open to you. It is always there for **test runs**: you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap there, so you can try a part and see what it did.
 
-**Prize money** is paid when you finish or are out, in any race (practice, sprint, Canyon Cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
+**Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
 
 The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
 
@@ -653,7 +663,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
-- One cup so far, the Canyon Cup. A cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN).
+- A cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN).
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod, the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
