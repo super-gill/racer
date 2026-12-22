@@ -12,6 +12,12 @@ Versions stay below 1.0 until the first full release.
 ### Changed
 - Sprints now start at 30% steering, so small corrections at speed are easy. Canyon Dash, which has real bends, uses the circuits amount (100% unless you change it)
 
+## [0.26.1] - 2026-12-22
+
+### Changed
+- **Running dry no longer blows the pod up.** Both engines flame out and it coasts to a stop. You are still out of the race, and it still explodes if it hits a wall or rock hard enough on the way. The results wait a little longer so you can see it
+- Tuning: "Dry tank wreck speed" is replaced by "Dry tank: coasting drag" and "Dry tank: settles below"
+
 ## [0.26.0] - 2026-12-22
 
 ### Added

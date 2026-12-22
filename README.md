@@ -314,11 +314,11 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
 - **Fuel is weight.** A full tank makes the pod 25% heavier by default, so it accelerates and turns more slowly. The pod gets lighter as fuel burns. Top speed isn't affected.
 - Fuel is the **race-long** budget: how much afterburner you can afford across the whole race.
-- **Running dry** shuts everything down and you're out of the race (shown as "Out: Out of fuel"). Above 15 sim units per second (about 105 km/h) the pod drops and wrecks. Below that it settles to the ground and slides to a stop.
+- **Running dry** shuts everything down and you're out of the race (shown as "Out: Out of fuel"). Both engines flame out and the pod coasts with no thrust or steering, then settles to the ground below 15 sim units per second (about 105 km/h) and slides to a stop. It is only destroyed if it hits a wall or rock above its wreck speed on the way.
 - A race without afterburner takes a bit over half a tank. What's left buys roughly 30 s of afterburner across the whole race, so you can't just hold Shift on every straight: heavy use runs you dry on the last lap.
 - **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
 - The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
-- Running dry after you've crossed the line doesn't change your result; the pod just settles to the ground.
+- Running dry after you've crossed the line doesn't change your result; the pod just coasts to a stop.
 
 ### 5.5.1 Fuel map
 Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the pod.
@@ -346,7 +346,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - **Wear makes the next crash more likely:** the wreck speed falls with your most worn part, down to 60% of it (about 230 km/h) at 0%. The Condition panel shows the speed that would destroy you now.
 - **Thrust:** worn engines lose dry thrust on both sides together, set by the worse engine (35% less at 0%), so a damaged pod still flies straight but is slower. The afterburner isn't reduced, so you lean on it more, which runs the engines hotter. A worn engine also cools more slowly.
 - **Smoke:** below 75% a part trails light smoke, getting thicker and blacker with flickers of fire as it nears 0%.
-- **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race, except in a pit lane. In a career the damage stays on the pod afterwards (section 5.8.2). Running dry at speed gets the same splash into the ground.
+- **Destroyed:** a crash, or any part worn to 0%, destroys the pod and it's out. No repairs during a race, except in a pit lane. In a career the damage stays on the pod afterwards (section 5.8.2).
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Pod build: parts change handling
@@ -496,7 +496,8 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
 | Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
-| Fuel | Dry tank wreck speed | 15 | Running dry above this speed wrecks the pod |
+| Fuel | Dry tank: coasting drag | 0.5 | How fast a pod with its engines off loses speed while it glides |
+| Fuel | Dry tank: settles below | 15 | Speed at which a gliding pod drops to the ground and slides to a stop |
 | Fuel mapping | Rich: extra power / heat / burn | 0.04 / 0.15 / 0.2 | Rich map: extra dry thrust, heat from revs, idle and dry fuel burn (three sliders) |
 | Fuel mapping | Lean: power lost / less heat / less burn | 0.04 / 0.12 / 0.15 | Lean map: the same, the other way (three sliders) |
 | Crashes | Wreck impact speed (perfect pod) | 55 | Impact speed that destroys a perfect pod; wear lowers it |

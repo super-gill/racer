@@ -456,7 +456,7 @@ function handleEvents() {
         }
         views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
         effects.explosion(e.pod.x, 2, e.pod.y);
-        // Out of the race (destroyed, or a dry tank at speed): it slams into the ground.
+        // Out of the race (destroyed): it slams into the ground.
         if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
         if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
         else if (e.final && followed === e.pod) audio.bang(0.7);
@@ -486,7 +486,14 @@ function handleEvents() {
         }
         break;
       case 'out':
-        if (mine) { client.wrecked = e.part ?? null; showWarning(e.reason, 3); client.resultsTimer = 1.5; payRace(true); }
+        if (mine) {
+          const dry = e.reason === 'Out of fuel';
+          client.wrecked = e.part ?? null;
+          showWarning(e.reason, 3);
+          if (dry) alarms.powerDown();
+          client.resultsTimer = dry ? 3 : 1.5;     // time to see it coast down
+          payRace(true);
+        }
         break;
       case 'grounded':
         effects.dustBurst(e.pod.x, e.pod.y, 25);

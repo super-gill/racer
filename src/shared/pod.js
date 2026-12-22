@@ -65,7 +65,7 @@ export class Pod {
     const worn = startCondition(this.spec);
     this.components.engineL.integrity = this.components.engineR.integrity = worn.engine;
     this.components.cockpit.integrity = worn.cockpit;
-    this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (out of fuel, sliding to a stop)
+    this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (engines off for good, coasting to a stop)
     // Tank size comes from the pod's build; a sprint starts part full (fuelLoad in tracks.js).
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * (trackInfo.fuelLoad ?? 1);
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
@@ -114,7 +114,7 @@ export class Pod {
    */
   crash(cause = null) {
     if (this.state === 'crashed') return;
-    // final: out of the race (destroyed, or a dry tank at speed), so it slams into the ground for good.
+    // final: out of the race (destroyed), so it slams into the ground for good.
     // cause 'fault': it dropped into a fault (no fireball, it's down in the crack).
     emit('crash', { pod: this, vx: this.vx, vy: this.vy, final: !!this.dnf, cause });
     this.state = 'crashed';
@@ -158,29 +158,33 @@ export class Pod {
     emit('recovered', { pod: this });
   }
 
-  /** Tank empty: everything shuts down and the pod is out. Fast enough and it hits the ground and wrecks. */
+  /**
+   * Tank empty: both engines flame out and the pod is out of the race. It coasts to a stop (stepDeadPod
+   * in physics.js) and is only destroyed if it hits something hard on the way (hitPod in damage.js).
+   */
   runOutOfFuel() {
     this.dnf = 'Out of fuel';
     this.fuel = 0;
+    for (const e of [this.components.engineL, this.components.engineR]) e.flameout = tuning.flameoutTime;
     emit('out', { pod: this, reason: this.dnf });
-    if (this.speed > tuning.dryTankWreckSpeed) {
-      this.crash();
-    } else {
-      this.state = 'dead';
-      emit('grounded', { pod: this });
-    }
+    this.shutDown();
   }
 
   /** Stopped in the run-off after a sprint: engines off, the pod settles to the ground. */
-  park() {
-    this.state = 'dead';
-    emit('grounded', { pod: this });
-  }
+  park() { this.shutDown(); }
 
-  /** Ran dry on the cool-down lap after finishing: the result stands, the pod just settles to the ground. */
+  /** Ran dry on the cool-down lap after finishing: the result stands, the pod just coasts to a stop. */
   settleAfterFinish() {
     this.fuel = 0;
-    this.state = 'dead';
-    emit('grounded', { pod: this });
+    this.shutDown();
   }
+
+  /** Engines off for good. A moving pod glides first and settles once it has slowed (stepDeadPod). */
+  shutDown() {
+    this.state = 'dead';
+    if (!this.coasting) emit('grounded', { pod: this });
+  }
+
+  /** Engines off but still gliding, too fast to settle to the ground. */
+  get coasting() { return this.state === 'dead' && this.speed > tuning.settleSpeed; }
 }
