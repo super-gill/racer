@@ -82,7 +82,8 @@ export const TUNING_DEFAULTS = {
   fuelBurnDry: 0.2,        // extra fuel per second per engine at full dry revs
   fuelBurnAfterburner: 1.2, // extra fuel per second per engine with the afterburner lit (about 6x full dry)
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
-  dryTankWreckSpeed: 15,   // running dry above this speed drops the pod hard enough to wreck it
+  coastDrag: 0.5,          // how fast a pod with its engines off loses speed while it glides (1 / seconds)
+  settleSpeed: 15,         // a gliding pod drops to the ground and slides to a stop below this speed
   // Crashes
   crashSpeed: 55,          // impact speed into a wall or rock that destroys a perfect pod (lower once worn)
   wallBounce: 0.35,        // how much speed bounces back off a wall
@@ -202,7 +203,8 @@ export const TUNING_META = [
   ['Fuel', 'fuelBurnDry', 'Burn at full dry', 0, 0.6, 0.01],
   ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 3, 0.05],
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
-  ['Fuel', 'dryTankWreckSpeed', 'Dry tank wreck speed', 0, 80, 1],
+  ['Fuel', 'coastDrag', 'Dry tank: coasting drag', 0.1, 2, 0.05],
+  ['Fuel', 'settleSpeed', 'Dry tank: settles below', 1, 80, 1],
   ['Fuel mapping', 'fuelMapRichPower', 'Rich: extra power', 0, 0.2, 0.005],
   ['Fuel mapping', 'fuelMapRichHeat', 'Rich: extra heat', 0, 0.6, 0.01],
   ['Fuel mapping', 'fuelMapRichBurn', 'Rich: extra burn', 0, 0.8, 0.01],

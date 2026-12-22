@@ -154,6 +154,38 @@ function steeringChecks() {
   return errors;
 }
 
+/** Running dry: out of the race and coasting to a stop, whole, unless it hits a wall above its wreck speed. */
+function dryTankChecks() {
+  const errors = [];
+  const runDry = (speed, { finished = false, turn = 0 } = {}) => {
+    const [pod] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'salt-mile', 'normal', { alone: true });
+    race.phase = 'racing';
+    pod.heading += turn;
+    pod.vx = Math.cos(pod.heading) * speed; pod.vy = Math.sin(pod.heading) * speed;
+    pod.finished = finished;
+    pod.fuel = 1e-6;
+    drainEvents();
+    const x = pod.x, y = pod.y, types = [];
+    for (let t = 0; t < 12; t += FIXED_DT) { simStep(FIXED_DT); types.push(...drainEvents().map((e) => e.type)); }
+    const count = (type) => types.filter((t) => t === type).length;
+    return { pod, dist: Math.hypot(pod.x - x, pod.y - y), outs: count('out'), crashes: count('crash'), grounded: count('grounded') };
+  };
+  for (const speed of [0, 10, 60, 100]) {
+    const r = runDry(speed);
+    if (r.pod.dnf !== 'Out of fuel' || r.pod.state !== 'dead' || r.outs !== 1 || r.crashes || r.grounded !== 1 || r.pod.speed > 1) {
+      errors.push(`running dry at ${speed}: ${r.pod.dnf}, ${r.pod.state}, ${r.outs} out, ${r.crashes} crash, ${r.grounded} grounded, speed ${r.pod.speed.toFixed(1)}`);
+    }
+    if (speed >= 60 && r.dist < speed) errors.push(`running dry at ${speed} only coasted ${r.dist.toFixed(0)}`);
+  }
+  const wall = runDry(100, { turn: Math.PI / 2 });
+  if (wall.pod.state !== 'crashed' || wall.crashes !== 1 || wall.outs !== 1 || wall.pod.dnf !== 'Out of fuel') errors.push('coasting hard into a wall did not destroy the pod');
+  const bump = runDry(35, { turn: Math.PI / 2 });
+  if (bump.pod.state !== 'dead') errors.push('coasting gently into a wall destroyed the pod');
+  const done = runDry(100, { finished: true, turn: Math.PI / 2 });
+  if (done.crashes || done.pod.dnf || done.pod.state !== 'dead') errors.push('running dry after the finish changed the result');
+  return errors;
+}
+
 // Fuel burns all the time, much faster on afterburner, and a race is a real budget.
 function fuelChecks() {
   const errors = [];
@@ -184,6 +216,7 @@ function fuelChecks() {
     if (!(small.fuel > fuelToFinish(small) * 1.1)) errors.push(`${def.name}: a small tank on big engines can't finish (${small.fuel.toFixed(0)} for ${fuelToFinish(small).toFixed(0)})`);
   }
   loadTrack('desert');
+  errors.push(...dryTankChecks());
   return errors.map((e) => `fuel: ${e}`);
 }
 
