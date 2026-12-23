@@ -14,8 +14,8 @@ import { takePressed, resetSystems } from './input.js';
 import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
-import { canRace, cupPod } from '../shared/career.js';
-import { YOU, startEvent, rivals, leagueOf, leagueEntry, LEAGUES } from '../shared/season.js';
+import { canRace, cupPod, enterEvent, payVisit } from '../shared/career.js';
+import { YOU, rivals, leagueOf, leagueEntry, LEAGUES } from '../shared/season.js';
 import { showPage, setMenuTrack } from './menu.js';
 import { enterHangar, leaveHangar } from './hangar.js';
 import { $, showLines } from './dom.js';
@@ -88,7 +88,7 @@ export function startSeasonEvent(pod) {
 
 export function startTournamentRace() {
   if (client.season) {
-    const c = loadCareer(), run = startEvent(c.season);
+    const c = loadCareer(), run = enterEvent(c);
     // As the last race and any repairs left it. Destroyed and not fixed, or with parts missing, the event goes on in the loaner.
     client.myPod = nextCupPod(c) === 'loaner' ? loanerPod() : loadGaragePod();
     saveCareer(c);
@@ -153,9 +153,14 @@ export function goHangar() {
   enterHangar(from);
 }
 
-/** Out of the hangar onto the grid, in your own pod or the loaner. */
+/** Out of the hangar onto the grid, in your own pod or the loaner. A test run away from home pays for the visit; running it again there is free. */
 export function raceFromHangar({ track: id, pod }, test = false) {
   takePressed();                                   // the Enter that pressed Go
+  if (test) {
+    const c = loadCareer();
+    if (!payVisit(c, id)) return;
+    saveCareer(c);
+  }
   client.careerPod = pod;
   client.test = test;
   leaveHangar();
@@ -182,7 +187,7 @@ export function backToMenu() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 export function rebuildSoloRace() {
   const autodrive = client.localPod.autodrive;
-  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec }], trackInfo.id, client.drivers ? client.league.level : savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
+  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, client.drivers ? client.league.level : savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
   const title = seasonTitles();
   for (const pod of pods) pod.title = title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
   client.localPod.autodrive = autodrive;

@@ -38,14 +38,16 @@ export class Pod {
    * id: unique number in the race. spec: Pod Workshop spec: how the pod looks, and through its shape how it handles (podBuild.js).
    * color: base colour as a number, for the minimap. human: driven by a person's input (otherwise AI).
    * ai: AI driving settings (difficulty, lane, pace, ...); humans get some too, used when the AI drives their pod.
+   * crew: who works on it in the pit lane (crew.js); left out, the basic droids.
    */
-  constructor({ id, name, spec, color, human = false, ai }) {
+  constructor({ id, name, spec, color, human = false, ai, crew = null }) {
     this.id = id;
     this.name = name;
     this.spec = spec;
     this.color = color;
     this.human = human;
     this.ai = ai;
+    this.crew = crew;
     this.autodrive = false;          // a human pod driven by the AI (testing, or after finishing)
     this.reset(0, 0);
   }

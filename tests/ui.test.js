@@ -164,7 +164,7 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
@@ -186,6 +186,8 @@ const parts = {
     check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
+    await click('#hangar-panel [data-do="tracks"]');
+    await click('#hangar-panel [data-do="visit"][data-id="salt-mile"]');
     await click('#hangar-panel [data-do="sethome"]');
     await click('#hangar-panel [data-do="test"]');
     await hidden('#hangar');
@@ -194,6 +196,9 @@ const parts = {
     await page.keyboard.press('Enter');
     await shown('#hangar');
 
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
+    await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
+    await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
     await click('#hangar-panel [data-do="go"]');
     await hidden('#hangar');

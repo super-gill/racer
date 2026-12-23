@@ -15,7 +15,7 @@
  *
  * A used part is cheaper because it is already worn (parts.js WEAR). Racing damages and wears the fitted
  * parts (career.js); repairs here put them right for credits. The career save (career.js) is this garage
- * plus unlocks and results.
+ * plus results, the season and running costs.
  *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
@@ -54,6 +54,7 @@ export const REPLACEMENT_COND = 0.7;
 
 const round10 = (v) => Math.round(v / 10) * 10;
 const round2 = (v) => Math.round(v * 100) / 100;
+const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /** True for the free "None" options (no fins, no air brakes): never sold, always yours to fit. */
 export const isFreePart = (slot, id) => id === 'none' && Object.hasOwn(PARTS[slot], 'none');
@@ -298,7 +299,7 @@ export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, 
 
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const validPart = (slot, id) => SLOT_KEYS.includes(slot) && typeof id === 'string' && Object.hasOwn(PARTS[slot], id) && !isFreePart(slot, id);
-const validCond = (c) => (typeof c === 'number' && Number.isFinite(c) ? round2(Math.min(1, Math.max(COND_MIN, c))) : 1);
+const validCond = (c) => (typeof c === 'number' && Number.isFinite(c) ? round3(Math.min(1, Math.max(COND_MIN, c))) : 1);
 const validRoll = (r) => (Number.isInteger(r) ? Math.min(ROLL_MAX, Math.max(1, r)) : 1);
 
 /**

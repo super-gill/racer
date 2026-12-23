@@ -37,6 +37,8 @@ import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
+import { CREWS } from '../src/shared/crew.js';
+import { serviceTime } from '../src/shared/pits.js';
 import * as Shops from '../src/shared/shops.js';
 import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
@@ -70,7 +72,8 @@ function runRace(label, humans) {
   // A pod destroyed by damage is a legitimate result; anything else that didn't finish is a failure.
   const errors = pods.filter((p) => !p.finished && p.dnf !== 'Destroyed').map((p) => `${label}: ${p.name}`);
   if (ramps.length && !(counts.jump > 0)) errors.push(`${label}: nobody jumped`);
-  if (shortcuts.length && !shortcutRuns.size) errors.push(`${label}: nobody took a shortcut`);
+  // A pit lane counts as one, unless the race needs no stop (spare in tracks.js).
+  if (shortcuts.some((r) => !r.pit || !trackInfo.pit.spare) && !shortcutRuns.size) errors.push(`${label}: nobody took a shortcut`);
   return errors;
 }
 
@@ -838,18 +841,19 @@ function seasonChecks() {
   const json = (v) => JSON.parse(JSON.stringify(v));
   const { YOU, LEAGUES, LEAGUE_SIZE, MOVERS } = Season;
 
-  // Data: 59 different racers, and leagues whose championships only use tracks they have opened.
+  // Data: 59 different racers, and leagues whose championships are real, with fees that add up to the plan's.
   check(RACERS.length === 59 && new Set(RACERS.map((r) => r.id)).size === 59 && new Set(RACERS.map((r) => r.number)).size === 59, 'the racers are not 59 different ones');
   check(RACERS.every((r) => PRESETS[r.pod] && LEAGUES.every((_, l) => { const { spec } = racerPod(r, l); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; })), 'a racer has an invalid pod');
   const average = LEAGUES.map((_, l) => RACERS.reduce((n, r) => n + podRating(racerPod(r, l).spec), 0) / RACERS.length);
   check(average.every((v, l) => !l || v > average[l - 1] + 15), `the leagues' pods don't get better on the way up (${average.map(Math.round).join(', ')})`);
   check(podRating(PRESETS['Redline Special']) === STOCK_RATING && podRating(WORKS_PODS['Works Strada']) > podRating(PRESETS['Grey Ghost']) && podRating(PRESETS['Grey Ghost']) > STOCK_RATING
     && podRating({ ...PRESETS['Redline Special'], cond: { engines: 0.5, fins: 0.5 } }) < STOCK_RATING, 'the pod rating does not follow the pod');
-  LEAGUES.forEach((l, i) => l.cups.forEach((id) => {
+  LEAGUES.forEach((l) => l.cups.forEach((id) => {
     check(isCupId(id) && cupDef(id).title && cupDef(id).prize[0] > 0, `${l.name}: ${id} is not a championship`);
-    check(cupDef(id).tracks.every((t) => Season.leagueTracks(i).includes(t)), `${l.name}: ${id} needs a track that is still locked`);
   }));
-  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track is opened by no league, or by two');
+  check(LEAGUES.map((l) => 3 * l.fees[0] + 2 * l.fees[1]).join() === '0,500,750,1100,1500', 'the entry fees for a season are not the planned ones');
+  check(LEAGUES.every((l, i) => CREWS[i].pace >= (CREWS[i - 1]?.pace ?? 1) && CREWS[i].wage >= (CREWS[i - 1]?.wage ?? 0)) && CREWS[0].wage === 0, 'the crews do not get dearer and quicker, or the first is not free');
+  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track belongs to no league, or to two');
 
   const whole = (s) => s.leagues.length === 5 && s.leagues.every((l) => l.length === LEAGUE_SIZE) && new Set(s.leagues.flat()).size === 60
     && s.leagues[Season.leagueOf(s)].includes(YOU) && s.field.length === 5 && !s.field.includes(YOU) && s.field.every((id) => s.leagues[Season.leagueOf(s)].includes(id));
@@ -865,7 +869,7 @@ function seasonChecks() {
   };
   const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `a season does not load the same: ${what}`);
 
-  // Winning everything: 60th to first in the world in five seasons, with every track open and every title won.
+  // Winning everything: 60th to first in the world in five seasons, with every title won.
   let c = Career.newCareer(3);
   check(whole(c.season) && Season.standingOf(c.season).rank === 60 && Season.TITLES.every((t) => racerDef(c.season.holders[t.key])), 'a new career does not start 60th with every title held');
   same(c, 'new');
@@ -882,7 +886,7 @@ function seasonChecks() {
     check(done.season?.place === 1 && done.season.to === Math.min(4, league + 1) && c.season.holders[LEAGUES[league].id] === YOU, `winning the ${LEAGUES[league].name} did not move you up`);
     check(c.season.at === 0 && Object.keys(c.season.points).length === 0 && c.season.n === league + 2, 'the next season did not start clean');
   }
-  check(TRACKS.every((t) => c.unlocks.tracks.includes(t.id)) && c.season.won.length === 15, `not every track or title came with it (${c.unlocks.tracks.length}, ${c.season.won.length})`);
+  check(c.season.won.length === 15, `not every title came with it (${c.season.won.length})`);
   const paid = LEAGUES.reduce((n, l) => n + l.bonus + l.cups.reduce((m, id) => m + cupDef(id).prize[0], 0), 0);
   check(c.credits - creditsBefore === paid, `five seasons of wins paid ${c.credits - creditsBefore} cr, not ${paid}`);
   check(c.season.worn === 'scrap-derby' && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
@@ -909,13 +913,12 @@ function seasonChecks() {
     check(!!won.gift === gift && g.items.length === had + (gift ? 1 : 0), 'a ranked event win gave a part when it should not, or the other way round');
   }
 
-  // A bad season drops you, your tracks stay open, and nobody falls out of the Yard League.
+  // A bad season drops you, and nobody falls out of the Yard League.
   for (let league = 4; league >= 0; league--) {
     let last;
     for (let i = 0; i < 5; i++) last = Career.skipLeagueEvent(c);
     check(last.season.place === LEAGUE_SIZE && last.season.to === Math.max(0, league - 1) && last.prize === 0 && whole(c.season), `skipping a season in the ${LEAGUES[league].name} went wrong (${JSON.stringify(last.season)})`);
   }
-  check(Career.sanitizeCareer(json(c)).unlocks.tracks.length === TRACKS.length, 'going down closed a track');
   check(c.season.holders['grand'] !== YOU && c.season.won.length === 15, 'a title was not lost, or the record of it was');
 
   // Exactly three go each way.
@@ -1271,7 +1274,7 @@ function careerChecks() {
   const up = Career.sanitizeCareer(json(old));
   check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === 12
     && up.fitted.engines === 'p50' && cond(up, 'engines') === 0.6 && JSON.stringify(up.shop) === JSON.stringify(old.shop), 'an old garage save lost something');
-  check(up.record.races === 0 && Career.STARTING_TRACKS.every((id) => up.unlocks.tracks.includes(id)), 'an upgraded save has no record or unlocks');
+  check(up.record.races === 0 && up.home === Career.FREE_TRACK && up.crew === 'droids', 'an upgraded save has no record, home track or crew');
   check(!Career.isCareerSave({ ...old, v: 99 }) && !Career.isCareerSave(null), 'a save from a newer version counts as readable');
 
   // Damage stays: what the race took off is there on the next grid, and nothing else changes it.
@@ -1365,15 +1368,15 @@ function careerChecks() {
   check(drainEvents().find((e) => e.type === 'out')?.part === 'cockpit', 'a crash does not say what it hit');
 
   console.log(`Career: a crash scraps ${(scrapped / RUNS).toFixed(1)} parts and costs ${Math.round(fix / RUNS)} cr to fix fully on average; the worst one took ${races} loaner races at 4th`);
-  // Home track and test times: only open tracks, and a tampered save is made safe.
+  // Home track and test times: any real track, and a tampered save is made safe.
   const h = Career.newCareer(5);
-  check(h.home === null && !Career.setHome(h, 'nowhere') && h.home === null, 'a home track that is not open was accepted');
-  check(Career.setHome(h, h.unlocks.tracks[1]) && h.home === h.unlocks.tracks[1], 'an open track could not be made home');
+  check(h.home === Career.FREE_TRACK && !Career.setHome(h, 'nowhere') && h.home === Career.FREE_TRACK, 'a home track that does not exist was accepted');
+  check(Career.setHome(h, 'mesa') && h.home === 'mesa', 'a track could not be made home');
   check(Career.recordTest(h, h.home, 40) === null && Career.recordTest(h, h.home, 42).best === 40
     && h.times[h.home].best === 40 && h.times[h.home].last === 42, 'test times are not kept as best and latest');
   check(JSON.stringify(Career.sanitizeCareer(json(h))) === JSON.stringify(h), 'a home track and test times do not load the same');
   const bad = Career.sanitizeCareer({ ...json(h), home: 'nowhere', times: { nowhere: { best: 1, last: 1 }, [h.home]: { best: -3, last: 'x' } } });
-  check(bad.home === null && Object.keys(bad.times).length === 0, 'a tampered home track or test time is not made safe');
+  check(bad.home === Career.FREE_TRACK && Object.keys(bad.times).length === 0, 'a tampered home track or test time is not made safe');
 
   // A test run is you alone; an ordinary race still has a full field.
   const solo = setupRace([{ name: 'You', spec: Garage.garageSpec(h) }], h.home, undefined, { alone: true });
@@ -1394,6 +1397,92 @@ function careerChecks() {
   const gain = compareBuilds(now, would), back = compareBuilds(would, now);
   check(gain.better.length + gain.worse.length > 0 && gain.better.every((r) => back.worse.some((q) => q.key === r.key)), 'swapping back does not undo the gains');
   return errors.map((e) => `career: ${e}`);
+}
+
+/** Entry fees, the crew and the home track: what they take, that nobody gets stuck, and what a crew is worth. */
+function runningCostChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU } = Season, perfect = { engineL: 1, engineR: 1, cockpit: 1 };
+  /** A career in this league, with this much money. */
+  const inLeague = (league, credits) => {
+    const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
+    if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
+    c.season.calendar = null;
+    return Object.assign(Career.sanitizeCareer(json(c)), { credits });
+  };
+  const race = (c, how = {}) => Career.settleRace(c, { place: 4, out: false, win: 300, track: 'desert', end: perfect, ...how }, { rand: () => 0.5, shopSeed: 5 });
+  const score = (c, place) => { const order = [...c.season.field]; order.splice(place - 1, 0, YOU); return Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99); };
+
+  // The Yard League is free to enter. Above it the fee is paid once, however many races the event has.
+  const yard = inLeague(0, 100);
+  Career.enterEvent(yard);
+  check(yard.credits === 100 && yard.season.run.owes === 0, 'the Yard League charged an entry fee');
+  const c = inLeague(1, 1000);
+  Career.enterEvent(c);
+  check(c.credits === 950, `a ranked event took ${1000 - c.credits} cr, not 50`);
+  score(c, 1);
+  const before = c.credits;
+  Career.enterEvent(c); Career.enterEvent(c);
+  check(before - c.credits === 175, `a championship took ${before - c.credits} cr, not 175 once`);
+  check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'an event that is paid for does not load the same');
+
+  // With too little money the rest comes out of the winnings, once, and what is never earned is let go.
+  const poor = inLeague(1, 20);
+  Career.enterEvent(poor);
+  check(poor.credits === 0 && Career.sanitizeCareer(json(poor)).season.run.owes === 30, 'an entry fee that could not be paid was forgotten');
+  const first = race(poor, { season: true }), second = race(poor, { season: true });
+  check(first.fee === 30 && poor.credits === first.prize + second.prize - 30 && second.fee === 0, 'an entry fee was not taken from the winnings once');
+  const broke = inLeague(1, 0);
+  Career.enterEvent(broke);
+  const other = race(broke);
+  check(other.fee === 0 && broke.credits === other.prize, 'another race paid the entry fee');
+  broke.credits = 0;
+  check(score(broke, 6).fee === 0 && broke.season.run === null && broke.credits === 0, 'a poor event left a debt');
+
+  // The crew and the home track are paid after a race, whichever pod it was in, but not after one you quit.
+  const h = inLeague(1, 1000);
+  check(!Career.hireCrew(h, 'nobody') && Career.hireCrew(h, 'mechanics') && Career.setHome(h, 'flats'), 'a crew could not be hired');
+  const paid = race(h, { loaner: true });
+  check(paid.costs.crew === 25 && paid.costs.home === 20 && h.credits === 1000 + paid.prize - 45, 'the running costs were not paid');
+  const had = h.credits;
+  check(race(h, { abandoned: true }).costs === null && h.credits === had, 'a race you quit had running costs');
+  h.credits = 0;
+  const lost = race(h, { out: true, win: 100 });
+  check(lost.costs.lost.length === 2 && h.crew === 'droids' && h.home === Career.FREE_TRACK && h.credits === lost.prize, 'running out of money did not go back to what is free');
+
+  // Visits: free at home and at the test track, a fee elsewhere, and none you can't pay.
+  h.credits = 25;
+  Career.setHome(h, 'flats');
+  check(Career.payVisit(h, 'flats') && Career.payVisit(h, 'mirror') && h.credits === 25 && Career.payVisit(h, 'foundry') && h.credits === 5 && !Career.payVisit(h, 'desert') && h.credits === 5, 'a practice visit was charged wrongly');
+
+  // A better crew brings the pod home in a better state, never better than it left, and works quicker in the pits.
+  const after = CREWS.map(({ id }) => {
+    const w = inLeague(0, 5000);
+    Career.hireCrew(w, id);
+    race(w, { end: { engineL: 0.6, engineR: 0.6, cockpit: 0.6 } });
+    check(w.items.every((it) => it.cond < Garage.STARTER_COND), `${id} sent the pod home better than it came`);
+    return Garage.fittedItem(w, 'engines').cond;
+  });
+  check(after.every((v, i) => !i || v > after[i - 1]), `a better crew does not mend more (${after.join(', ')})`);
+  loadTrack('basin');
+  const stops = CREWS.map(({ id }) => serviceTime(Object.assign(new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {}, crew: id }), { fuel: 20 })));
+  check(stops.every((v, i) => !i || v < stops[i - 1]), `a better crew is not quicker in the pits (${stops.map((v) => v.toFixed(1)).join(', ')})`);
+  console.log(`Running costs: after a race that takes 25% off the pod, engines at ${after.map((v) => `${Math.round(v * 100)}%`).join(', ')} by crew; a pit stop takes ${stops.map((v) => v.toFixed(1)).join(', ')} s`);
+
+  // A test run on a track with a pit lane pulls out of the garage and gets round; a race there still starts on the grid.
+  for (const id of ['mirror', 'basin']) {
+    const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], id, undefined, { alone: true });
+    check(me.route === pitLane.id && me.progress < 0, `${id}: a test run does not start in the pits, before the line`);
+    me.autodrive = true;
+    for (let t = 0; t < 220 && !me.lapTimes.length; t += FIXED_DT) simStep(FIXED_DT);
+    check(me.lapTimes.length === 1 && me.crashCount === 0 && !me.pitStops, `${id}: the pod did not get from the garage round a lap`);
+    const [racer] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], id);
+    check(racer.route === 0 && !racer.pit, `${id}: a race starts in the pits`);
+  }
+  drainEvents();
+  return errors.map((e) => `running costs: ${e}`);
 }
 
 /** Every preset must already be a valid spec: sanitising it changes nothing. */
@@ -1572,6 +1661,7 @@ const failures = !general ? [] : [
   ...garageChecks(),
   ...shopChecks(),
   ...careerChecks(),
+  ...runningCostChecks(),
   ...seasonChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),
@@ -1915,13 +2005,14 @@ function resetChecks() {
   try {
     // A career that began as an old garage save, now rich and up a league.
     const { credits: start } = Career.newCareer(3);
-    const { v, unlocks, record, home, times, season, ...garage } = Career.newCareer(3);
+    const { v, record, home, crew, times, season, ...garage } = Career.newCareer(3);
     storage.setItem('pod-proto.garage.v1', JSON.stringify({ ...garage, v: 1, credits: 90000 }));
     storage.setItem('pod-proto.hud-test', 'big');
     const rich = CareerStore.loadCareer();
     check(rich.credits === 90000, 'the old garage save starts the career');
     rich.record.wins = rich.record.races = 9;
-    rich.unlocks.tracks.push('smelter');
+    Career.setHome(rich, 'smelter');
+    Career.hireCrew(rich, 'top');
     Career.recordTest(rich, 'desert', 50);
     rich.season.won.push({ title: Season.TITLES[0].key, season: 1 });
     CareerStore.saveCareer(rich);
@@ -1933,7 +2024,7 @@ function resetChecks() {
     check(CareerStore.resetCareer(), 'the reset is saved');
     const fresh = CareerStore.loadCareer(), blank = Career.newCareer(3);
     check(fresh.credits === start && fresh.earned === blank.earned && fresh.items.length === blank.items.length, `back to ${start} cr and the first pod`);
-    check(['unlocks', 'record', 'home', 'times'].every((k) => JSON.stringify(fresh[k]) === JSON.stringify(blank[k])), 'tracks, results and times are gone');
+    check(['record', 'home', 'crew', 'times'].every((k) => JSON.stringify(fresh[k]) === JSON.stringify(blank[k])), 'home track, crew, results and times are gone');
     check(Season.standingOf(fresh.season).rank === 60 && !fresh.season.won.length, 'back in 60th with no titles');
     storage.removeItem(CareerStore.CAREER_KEY);
     check(CareerStore.loadCareer().credits === start, 'the old garage save does not come back');

@@ -16,8 +16,8 @@
  *   points           { id: ranking points this season }
  *   calendar, at     the five events ({ track } or { cup }) and which is next
  *   field            the five racers on your grid for the next event
- *   run              the event you are part way through ({ t: tournament.js, loaner, own, wrecked }), or null: whether the loaner
- *                    and your own pod have raced in it for you, and whether yours was destroyed
+ *   run              the event you are part way through ({ t: tournament.js, loaner, own, wrecked, owes }), or null: whether the
+ *                    loaner and your own pod have raced in it for you, whether yours was destroyed, and what is left of the entry fee
  *   results          how each event went for you: { place, points }, or null if you skipped it
  *   last             last season in brief ({ n, league, place, to, bonus }), or null
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
@@ -27,6 +27,7 @@ import { TRACKS, isTrackId, trackDef } from './tracks.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod } from './racers.js';
+import { CREWS } from './crew.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
 /** Your id in the ranking, and your key in an event's table. */
@@ -40,34 +41,39 @@ export const CUP_POINTS = [100, 80, 60, 50, 40, 30];
 export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
 
 /**
- * The leagues, bottom first. tracks: what reaching it opens. bonus: credits for winning it. win: what winning
+ * The leagues, bottom first. tracks: where its ranked events are (you can race on any track in any league). bonus: credits for winning it. win: what winning
  * a race pays there. level: how well its racers drive (ai.js), which says puts in words; their pods are in
  * racers.js. makers: whose used parts a ranked event's winner may be given. limit: the highest rating a pod may
  * have there with its parts as new (entry.js), or null for none.
+ * What racing costs there: fees are the entry fees for a ranked event and a championship. base is what having one
+ * of its tracks as your home costs after each career race, and visit what one practice visit to one costs (career.js).
  */
 export const LEAGUES = [
   { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, level: 'club', limit: 515, says: 'Learners in worn scrapyard pods.',
     makers: ['garrison', 'backyard'], cups: ['scrap-derby', 'surplus-series'],
+    fees: [0, 0], base: 10, visit: 10,
     tracks: ['desert', 'salt-mile', 'crossroads'] },
   { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, level: 'normal', limit: 535, says: 'Tidy drivers in working pods, a little worn.',
     makers: ['garrison', 'deepcut'], cups: ['canyon-cup', 'dash-trophy'],
+    fees: [50, 175], base: 20, visit: 20,
     tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
   { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, level: 'pro', limit: 555, says: 'Sharp drivers in good pods, as new.',
     makers: ['deepcut', 'vellani'], cups: ['salt-week', 'stadium-series'],
+    fees: [70, 270], base: 30, visit: 30,
     tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
   { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, level: 'hard', limit: 580, says: 'Flat out, in the quicker pods.',
     makers: ['deepcut', 'vellani'], cups: ['iron-cup', 'basin-endurance'],
+    fees: [100, 400], base: 45, visit: 40,
     tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
   { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, level: 'hard', limit: null, says: 'Flat out, in works pods built for nothing but speed.',
     makers: ['vellani'], cups: ['long-road', 'grand-championship'],
+    fees: [140, 540], base: 0, visit: 0,
     tracks: [] },
 ];
 const TOP = LEAGUES.length - 1;
 
-/** Every track open to a racer who has reached this league. */
-export const leagueTracks = (league) => LEAGUES.slice(0, league + 1).flatMap((l) => l.tracks);
-/** The league that opens a track. */
-export const leagueOpening = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
+/** The league that a track belongs to, which sets what it costs to use. */
+export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
 
 /** Every title there is, grandest first: { key, name, league }. */
 export const TITLES = LEAGUES.flatMap((l, league) => [
@@ -156,10 +162,10 @@ export function eventInfo(event) {
   return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
-/** A racer as they line up now: their racers.js entry with the pod their league flies, changed to meet a championship's rule. */
+/** A racer as they line up now: their racers.js entry with their league's crew and the pod it flies, changed to meet a championship's rule. */
 export function lineUp(s, id, rule = null) {
-  const { name: pod, spec } = racerPod(racerDef(id), leagueOf(s, id));
-  return { ...racerDef(id), pod, spec: meetRule(spec, rule) };
+  const league = leagueOf(s, id), { name: pod, spec } = racerPod(racerDef(id), league);
+  return { ...racerDef(id), pod, spec: meetRule(spec, rule), crew: CREWS[league].id };
 }
 
 /** The racers on your grid for the event that is next or under way. */
@@ -171,13 +177,16 @@ export const eventEntry = (s) => ({ limit: leagueEntry(s).limit, rule: cupRule(s
 export const leagueEntry = (s) => ({ limit: LEAGUES[leagueOf(s)].limit, rule: null });
 const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 
+/** What it costs to enter the event that is next. */
+export const entryFee = (s) => LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0];
+
 /* ---------- Racing an event ---------- */
 
 /** Starts the next event, or carries on with the one under way. Returns s.run. */
 export function startEvent(s) {
   if (!s.run) {
     const { name, tracks } = eventInfo(s.calendar[s.at]);
-    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, own: false, wrecked: false };
+    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, own: false, wrecked: false, owes: 0 };
   }
   return s.run;
 }
@@ -323,5 +332,5 @@ function sanitizeRun(s, raw) {
   // The latest race's own table (lastRound) is only for the screen straight after it.
   return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true,
     // Saves from before v0.44 don't say if your own pod raced: it did, unless the loaner was used.
-    own: typeof raw.own === 'boolean' ? raw.own : raw.loaner !== true, wrecked: raw.wrecked === true };
+    own: typeof raw.own === 'boolean' ? raw.own : raw.loaner !== true, wrecked: raw.wrecked === true, owes: isCount(raw.owes) ? raw.owes : 0 };
 }

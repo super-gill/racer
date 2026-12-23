@@ -15,9 +15,10 @@ import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '.
 import { garageSpec, specWith, spareItems, fittedItem, isFreePart, itemStats, repairCost, repairItem, replacementPrice,
   buyReplacement, fixCost, fixEverything } from '../shared/garage.js';
 import { findOffer } from '../shared/shops.js';
-import { canRace, missingSlots, setHome, skipLeagueEvent, cupPod, fitPart, canFit, buildLocked, prizeChoices, choosePrize, LOANER_SPEC } from '../shared/career.js';
+import { canRace, missingSlots, skipLeagueEvent, cupPod, fitPart, canFit, buildLocked, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
+import { CREWS, crewDef } from '../shared/crew.js';
 import { cupDef } from '../shared/cups.js';
-import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, CUP_POINTS, EVENT_POINTS, leagueTable, leagueOf, leagueOpening, ranking, standingOf, eventInfo, eventEntry, leagueEntry, rivals,
+import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, CUP_POINTS, EVENT_POINTS, leagueTable, leagueOf, ranking, standingOf, eventInfo, eventEntry, leagueEntry, entryFee, rivals,
   titleOf, wonTitles, wearTitle } from '../shared/season.js';
 import { racerDef, racerPod } from '../shared/racers.js';
 import { entryChecks, entryFaults } from '../shared/entry.js';
@@ -37,15 +38,16 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'] };
-const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail' };
+const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'] };
+const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew' };
 
 const state = {
   open: false,
-  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | null
+  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | null
   slot: null,             // the slot the slot panel is about
   item: null,             // the spare picked on the rack, lit in that panel
   choosing: false,        // the home panel: picking a track
+  track: null,            // the home panel: the track it shows, or null for your home track
   page: 'next',           // the season panel: 'next' | 'event' (more on the next event) | 'league' | 'ranking' | 'titles' | 'prize' (choosing one you are owed)
   skipping: false,        // the season panel: asked to skip, not yet sure
   shownCredits: null,     // what the sign says: counts up to what you have
@@ -74,9 +76,8 @@ export function resetRaceBoard() {
   resetShops();
 }
 
-/** The race board's track: the one picked, or the first one open to you while that is locked. */
-const isOpen = (id) => career.unlocks.tracks.includes(id);
-const pickedTrack = () => (isOpen(pick[pick.mode]) ? pick[pick.mode] : TRACKS.find((t) => isSprint(t) === (pick.mode === 'sprint') && isOpen(t.id)).id);
+/** The race board's track. */
+const pickedTrack = () => pick[pick.mode];
 
 /* ---------- Coming and going ---------- */
 
@@ -162,7 +163,7 @@ function openSpot(spot) {
 function openPanel(panel, slot = null, item = null) {
   if (panel === 'shop') openSite('yard');
   if (panel === 'mail') openSite('index', slot ?? 'all');
-  Object.assign(state, { panel, slot, item, choosing: panel === 'home' && !career.home, skipping: false, page: 'next' });
+  Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: 'next' });
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
   $('hangar').dataset.panel = panel ?? '';
@@ -196,7 +197,7 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel }[state.panel]();
+  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
@@ -270,11 +271,18 @@ function nextPage() {
     : '<button data-do="skip" class="back">Skip this event</button>';
   return `${owed ? `<div class="card-part fitted"><div class="part-name">A prize to pick</div><div class="sub">For winning the ${escapeHtml(cupDef(owed).name)}: ${escapeHtml(cupDef(owed).first.text)}.</div><button data-do="page" data-id="prize">Pick it</button></div>` : ''}${s.at === 0 && !s.run && s.last ? lastSeason(s.last) : ''}
     <div class="sub">Event ${s.at + 1} of ${s.calendar.length}, ${escapeHtml(LEAGUES[leagueOf(s)].name)}</div>
-    <div class="event-name">${escapeHtml(name)}</div>${list}
+    <div class="event-name">${escapeHtml(name)}</div>${feeNote(s)}${list}
     <button class="small" data-do="page" data-id="event">Rivals, points and prizes</button>
     ${entryCard(entry, wrecked)}
     ${podRow(pod, ready, 'season')}
     <div class="menu-buttons stay">${goButtons('seasongo', go, pod, podTrouble(entry, wrecked))}${skip}</div>`;
+}
+
+/** What the next event costs to enter, until you have paid it. */
+function feeNote(s) {
+  const fee = entryFee(s);
+  if (!fee || s.run) return '';
+  return `<div class="sub">Entry fee: <b>${credits(fee)}</b>.${fee > career.credits ? ' What you can\'t pay now comes out of your winnings.' : ''}</div>`;
 }
 
 /** More on the next event: what it is about, what it is worth and who you race. */
@@ -413,11 +421,11 @@ function rivalsNote() {
 /** The pod for a race off the race board: the one picked, or the loaner if yours can't race or doesn't meet the league's limit. */
 const boardPod = (picked = pick.pod) => cupPod(career, { picked, entry: leagueEntry(career.season) });
 
-/** The race board: any open track for prize money, against whom and in which pod, then Go. */
+/** The race board: any track for prize money, against whom and in which pod, then Go. */
 function boardPanel() {
   const entry = leagueEntry(career.season), ready = boardPod('garage') === 'garage', pod = boardPod(), on = pickedTrack();
   const tracks = TRACKS.filter((t) => isSprint(t) === (pick.mode === 'sprint')).map((t) =>
-    `<button data-do="track" data-id="${t.id}"${t.id === on ? ' class="on"' : ''}${isOpen(t.id) ? '' : ' disabled'}>${escapeHtml(t.name)}<span class="tags">${isOpen(t.id) ? escapeHtml(trackTags(t)) : `Opens in the ${escapeHtml(leagueOpening(t.id).name)}`}</span></button>`).join('');
+    `<button data-do="track" data-id="${t.id}"${t.id === on ? ' class="on"' : ''}>${escapeHtml(t.name)}<span class="tags">${escapeHtml(trackTags(t))}</span></button>`).join('');
   return ['Race board', `<div class="sub">Races for prize money, as many as you like. Ranked events and championships are on the season board (S).</div>
     ${row('mode', [['race', 'Race'], ['sprint', 'Sprint']], pick.mode)}<div class="menu-buttons track-list">${tracks}</div>
     ${entryCard(entry)}
@@ -455,24 +463,36 @@ function boardLines() {
     `A win pays ${credits(LEAGUES[leagueOf(career.season)].win)}`, '', `Raced ${career.record.races}   Won ${career.record.wins}   Podiums ${career.record.podiums}`];
 }
 
-/** Your home track: pick one of your open tracks, then test on it as often as you like. */
+/** Your home track, or another one to visit: test on it, or move there. */
 function homePanel() {
+  const price = (id) => (id === career.home ? 'Home' : visitCost(career, id) ? `${credits(visitCost(career, id))} a visit` : 'Free');
   if (state.choosing) {
-    return ['Home track', `<div class="sub">Pick one of your open tracks as home. It is always open for test runs: just you and the clock, no prize, and no damage to pay for. You can move house whenever you like.</div>
-      <div class="menu-buttons track-list">${TRACKS.filter((t) => career.unlocks.tracks.includes(t.id)).map((t) =>
-        `<button data-do="sethome" data-id="${t.id}"${t.id === career.home ? ' class="on"' : ''}>${escapeHtml(t.name)}<span class="tags">${escapeHtml(trackTags(t))}</span><span>${escapeHtml(t.blurb)}</span></button>`).join('')}</div>`];
+    return ['Test tracks', `<div class="sub">You alone against the clock, with no prize and no damage to pay for. Your home track and ${escapeHtml(trackDef(FREE_TRACK).name)} are free. Anywhere else charges for the visit.</div>
+      <div class="menu-buttons track-list">${TRACKS.map((t) =>
+        `<button data-do="visit" data-id="${t.id}"${t.id === career.home ? ' class="on"' : ''}>${escapeHtml(t.name)}<span class="tags">${escapeHtml(trackTags(t))} &#183; ${price(t.id)}</span></button>`).join('')}</div>
+      <button class="small" data-do="visit" data-id="${career.home}">Back</button>`];
   }
-  const t = trackDef(career.home), times = career.times[t.id], ready = canRace(career);
-  return ['Home track', `<div class="part-name">${escapeHtml(t.name)}</div><div class="sub"><span class="tags">${escapeHtml(trackTags(t))}</span></div>
+  const t = trackDef(state.track ?? career.home), isHome = t.id === career.home, visit = visitCost(career, t.id), rent = homeCost(t.id);
+  const times = career.times[t.id], ready = canRace(career);
+  return [isHome ? 'Home track' : 'Visit a track', `<div class="part-name">${escapeHtml(t.name)}</div><div class="sub"><span class="tags">${escapeHtml(trackTags(t))}</span></div><div class="sub">${escapeHtml(t.blurb)}</div>
+    <div class="sub">${isHome ? `Test runs are free. ${rent ? `Being based here costs <b>${credits(rent)}</b> after each career race.` : 'So is being based here.'}` : visit ? `A visit costs <b>${credits(visit)}</b>, for as many test runs as you like until you leave.` : 'Test runs here are free.'}</div>
     <table class="times"><tr><td>Your best ${isSprint(t) ? 'run' : 'lap'}</td><td>${times ? formatTime(times.best) : 'Not set yet'}</td></tr>
     <tr><td>Latest test</td><td>${times ? `${formatTime(times.last)}${times.last > times.best ? ` (+${(times.last - times.best).toFixed(2)} s)` : ' (your best)'}` : '--'}</td></tr></table>
-    <div class="sub">You alone against the clock. No prize, and the crew puts the pod back as it was, so fit a part and see what it is worth.</div>
     <h2>Pod</h2>${podRow(ready ? pick.pod : 'loaner', ready, 'test')}
-    <div class="menu-buttons"><button data-do="test" class="primary">Test run</button><button data-do="movehome" class="back">Pick another home track</button></div>`];
+    <div class="menu-buttons"><button data-do="test" data-id="${t.id}" class="primary"${visit > career.credits ? ' disabled' : ''}>${visit ? `Test run, ${credits(visit)}` : 'Test run'}</button>
+    ${isHome ? '' : `<button data-do="sethome" data-id="${t.id}">Move here, ${rent ? `${credits(rent)} a race` : 'free'}</button>`}<button data-do="tracks" class="back">Go to another track</button></div>`];
+}
+
+/** Who works on your pod: the crew you have, and the others to hire. */
+function crewPanel() {
+  const mine = crewDef(career.crew);
+  return ['Pit crew', `<div class="sub">The crew mends some of each race's wear and damage for nothing, and works on your pod in the pit lane. You pay them after each career race. Change them whenever you like.</div>
+    ${CREWS.map((crew) => `<div class="card-part${crew === mine ? ' fitted' : ''}"><div class="part-name">${escapeHtml(crew.name)}</div><div class="sub">${escapeHtml(crew.says)}</div>
+      <div>${crew.wage ? `${credits(crew.wage)} a race` : 'Free'}. ${crew.mends ? `Mends ${percent(crew.mends)} of the damage.` : 'Mends nothing.'} ${crew.pace > 1 ? `Pit stops ${percent(1 - 1 / crew.pace)} shorter.` : ''}</div>
+      ${crew === mine ? '<div class="gain">Working for you</div>' : `<button data-do="hire" data-id="${crew.id}">${crew.wage > mine.wage ? 'Hire them' : 'Go back to them'}</button>`}</div>`).join('')}`];
 }
 
 function showHomeMap() {
-  if (!career.home) { room.showMap({ name: 'HOME TRACK', points: null, open: false, lines: ['Not picked yet'] }); return; }
   const t = trackDef(career.home), times = career.times[t.id];
   room.showMap({ name: t.name.toUpperCase(), points: t.controlPoints, open: !!t.open, lines: [times ? `BEST ${formatTime(times.best)}` : 'NO TIME YET'] });
 }
@@ -550,9 +570,11 @@ const actions = {
     changed({ ok: true, text: season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : 'Skipped: the league raced without you' });
     $('hangar-panel').scrollTop = 0;
   },
-  sethome: (id) => { setHome(career, id); state.choosing = false; changed({ ok: true, text: `${trackDef(id).name} is home` }); focusFirst(); },
-  movehome: () => { state.choosing = true; renderPanel(); focusFirst(); },
-  test: () => handlers.testRun(career.home, canRace(career) ? pick.pod : 'loaner'),
+  sethome: (id) => { setHome(career, id); state.track = null; changed({ ok: true, text: `${trackDef(id).name} is home` }); focusFirst(); },
+  tracks: () => { state.choosing = true; renderPanel(); focusFirst(); },
+  visit: (id) => { Object.assign(state, { choosing: false, track: id }); renderPanel(); $('hangar-panel').scrollTop = 0; focusFirst(); },
+  test: (id) => handlers.testRun(id, canRace(career) ? pick.pod : 'loaner'),
+  hire: (id) => { hireCrew(career, id); changed({ ok: true, text: `${crewDef(id).name}: hired` }); },
 };
 // The shops' own buttons: buying and selling change the career, the rest only the page.
 for (const [name, act] of Object.entries(shopActions)) {

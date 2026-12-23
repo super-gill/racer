@@ -15,7 +15,7 @@
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
-import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, avoidRocks, ramps, vents, roadAt, pitLane, startIndex, faults } from './track.js';
+import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, avoidRocks, ramps, vents, roadAt, pitLane, startIndex, faults, trackInfo } from './track.js';
 import { podCondition } from './damage.js';
 import { clamp, wrapAngle } from './utils.js';
 import { dryLapFuel } from './physics.js';
@@ -130,7 +130,7 @@ export function takesShortcut(pod, shortcut) {
  * they have (dry, on the normal map) plan a stop: as late as they can make with fuel to burn on the way, so
  * they race hard until then and the crew has less to put in. Easy drivers, and anyone who has already
  * stopped, only come in if they can't make it even on the lean map. A badly damaged pod with a lap or more
- * to go comes in too. The plan is the lap it comes in at the end of (pod.ai.pitLap), or null for no stop.
+ * to go comes in too, and that is the only reason to on a track whose race needs no stop (spare in tracks.js). The plan is the lap it comes in at the end of (pod.ai.pitLap), or null for no stop.
  */
 function planPit(pod, time, skill) {
   if (!pitLane || pod.finished) return null;
@@ -142,6 +142,7 @@ function planPit(pod, time, skill) {
   const lapsAhead = (lap) => entryAt(lap) - done;
   if (pod.ai.pitDoneLap === lapNow) return null;                      // just been in
   if (podCondition(pod) < 0.4 && left > lapSamples * 1.2 && lapsAhead(lapNow) > 0) return lapNow;
+  if (trackInfo.pit.spare) return null;
   const stretch = skill.pitEager && !pod.pitStops ? 'normal' : 'lean';
   // Enough to finish (with a little in hand, as a worn or thirsty pod burns more than the estimate): no stop.
   if (pod.fuel >= aiFuelFor(pod, time, left, stretch) * 1.08) return null;

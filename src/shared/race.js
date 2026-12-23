@@ -8,8 +8,8 @@
  */
 import { AI_DRIVERS, GRID, HUMAN_AI, FIXED_DT } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
-import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps, gates } from './track.js';
-import { updatePit, inService } from './pits.js';
+import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps, gates, pitLane } from './track.js';
+import { updatePit, inService, leaveGarage } from './pits.js';
 import { tuning } from './tuning.js';
 import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
@@ -30,28 +30,31 @@ export const race = {
 
 /** All pods in grid order. */
 export const pods = [];
+/** Set up for a test run: on a track with a pit lane it starts there, not on the grid. */
+let testRun = false;
 
 /**
  * Creates the field: AI drivers first, then the humans at the back of the grid.
- * humans: [{ name, spec }] where spec is a Pod Workshop spec (sanitised here).
+ * humans: [{ name, spec, crew }] where spec is a Pod Workshop spec (sanitised here) and crew, if any, a pit crew (crew.js).
  * trackId: which track (tracks.js) to race on; left out, the track already loaded.
  * difficulty: how well the AI drives, 'easy' | 'normal' | 'hard' (ai.js).
  * drivers: who the AI drives as, [{ name, spec (or pod, a preset's name), lane, pace, ... }], instead of AI_DRIVERS.
- * alone: no AI field, just the humans against the clock (a test run on the home track).
+ * alone: no AI field, just the humans against the clock (a test run). With a pit lane, they pull out of their garage.
  * Returns the human pods in the same order.
  */
 export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY, { alone = false, drivers = AI_DRIVERS } = {}) {
   difficulty = sanitizeDifficulty(difficulty);
   loadTrack(trackId);
+  testRun = alone;
   pods.length = 0;
   const aiCount = alone ? 0 : Math.max(0, GRID.length - humans.length);
   drivers.slice(0, aiCount).forEach((d, i) => {
     const spec = clone(d.spec ?? PRESETS[d.pod]);
-    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty, phase: i * 2.1 } }));
+    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty, phase: i * 2.1 }, crew: d.crew }));
   });
   const humanPods = humans.map((h) => {
     const spec = sanitizeSpec(h.spec);
-    const pod = new Pod({ id: pods.length, name: h.name, spec, color: specColor(spec), human: true, ai: { ...HUMAN_AI } });
+    const pod = new Pod({ id: pods.length, name: h.name, spec, color: specColor(spec), human: true, ai: { ...HUMAN_AI }, crew: h.crew });
     pods.push(pod);
     return pod;
   });
@@ -65,6 +68,7 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
  */
 export function setupRaceFromRoster(roster, trackId) {
   loadTrack(trackId);
+  testRun = false;
   pods.length = 0;
   for (const r of roster) {
     const spec = sanitizeSpec(r.spec);
@@ -78,7 +82,8 @@ export function resetRace() {
   // A sprint lines the field up abreast, one pod to a lane (tracks.js grid); a circuit uses rows of two.
   const grid = trackInfo.grid ?? GRID;
   pods.forEach((pod, i) => {
-    pod.reset(wrapIndex(startIndex + grid[i][0]), grid[i][1]);
+    if (testRun && pitLane) leaveGarage(pod);
+    else pod.reset(wrapIndex(startIndex + grid[i][0]), grid[i][1]);
     // On a sprint with lanes the AI keeps to the one it started in; without, it moves over to the racing line (ai.js).
     pod.ai.sprintLane = !track.closed && trackInfo.lanes ? grid[i][1] : null;
     pod.ai.gridLane = !track.closed && !trackInfo.lanes ? grid[i][1] : null;

@@ -6,7 +6,8 @@
  *
  * The crew fuels for the rest of the race with some to spare for the afterburner, not to the brim, because
  * fuel is weight. Every part is put back to perfect. A stop takes the jack time plus the fuelling and the
- * repairs (tuning: pitJackTime, pitFuelRate, pitRepairRate), on top of the slow run down the pit lane.
+ * repairs (tuning: pitJackTime, pitFuelRate, pitRepairRate), on top of the slow run down the pit lane. A better
+ * crew (pod.crew, crew.js) does all of it quicker.
  *
  * pod.pit is null away from the pit lane, otherwise:
  *   { phase: 'stopping' }   caught in the box, being brought to a stand
@@ -14,9 +15,10 @@
  *   { phase: 'done', total }   released: the limiter holds until the end of the pit lane
  */
 import { tuning } from './tuning.js';
-import { pitLane, pitBox, pitLimiter, raceLaps, raceFraction, trackInfo } from './track.js';
+import { pitLane, pitBox, pitLimiter, raceLaps, raceFraction, trackInfo, mainIndexFor, lapSamples } from './track.js';
 import { fuelCapacity, buildOf } from './podBuild.js';
 import { DAMAGE_PARTS } from './damage.js';
+import { crewDef } from './crew.js';
 import { emit } from './events.js';
 import { clamp } from './utils.js';
 
@@ -44,12 +46,15 @@ export function crewFuel(pod) {
   return Math.min(tank, Math.max(pod.fuel, need * 1.25 + tank * 0.08));
 }
 
+/** Seconds a pod's crew takes over this much fuel and repair (integrity, summed over the parts), and over the jacks alone. */
+const jackTime = (pod) => tuning.pitJackTime / crewDef(pod.crew).pace;
+const workTime = (pod, fuel, repair) => jackTime(pod) + (fuel / tuning.pitFuelRate + repair / tuning.pitRepairRate) / crewDef(pod.crew).pace;
+
 /** Seconds a stop would take the crew for this pod as it is now (not counting the pit lane itself). */
 export function serviceTime(pod) {
-  const T = tuning;
   const fuelAdd = Math.max(0, crewFuel(pod) - pod.fuel);
   const repair = DAMAGE_PARTS.reduce((sum, p) => sum + (1 - pod.components[p].integrity), 0);
-  return T.pitJackTime + fuelAdd / T.pitFuelRate + repair / T.pitRepairRate;
+  return workTime(pod, fuelAdd, repair);
 }
 
 /** One step of the pit lane for a pod, after its physics step: the limiter, the stop in the box and the service. */
@@ -78,12 +83,11 @@ export function updatePit(pod, dt) {
 }
 
 function startService(pod) {
-  const T = tuning;
   const tank = fuelCapacity(pod);
   const fuelAdd = Math.max(0, crewFuel(pod) - pod.fuel);
   const parts0 = Object.fromEntries(DAMAGE_PARTS.map((p) => [p, pod.components[p].integrity]));
   const repair = DAMAGE_PARTS.reduce((sum, p) => sum + (1 - parts0[p]), 0);
-  const total = T.pitJackTime + fuelAdd / T.pitFuelRate + repair / T.pitRepairRate;
+  const total = workTime(pod, fuelAdd, repair);
   pod.vx = pod.vy = pod.angVel = 0;
   pod.pit = { phase: 'service', time: 0, total, fuel0: pod.fuel, fuelAdd, parts0 };
   pod.pitStops = (pod.pitStops ?? 0) + 1;
@@ -92,11 +96,11 @@ function startService(pod) {
 
 /** The crew at work: fuel and repairs go in steadily between jacking the pod up and setting it down. */
 function serve(pod, dt) {
-  const pit = pod.pit, T = tuning;
+  const pit = pod.pit, jack = jackTime(pod);
   pit.time += dt;
   pod.vx = pod.vy = pod.angVel = 0;
-  const work = Math.max(1e-3, pit.total - T.pitJackTime);
-  const u = clamp((pit.time - T.pitJackTime / 2) / work, 0, 1);
+  const work = Math.max(1e-3, pit.total - jack);
+  const u = clamp((pit.time - jack / 2) / work, 0, 1);
   pod.fuel = pit.fuel0 + pit.fuelAdd * u;
   for (const p of DAMAGE_PARTS) pod.components[p].integrity = pit.parts0[p] + (1 - pit.parts0[p]) * u;
   for (const e of [pod.components.engineL, pod.components.engineR]) {
@@ -107,4 +111,15 @@ function serve(pod, dt) {
     pod.pit = { phase: 'done', total: pit.total };
     emit('pitOut', { pod, total: pit.total });
   }
+}
+
+/**
+ * Puts a pod in the middle of the pit boxes, serviced and ready to pull out: the start of a test run. The first lap
+ * starts when it next crosses the line, so with the boxes past the line it goes round once first.
+ */
+export function leaveGarage(pod) {
+  const index = Math.round((pitBox[0] + pitBox[1]) / 2), p = pitLane.pts[index];
+  pod.reset(mainIndexFor(pitLane, index), 0);
+  if (pod.progress >= 0) pod.progress -= lapSamples;
+  Object.assign(pod, { x: p.x, y: p.y, heading: p.angle, route: pitLane.id, routeIndex: index, pit: { phase: 'done', total: 0 } });
 }

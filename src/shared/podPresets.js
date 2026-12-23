@@ -122,7 +122,7 @@ export function sanitizeSpec(input) {
     }
     // Condition of a used part (garage pods only): kept only when below new.
     const c = input?.cond?.[slot];
-    if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[slot] = Math.round(Math.max(COND_MIN, c) * 100) / 100;
+    if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[slot] = Math.round(Math.max(COND_MIN, c) * 1000) / 1000;
   }
   /** @type {any} */
   const out = { parts, rolls, cond, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
