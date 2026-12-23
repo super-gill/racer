@@ -409,7 +409,7 @@ export function showSpares(items) {
     const room = { x: (bay.width - 0.3) / bay.cols, y: bay.height / bay.rows };
     mine.slice(0, bay.cols * bay.rows).forEach((item, i) => {
       const model = PodFactory.buildPart(slot, item.part);
-      model.root.rotation.y = long ? -0.12 : ['plating', 'flaps', 'fins', 'airBrakes'].includes(slot) ? 0.25 : -0.8;
+      model.root.rotation.y = long ? -0.12 : slot === 'airBrakes' ? 0.9 : ['plating', 'flaps', 'fins'].includes(slot) ? 0.25 : -0.8;
       // Scaled to fit its place on the shelf, standing on it.
       const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
       model.root.scale.setScalar(Math.min(1.25, room.x * 0.92 / size.x, room.y * 0.84 / size.y, RACK_DEPTH / size.z));
@@ -516,7 +516,7 @@ function anchors() {
     compressor: [back + e.length * 0.66, HOVER + R, near.z],
     engines: [back + e.length * 0.5, HOVER, near.z + R],
     flaps: [back + e.length * 0.58, HOVER - R * 0.6, near.z + R * 0.8],
-    airBrakes: [back + e.nozzleLength + 0.9, HOVER + R * 0.8, near.z + R * 0.6],
+    airBrakes: [back + e.nozzleLength + 1.8 * fins.size + 0.4, HOVER + R * 0.8, near.z + R * 0.6],
     fins: [back + e.nozzleLength + 0.6, HOVER, near.z + R + (fins.layout === 'none' ? 0 : 0.7)],
     nozzle: [back + 0.2, HOVER + R * 0.4, near.z],
     rigging: [(back + cx + c.length * 0.3) / 2, HOVER, near.z * 0.6],

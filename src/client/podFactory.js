@@ -26,15 +26,33 @@ export const PodFactory = (() => {
   const hazardYellow = new THREE.MeshStandardMaterial({ color: 0xd9a21b, metalness: 0.3, roughness: 0.5 });
   const hazardBlack = new THREE.MeshStandardMaterial({ color: 0x1a1814, metalness: 0.2, roughness: 0.7 });
   const rust = new THREE.MeshStandardMaterial({ color: 0x8a4b2a, metalness: 0.4, roughness: 0.8 });
-  const Q = Math.PI / 4;
+  /*
+   * Where the plates sit round one engine: [angle, length as a fraction of the engine's length, width as a
+   * fraction of its radius, thickness, outside, inside]. Angles are in degrees from the top of the engine
+   * towards its outer side (90 = straight out, away from the other engine), so the two engines always mirror.
+   */
   const AIR_BRAKE_STYLES = {
-    petals: [0, 1, 2, 3].map((k) => [Q + k * 2 * Q, 1, 1, 0.05, coneMetal, brakeInner]),          // Vellani: four thin petals
-    slab: [[Q, 1.25, 1.5, 0.1, garrisonPlate, brakeInner], [5 * Q, 1.25, 1.5, 0.1, garrisonPlate, brakeInner]],   // Garrison: two big plates
-    clamshell: [[3 * Q, 1.1, 1.8, 0.14, hazardYellow, hazardBlack], [7 * Q, 1.1, 1.8, 0.14, hazardYellow, hazardBlack]], // Deepcut: chunky doors
-    doors: [[Q, 1.1, 1.1, 0.06, coneMetal, brakeInner], [3 * Q + 0.3, 0.8, 1.4, 0.08, rust, null],
-      [5 * Q + 0.15, 1.2, 0.8, 0.05, darkMetal, null]],                                            // Backyard: odd panels
+    petals: [30, 90, 150, 210, 270, 330].map((a) => [a, 0.17, 0.85, 0.05, coneMetal, brakeInner]),   // Vellani: six short petals all round
+    slab: [[90, 0.34, 1.5, 0.1, garrisonPlate, brakeInner]],                                         // Garrison: one big plate each,  -O-O-
+    clamshell: [45, 135].map((a) => [a, 0.29, 1.25, 0.14, hazardYellow, hazardBlack]),               // Deepcut: a pair of doors each,  >O-O<
+    doors: [[0, 0.17, 0.75, 0.06, coneMetal, brakeInner], [45, 0.21, 0.6, 0.08, rust, null],
+      [90, 0.15, 0.8, 0.05, darkMetal, brakeInner], [135, 0.2, 0.65, 0.07, rust, null]],             // Backyard: odd panels fanned round the outside
     none: [],
   };
+
+  /**
+   * One air brake plate on its hinge, on an engine or drum lying along X. side: -1 left engine, 1 right.
+   * around: the group to place along the engine; hinge: turn its rotation.z to -open * AIR_BRAKE_SWING.
+   */
+  function airBrakePlate([degrees, , , thick, outside, inside], side, radius, length, width) {
+    const around = new THREE.Group(), hinge = new THREE.Group();
+    around.rotation.x = side * THREE.MathUtils.degToRad(degrees);
+    hinge.position.y = radius;
+    hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length, thick, width).translate(-length / 2, thick / 2, 0), outside));
+    if (inside) hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length * 0.92, 0.02, width * 0.86).translate(-length / 2, -0.005, 0), inside));
+    around.add(hinge);
+    return { around, hinge };
+  }
 
   /** Small seeded random so a pod's flames and wear marks look the same every time it is built. */
   function seeded(seed) {
@@ -379,29 +397,19 @@ export const PodFactory = (() => {
       return pivot;
     });
 
-    // Air brakes, in the style of the part fitted (parts.js): plates round the engine body, on the
-    // diagonals (clear of the fins), hinged at their front edge. Shut, they lie along the body; open,
-    // they fan out into the airflow. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
+    // Air brakes, in the style of the part fitted (parts.js): plates round the engine body just ahead of
+    // the fins, hinged at their front edge. Shut, they lie along the body; open, they fan out into the
+    // airflow. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
     const airBrakes = [];
-    {
-      const radius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
-      // [angle round the body, length and width as fractions of the petal size, thickness, outside, inside]
-      const plates = AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals;
-      const baseLength = e.length * 0.34, baseWidth = e.bodyRadius * 1.25;
-      for (const [angle, l, w, thick, outside, inside] of plates) {
-        const length = baseLength * l, width = baseWidth * w;
-        const around = new THREE.Group();
-        around.userData.slot = 'airBrakes';
-        around.rotation.x = angle;
-        around.position.x = back + e.nozzleLength + 0.45 + baseLength;
-        const hinge = new THREE.Group();
-        hinge.position.y = radius;
-        hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length, thick, width).translate(-length / 2, thick / 2, 0), outside));
-        if (inside) hinge.add(new THREE.Mesh(new THREE.BoxGeometry(length * 0.92, 0.02, width * 0.86).translate(-length / 2, -0.005, 0), inside));
-        around.add(hinge);
-        group.add(around);
-        airBrakes.push(hinge);
-      }
+    const brakeRadius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
+    const finFront = back + e.nozzleLength + 1.8 * spec.fins.size;
+    for (const plate of AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals) {
+      const length = e.length * plate[1];
+      const { around, hinge } = airBrakePlate(plate, side, brakeRadius, length, e.bodyRadius * plate[2]);
+      around.userData.slot = 'airBrakes';
+      around.position.x = Math.min(finFront + 0.05 + length, front - 0.5);
+      group.add(around);
+      airBrakes.push(hinge);
     }
 
     // Exhaust glow and afterburner plume (both animated by the caller).
@@ -673,8 +681,14 @@ export const PodFactory = (() => {
       for (let k = -2; k <= 2; k++) mesh(new THREE.BoxGeometry(1.2, 0.2, 0.04), darkMetal, 0, k * 0.21).rotation.x = look.system === 'normally open' ? 0.9 : 0.15;
       if (look.system === 'auto') mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), chrome, 0.5, 0.3, 0.12);   // the thermostat box
     } else if (slot === 'airBrakes') {
-      AIR_BRAKE_STYLES[look.airBrake].slice(0, 3).forEach(([, l, w, thick, outside], i) =>
-        mesh(new THREE.BoxGeometry(1.5 * l, 0.8 * w, thick), outside, i * 0.18, 0, i * 0.3 - 0.3).rotation.y = 0.2 * (i - 1));
+      // A slice of engine with the right engine's brakes on it, open.
+      mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 24).rotateZ(Math.PI / 2), coneMetal);
+      for (const plate of AIR_BRAKE_STYLES[look.airBrake]) {
+        const { around, hinge } = airBrakePlate(plate, 1, 0.52, plate[1] * 4.2, plate[2] * 0.52);
+        around.position.x = 0.4;
+        hinge.rotation.z = -0.8;
+        root.add(around);
+      }
     } else if (slot === 'fins') {
       const count = look.layout === 'both' ? 4 : 2;
       for (let i = 0; i < count; i++) mesh(finGeometry(look.shape, look.size), finish, 0, -0.5, (i - (count - 1) / 2) * 0.35);
