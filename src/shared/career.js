@@ -83,6 +83,7 @@ export function sanitizeCareer(raw) {
   const unlocks = { tracks: strings([...leagueTracks(leagueOf(season)), ...strings(raw.unlocks?.tracks)]).filter(isTrackId),
     makers: strings(raw.unlocks?.makers), specialists: strings(raw.unlocks?.specialists) };
   const tally = (t) => Object.fromEntries(Object.keys(newTally()).map((k) => [k, isCount(t?.[k]) ? t[k] : 0]));
+  /** @type {any} */
   const record = { ...tally(raw.record), kinds: {}, cups: {} };
   for (const [kind, t] of Object.entries(isObject(raw.record?.kinds) ? raw.record.kinds : {})) if (Object.hasOwn(KINDS, kind)) record.kinds[kind] = tally(t);
   for (const [id, t] of Object.entries(isObject(raw.record?.cups) ? raw.record.cups : {})) if (isCupId(id)) record.cups[id] = tally(t);
@@ -175,6 +176,10 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
  *   win         what a win pays in your league (season.js), instead of the difficulty's rate
  *   place, out, difficulty, track, end, wrecked   how it went (see prizeFor and applyDamage)
  * Returns { prize, restocked, damage } where damage is applyDamage's report, or null in the loaner.
+ * @param {any} c the career
+ * @param {{ loaner?: boolean, abandoned?: boolean, place?: number, out?: boolean, difficulty?: string, win?: number | null,
+ *   track?: string, end?: Record<string, number>, wrecked?: string | null }} how
+ * @param {{ rand?: () => number, shopSeed?: number }} [fixed] set by the tests, random otherwise
  */
 export function settleRace(c, { loaner = false, abandoned = false, place, out, difficulty, win, track, end, wrecked = null }, { rand, shopSeed } = {}) {
   const damage = loaner ? null : applyDamage(c, { end, wrecked }, rand);

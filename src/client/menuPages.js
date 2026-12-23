@@ -15,7 +15,7 @@ import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
 import { initMenu, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { resetRaceBoard } from './hangar.js';
-import { $, ordinal } from './dom.js';
+import { $, focused, ordinal } from './dom.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
 import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack } from './soloRace.js';
 import { startLan } from './lanPlay.js';
@@ -63,7 +63,7 @@ const settingRow = (setting, options, current) => options.map(([value, label]) =
 
 /** Settings page: control scheme, mouse steering amounts, camera, HUD size, alarm and music volume, each a row of buttons. */
 export function renderSettings() {
-  const focused = document.activeElement?.dataset?.setting;
+  const on = focused()?.dataset?.setting;
   $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
   $('set-control-note').textContent = CONTROL_MODE_NOTES[client.controlMode];
   const steerOptions = STEER_RATES.map((r) => [r, steerRateName(r)]);
@@ -78,7 +78,7 @@ export function renderSettings() {
   $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());
   $('set-music').innerHTML = settingRow('music', VOLUME_STEPS.map((v) => [v, v ? `${Math.round(v * 100)}%` : 'Off']), volume);
   // Rebuilding the buttons drops the keyboard focus: put it back on the row it was on.
-  if (focused) $('title-screen').querySelector(`[data-setting="${focused}"].on`)?.focus();
+  if (on) $('title-screen').querySelector(`[data-setting="${on}"].on`)?.focus();
 }
 
 /** Shows the music volume in a toast (and on the Settings page). */

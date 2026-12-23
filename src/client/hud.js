@@ -324,7 +324,7 @@ export function updateHud(dt, modes) {
   const gauge = `${tuning.heatSweetSpot}|${redLine}|${flapSys.system}|${flapSys.target}`;
   if (hudCache.gauge !== gauge) {
     hudCache.gauge = gauge;
-    for (const bar of document.querySelectorAll('#hud-heat .heat-bar')) {
+    for (const bar of /** @type {any} */ (document.querySelectorAll('#hud-heat .heat-bar'))) {
       const sweet = bar.querySelector('.sweet'), target = bar.querySelector('.target');
       sweet.style.bottom = `${Math.min(tuning.heatSweetSpot, redLine - 0.05) * 100}%`;
       sweet.style.top = `${(1 - redLine) * 100}%`;

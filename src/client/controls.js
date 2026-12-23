@@ -68,7 +68,7 @@ export const escFreedMouse = () => performance.now() - mouseFreedAt < 300;
 // Solo, paused by freeing the mouse: a click on the game carries on (and captures again).
 addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !client.paused || client.mode !== 'solo' || client.controlMode !== 'mouse' || client.screen !== 'race') return;
-  if (e.target.closest?.('#tuning, button, input, select')) return;
+  if (/** @type {any} */ (e.target).closest?.('#tuning, button, input, select')) return;
   setPaused(false);
   mouse.wanted = true;
   captureMouse();

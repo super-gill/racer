@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.39.0] - 2026-12-23
+
+### Changed
+- **Tidied up the code**, with no change to how the game plays: `main.js` is split into ten modules by what they do (section 7.3 of the README)
+
+### Added
+- `npm run test:ui` checks the menus, settings, race display, hangar, a season race, the LAN lobby and the workshop in a real browser
+- `npm run check` reads the code for mistakes. Both run on every pull request
+
+### Fixed
+- On a slow start the hangar's part labels could fly off the screen and the camera could jump: the first frame could count as negative time
+
 ## [0.38.0] - 2026-12-23
 
 ### Added

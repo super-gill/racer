@@ -1,6 +1,6 @@
 /**
  * LAN lobby screen: your name and pod, who else is in, which AI drivers fill the grid, and the
- * ready button. Pure display and form handling; main.js wires it to the connection.
+ * ready button. Pure display and form handling; lanPlay.js wires it to the connection.
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, trackTags, isSprint } from '../shared/tracks.js';
@@ -73,6 +73,7 @@ export const savedDifficulty = () => sanitizeDifficulty(load(DIFFICULTY_KEY, DEF
 export const saveDifficulty = (d) => save(DIFFICULTY_KEY, sanitizeDifficulty(d));
 
 let onChange = () => {};
+/** @type {(ready: boolean) => void} */
 let onReady = () => {};
 let myReady = false;
 

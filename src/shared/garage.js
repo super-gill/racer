@@ -118,7 +118,9 @@ function defaultLook() {
   return { trim: clone(ref.trim), flaps: { target: ref.flaps.target }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
 }
 
-/** Puts a part on the rack. */
+/** Puts a part on the rack.
+ * @param {any} g the garage or career
+ * @param {{ slot: string, part: string, cond: number, used?: boolean, roll?: number }} item */
 export function addItem(g, { slot, part, cond, used = cond < 1, roll }) {
   const item = { id: `p${g.nextId++}`, slot, part, cond, used };
   if (PARTS[slot][part].roll) item.roll = roll ?? 1;

@@ -1,6 +1,6 @@
 {
   "name": "pod-racer-prototype",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "description": "Top-down twin-engine pod racer prototype (working title). Served by a small Node host for LAN play.",
   "license": "MIT",
   "private": true,
@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node server/server.js",
     "test": "node tests/sim.test.js && node tests/lan.test.js",
+    "test:ui": "node tests/ui.test.js",
+    "check": "tsc",
     "build:exe": "node tools/build-exe.mjs"
   },
   "engines": {

@@ -60,7 +60,7 @@ addEventListener('mousemove', (e) => {
 addEventListener('mousedown', (e) => {
   if (!mouse.locked) {
     // A left click on the game (not on a panel like tuning) captures the mouse.
-    if (e.button === 0 && mouse.wanted && !e.target.closest?.('#tuning, .overlay.show, button, input, select')) captureMouse();
+    if (e.button === 0 && mouse.wanted && !/** @type {any} */ (e.target).closest?.('#tuning, .overlay.show, button, input, select')) captureMouse();
     return;
   }
   if (e.button === 0) mouse.boost = true;

@@ -55,7 +55,7 @@ try {
     const ws = new WebSocket(`ws://127.0.0.1:${PORT}${NET_PATH}`);
     const p = { ws, lobby: null, start: null, snaps: 0 };
     ws.on('message', (data) => {
-      const msg = JSON.parse(data);
+      const msg = JSON.parse(String(data));
       if (msg.type === 'lobby') p.lobby = msg;
       if (msg.type === 'start') p.start = msg;
       if (msg.type === 'snap') p.snaps++;

@@ -143,6 +143,7 @@ export const TUNING_DEFAULTS = {
   cameraZoomWithSpeed: 0.25,
 };
 
+/** @type {[group: string, key: string, label: string, min: number, max: number, step: number][]} */
 export const TUNING_META = [
   // [group, key, label, min, max, step]
   ['Engines', 'engineThrust', 'Dry thrust per engine', 10, 60, 1],

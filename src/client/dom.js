@@ -6,6 +6,9 @@
  * @returns {any} */
 export const $ = (id) => document.getElementById(id);
 
+/** The element the keyboard is on. @returns {any} */
+export const focused = () => document.activeElement;
+
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** Text made safe to put in HTML: names come from players and saves. */
 export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ENTITIES[c]);

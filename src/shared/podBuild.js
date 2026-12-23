@@ -142,7 +142,8 @@ export function podStats(spec, effect = tuning.buildEffect) {
   };
 }
 
-/** The stat bars, in groups: [title, [[podStats key, label], ...]]. More is better in every one. */
+/** The stat bars, in groups: [title, [[podStats key, label], ...]]. More is better in every one.
+ * @type {[title: string, bars: string[][]][]} */
 export const STAT_GROUPS = [
   ['Handling', [['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
     ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],

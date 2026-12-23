@@ -9,6 +9,7 @@ import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
 import { SLOT_KEYS } from './parts.js';
 
 // name, number, favourite pod (a preset), base colour, accent colour, pattern, lane, pace, rough
+/** @type {[string, number, string, string, string, string, number, number, number][]} */
 const ROWS = [
   // Grand Circuit
   ['Oriane Solace',     1, 'Night Shift',     '#101418', '#e8c25a', 'stripes',     0, 1.03, 0],

@@ -8,7 +8,7 @@
  * whenever you point at a part you could fit, buy or repair. Name tags on the pod and the places are
  * buttons, so the keyboard reaches everything the mouse does.
  *
- * The career itself is in shared/career.js and garage.js. main.js runs the races: this calls
+ * The career itself is in shared/career.js and garage.js. soloRace.js runs the races: this calls
  * handlers.seasonRace(pod), handlers.race(pick), handlers.testRun(trackId, pod) and handlers.leave().
  */
 import { SLOTS, PARTS, MAKERS, BASE_PARTS, TRIMS, describeStats, partStats, rollQuality, startCondition } from '../shared/parts.js';
@@ -27,7 +27,7 @@ import { loadCareer, saveCareer } from './careerStore.js';
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
 import { renderer } from './scene.js';
-import { $, escapeHtml, ordinal } from './dom.js';
+import { $, escapeHtml, ordinal, focused } from './dom.js';
 
 const slotName = (slot) => SLOTS.find(([k]) => k === slot)[1];
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -47,6 +47,7 @@ const state = {
   shownCredits: null,     // what the sign says: counts up to what you have
 };
 let career = null;
+/** What main.js does when you leave for a race or the menu. @type {Record<string, (...args: any[]) => void>} */
 let handlers = { race: () => {}, seasonRace: () => {}, testRun: () => {}, leave: () => {} };
 
 /* ---------- The race board's pick, remembered in this browser ---------- */
@@ -85,7 +86,7 @@ export function initHangar(h) {
     if (card) preview(card.dataset.preview);
     else if (type === 'focusin' || e.target.closest?.('#hangar-panel')) preview(null);
   });
-  $('hangar-panel').addEventListener('pointerleave', () => preview(document.activeElement?.closest?.('[data-preview]')?.dataset.preview ?? null));
+  $('hangar-panel').addEventListener('pointerleave', () => preview(focused()?.closest?.('[data-preview]')?.dataset.preview ?? null));
   // Holding Enter must not run on from one panel's button into the next (or into a race).
   $('hangar').addEventListener('keydown', (e) => {
     if (e.repeat && ['Enter', 'Space'].includes(e.code)) e.preventDefault();
@@ -141,9 +142,9 @@ function refresh(rebuild = false) {
 function changed(result, rebuild) {
   if (result.ok) saveCareer(career);
   toast(result.text);
-  const at = document.activeElement?.dataset?.do;
+  const at = focused()?.dataset?.do;
   refresh(rebuild && result.ok);
-  if (document.activeElement === document.body && at) focusFirst();
+  if (focused() === document.body && at) focusFirst();
 }
 
 /* ---------- Panels ---------- */
@@ -162,7 +163,7 @@ function openPanel(panel, slot = null, item = null) {
   room.lightBay(panel === 'slot' ? slot : null);
   renderPanel();
   preview(null);
-  if (!panel) { document.activeElement?.blur?.(); return; }
+  if (!panel) { focused()?.blur?.(); return; }
   focusFirst();
   if (panel === 'season') $('hangar-panel').scrollTop = 0;   // the calendar first: its Race button stays in view at the bottom
 }
@@ -187,14 +188,15 @@ function focusFirst() {
 function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
-  const at = document.activeElement, key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
+  const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
   const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, bench: benchPanel, home: homePanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
 }
 
-/** The pod rating a change would bring, then its gains and costs, in short lines. */
+/** The pod rating a change would bring, then its gains and costs, in short lines.
+ * @param {{ better: any[], worse: any[], rating?: number[] }} change */
 function changeLines({ better, worse, rating }, none = 'Drives the same.') {
   const line = (cls, mark, rows) => (rows.length ? `<div class="${cls}">${mark} ${rows.map((r) => escapeHtml(r.text ?? r)).join(', ')}</div>` : '');
   const [was, is] = rating ?? [0, 0];
@@ -434,7 +436,7 @@ function homePanel() {
 }
 
 function showHomeMap() {
-  if (!career.home) { room.showMap({ name: 'HOME TRACK', points: null, lines: ['Not picked yet'] }); return; }
+  if (!career.home) { room.showMap({ name: 'HOME TRACK', points: null, open: false, lines: ['Not picked yet'] }); return; }
   const t = trackDef(career.home), times = career.times[t.id];
   room.showMap({ name: t.name.toUpperCase(), points: t.controlPoints, open: !!t.open, lines: [times ? `BEST ${formatTime(times.best)}` : 'NO TIME YET'] });
 }
@@ -537,7 +539,7 @@ function onClick(e) {
 /* ---------- Tags and the bar along the bottom ---------- */
 
 function renderTags() {
-  const at = $('hangar-tags').contains(document.activeElement) ? document.activeElement.dataset.tag : null;
+  const at = $('hangar-tags').contains(focused()) ? focused().dataset.tag : null;
   $('hangar-tags').innerHTML = SLOTS.map(([slot, label]) => {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
@@ -547,7 +549,7 @@ function renderTags() {
 }
 
 function renderBar() {
-  const cost = fixCost(career), n = career.shop.racesLeft, had = $('hangar-bar').contains(document.activeElement);
+  const cost = fixCost(career), n = career.shop.racesLeft, had = $('hangar-bar').contains(focused());
   $('hangar-bar').innerHTML = `<span class="purse">${credits(career.credits)}</span><span class="sub">${escapeHtml(podSummary(career))} Junk shop restocks in ${n} race${n === 1 ? '' : 's'}.</span>`
     + (cost ? `<button data-do="fix"${career.credits ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '')
     + '<button data-do="leave">Main menu [Esc]</button>';
@@ -638,8 +640,9 @@ export function hangarKeys(pressed) {
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
   if (!along) return;
-  const at = document.activeElement, inRow = at?.closest?.('.setting-row');
+  const at = focused(), inRow = at?.closest?.('.setting-row');
   if (across && inRow) {
+    /** @type {any[]} */
     const buttons = [...inRow.querySelectorAll('button:not(:disabled)')];
     const next = buttons[(buttons.indexOf(at) + across + buttons.length) % buttons.length];
     const { do: action, id } = next.dataset;

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter, GATE_SLACK } from '../shared/track.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 import { buildHazards } from './hazardView.js';
 
@@ -20,8 +20,8 @@ renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color();
-scene.fog = new THREE.Fog(0xffffff, 260, 950);
+const sky = scene.background = new THREE.Color();
+const fog = scene.fog = new THREE.Fog(0xffffff, 260, 950);
 
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 3000);
 
@@ -209,6 +209,8 @@ function strata(v, col, out) {
   else out.setRGB(lerp(lr, hr, band), lerp(lg, hg, band), lerp(lb, hb, band), THREE.SRGBColorSpace);
 }
 
+/** keep(sample, side): false where another builder draws the edge.
+ * @param {any} route @param {{ keep?: (i: number, side: number) => boolean }} [options] */
 function buildCanyonWalls(route, { keep = () => true } = {}) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide });
   const n = route.count;
@@ -683,6 +685,7 @@ function buildCrust() {
 /**
  * Stadium edges: a concrete barrier with red and white kerb blocks along the top, instead of canyon
  * walls. It stops where another branch of the track crosses. Still just a wall to the physics.
+ * @param {any} route @param {{ keep?: (i: number, side: number) => boolean, colours?: any }} [options]
  */
 function buildBarriers(route, { keep = () => true, colours = look } = {}) {
   const h = 2.4, thick = 1.1;
@@ -1145,7 +1148,7 @@ const PIT_CONCRETE = { wallLow: [0.55, 0.53, 0.50], wallHigh: [0.72, 0.70, 0.66]
 
 /** Frees the GPU memory of everything in the world group and empties it. */
 function clearWorld() {
-  world.traverse((o) => {
+  world.traverse((/** @type {any} */ o) => {
     o.geometry?.dispose();
     for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.dispose(); }
   });
@@ -1161,10 +1164,10 @@ export function ensureWorld() {
   look = trackInfo.look;
   worldRandom = seededRandom(1977);
   clearWorld();
-  scene.background.set(look.sky);
+  sky.set(look.sky);
   scene.fog.color.set(look.sky);
-  scene.fog.near = look.fogNear;
-  scene.fog.far = look.fogFar;
+  fog.near = look.fogNear;
+  fog.far = look.fogFar;
   // On an open course nothing past the fog is drawn at all (it would be fog-coloured anyway).
   camera.far = openCourse ? look.fogFar + 60 : 3000;
   camera.updateProjectionMatrix();

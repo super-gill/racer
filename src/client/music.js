@@ -51,7 +51,7 @@ function makeVoice(src, startAt = 0) {
 
 export const music = {
   volume: load(VOLUME_KEY, 0.6),
-  muted: false,                  // N: all sound off (main.js sets this with the engine sounds)
+  muted: false,                  // N: all sound off (commands.js sets this with the engine sounds)
   ducked: false,                 // quieter while paused
   setting: null,                 // the setting asked for
   unlocked: false,

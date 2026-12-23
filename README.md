@@ -605,7 +605,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ### 7.1 Stack
 - **Host:** a small Node.js web server (`server/host.js`, started by `server/server.js` for `npm start` or by `server/launcher.js` in the .exe). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
-- **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are.
+- **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are. TypeScript only checks them (`npm run check`).
 - **Assets:** textures and sound effects are generated in code. The only files are the music (`public/music`, see section 7.7).
 
 ### 7.2 Design decisions
@@ -642,7 +642,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ```
 pod-racer/
-  package.json            scripts: npm start, npm test
+  package.json            scripts: npm start, npm test, npm run test:ui, npm run check
   server/host.js          Node host: serves the game to the network, starts the LAN race room
   server/server.js        npm start: the host with files from disk
   server/launcher.js      the .exe's entry: host with built-in files, opens the browser
@@ -683,7 +683,17 @@ pod-racer/
     racers.js             the 59 racers you share the ranking with, and what each league flies
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
-    main.js               entry point: loop, keys, events to effects and messages
+    main.js               entry point: sets up the first race, then the frame loop
+    state.js              what this browser is doing: screen, race, whose pod (one shared object)
+    commands.js           what each key does on each screen
+    controls.js           control schemes, pausing, capturing the mouse, live engine settings
+    menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
+    soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
+    careerRace.js         what a race pays and costs the career, and what the results say about it
+    lanPlay.js            LAN races, this browser's side
+    raceEvents.js         race events to effects, sound and messages
+    raceView.js           scenery and pod models for the loaded race
+    dom.js                small page helpers
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
@@ -709,6 +719,8 @@ pod-racer/
     careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
+  tests/ui.test.js        the screens in a real browser (section 7.8)
+  tsconfig.json           what npm run check looks at
 ```
 
 The host maps web addresses to folders: `/` to `public/`, `/shared/` to `src/shared/`, `/client/` to `src/client/` and `/vendor/three/` to `node_modules/three/`.
@@ -749,6 +761,14 @@ node tools/add-music.mjs desert "C:\Music\New desert piece.mp3"
 ```
 
 Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack). It trims silence off both ends (for a clean crossfade), evens the loudness out to match the others (-18 LUFS), saves it as Opus at 80 kbit/s in `public/music/<setting>/` (about 1.8 MB for three minutes) and adds it to the end of that setting's playlist. To take a track out, delete its file and its line in `playlist.json`. To add a setting for a new track, give the track a new `music` name and add tracks with that name. No restart needed, just refresh the page. The .exe carries its files inside, so it needs rebuilding.
+
+### 7.8 Checks
+
+- `npm test`: races every track without graphics, and the LAN race room. A few minutes.
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part.
+- `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
+
+GitHub runs all three on every pull request.
 
 ## 8. Known limitations
 

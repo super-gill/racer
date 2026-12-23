@@ -88,9 +88,10 @@ export const DEFAULT_PLAYER_POD = 'Redline Special';
  * The spec fields you set directly, with their label for the workshop and the values they may take
  * (the parts have their own list, SLOTS in parts.js). [group, path, label, type, options]:
  * range [min, max, step], color, select [choices], number [min, max].
+ * @type {[group: string, path: string, label: string, type: string, options?: any[]][]}
  */
 export const SPEC_SCHEMA = [
-  ...TRIMS.map(([key, label]) => ['Trim', `trim.${key}`, label, 'range', [-TRIM_RANGE, TRIM_RANGE, 0.01]]),
+  ...TRIMS.map(([key, label]) => /** @type {[string, string, string, string, any[]]} */ (['Trim', `trim.${key}`, label, 'range', [-TRIM_RANGE, TRIM_RANGE, 0.01]])),
   ['Cooling flaps', 'flaps.target', 'Auto target heat', 'range', [0.3, 0.8, 0.05]],
   ['Livery', 'livery.base', 'Base colour', 'color'],
   ['Livery', 'livery.accent', 'Accent colour', 'color'],
@@ -123,6 +124,7 @@ export function sanitizeSpec(input) {
     const c = input?.cond?.[slot];
     if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[slot] = Math.round(Math.max(COND_MIN, c) * 100) / 100;
   }
+  /** @type {any} */
   const out = { parts, rolls, cond, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
     flaps: { system: 'auto', target: 0.6 }, livery: { ...DEFAULT_LIVERY } };
   for (const [key] of TRIMS) out.trim[key] = 0;

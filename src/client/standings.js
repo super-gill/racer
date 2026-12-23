@@ -7,7 +7,8 @@ import { escapeHtml, ordinal } from './dom.js';
 /** Shortest name that still tells the tracks apart: "Desert", "Foundry", "Salt". */
 const shortTrack = (name) => name.split(' ')[0];
 
-/** HTML for the table. view: standingsView() from shared/tournament.js. myKey: the row to highlight. titleOf(key): a driver's title, if any. */
+/** HTML for the table. view: standingsView() from shared/tournament.js. myKey: the row to highlight. titleOf(key): a driver's title, if any.
+ * @param {any} view @param {string} myKey @param {(key: string) => string | null} [titleOf] */
 export function standingsTableHtml(view, myKey, titleOf = () => null) {
   const head = `<tr class="head"><td></td><td></td>${view.tracks.map((t, i) =>
     `<td class="${i === view.round - 1 ? 'latest' : ''}">${escapeHtml(shortTrack(t.name))}</td>`).join('')}<td>Pts</td></tr>`;

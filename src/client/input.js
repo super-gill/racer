@@ -47,7 +47,7 @@ export function takePressed() {
 /**
  * The left hand's live engine settings for this race (fuel map, auto flaps' target heat). They're
  * kept here and sent with every input as the setting itself, so the LAN host always has the latest
- * (shared/race.js, applySystemsInput). main.js changes them on 1 / 2 / 3 and Q / E and resets them for
+ * (shared/race.js, applySystemsInput). controls.js changes them on 1 / 2 / 3 and Q / E and resets them for
  * each race. heatTarget null: the one the pod was built with.
  */
 export const systems = { fuelMap: 'normal', heatTarget: null };

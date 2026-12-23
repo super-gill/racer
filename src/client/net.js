@@ -7,14 +7,13 @@
  * re-emitted into the local event list, so the HUD, effects and pod drawing work exactly as they do
  * in a solo race.
  */
-import { NET_PATH, SNAPSHOT_RATE, SIM_TUNING_KEYS, unpackPod, unpackRace, unpackEvent, versionMismatchText } from '../shared/netState.js';
+import { NET_PATH, SIM_TUNING_KEYS, unpackPod, unpackRace, unpackEvent, versionMismatchText } from '../shared/netState.js';
 import { VERSION } from '../shared/config.js';
 import { pods, race } from '../shared/race.js';
 import { emit } from '../shared/events.js';
 import { wrapAngle } from '../shared/utils.js';
 
 const TOKEN_KEY = 'pod-proto.lan-token';     // per tab (sessionStorage), so a refresh gets your seat back
-const INTERVAL = 1 / SNAPSHOT_RATE;
 // Play back this far behind the host. Enough to cover snapshots arriving unevenly: Node's timers on
 // Windows only fire every 15.6 ms, so the host sends in uneven bursts.
 const DELAY = 0.05;
@@ -27,7 +26,7 @@ export const net = {
   playerId: null,
   joinAt: [],
   lobby: null,
-  handlers: {},              // type -> fn(msg), set by main.js
+  handlers: {},              // type -> fn(msg), set by lanPlay.js
   lastInputText: '',
   lastInputSent: 0,
 };

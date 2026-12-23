@@ -22,6 +22,7 @@ import { FIXED_DT, GAME_TITLE, VERSION } from '../shared/config.js';
 import { setupRace, simStep, pods, race } from '../shared/race.js';
 import { track, trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
+import { clamp } from '../shared/utils.js';
 import { renderer, scene, camera } from './scene.js';
 import { updateHazardView } from './hazardView.js';
 import { particles, COLORS } from './effects.js';
@@ -104,7 +105,8 @@ function stepSimulation(dt) {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  // Never below 0: the first frame's time can be from before the page finished loading.
+  const dt = clamp((now - lastTime) / 1000, 0, 0.1);
   lastTime = now;
   handleCommands();
   updateMouse(dt, mouseWanted());
@@ -149,7 +151,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Developer hook for testing in the browser console, e.g. __dev.fastForward(60).
-window.__dev = {
+/** @type {any} */ (window).__dev = {
   pods, race, track, tuning, views: client.views,
   fastForward(seconds) {
     if (client.mode !== 'solo') return;

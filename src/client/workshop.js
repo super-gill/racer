@@ -12,7 +12,7 @@ import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, ne
 import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
-import { escapeHtml } from './dom.js';
+import { $, escapeHtml } from './dom.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
 music.play('menu');
@@ -36,7 +36,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
 const SKY = 0xe9c9a0;
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 120, 600);
+const fog = scene.fog = new THREE.Fog(SKY, 120, 600);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;   // reflections for metal and chrome
 
@@ -206,9 +206,9 @@ function setView(next) {
   if (view === 'turntable') {
     camera.position.set(14, 8, 14);
     controls.target.set(0, HOVER, 0);
-    scene.fog.near = 120;
+    fog.near = 120;
   } else {
-    scene.fog.near = 260;
+    fog.near = 260;
   }
   rebuildFormation();
 }
@@ -290,7 +290,7 @@ function fitPart(slot, id) {
   if (PARTS[slot][id].roll) spec.rolls[slot] = newRollSeed();
   else delete spec.rolls[slot];
   spec = sanitizeSpec(spec);
-  document.getElementById('preset').value = '';
+  $('preset').value = '';
   buildControls();
   queueRebuild();
 }
@@ -359,7 +359,7 @@ function buildControls() {
       if (type === 'number') v = clampInt(parseInt(v, 10), opts[0], opts[1]);
       setPath(spec, path, v);
       applyParts(spec);                      // trims change the model (fin size, rigging length)
-      document.getElementById('preset').value = '';
+      $('preset').value = '';
       queueRebuild();
     });
     host.appendChild(row);
@@ -367,12 +367,13 @@ function buildControls() {
 }
 const clampInt = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo);
 
+let toastTimer;
 function toast(text) {
   const el = document.getElementById('toast');
   el.textContent = text;
-  el.style.opacity = 1;
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (el.style.opacity = 0), 1800);
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 1800);
 }
 
 function randomSpec() {
@@ -400,7 +401,7 @@ function loadSpec(next) {
   rebuild();
 }
 
-const presetSelect = document.getElementById('preset');
+const presetSelect = $('preset');
 presetSelect.add(new Option('(custom)', ''));
 for (const name of Object.keys(PRESETS)) presetSelect.add(new Option(name, name));
 presetSelect.value = 'Redline Special';
@@ -452,9 +453,9 @@ document.getElementById('btn-load-mine').onclick = () => {
 };
 document.getElementById('btn-turntable').onclick = () => setView('turntable');
 document.getElementById('btn-race').onclick = () => setView('race');
-document.getElementById('btn-ab').onclick = (e) => { afterburner = !afterburner; e.target.classList.toggle('on', afterburner); };
-document.getElementById('btn-brakes').onclick = (e) => { airBrakesWanted = !airBrakesWanted; e.target.classList.toggle('on', airBrakesWanted); };
-document.getElementById('btn-spin').onclick = (e) => { controls.autoRotate = !controls.autoRotate; e.target.classList.toggle('on', controls.autoRotate); };
+document.getElementById('btn-ab').onclick = (e) => { afterburner = !afterburner; /** @type {any} */ (e.target).classList.toggle('on', afterburner); };
+document.getElementById('btn-brakes').onclick = (e) => { airBrakesWanted = !airBrakesWanted; /** @type {any} */ (e.target).classList.toggle('on', airBrakesWanted); };
+document.getElementById('btn-spin').onclick = (e) => { controls.autoRotate = !controls.autoRotate; /** @type {any} */ (e.target).classList.toggle('on', controls.autoRotate); };
 
 onResize();
 buildControls();
@@ -463,5 +464,5 @@ setView('turntable');
 frame();
 
 // Developer hook, e.g. __workshop.load('Bluebird') or __workshop.view('race').
-window.__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec,
+/** @type {any} */ (window).__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec,
   afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; } };

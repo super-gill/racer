@@ -5,19 +5,19 @@
  *   practice Single race, Sprint or a cup in any other pod (earns nothing), or the Free build workshop
  *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
  *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
- *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js), and the way to reset
+ *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by menuPages.js), and the way to reset
  *   reset    start the career again: says what goes, and asks
  *   howto    the rules, in tabs
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
  * along), data-back goes back, data-href leaves for another page of the site, data-action="name"
- * calls the action handler. Pure navigation: main.js does the racing.
+ * calls the action handler. Pure navigation: menuPages.js answers the buttons.
  */
 import { TRACKS, isSprint, trackTags } from '../shared/tracks.js';
 import { POINTS } from '../shared/tournament.js';
 import { CUPS, cupDef } from '../shared/cups.js';
 import { DIFFICULTY_BLURBS } from '../shared/ai.js';
-import { $, escapeHtml } from './dom.js';
+import { $, escapeHtml, focused } from './dom.js';
 
 const root = () => $('title-screen');
 
@@ -29,6 +29,7 @@ const menu = {
   track: null,      // the track shown as picked
   lastTrack: {},    // per mode, the track picked last time on its setup page
 };
+/** @type {Record<string, (...args: any[]) => void>} */
 let handlers = { action: () => {}, trackPicked: () => {}, difficultyPicked: () => {}, setting: () => {}, pageShown: () => {} };
 
 /** Which kind of race the setup page is for: 'practice', 'sprint' or 'cup'. */
@@ -167,7 +168,7 @@ export function menuKeys(pressed) {
   const row = document.activeElement?.closest?.('.setting-row');
   if (row && page.contains(row) && (pressed.has('ArrowLeft') || pressed.has('ArrowRight'))) {
     const buttons = [...row.querySelectorAll('button')].filter((b) => !b.disabled);
-    const k = buttons.indexOf(document.activeElement);
+    const k = buttons.indexOf(focused());
     const next = buttons[(k + (pressed.has('ArrowLeft') ? -1 : 1) + buttons.length) % buttons.length];
     next.click();
     next.focus();

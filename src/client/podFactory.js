@@ -702,7 +702,7 @@ export const PodFactory = (() => {
       for (const x of [-len * 0.35, len * 0.35]) ring(0.43, 0.03, x, darkMetal);
       mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), chrome, 0, 0.46);
     }
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.traverse((/** @type {any} */ o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return { root, dispose: () => freeModel(root) };
   }
 
@@ -710,7 +710,7 @@ export const PodFactory = (() => {
   const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust,
     ...Object.values(MAKER_FINISH)]);
   function freeModel(root) {
-    root.traverse((o) => {
+    root.traverse((/** @type {any} */ o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
       if (SHARED.has(o.material)) return;
@@ -761,7 +761,7 @@ export const PodFactory = (() => {
     const links = buildLinks(spec, engines, cockpit.group);
     body.add(links.group);
 
-    root.traverse((o) => {
+    root.traverse((/** @type {any} */ o) => {
       if (o.isMesh && o.material.blending !== THREE.AdditiveBlending) { o.castShadow = true; o.receiveShadow = true; }
     });
 
