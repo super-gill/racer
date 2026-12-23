@@ -1,80 +1,68 @@
 /**
  * Pod specs and presets. A pod is described entirely by a spec object: its parts (parts.js), two
- * trims, its auto-flap target and its livery. The model fields (engine, fins, cockpit, links,
- * flaps.system) are worked out from the parts by applyParts, so they always match what is fitted.
+ * trims, how far its cooler is eased off and its livery. The model fields (engine, fins, cockpit, links)
+ * are worked out from the parts by applyParts, so they always match what is fitted.
  * Data only, so the host can use it too (a player's chosen pod in the lobby). Units match the game:
  * 1 unit is roughly 1 metre.
  */
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
 
-/** Presets as parts, rolls (for Backyard parts), trims, flap target and livery. Expanded into full specs below. */
+/** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
   'Redline Special': {
     parts: { engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' },
-    flaps: { target: 0.6 },
     livery: { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pattern: 'flames', number: 7, font: 'race', metal: 0.45, wear: 0.2 },
   },
   'Desert Surplus': {
-    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'plain', flaps: 'gills', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'teardrop', plating: 'mine', tank: 'long' },
-    flaps: { target: 0.6 },
+    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'plain', flaps: 'louvres', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'teardrop', plating: 'mine', tank: 'long' },
     livery: { base: '#5d5a3a', accent: '#d8cfa8', trim: '#2a2a20', pattern: 'plain', number: 42, font: 'stencil', metal: 0.2, wear: 0.7 },
   },
   'Bluebird': {
     parts: { engines: 'strada', compressor: 'stock', intakes: 'bellmouth', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'standard' },
-    flaps: { target: 0.65 },
     livery: { base: '#3d7fc1', accent: '#f4f1ea', trim: '#152238', pattern: 'stripes', number: 12, font: 'race', metal: 0.55, wear: 0.1 },
   },
   'Night Shift': {
     parts: { engines: 'circuito', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'cables', cockpit: 'needle', plating: 'service', tank: 'long' },
     trim: { fins: 0.05, rigging: 0.04 },
-    flaps: { target: 0.5 },
     livery: { base: '#1b1a1e', accent: '#d9a441', trim: '#5a4a2a', pattern: 'stripes', number: 9, font: 'race', metal: 0.6, wear: 0.15 },
   },
   'Rustbucket': {
     parts: { engines: 'frankenjet', compressor: 'overboost', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'rattle', airBrakes: 'doors', fins: 'scrap', rigging: 'bungee', cockpit: 'bucket', plating: 'scrap', tank: 'standard' },
-    rolls: { engines: 4127, compressor: 911, nozzle: 3306, flaps: 52, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
-    flaps: { target: 0.6 },
+    rolls: { engines: 4127, compressor: 911, nozzle: 3306, flaps: 55, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
     livery: { base: '#8a4b2a', accent: '#c9b08a', trim: '#3a2a1e', pattern: 'split', number: 66, font: 'stencil', metal: 0.25, wear: 0.85 },
   },
   'Copperhead': {
     parts: { engines: 'circuito', compressor: 'high', intakes: 'scoop', nozzle: 'standard', flaps: 'shutters', airBrakes: 'none', fins: 'none', rigging: 'wide', cockpit: 'teardrop', plating: 'bare', tank: 'small' },
     trim: { fins: 0, rigging: -0.06 },
-    flaps: { target: 0.6 },
     livery: { base: '#a85a2c', accent: '#151210', trim: '#e8c27a', pattern: 'checker', number: 3, font: 'race', metal: 0.75, wear: 0.35 },
   },
 
   // Salvage-yard builds: military jet engines pulled off scrapped aircraft and hot-rodded by their crews.
   'Sharktooth': {
-    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'shutters', airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' },
+    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'bleed', airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' },
     trim: { fins: 0.1, rigging: 0 },
-    flaps: { target: 0.6 },
     livery: { base: '#7d8a80', accent: '#f1ede2', trim: '#8e1b16', pattern: 'sharkmouth', number: 23, font: 'stencil', metal: 0.3, wear: 0.45 },
   },
   'Cone Ranger': {
     parts: { engines: 'strada', compressor: 'high', intakes: 'cone', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'cables', cockpit: 'needle', plating: 'bare', tank: 'long' },
-    flaps: { target: 0.7 },
     livery: { base: '#b9bcc0', accent: '#c4241c', trim: '#22252a', pattern: 'stripes', number: 21, font: 'race', metal: 0.9, wear: 0.25 },
   },
   'Scrapjack': {
     parts: { engines: 'frankenjet', compressor: 'low', intakes: 'screen', nozzle: 'plain', flaps: 'gills', airBrakes: 'doors', fins: 'quad', rigging: 'wide', cockpit: 'tub', plating: 'scrap', tank: 'standard' },
     rolls: { engines: 5150, airBrakes: 8086, plating: 2718 },
-    flaps: { target: 0.6 },
     livery: { base: '#5b6340', accent: '#8a7a52', trim: '#2e2a20', pattern: 'camo', number: 51, font: 'stencil', metal: 0.15, wear: 0.75 },
   },
   'Hazard Pay': {
-    parts: { engines: 'haulmaster', compressor: 'high', intakes: 'screen', nozzle: 'cooled', flaps: 'gills', airBrakes: 'clamshell', fins: 'delta', rigging: 'wide', cockpit: 'tub', plating: 'mine', tank: 'standard' },
-    flaps: { target: 0.55 },
+    parts: { engines: 'haulmaster', compressor: 'high', intakes: 'screen', nozzle: 'cooled', flaps: 'spray', airBrakes: 'clamshell', fins: 'delta', rigging: 'wide', cockpit: 'tub', plating: 'mine', tank: 'standard' },
     livery: { base: '#d9a21b', accent: '#1a1814', trim: '#efe4c4', pattern: 'hazard', number: 88, font: 'stencil', metal: 0.25, wear: 0.5 },
   },
   'Grey Ghost': {
-    parts: { engines: 'strada', compressor: 'stock', intakes: 'cone', nozzle: 'longburn', flaps: 'shutters', airBrakes: 'none', fins: 'swept', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'standard' },
-    flaps: { target: 0.6 },
+    parts: { engines: 'strada', compressor: 'stock', intakes: 'cone', nozzle: 'longburn', flaps: 'gills', airBrakes: 'none', fins: 'swept', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'standard' },
     livery: { base: '#8f969c', accent: '#6c737a', trim: '#4d5359', pattern: 'camo', number: 4, font: 'stencil', metal: 0.35, wear: 0.2 },
   },
   'Boneyard': {
     parts: { engines: 'haulmaster', compressor: 'stock', intakes: 'scoop', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'scrap', rigging: 'cables', cockpit: 'tub', plating: 'service', tank: 'long' },
     rolls: { fins: 4242 },
-    flaps: { target: 0.6 },
     livery: { base: '#9a6a46', accent: '#c9c2b0', trim: '#3b2f26', pattern: 'split', number: 0, font: 'stencil', metal: 0.4, wear: 1.0 },
   },
 };
@@ -92,7 +80,7 @@ export const DEFAULT_PLAYER_POD = 'Redline Special';
  */
 export const SPEC_SCHEMA = [
   ...TRIMS.map(([key, label]) => /** @type {[string, string, string, string, any[]]} */ (['Trim', `trim.${key}`, label, 'range', [-TRIM_RANGE, TRIM_RANGE, 0.01]])),
-  ['Cooling flaps', 'flaps.target', 'Auto target heat', 'range', [0.3, 0.8, 0.05]],
+  ['Cooler', 'flaps.ease', 'Run cooler by', 'range', [0, 0.3, 0.05]],
   ['Livery', 'livery.base', 'Base colour', 'color'],
   ['Livery', 'livery.accent', 'Accent colour', 'color'],
   ['Livery', 'livery.trim', 'Trim colour', 'color'],
@@ -126,7 +114,7 @@ export function sanitizeSpec(input) {
   }
   /** @type {any} */
   const out = { parts, rolls, cond, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
-    flaps: { system: 'auto', target: 0.6 }, livery: { ...DEFAULT_LIVERY } };
+    flaps: { ease: 0 }, livery: { ...DEFAULT_LIVERY } };
   for (const [key] of TRIMS) out.trim[key] = 0;
   for (const [, path, , type, opts] of SPEC_SCHEMA) {
     const [group, field] = path.split('.');

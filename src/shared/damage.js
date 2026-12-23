@@ -79,15 +79,15 @@ export function hitPod(pod, x, y, closing, cause, canWreck) {
 
 /**
  * Engine overstress for one step: wear past the heat red line, and a chunk when it overheats and
- * flames out. overheated: this step pushed the engine to a flameout.
+ * flames out. overheated: this step pushed the engine to a flameout. extra: other wear per second.
  */
-export function overstressEngine(pod, engine, dt, overheated) {
+export function overstressEngine(pod, engine, dt, overheated, extra = 0) {
   const T = tuning;
   const part = engine === pod.components.engineL ? 'engineL' : 'engineR';
   // Each pod's red line and wear rate come from its engine parts (podBuild.js, parts.js).
   const redLine = redLineOf(pod);
   const over = clamp((engine.heat - redLine) / Math.max(0.01, 1 - redLine), 0, 1);
-  let wear = T.overstressWear * buildOf(pod).wear * over * dt;
+  let wear = (T.overstressWear * over + extra) * buildOf(pod).wear * dt;
   if (overheated) wear += T.flameoutDamage;
   if (wear > 0) damagePart(pod, part, wear, 'Engine blew up');
 }

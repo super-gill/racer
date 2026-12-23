@@ -675,11 +675,19 @@ export const PodFactory = (() => {
         petals.forEach((g) => g.dispose());
       }
     } else if (slot === 'flaps') {
-      // A framed vent panel: slats shut, or standing open on normally open systems.
+      // A framed vent panel, by cooler: how many slats and how far they stand open, and any plumbing on it.
+      const [slats, angle, metal] = { vents: [5, 0.45, darkMetal], gills: [3, 0.15, darkMetal], louvres: [7, 1, darkMetal], spray: [5, 0.45, darkMetal],
+        shutters: [8, 0.1, chrome], bleed: [6, 0.3, darkMetal], rattle: [4, 0.7, coneMetal] }[look.cooler];
       for (const y of [-0.55, 0.55]) mesh(new THREE.BoxGeometry(1.3, 0.1, 0.12), finish, 0, y);
       for (const x of [-0.65, 0.65]) mesh(new THREE.BoxGeometry(0.1, 1.2, 0.12), finish, x);
-      for (let k = -2; k <= 2; k++) mesh(new THREE.BoxGeometry(1.2, 0.2, 0.04), darkMetal, 0, k * 0.21).rotation.x = look.system === 'normally open' ? 0.9 : 0.15;
-      if (look.system === 'auto') mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), chrome, 0.5, 0.3, 0.12);   // the thermostat box
+      for (let k = 0; k < slats; k++) mesh(new THREE.BoxGeometry(1.2, 0.95 / slats, 0.04), metal, 0, ((k + 0.5) / slats - 0.5) * 1.05).rotation.x = angle;
+      if (look.cooler !== 'gills') mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), chrome, 0.5, 0.3, 0.12);   // the thermostat box
+      // Reheat modes: a spray bar with its nozzles, or a fat bleed-air pipe.
+      if (look.cooler === 'spray') {
+        mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.2, 10).rotateZ(Math.PI / 2), chrome, 0, -0.1, 0.2);
+        for (let k = -2; k <= 2; k++) mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.14, 8), finish, k * 0.24, -0.18, 0.2);
+      }
+      if (look.cooler === 'bleed') mesh(new THREE.TorusGeometry(0.38, 0.09, 10, 24, Math.PI), chrome, -0.1, -0.25, 0.14);
     } else if (slot === 'airBrakes') {
       // A slice of engine with the right engine's brakes on it, open.
       mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 24).rotateZ(Math.PI / 2), coneMetal);

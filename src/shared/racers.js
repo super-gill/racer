@@ -84,7 +84,7 @@ export const RACERS = ROWS.map(([name, number, pod, base, accent, pattern, lane,
 }));
 
 /** The top league's pods: the quickest builds the catalogue allows that still get home. Each is a preset with parts swapped. */
-const works = (name, parts) => ({ ...PRESETS[name], parts: { ...PRESETS[name].parts, compressor: 'high', intakes: 'cone', nozzle: 'cooled', flaps: 'gills',
+const works = (name, parts) => ({ ...PRESETS[name], parts: { ...PRESETS[name].parts, compressor: 'high', intakes: 'cone', nozzle: 'cooled', flaps: 'shutters',
   airBrakes: 'none', fins: 'none', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'long', ...parts } });
 export const WORKS_PODS = {
   'Works Kestrel': works('Redline Special', { engines: 'kestrel' }),

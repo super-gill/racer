@@ -523,7 +523,7 @@ export const TRACKS = [
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
     name: 'Smelter Ring',
-    blurb: 'Round the old smelters, where furnace vents blast across the road. Watch the grates, work the flaps, and cool down while you can.',
+    blurb: 'Round the old smelters, where furnace vents blast across the road. Watch the grates, and let the engines cool while you can.',
     halfWidth: 28,
     laps: 4,
     dryLapSeconds: 44,
