@@ -153,11 +153,11 @@ export const stallThrust = (engine) => ((engine.stall ?? 0) > 0 ? 1 - tuning.sta
 
 /**
  * Moves the air brakes for one step. They open with the levers in reverse (either lever: braking
- * on one engine is still braking) or while the slide catch is held, quicker to open than to close.
- * controls: { left, right, slideCatch }.
+ * on one engine is still braking) or while the air brake button or the slide catch is held, quicker to open than to close.
+ * controls: { left, right, airBrake, slideCatch }.
  */
 export function updateAirBrakes(pod, controls, dt) {
-  const want = controls.slideCatch ? 1 : clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
+  const want = controls.airBrake || controls.slideCatch ? 1 : clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
   // Heavy slab or clamshell brakes swing slower than light petals (build.airBrakeRate, parts.js).
   const rate = (want > (pod.airBrake ?? 0) ? tuning.airBrakeOpen : tuning.airBrakeClose) * buildOf(pod).airBrakeRate;
   pod.airBrake = clamp((pod.airBrake ?? 0) + clamp(want - (pod.airBrake ?? 0), -rate * dt, rate * dt), 0, 1);

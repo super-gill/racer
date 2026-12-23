@@ -115,7 +115,8 @@ export class Levers {
  * Applies one human player's raw input to their levers.
  * input: { mode: 'assisted' | 'linked' | 'manual' | 'mouse', throttle, steer, left, right (each -1, 0 or 1),
  *          balance (mouse mode: the wheel, -1 full left to 1 full right),
- *          full, cut, boost (true / false), slideCatch (true while the slide catch button is held), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
+ *          full, cut, boost (true / false), slideCatch (true while the slide catch key is held),
+ *          airBrake (true while the air brake button is held: opens the brakes, leaves the levers alone), flapL, flapR (true while that engine's flap key is held, see flaps.js) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt, pod) {
@@ -127,5 +128,5 @@ export function applyHumanInput(levers, input, dt, pod) {
   else if (input.mode === 'mouse' && pod) levers.mouse(dt, input.throttle, balance, input.full, input.cut, pod);
   else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, steer, input.full, input.cut, pod);
   else levers.linked(dt, input.throttle, steer, input.full, input.cut);
-  return { left: levers.left, right: levers.right, boost: input.boost, slideCatch, flapL: input.flapL === true, flapR: input.flapR === true };
+  return { left: levers.left, right: levers.right, boost: input.boost, slideCatch, airBrake: input.airBrake === true, flapL: input.flapL === true, flapR: input.flapR === true };
 }

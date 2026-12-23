@@ -7,7 +7,8 @@
  *
  * Click the game to capture the mouse, Esc frees it. While captured:
  *   left button (held)  afterburner
- *   right button        snap the wheel back to centre; held, the slide catch too (shared/aero.js slideCatchTurn)
+ *   right button (held) air brakes: drag only, steering and thrust carry on as they are
+ *   middle button       snap the wheel back to centre
  *   scroll wheel        more or less steering (client/steerRate.js)
  * A dead zone round the centre gives no turn at all, so the pod runs straight without the wheel
  * having to sit exactly in the middle. Sensitivity, the dead zone and an optional self-centre are in the tuning panel (T) under "Mouse steering", and are
@@ -24,7 +25,7 @@ const SCROLL_LINE = 40;            // pixels per line, for browsers that report 
 export const mouse = {
   wheel: 0,          // -1 full left .. 1 full right
   boost: false,      // left button held while captured
-  slideCatch: false, // right button held while captured
+  airBrake: false,   // right button held while captured
   rate: 1,           // steering amount for this track (steerRate.js), set every frame by main.js
   scrolled: 0,       // scroll steps since the last takeScroll(), up is positive
   wanted: false,     // set every frame by main.js: is capturing allowed right now?
@@ -44,7 +45,7 @@ export function captureMouse() {
 }
 
 /** Both buttons up, whatever the browser last said. */
-function letGo() { mouse.boost = mouse.slideCatch = false; }
+function letGo() { mouse.boost = mouse.airBrake = false; }
 
 export function releaseMouse() {
   if (mouse.locked) document.exitPointerLock();
@@ -63,12 +64,13 @@ addEventListener('mousedown', (e) => {
     return;
   }
   if (e.button === 0) mouse.boost = true;
-  if (e.button === 2) { mouse.wheel = 0; mouse.slideCatch = true; }
+  if (e.button === 1) mouse.wheel = 0;
+  if (e.button === 2) mouse.airBrake = true;
   e.preventDefault();
 });
 addEventListener('mouseup', (e) => {
   if (e.button === 0) mouse.boost = false;
-  if (e.button === 2) mouse.slideCatch = false;
+  if (e.button === 2) mouse.airBrake = false;
 });
 // One step per event at most, so a mouse notch is always one step; a touchpad's small scrolls add up to one.
 let scrollTravel = 0;

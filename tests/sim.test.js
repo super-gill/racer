@@ -201,6 +201,22 @@ function steeringChecks() {
   if (!(tap.lost < 0.005)) errors.push(`slide catch: a tap costs ${(tap.lost * 100).toFixed(1)}% speed`);
   if (!(hold.lost > 0.03 && hold.lost < 0.12)) errors.push(`slide catch: a second of it costs ${(hold.lost * 100).toFixed(1)}% speed`);
   if (hold.turned > 1e-9) errors.push('slide catch turns a pod that is going straight');
+  // Air brake button: only drag. Same levers, thrust and steering as without it, in every scheme.
+  const airBraked = (airBrake, balance) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const step = (b, on) => stepPodPhysics(pod, applyHumanInput(pod.levers, { ...keys('mouse', 0), balance: b, airBrake: on }, FIXED_DT, pod), FIXED_DT);
+    for (let t = 0; t < 8; t += FIXED_DT) step(0, false);
+    for (let t = 0; t < 1; t += FIXED_DT) step(balance, airBrake);
+    return { speed: pod.speed, spin: pod.angVel, levers: [pod.levers.left, pod.levers.right], thrust: pod.components.engineL.thrust + pod.components.engineR.thrust, open: pod.airBrake };
+  };
+  for (const balance of [0, 0.5]) {
+    const off = airBraked(false, balance), on = airBraked(true, balance);
+    const same = Math.abs(on.thrust - off.thrust) < 0.01 && Math.abs(on.spin - off.spin) < 0.02 && on.levers.every((l, i) => Math.abs(l - off.levers[i]) < 0.02);
+    console.log(`  air brake button, wheel ${balance}: speed ${on.speed.toFixed(1)} (${off.speed.toFixed(1)} without), spin ${on.spin.toFixed(2)} (${off.spin.toFixed(2)}), thrust ${on.thrust.toFixed(2)} (${off.thrust.toFixed(2)})`);
+    if (!(on.open > 0.99 && on.speed < off.speed * 0.97)) errors.push(`air brake button: hardly slows the pod (${on.speed.toFixed(1)} vs ${off.speed.toFixed(1)})`);
+    if (!same) errors.push('air brake button changes the thrust or the steering');
+  }
+  if (sanitizeInput({ airBrake: true }).airBrake !== true || sanitizeInput({}).airBrake !== false) errors.push('LAN input does not carry the air brake button');
   if (sanitizeInput({ slideCatch: true }).slideCatch !== true || sanitizeInput({ slideCatch: 1 }).slideCatch !== false) errors.push('LAN input does not carry the slide catch');
 
   // LAN: the host keeps each player's scheme.
