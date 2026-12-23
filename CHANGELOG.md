@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.48.0] - 2026-12-23
+
+### Added
+- **Water injection**: hold **F** with the afterburner lit for more push and cooler engines, until the tank runs dry. One tank a race. Two new compressor parts carry it: the **Wet take-off kit** (Garrison: 7 seconds, heavy) and the **Water-methanol shot** (Vellani: 3 seconds, fierce). Made for sprints: spend it off the line for time, or save it for the speed trap. On a circuit it is hardly worth carrying
+- **Black smoke** pours out behind a pod while its water flows, and stops dead when it does
+- A blue water bar under the fuel, on pods that have a kit
+- Pod ratings count water injection at what it is worth on a sprint
+
+### Changed
+- **Shock diamonds**: every afterburner flame now has a proper string of bright diamonds standing in it, in place of three plain dots
+- The junk yard's ads include the new parts, so the ads in a career you have already started will be different ones
+
 ## [0.47.0] - 2026-12-23
 
 ### Changed

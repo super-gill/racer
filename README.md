@@ -188,6 +188,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
 | G (hold) | Slide catch, in every scheme (section 4.4) |
+| F (hold) | Water injection, in every scheme, on a pod with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch control scheme: mouse steering (default), linked levers, manual levers (saved in this browser; also on the main menu's Settings page) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
@@ -332,6 +333,7 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
 - Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
 - Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), makes 5x the heat, and fuel burn is about 6x full dry revs.
+- **Shock diamonds**, the bright beads of a real reheat flame, stand in each jet while it is lit.
 
 ### 5.4 Heat
 - **A running engine always makes heat:** a little at idle, more with revs, five times full dry with the afterburner lit. It never goes cold while it runs.
@@ -369,6 +371,22 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - **A low red line caps the cooler:** it never holds the engines closer than 5% under it, so a hot cooler does less for a Strada 9.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear, and a green marker at the target heat. Over each heat bar a small strip fills green as that engine's vents open. Under the fuel bar in the centre cluster: each engine's vents (shut, part or open) and the current power bonus.
 - **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Fixed gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
+
+### 5.4.2 Water injection
+A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. It comes with a compressor part, so it takes the place of one that helps all race:
+
+| Kit | Water | Extra push (of full dry thrust) | Weight |
+|---|---|---|---|
+| Wet take-off kit (Garrison) | 7 s | 30% | 2%, plus 8% of water until it is spent |
+| Water-methanol shot (Vellani) | 3 s | 60% | 1%, plus 4% of water until it is spent |
+
+- **For sprints.** Driven alone by a Hard AI against the stock compressor, the kits are 1.6% (Wet take-off) and 2.5% (methanol) quicker on average over the four sprints, and 4 to 5% on the Salt Dash. Over the eleven circuits it is 0.1% and 0.6%, where a High-pressure stage is worth 3.7%.
+- **When to spend it is the skill.** Off the line it gains the most time; saved for the finish it adds the most trap speed.
+- **Rating:** it counts at about what it gains on a sprint (`RATING_WATER` in `podBuild.js`), even on a circuit, so it isn't a cheap way under an entry limit.
+- **Black smoke:** a thick black trail while it flows, for everyone to see, that stops the moment it does. It is looks only: it doesn't stall whoever is behind.
+- **HUD:** a blue bar under the fuel shows the seconds left, on pods that have it.
+- **AI drivers** spend it as soon as they light the afterburner. No rival's pod carries a kit yet.
+- Cooling, water weight and ramp are in the tuning panel under "Water injection" (`src/shared/water.js`).
 
 ### 5.5 Fuel
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
@@ -427,6 +445,7 @@ Some parts change **how the pod drives**, not just how much it has of something:
 | Fighting other pods | Ram bars, Gunship cab, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
 | Following other pods | Remora, Snorkel | A stronger tow, or far less heat and stalling in the wash |
 | Corners | Canted blades, Heavy reversers, Snap-light reheat | Loses less speed turning, brakes harder, or lights the reheat at once |
+| One-shot push | Wet take-off kit, Water-methanol shot | Water injection: seconds of extra reheat push and cooling (section 5.4.2) |
 | Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
 
 Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
@@ -738,6 +757,7 @@ pod-racer/
     physics.js            jet engine model, movement, mass, collisions
     flaps.js              coolers: working heat, thermostats, vents, reheat modes, drag and the hot-engine power bonus
     hazards.js            rock gardens, falling rocks and furnace vents: their timing and what they do to a pod
+    water.js              water injection: flow, push, cooling and weight
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     damage.js             part condition, impact and overstress damage, destroyed pods

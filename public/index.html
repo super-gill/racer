@@ -58,6 +58,9 @@
     <div id="boost-tag">Afterburner</div> <div id="heat-tag" title="Engines heat up faster here">Slag heat</div> <div id="course-tag" title="Open courses: rough ground, the pit lane limiter, a missed gate"></div>
     <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
     <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span> <span id="fuel-map" class="normal" title="Fuel map [1 2 3]: lean, normal or rich">Normal</span></div>
+    <!-- Only on a pod with a water injection kit. -->
+    <div id="water-row" style="display:none"><div class="fuel-bar"><div class="fuel-fill" id="water-fill"></div></div>
+    <div class="label">Water [F] <span id="water-left"></span></div></div>
     <div class="label"><span id="heat-flaps" title="Cooler">Vents shut</span> <span id="heat-bonus" title="Extra thrust from hot engines">+0%</span></div>
     <!-- Aero: the tow you are getting from the slipstream of a pod ahead (and the drag it saves), hot jet
          wash or smoke going into your intakes, and the air brakes. -->
@@ -226,6 +229,7 @@
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
+          <tr><td>F (hold)</td><td>Water injection, on a pod with a kit fitted (a compressor part): more push and cooler engines while the afterburner is lit, until the tank is empty. It lasts seconds and there is no refill</td></tr>
           <tr><td>U</td><td>HUD size: small, big, bigger or huge</td></tr>
           <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
           <tr><td>N / B</td><td>Mute all sound / music volume (also on the main menu)</td></tr>
@@ -243,7 +247,7 @@
         <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race, except in a pit lane. In Career the damage is still there next race: repair it in the hangar.</div>
       </div>
       <div class="menu-tab" data-tab-page="sprint">
-        <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast. Most have a lane each and little steering to do; the Canyon Dash bends, and flat out is too fast for it. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank, which keeps the pod light but won't run the afterburner the whole way on the longer ones, so save some for the end if you want a big trap speed. The Slag Run's glowing stretches heat the engines faster: spend the afterburner in the gaps. Salt Week is a cup of all four sprints.</div>
+        <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast. Most have a lane each and little steering to do; the Canyon Dash bends, and flat out is too fast for it. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank, which keeps the pod light but won't run the afterburner the whole way on the longer ones, so save some for the end if you want a big trap speed. A water injection kit (hold F with the afterburner lit) is made for this: spent off the line it gains the most time, saved for the finish it adds the most trap speed. The Slag Run's glowing stretches heat the engines faster: spend the afterburner in the gaps. Salt Week is a cup of all four sprints.</div>
         <div class="sub" style="margin-top:8px">The finish line is a speed trap: your speed across it is shown as you cross, with your top speed, on the HUD and in the results. You win on time; the trap speed is for bragging. Past the finish the reversers bring you to a stop in the run-off. The AI keeps to its own lane and only pulls out to pass.</div>
       </div>
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
@@ -320,6 +324,7 @@
       <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
+      <tr><td>F (hold)</td><td>Water injection, if fitted: more push and cooler engines on the afterburner, until the tank is empty</td></tr>
       <tr><td>Q / E</td><td>Cooler: target heat down / up</td></tr>
       <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>

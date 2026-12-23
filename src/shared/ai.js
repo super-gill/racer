@@ -5,7 +5,8 @@
  * inside, out wide again. A speed plan along that line tells them how fast each bend can be taken and
  * when to start braking for it. They steer by asking the steering assist for a spin rate, exactly the
  * way a mouse player does (levers.js, steeringAssist.js), so they get no handling help a player can't
- * have. They light the afterburner where there is room to use it, pace their fuel to the finish, run
+ * have. They light the afterburner where there is room to use it (with the water injection, if fitted, until it is
+ * gone), pace their fuel to the finish, run
  * the engines hot for the heat bonus without crossing the red line, jump the rubble, take a shortcut
  * when it is quicker, tuck into the slipstream of a pod ahead on a straight (a little to one side, out of
  * its hot jet core), and pull out to pass a slower pod. They keep clear of the pods around them, unless
@@ -90,7 +91,7 @@ export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
   levers.base += clamp(target.throttle - levers.base, -step, step);
   levers.moveSplit(dt, assistedSplit(levers, pod, target.steer, dt, true));
   levers.applySplit();
-  return { left: levers.left, right: levers.right, boost: target.boost };
+  return { left: levers.left, right: levers.right, boost: target.boost, water: target.boost };   // water injection, if it has any: with the first reheats, where it gains most time
 }
 
 /** A fixed pseudo-random number (0 to 1) for this pod, shortcut and lap, so a choice holds for the whole lap. */

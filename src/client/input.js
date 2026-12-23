@@ -62,6 +62,7 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  * The arrows only drive in manual mode (Up and Down, the right lever).
  *
  * Slide catch, held: G. It keeps the mouse wheel in the centre while held.
+ * Water injection, held: F, with the afterburner lit (shared/water.js).
  * Air brakes, held: the right mouse button with mouse steering. Only the brakes: nothing else changes.
  */
 export function readLocalInput(mode, recover = false) {
@@ -80,6 +81,7 @@ export function readLocalInput(mode, recover = false) {
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
     slideCatch,
+    water: isDown('KeyF'),
     airBrake: mouseMode && mouse.airBrake,
     recover,
     fuelMap: systems.fuelMap,

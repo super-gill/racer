@@ -14,6 +14,7 @@ import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
 import { heatTargetOf, hasReheatMode } from '../shared/flaps.js';
+import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
@@ -372,6 +373,14 @@ export function updateHud(dt, modes) {
   const spare = Math.round(fuelPct - needPct);
   setText('fuel-spare', !me.active ? '' : short ? (pitLane ? 'pit for fuel' : 'short to finish') : `${spare} spare`);
   $('fuel-spare').classList.toggle('short', short);
+  // Water injection: seconds left, on a pod that has it.
+  const water = waterCapacity(me);
+  $('water-row').style.display = water > 0 ? '' : 'none';
+  if (water > 0) {
+    $('water-fill').style.width = `${(clamp(me.water / water, 0, 1) * 100).toFixed(1)}%`;
+    $('water-row').classList.toggle('on', me.waterFlow > 0);
+    setText('water-left', me.water > 0 ? `${me.water.toFixed(1)} s` : 'empty');
+  }
 
   // Warnings: flameouts, overheating, wrong way, low fuel. The alarms (alarms.js) sound from hudWarnings.
   hudWarnings = null;

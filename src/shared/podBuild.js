@@ -24,7 +24,7 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
   'grip', 'turn', 'damping', 'toughness', 'cooling', 'reheat', 'reheatFuel', 'reheatHeat', 'tank',
   'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapTop', 'flapOpen', 'flapDrag', 'flapSpeed',
   'reheatCooling', 'reheatWear',
-  'ram', 'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
+  'ram', 'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag', 'water', 'waterPush'];
 
 /**
  * Multipliers at full strength (buildEffect 1). What each one does:
@@ -46,6 +46,7 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
  *   light       how fast the afterburner lights   reverse     the reversers' push
  *   turnDrag    speed scrubbed off by turning     air         grip in the air, and how softly a crooked landing hits
  *   shove       weight thrown about in a bump     dropDrag    drag from drop tanks until half the fuel is gone
+ *   water       1 + seconds of water injection    waterPush   1 + the extra push while it flows (water.js)
  */
 function rawBuild(spec) {
   const list = specStats(spec);
@@ -100,6 +101,13 @@ const RATING_WEIGHTS = { speed: 0.65, accel: 0.05, turning: 0.03, grip: 0.03, re
  * and so on) isn't rated.
  */
 const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
+/**
+ * Water injection (water.js), by seconds times push to the power 1.5 (a short, hard shot gains more than the
+ * same push spread out). Set by what the kits gain the Hard AI on the sprints, about 2%, although they gain
+ * next to nothing on a circuit: sprints are where they get fitted, so there they must not be a way round an
+ * entry limit.
+ */
+const RATING_WATER = 0.0185;
 /** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
 const RATING_ENGINE_WEAR = 0.22;
 /** Rating points for each 1% of pace, times 100. */
@@ -111,7 +119,8 @@ export const STOCK_RATING = 500;
 export function podRating(spec) {
   const st = podStats(spec, 1), b = podBuild(spec, 1);
   const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
-    + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0);
+    + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
+    + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 1.5;
   return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }
 
@@ -203,7 +212,7 @@ export const STAT_RANGE = 0.3;
 
 /** Build multipliers the bars don't show, listed in words when a change of part moves them. */
 const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
-  'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
+  'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag', 'water', 'waterPush'];
 
 /** The cooler's working heat in percent, from its build stat. */
 const workingHeat = (flapTop) => Math.round((TUNING_DEFAULTS.flapTopHeat + flapTop - 1) * 100);
@@ -238,7 +247,7 @@ export function compareBuilds(before, after) {
     const change = y[key] - x[key];                     // amounts of the stock pod's: air brakes can be 0
     if (Math.abs(change) < 0.005) continue;
     const [words, good] = STAT_WORDS[key];
-    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : key === 'flapTop' ? `runs at ${workingHeat(x[key])}% to ${workingHeat(y[key])}% heat` : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
+    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : key === 'flapTop' ? `runs at ${workingHeat(x[key])}% to ${workingHeat(y[key])}% heat` : key === 'water' ? `${signed(Math.round(change * 10) / 10)} ${words}` : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
   }
   const rank = (r) => { const k = PACE_STATS.indexOf(r.key); return k < 0 ? PACE_STATS.length : k; };
   rows.sort((p, q) => rank(p) - rank(q) || Math.abs(q.change) - Math.abs(p.change));

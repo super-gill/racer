@@ -103,6 +103,9 @@ export function handleEvents() {
       case 'gate':
         if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
         break;
+      case 'waterOut':
+        if (mine) toast('Water tank empty');
+        break;
       case 'tanksAway':
         if (mine) toast('Drop tanks away');
         break;

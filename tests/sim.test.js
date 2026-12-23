@@ -14,7 +14,7 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
+import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
@@ -1238,6 +1238,58 @@ function partEffectChecks() {
   return errors.map((e) => `part effects: ${e}`);
 }
 
+/** Water injection (shared/water.js): only with the afterburner lit, more push and less heat, once, and never a turn. */
+function waterChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const fit = (compressor) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, compressor } });
+  /** Flat out on the spot from 60; reheat and water: true, false or a function of the time. */
+  const run = (compressor, seconds, { boost = true, water = true, steer = 0 } = {}) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: fit(compressor), color: 0, ai: {} });
+    pod.vx = Math.cos(pod.heading) * 60; pod.vy = Math.sin(pod.heading) * 60;
+    for (const e of [pod.components.engineL, pod.components.engineR]) { e.spool = 1; e.heat = 0.2; }
+    const at = (v, t) => (typeof v === 'function' ? v(t) : v);
+    let distance = 0;
+    drainEvents();
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      stepPodPhysics(pod, { left: 1, right: 1 - steer, boost: at(boost, t), water: at(water, t) }, FIXED_DT);
+      distance += pod.speed * FIXED_DT;
+      pod.x = pod.y = 0;
+    }
+    return { pod, distance, speed: pod.speed, heat: pod.components.engineL.heat, empties: drainEvents().filter((e) => e.type === 'waterOut').length };
+  };
+  for (const id of ['wet', 'methanol']) {
+    const dry = run(id, 2, { water: false }), wet = run(id, 2), full = dry.pod.water;
+    check(full > 1 && dry.pod.waterFlow === 0, `${id}: the water flows without being asked`);
+    check(wet.speed > dry.speed + 5 && wet.heat < dry.heat - 0.05, `${id}: no more push, or no cooler, on water (${wet.speed.toFixed(1)} at ${wet.heat.toFixed(2)}, ${dry.speed.toFixed(1)} at ${dry.heat.toFixed(2)})`);
+    check(Math.abs(wet.pod.angVel) < 1e-9, `${id}: the water turns the pod`);
+    check(run(id, 2, { boost: false }).pod.water === full, `${id}: water is spent with the afterburner out`);
+    // Once: it runs dry, says so once, stops flowing, and a respawn does not refill it.
+    const spent = run(id, full + 3, { boost: (t) => t % 2 < 1.99 });
+    spent.pod.water = Math.min(spent.pod.water, FIXED_DT / 2);
+    spent.pod.respawn(false);
+    check(spent.pod.water < 0.1 && spent.pod.waterFlow === 0, `${id}: water comes back`);
+    const empty = run(id, 1.5 + full * 3, { boost: true });
+    check(empty.pod.water > 0 || empty.empties === 1, `${id}: running dry was said ${empty.empties} times`);
+    // When to spend it: early covers more ground, late is faster at the end.
+    const reheat = (t) => t < 1.5 || t > 6.5;
+    const early = run(id, 8, { boost: reheat, water: (t) => t < 1.5 }), late = run(id, 8, { boost: reheat, water: (t) => t > 6.5 });
+    check(early.distance > late.distance && late.speed > early.speed + 3, `${id}: no choice between a launch (${early.distance.toFixed(0)}, ${early.speed.toFixed(1)}) and a trap speed (${late.distance.toFixed(0)}, ${late.speed.toFixed(1)})`);
+    console.log(`  ${id}: 2 s of reheat from 60 ends at ${wet.speed.toFixed(1)} on water, ${dry.speed.toFixed(1)} dry; rated ${podRating(fit(id))}`);
+    // The kit is weight until it is spent, and counts towards the rating.
+    check(podMass(dry.pod) > podMass(wet.pod) + 0.01, `${id}: the water weighs nothing`);
+    check(podRating(fit(id)) > STOCK_RATING + 10, `${id}: not in the pod rating`);
+  }
+  const none = run('stock', 2);
+  check(none.pod.water === 0 && none.pod.waterFlow === 0 && none.speed === run('stock', 2, { water: false }).speed, 'a pod without a kit gains from the water key');
+  // Over the network: the key, and what is left.
+  check(sanitizeInput({ water: true }).water === true && sanitizeInput({ water: 1 }).water === false, 'the water key does not reach the host');
+  const { pod } = run('wet', 1), copy = new Pod({ id: 0, name: 'copy', spec: fit('wet'), color: 0, ai: {} });
+  unpackPod(copy, packPod(pod));
+  check(Math.abs(copy.water - pod.water) < 0.001 && copy.waterFlow === pod.waterFlow && pod.waterFlow === 1, 'the water does not reach the other players');
+  return errors.map((e) => `water injection: ${e}`);
+}
+
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
 function garageChecks() {
   const errors = [];
@@ -1748,6 +1800,7 @@ const failures = !general ? [] : [
   ...entryRuleChecks(),
   ...buildChecks(),
   ...partEffectChecks(),
+  ...waterChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),

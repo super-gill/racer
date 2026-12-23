@@ -12,6 +12,8 @@ import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
 export const PodFactory = (() => {
   const additive = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity,
     blending: THREE.AdditiveBlending, depthWrite: false });
+  /** Beads in an afterburner's flame. */
+  const SHOCK_DIAMONDS = 4;
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1, roughness: 0.12 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2a2724, metalness: 0.7, roughness: 0.45 });
   const intakeDark = new THREE.MeshStandardMaterial({ color: 0x0c0b0a, metalness: 0.3, roughness: 0.8, side: THREE.DoubleSide });
@@ -476,14 +478,24 @@ export const PodFactory = (() => {
     flame.position.x = back;
     const outer = new THREE.Mesh(new THREE.ConeGeometry(exit * 0.95, 4.5, 14, 1, true).rotateZ(Math.PI / 2), additive(0xff6a1a, 0.8));
     outer.position.x = -2.25;
-    const core = new THREE.Mesh(new THREE.ConeGeometry(exit * 0.6, 2.6, 12, 1, true).rotateZ(Math.PI / 2), additive(0x9fc8ff, 0.95));
-    core.position.x = -1.3;
+    const core = new THREE.Mesh(new THREE.ConeGeometry(exit * 0.55, 1.3, 12, 1, true).rotateZ(Math.PI / 2), additive(0x9fc8ff, 0.8));
+    core.position.x = -0.65;
     flame.add(outer, core);
-    for (const x of [-1.0, -2.0, -3.0]) {
-      const diamond = new THREE.Mesh(new THREE.SphereGeometry(exit * 0.4, 8, 6), additive(0xfff2d8, 0.85));
-      diamond.position.x = x;
-      flame.add(diamond);
+    // Shock diamonds: bright beads standing in the jet, where its pressure bounces between too high and too
+    // low. Evenly spaced, each fainter and smaller than the last. A hot heart inside a softer shell.
+    const diamonds = new THREE.Group(), diamondMaterials = [];
+    for (let i = 0; i < SHOCK_DIAMONDS; i++) {
+      const fade = 1 - i / SHOCK_DIAMONDS, r = exit * (0.28 + 0.34 * fade);
+      const material = additive(0xffe2b0, 0.3 + 0.45 * fade);
+      material.userData.opacity = material.opacity;
+      const shells = [1, 0.55].map((size) => latheAlongX([[0, -r * 1.3 * size], [r * size, 0], [0, r * 1.3 * size]], 12));
+      const diamond = new THREE.Mesh(mergeGeometries(shells), material);
+      for (const shell of shells) shell.dispose();
+      diamond.position.x = -0.95 - i * 0.8;
+      diamonds.add(diamond);
+      diamondMaterials.push(material);
     }
+    flame.add(diamonds);
     flame.visible = false;
     group.add(exhaust, flame);
 
@@ -507,7 +519,7 @@ export const PodFactory = (() => {
         group.add(fin);
       }
     }
-    return { group, exhaust, exhaustMaterial, flame, material, reverserPivots, airBrakes };
+    return { group, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes };
   }
 
   function finGeometry(shape, size) {
@@ -833,7 +845,7 @@ export const PodFactory = (() => {
    *
    * Returns handles for animating it:
    *   root, body            position/heading group, and the bank/pitch group inside it
-   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, material, reverserPivots, airBrakes }, left then right
+   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes }, left then right
    *   cockpit, cockpitBase  cockpit group and its rest position
    *   dropTanks             groups on the cockpit that fall away in a race, if it has any
    *   links                 group holding the cables or struts (hide it when the pod breaks up)

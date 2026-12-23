@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, water injection, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -141,6 +141,36 @@ const parts = {
     await page.keyboard.press('q');
     await menuPage('home');
     check('Q leaves for the main menu', true);
+  },
+
+  async water(browser, errors) {
+    const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
+    await click('[data-go="practice"]');
+    await click('[data-mode="practice"]');
+    await menuPage('setup');
+    await click('[data-track="flats"]');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    check('no water bar without a kit', !await page.locator('#water-row').isVisible());
+    await page.evaluate(() => {
+      const me = __dev.pods.find((p) => p.human);
+      me.spec = { ...me.spec, parts: { ...me.spec.parts, compressor: 'methanol' } };
+      me.water = 3;
+    });
+    await page.locator('#water-row').waitFor();
+    check('the water bar shows the kit full', (await text('#water-left')) === '3.0 s', await text('#water-left'));
+    // On the grid, engines up: Shift alone leaves the water be, F spends it.
+    const water = () => page.evaluate(() => __dev.pods.find((p) => p.human).water);
+    for (const key of ['Space', 'Shift']) await page.keyboard.down(key);
+    await page.evaluate(() => __dev.fastForward(3));
+    check('the afterburner alone spends no water', await water() === 3);
+    await page.keyboard.down('f');
+    await page.evaluate(() => __dev.fastForward(0.5));
+    const left = await water();
+    check('F spends it', left < 2.6 && left > 0, left.toFixed(2));
+    await page.evaluate(() => { __dev.pods.find((p) => p.human).water = 0.05; __dev.fastForward(0.2); });
+    await toast('Water tank empty');
+    check('and says when it is gone', (await text('#water-left')) === 'empty');
   },
 
   async cup(browser, errors) {

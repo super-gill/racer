@@ -86,6 +86,10 @@ export const TUNING_DEFAULTS = {
   fuelBurnIdle: 0.03,      // fuel per second per engine at idle
   fuelBurnDry: 0.2,        // extra fuel per second per engine at full dry revs
   fuelBurnAfterburner: 1.2, // extra fuel per second per engine with the afterburner lit (about 6x full dry)
+  // Water injection (water.js): only on pods with a kit fitted, only while the afterburner is lit
+  waterCooling: 1,         // extra cooling while it flows, on the scale of the vents (half open = 1)
+  waterWeight: 0.012,      // weight of each second of water still in the tank (0.012 = 1.2% of a stock pod)
+  waterRampTime: 0.15,     // seconds for the spray to come on or stop
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
   coastDrag: 0.5,          // how fast a pod with its engines off loses speed while it glides (1 / seconds)
   settleSpeed: 15,         // a gliding pod drops to the ground and slides to a stop below this speed
@@ -219,6 +223,9 @@ export const TUNING_META = [
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
   ['Fuel', 'coastDrag', 'Dry tank: coasting drag', 0.1, 2, 0.05],
   ['Fuel', 'settleSpeed', 'Dry tank: settles below', 1, 80, 1],
+  ['Water injection', 'waterCooling', 'Extra cooling while it flows', 0, 4, 0.1],
+  ['Water injection', 'waterWeight', 'Weight per second of water', 0, 0.05, 0.001],
+  ['Water injection', 'waterRampTime', 'Seconds to come on or stop', 0.01, 1, 0.01],
   ['Fuel mapping', 'fuelMapRichPower', 'Rich: extra power', 0, 0.2, 0.005],
   ['Fuel mapping', 'fuelMapRichHeat', 'Rich: extra heat', 0, 0.6, 0.01],
   ['Fuel mapping', 'fuelMapRichBurn', 'Rich: extra burn', 0, 0.8, 0.01],

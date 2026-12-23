@@ -5,6 +5,7 @@
  */
 import { IDLE_SPOOL } from './config.js';
 import { fuelCapacity } from './podBuild.js';
+import { waterCapacity } from './water.js';
 import { startCondition } from './parts.js';
 import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCentre } from './track.js';
 import { tuning } from './tuning.js';
@@ -76,6 +77,8 @@ export class Pod {
     const load = trackInfo.fuelLoad ?? 1;
     this.tankScale = Math.max(1, load);
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
+    this.water = waterCapacity(this);   // seconds of water injection left, 0 without a kit (water.js)
+    this.waterFlow = 0;             // how hard it is spraying now, 0 to 1
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
     this.crashTimer = 0;
@@ -131,6 +134,7 @@ export class Pod {
     this.crashCount++;
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;
+    this.waterFlow = 0;
   }
 
   /** In the air after a jump. */
@@ -150,6 +154,7 @@ export class Pod {
     this.z = this.vz = 0;
     this.state = 'racing';
     this.airBrake = 0;
+    this.waterFlow = 0;
     this.ghostTimer = 1.2;
     this.stuckTimer = 0;
     for (const e of [this.components.engineL, this.components.engineR]) {
@@ -196,6 +201,7 @@ export class Pod {
 
   /** Engines off for good. A moving pod glides first and settles once it has slowed (stepDeadPod). */
   shutDown() {
+    this.waterFlow = 0;
     this.state = 'dead';
     if (!this.coasting) emit('grounded', { pod: this });
   }

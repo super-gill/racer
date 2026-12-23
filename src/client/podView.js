@@ -15,6 +15,8 @@ import { onCrust, rampLift } from '../shared/track.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
 
 const _world = new THREE.Vector3();
+/** Distance (units) between puffs of a water injection trail, and how far behind the nozzle it forms: past the flame. */
+const WATER_PUFF = 1.3, WATER_SMOKE_BACK = 3.5;
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -27,6 +29,7 @@ export class PodView {
     this.smokeCarry = [0, 0, 0];     // left engine, right engine, cockpit
     this.brakeOpen = [0, 0];         // air brake petals as drawn, left and right engine (0 shut to 1 open)
     this.streakCarry = 0;
+    this.waterCarry = 0;
     this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE });
     this.root = this.model.root;
     this.body = this.model.body;
@@ -132,6 +135,9 @@ export class PodView {
       if (visual.flame.visible) {
         const flicker = 0.85 + Math.random() * 0.3;
         visual.flame.scale.set(lit * flicker, 0.75 + 0.25 * lit, 0.75 + 0.25 * lit);
+        // The shock diamonds stand still in the flame while it flickers round them, and shimmer.
+        visual.diamonds.scale.x = 1 / flicker;
+        visual.diamondMaterials.forEach((m, i) => { m.opacity = m.userData.opacity * (0.85 + 0.15 * Math.sin(time * 41 + i * 2.1)) * lit; });
       }
       for (const pivot of visual.reverserPivots) pivot.rotation.y = pivot.userData.side * engine.reverser * 2.2;
       const heatGlow = clamp((engine.heat - 0.5) * 2, 0, 1);
@@ -263,7 +269,29 @@ export class PodView {
         pod.vx * 0.55, 0, pod.vy * 0.55,
         { size: randRange(0.25, 0.45), grow: 0.5, life: randRange(0.25, 0.4), color: COLORS.boost, alpha: 0.35, drag: 0 });
     }
+    this.spawnWaterSmoke(dt, speed);
     this.spawnDamageSmoke(dt);
+  }
+
+  /**
+   * Water injection leaves a thick black trail, as it did behind the jets that used it for take-off. It
+   * stops dead when the water does. The puffs are spaced by distance, spread back over the ground covered
+   * since the last frame, so the trail is unbroken at any speed or frame rate.
+   */
+  spawnWaterSmoke(dt, speed) {
+    const pod = this.pod, flow = pod.waterFlow ?? 0;
+    if (flow <= 0.05) { this.waterCarry = 0; return; }
+    const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    this.waterCarry += Math.max(speed, 25) * dt / WATER_PUFF;
+    const puffs = Math.floor(this.waterCarry);
+    this.waterCarry -= puffs;
+    for (const [visual] of puffs ? this.engines() : []) {
+      visual.exhaust.getWorldPosition(_world);
+      for (let n = 0; n < puffs; n++) {
+        const ago = (n + Math.random()) / puffs * dt;
+        effects.waterSmoke(_world.x - fx * WATER_SMOKE_BACK - pod.vx * ago, _world.y, _world.z - fy * WATER_SMOKE_BACK - pod.vy * ago, pod.vx, pod.vy, fx, fy, flow);
+      }
+    }
   }
 
   /**

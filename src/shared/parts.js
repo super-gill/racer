@@ -103,6 +103,10 @@ export const PARTS = {
       look: { bulge: 0.09 }, stats: { relight: -0.7, stall: -0.15, mass: 0.01 } },
     bleed: { name: 'Bleed-air stage', maker: 'deepcut', blurb: 'Spares some air to blow under the pod, so rough ground drags and batters it less. A little less push.',
       look: { bulge: 0.17 }, stats: { rough: -0.25, thrust: -0.015 } },
+    wet: { name: 'Wet take-off kit', maker: 'garrison', blurb: 'Off an overloaded bomber. A big tank of water to spray into the reheat: hold F for more push and cooler engines, once. Heavy until you spend it.',
+      look: { bulge: 0.2 }, stats: { water: 7, waterPush: 0.3, mass: 0.02 } },
+    methanol: { name: 'Water-methanol shot', maker: 'vellani', blurb: 'A small, fierce dose. Hold F with the reheat lit for a huge shove, and count to three.',
+      look: { bulge: 0.15 }, stats: { water: 3, waterPush: 0.6, mass: 0.01 } },
   },
   intakes: {
     bellmouth: { name: 'Bellmouth', maker: 'garrison', blurb: 'Steady airflow. The baseline.',
@@ -358,6 +362,7 @@ export const STAT_WORDS = {
   ram: ['push at speed', 1], limp: ['push lost to damage', -1], relight: ['relight time', -1], rough: ['rough ground effect', -1],
   wake: ['heat in your wash', 1], light: ['reheat light-up speed', 1], reverse: ['reverser push', 1], turnDrag: ['speed lost turning', -1],
   air: ['grip in the air', 1], shove: ['shove in a bump', 1], dropDrag: ['drag until half empty', -1],
+  water: ['s of water injection', 1], waterPush: ['push on water', 1],
   flapTop: ['working heat', 1], flapOpen: ['vent cooling', 1], flapDrag: ['drag with the vents open', -1], flapSpeed: ['vent speed', 1],
   reheatCooling: ['cooling on reheat', 1], reheatWear: ['engine wear per 10 s of reheat', -1],
 };
@@ -385,6 +390,7 @@ export function describeStats(stats, redLineAt = 0.85, coolerAt = 0.6) {
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
     else if (key === 'flapTop') text = `runs at ${Math.round((coolerAt + d) * 100)}% heat`;
+    else if (key === 'water') text = `${Math.round(d * 10) / 10} ${words[0]}`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
     else if (key === 'ram') {
       const [flatOut, slow] = ramWords(d);
