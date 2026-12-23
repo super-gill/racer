@@ -162,6 +162,47 @@ function steeringChecks() {
   for (let i = 0; i < 20; i++) stepSteerRate('sprint', -1);
   if (steerRate('sprint') !== STEER_RATES[0] || steerRate('circuit') !== 1) errors.push('steering amount: stepping down does not stop at the lowest, or changes circuits too');
 
+  // Slide catch: out of the same fishtail, holding it swings the pod far less and loses no speed to thrust;
+  // in a straight line it only costs the brakes' drag; a tap costs next to nothing; no air brakes, no catch.
+  const fishtail = (mode, slideCatch, preset = 'Redline Special') => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS[preset], color: 0, ai: {} });
+    let swing = 0, turned = 0;
+    const step = (steer, held = false) => {
+      const before = pod.heading;
+      const input = { ...keys(mode, steer), balance: steer, slideCatch: held };
+      if (mode === 'manual') { input.left = steer < 0 ? -1 : 1; input.right = steer > 0 ? -1 : 1; }
+      stepPodPhysics(pod, applyHumanInput(pod.levers, input, FIXED_DT, pod), FIXED_DT);
+      turned += wrapAngle(pod.heading - before);
+      swing = Math.max(swing, Math.abs(turned));
+    };
+    for (let t = 0; t < 4; t += FIXED_DT) step(0);
+    for (const [steer, seconds] of [[1, 0.35], [-1, 0.6], [1, 0.7]]) for (let t = 0; t < seconds; t += FIXED_DT) step(steer);
+    swing = turned = 0;
+    // The mouse is still over to one side when the button goes down: the catch has to ignore it.
+    for (let t = 0; t < 1; t += FIXED_DT) step(slideCatch && mode === 'mouse' ? 1 : 0, slideCatch);
+    return { swing, speed: pod.speed };
+  };
+  for (const mode of ['mouse', 'linked', 'manual']) {
+    const alone = fishtail(mode, false), caught = fishtail(mode, true);
+    console.log(`  slide catch, ${mode}: swings on ${deg(caught.swing)} at ${caught.speed.toFixed(0)}, against ${deg(alone.swing)} at ${alone.speed.toFixed(0)} just letting go`);
+    if (!(caught.swing < alone.swing * (mode === 'mouse' ? 0.8 : 0.4))) errors.push(`slide catch, ${mode}: swings on ${deg(caught.swing)}, ${deg(alone.swing)} without it`);
+    if (!(caught.speed > alone.speed - 1)) errors.push(`slide catch, ${mode}: slower out of a slide (${caught.speed.toFixed(1)} vs ${alone.speed.toFixed(1)})`);
+  }
+  const bare = fishtail('linked', true, 'Copperhead'), bareAlone = fishtail('linked', false, 'Copperhead');
+  if (Math.abs(bare.swing - bareAlone.swing) > 1e-9) errors.push('slide catch works without air brakes');
+  const straight = (seconds) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    for (let t = 0; t < 10; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
+    const before = pod.speed, heading = pod.heading;
+    for (let t = 0; t < seconds; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false, slideCatch: true }, FIXED_DT);
+    return { lost: 1 - pod.speed / before, turned: Math.abs(wrapAngle(pod.heading - heading)) };
+  };
+  const tap = straight(0.08), hold = straight(1);
+  if (!(tap.lost < 0.005)) errors.push(`slide catch: a tap costs ${(tap.lost * 100).toFixed(1)}% speed`);
+  if (!(hold.lost > 0.03 && hold.lost < 0.12)) errors.push(`slide catch: a second of it costs ${(hold.lost * 100).toFixed(1)}% speed`);
+  if (hold.turned > 1e-9) errors.push('slide catch turns a pod that is going straight');
+  if (sanitizeInput({ slideCatch: true }).slideCatch !== true || sanitizeInput({ slideCatch: 1 }).slideCatch !== false) errors.push('LAN input does not carry the slide catch');
+
   // LAN: the host keeps each player's scheme.
   for (const mode of ['assisted', 'linked', 'manual', 'mouse']) if (sanitizeInput({ mode }).mode !== mode) errors.push(`LAN input drops the ${mode} scheme`);
   if (sanitizeInput({ mode: 'nonsense' }).mode !== 'linked') errors.push('LAN input accepts an unknown scheme');

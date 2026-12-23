@@ -223,7 +223,7 @@ export function applySystemsInput(pod, input) {
 
 /** Input for a human who is not pressing anything. */
 export const IDLE_INPUT = Object.freeze({
-  mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, recover: false, flapL: false, flapR: false,
+  mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, slideCatch: false, recover: false, flapL: false, flapR: false,
   fuelMap: null, heatTarget: null,
 });
 

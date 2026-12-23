@@ -134,7 +134,7 @@ export const PARTS = {
     doors: { name: 'Door panels', maker: 'backyard', blurb: 'Mismatched hinged panels.',
       look: { airBrake: 'doors' }, stats: {},
       roll: { airBrake: [-0.2, 0.4], airBrakeRate: [-0.4, 0.1], mass: [-0.01, 0.02] } },
-    none: { name: 'None', maker: 'stock', blurb: 'Bare engines: lightest, no air braking. For sprint builds.',
+    none: { name: 'None', maker: 'stock', blurb: 'Bare engines: lightest, no air braking and no slide catch. For sprint builds.',
       look: { airBrake: 'none' }, stats: { airBrake: -1, mass: -0.02 } },
   },
   fins: {

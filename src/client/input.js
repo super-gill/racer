@@ -4,7 +4,7 @@
  * Over the network, this raw input is what a player will send to the host.
  */
 
-import { mouse, wheelBalance } from './mouse.js';
+import { mouse, wheelBalance, centreWheel } from './mouse.js';
 
 const keysDown = new Set();
 const keysPressed = new Set();
@@ -63,10 +63,14 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  * With mouse steering A and D are free (the mouse steers), so they work the left and right engine's flaps:
  * the left hand runs the engines while the right hand drives. In mouse, linked and assisted modes Down also
  * works both; the arrows don't drive in those modes (W A S D only). In manual mode Up and Down stay on the right lever.
+ *
+ * Slide catch, held: G, or the right mouse button with mouse steering. It keeps the wheel in the centre while held.
  */
 export function readLocalInput(mode, recover = false) {
   const both = isDown('KeyF') || (mode !== 'manual' && isDown('ArrowDown'));
   const mouseMode = mode === 'mouse';
+  const slideCatch = isDown('KeyG') || (mouseMode && mouse.slideCatch);
+  if (slideCatch && mouseMode) centreWheel();
   return {
     mode,
     throttle: axis(['KeyW'], ['KeyS']),
@@ -78,6 +82,7 @@ export function readLocalInput(mode, recover = false) {
     full: isDown('Space'),
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
+    slideCatch,
     recover,
     flapL: both || isDown('ArrowLeft') || (mouseMode && isDown('KeyA')),
     flapR: both || isDown('ArrowRight') || (mouseMode && isDown('KeyD')),
