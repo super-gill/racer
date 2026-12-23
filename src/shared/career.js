@@ -26,7 +26,8 @@ import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { WORKS_PODS } from './racers.js';
-import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost, addItem } from './garage.js';
+import { entryProblems } from './entry.js';
+import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem } from './garage.js';
 import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, leagueTracks, leagueOf, LEAGUES } from './season.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
@@ -40,13 +41,17 @@ export const LOANER_SHARE = 0.5;
 /** Tracks open at the start of a career. Each league you reach opens more, and they stay open. */
 export const STARTING_TRACKS = leagueTracks(0);
 
-/** The scrap dealer's loaner. Always the same pod, always patched up between races. */
+/** How worn the loaner is: enough to be a little slower than the pod a career starts with. */
+const LOANER_COND = 0.78;
+
+/** The scrap dealer's loaner. Always the same pod, always patched up to the same state between races. */
 export const LOANER_SPEC = sanitizeSpec({
   parts: { engines: 'frankenjet', compressor: 'low', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'thermostat', airBrakes: 'doors',
     fins: 'scrap', rigging: 'bungee', cockpit: 'bucket', plating: 'scrap', tank: 'standard' },
   rolls: { engines: 4127, nozzle: 3306, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
   flaps: { target: 0.55 },
   livery: { base: '#7a6a55', accent: '#b8a47e', trim: '#3a2a1e', pattern: 'split', number: 13, font: 'stencil', metal: 0.2, wear: 1 },
+  cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, LOANER_COND])),
 });
 
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -278,10 +283,17 @@ export const canRace = (c) => missingSlots(c).length === 0;
  * The pod for the next race of a cup: 'garage' or 'loaner'.
  *   picked  the pod you entered the cup with
  *   wrecked your own pod was destroyed earlier in this cup: it stays in the hangar until everything on it is fixed
+ *   entry   what a pod must meet to enter (season.js eventEntry): your own stays out if it doesn't
  */
-export function cupPod(c, { picked = 'garage', wrecked = false } = {}) {
-  return picked === 'loaner' || !canRace(c) || (wrecked && fixCost(c) > 0) ? 'loaner' : 'garage';
+export function cupPod(c, { picked = 'garage', wrecked = false, entry = null } = {}) {
+  return picked === 'loaner' || !canRace(c) || (wrecked && fixCost(c) > 0) || (entry && entryProblems(garageSpec(c), entry).length) ? 'loaner' : 'garage';
 }
+
+/** Is a championship under way? Then your build is locked until it ends: repairs only, and a part for an empty slot. */
+export const buildLocked = (c) => !!(c.season.run && c.season.calendar[c.season.at].cup);
+
+/** Fits a part you own (or 'none'), unless the build is locked. Returns false if you can't. */
+export const fitPart = (c, slot, id) => !(buildLocked(c) && c.fitted[slot] !== null) && fitItem(c, slot, id);
 
 /** A damage report in words, for the results screen: a list of short lines. */
 export function damageLines(report) {

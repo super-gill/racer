@@ -8,6 +8,10 @@
  *                       part  { slot, part, roll } for the rack
  *                       pick  a maker whose new parts you choose one from, or 'any'
  *                       pod   { name, cond }: a whole preset pod's parts, for the rack
+ *   rule              what a pod must have to enter, besides its league's rating limit (entry.js), or left out: text says it,
+ *                     and one of
+ *                       slot, part    this part in this slot
+ *                       bar           no parts from this maker, except the ones every stock pod comes with
  *   title             what its champion is called until somebody else wins it (season.js)
  *   quick             also offered as a cup in Practice and the LAN lobby
  * Which league races which is in season.js (LEAGUES).
@@ -24,18 +28,22 @@ const CHAMPIONSHIPS = [
     first: { text: 'a Frankenjet engine with a very good roll', part: { slot: 'engines', part: 'frankenjet', roll: 1144 } } },
   { id: 'surplus-series', name: 'Surplus Series', blurb: 'The same three yards, the other way round the calendar.', title: 'Surplus Champion',
     tracks: ['crossroads', 'desert', 'salt-mile'], prize: [300, 150, 75],
+    rule: { text: 'No Vellani racing parts. The air brakes and fins a stock pod comes with are fine.', bar: 'vellani' },
     first: { text: 'a new Garrison part of your choice', pick: 'garrison' } },
   { id: 'dash-trophy', name: 'Dash Trophy', blurb: 'Three sprints: straight salt, a bending canyon and the long lake bed.', title: 'Salt Flats Amateur Champion',
     tracks: ['salt-dash', 'canyon-dash', 'salt-mile'], prize: [600, 300, 150],
+    rule: { text: 'No air brakes.', slot: 'airBrakes', part: 'none' },
     first: { text: 'a new Strada 9 engine', part: { slot: 'engines', part: 'strada' } } },
   { id: 'stadium-series', name: 'Stadium Series', blurb: 'Short laps in front of a crowd, ending flat out on the oval.', title: 'Stadium Champion',
     tracks: ['crossroads', 'leapfrog', 'mirror'], prize: [900, 450, 225],
     first: { text: 'a new Vellani part of your choice', pick: 'vellani' } },
   { id: 'iron-cup', name: 'Iron Cup', blurb: 'Rocks, jumps and rough ground. Bring a tough pod home four times.', title: 'Iron Champion',
     tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375],
+    rule: { text: 'Deepcut mine plating.', slot: 'plating', part: 'mine' },
     first: { text: 'a whole used pod, the Cone Ranger, in parts', pod: { name: 'Cone Ranger', cond: 0.8 } } },
   { id: 'basin-endurance', name: 'Basin Endurance', blurb: 'Two long races at Wreckers Basin, won and lost in the pit lane.', title: 'Basin Champion',
     tracks: ['basin', 'basin'], prize: [1500, 750, 375],
+    rule: { text: 'The standard fuel tank, so the pit lane decides it.', slot: 'tank', part: 'standard' },
     first: { text: 'any new part of your choice', pick: 'any' } },
   { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion',
     tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625],

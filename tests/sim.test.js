@@ -21,8 +21,9 @@ import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
-import { podBuild, podStats, podRating, compareBuilds, STOCK_RATING } from '../src/shared/podBuild.js';
-import { PARTS, MAKERS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
+import { entryProblems, meetRule } from '../src/shared/entry.js';
+import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING } from '../src/shared/podBuild.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
@@ -932,6 +933,67 @@ function seasonChecks() {
   return errors.map((e) => `season: ${e}`);
 }
 
+/** Entry rules (shared/entry.js): league limits, championship rules, the locked build, and that rivals keep to them. */
+function entryChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const { LEAGUES, YOU } = Season;
+  const pod = (parts, cond = {}) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, ...parts }, cond });
+  const open = { limit: null, rule: null }, limited = (limit) => ({ limit, rule: null });
+
+  // The limit goes by the pod as new, so wear never gets a pod in and a repair never puts it out.
+  const quick = pod({ compressor: 'high' }), rating = ratingAsNew(quick), tired = pod({ compressor: 'high' }, Object.fromEntries(SLOT_KEYS.map((s) => [s, 0.5])));
+  check(podRating(tired) < rating - 80 && ratingAsNew(tired) === rating, 'wear changed the rating a pod enters on, or did not change how it races');
+  check(!entryProblems(tired, limited(rating)).length && entryProblems(tired, limited(rating - 1)).length === 1 && !entryProblems(tired, open).length, 'the rating limit is not kept to');
+
+  // Worn engines cost pace: about 77 points at 70%, which is what they cost on the track.
+  const worn = podRating(pod({}, Object.fromEntries(SLOT_KEYS.map((s) => [s, 0.7]))));
+  check(worn > 410 && worn < 435, `a stock pod at 70% rates ${worn}`);
+
+  // Every rival gets into every event of their league, and the championships' rules are there to be met.
+  let rules = 0;
+  LEAGUES.forEach(({ name, limit, cups }, league) => {
+    for (const r of RACERS) check(!limit || ratingAsNew(racerPod(r, league).spec) <= limit, `${r.name} is over the ${name}'s limit`);
+    for (const id of cups) {
+      const { rule } = cupDef(id);
+      if (!rule) continue;
+      rules++;
+      for (const r of RACERS) {
+        const spec = meetRule(racerPod(r, league).spec, rule), problems = entryProblems(spec, { limit, rule });
+        check(!problems.length && JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec), `${r.name} can't enter the ${id}: ${problems.join(' ')}`);
+      }
+    }
+  });
+  check(rules === 4 && entryProblems(pod({ compressor: 'high' }), { limit: null, rule: cupDef('surplus-series').rule }).length === 1
+    && !entryProblems(pod({}), { limit: null, rule: cupDef('surplus-series').rule }).length && entryProblems(pod({}), { limit: null, rule: cupDef('dash-trophy').rule }).length === 1, 'a championship rule let the wrong pod in');
+
+  // A new career: a worn, heavy pod that gets into the Yard League, a little quicker than the loaner.
+  const c = Career.newCareer(3), mine = Garage.garageSpec(c), yard = RACERS.map((r) => podRating(racerPod(r, 0).spec)).sort((a, b) => a - b);
+  check(podRating(mine) > podRating(Career.LOANER_SPEC) && podRating(mine) > yard[0] && podRating(mine) < yard[30], `the starting pod rates ${podRating(mine)}, the loaner ${podRating(Career.LOANER_SPEC)}, the Yard League ${yard[0]} to ${yard.at(-1)}`);
+  check(!entryProblems(mine, Season.eventEntry(c.season)).length, 'the starting pod is not let into its own league');
+
+  // In a championship the build is locked: no swaps, but an empty slot can be filled. Too good a pod means the loaner.
+  const spare = Garage.addItem(c, { slot: 'compressor', part: 'high', cond: 1 });
+  const lap = () => Career.scoreLeagueRace(c, [YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99);
+  Season.startEvent(c.season);
+  check(!Career.buildLocked(c), 'a ranked event locked the build');
+  lap();
+  Season.startEvent(c.season);
+  check(Career.buildLocked(c) && !Career.fitPart(c, 'compressor', spare.id), 'a part was swapped during a championship');
+  c.fitted.compressor = null;
+  check(Career.fitPart(c, 'compressor', spare.id), 'an empty slot could not be filled during a championship');
+  for (let i = 0; i < 3; i++) lap();
+  check(!Career.buildLocked(c) && Career.fitPart(c, 'fins', 'none'), 'the build was still locked after the championship');
+  check(Career.cupPod(c, { entry: limited(400) }) === 'loaner' && Career.cupPod(c, { entry: open }) === 'garage', 'a pod over the limit was let in');
+
+  // Prices: racing parts are dear, what a stock pod comes with is not, and a gem costs more than a dud.
+  const price = Garage.newPrice, byRating = (roll) => podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, engines: 'frankenjet' }, rolls: { engines: roll } })),
+    rolls = Array.from({ length: 200 }, (_, i) => i * 40 + 1).sort((a, b) => byRating(a) - byRating(b));
+  check(price('engines', 'strada') === 6300 && price('airBrakes', 'petals') < 300 && price('engines', 'warden') < price('engines', 'strada') / 3, 'the makers are not priced as planned');
+  check(price('engines', 'frankenjet', rolls.at(-1)) > 4 * price('engines', 'frankenjet', rolls[0]) && price('engines', 'frankenjet', rolls[0]) === price('engines', 'frankenjet'), 'a lucky roll is not priced');
+  return errors.map((e) => `entry: ${e}`);
+}
+
 function buildChecks() {
   const errors = [];
   const ref = PRESETS['Redline Special'];
@@ -1048,9 +1110,10 @@ function buildChecks() {
 function garageChecks() {
   const errors = [];
   const g = Garage.newGarage(42);
-  // A new garage races the Redline Special's parts, new, so it handles exactly like it.
+  // A new garage is a worn, heavy pod: tougher and slower than the Redline Special.
   if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== 11) errors.push('a new garage is not the starting credits and the stock parts');
-  if (JSON.stringify(podBuild(Garage.garageSpec(g))) !== JSON.stringify(podBuild(PRESETS['Redline Special']))) errors.push('a new garage pod does not handle like the Redline Special');
+  const starter = podStats(Garage.garageSpec(g));
+  if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
   // The shop: a full stock in different slots, the same from the same seed, mostly used, from more than one maker.
   const stock = g.shop.stock;
   if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== stock.length) errors.push('the shop stock is not one part in each of 8 slots');
@@ -1135,7 +1198,9 @@ function careerChecks() {
 
   // Damage stays: what the race took off is there on the next grid, and nothing else changes it.
   let c = Career.newCareer(42);
-  check(grid(c).components.engineL.integrity === 1, 'a new pod starts damaged');
+  check(Math.abs(grid(c).components.engineL.integrity - Garage.STARTER_COND) < 1e-9, 'a new career\'s pod does not start as worn as it should');
+  for (const it of c.items) Object.assign(it, { cond: 1, used: false });
+  check(grid(c).components.engineL.integrity === 1, 'a pod with new parts starts damaged');
   Career.settleRace(c, { place: 2, out: false, difficulty: 'normal', track: 'foundry', end: { engineL: 0.6, engineR: 0.8, cockpit: 0.9 } }, { rand: mid, shopSeed: 5 });
   const next = grid(c).components;
   check(Math.abs(next.engineL.integrity - (0.7 - Career.RACE_WEAR)) < 0.011 && next.engineL.integrity === next.engineR.integrity
@@ -1429,6 +1494,7 @@ const failures = !general ? [] : [
   ...garageChecks(),
   ...careerChecks(),
   ...seasonChecks(),
+  ...entryChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
