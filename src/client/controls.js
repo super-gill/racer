@@ -11,6 +11,7 @@ import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
 import { $ } from './dom.js';
 import { CONTROL_MODE_KEY, client } from './state.js';
+import { storage } from './storage.js';
 
 export const CONTROL_MODE_NOTES = {
   mouse: 'Right hand steers with the mouse like a wheel, left hand runs the engines on the keys.',
@@ -88,6 +89,6 @@ export function updateSteerRate() {
 /** Picks a control scheme and remembers it in this browser. */
 export function setControlMode(mode) {
   client.controlMode = mode;
-  try { localStorage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
+  try { storage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
   if (mode === 'mouse') centreWheel();
 }

@@ -9,6 +9,7 @@ import { TUNING_META, TUNING_DEFAULTS, tuning, applyTuning, resetTuning } from '
 import { LOCAL_TUNING_KEYS } from '../shared/netState.js';
 import { toast } from './hud.js';
 import { $ } from './dom.js';
+import { storage } from './storage.js';
 
 /** Set by setHostTuning: send(key, value) passes a handling change to the LAN host. */
 let hostSend = null;
@@ -37,7 +38,7 @@ const TUNING_STORAGE_KEY = 'pod-proto.tuning.v2';
 const LEGACY_DROPPED_GROUPS = new Set(['Fuel', 'Crashes', 'Damage']);
 
 function readSaved() {
-  const saved = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || '{}');
+  const saved = JSON.parse(storage.getItem(TUNING_STORAGE_KEY) || '{}');
   if (saved && saved.changed && typeof saved.changed === 'object') return saved.changed;
   const values = {};
   for (const [group, key] of TUNING_META) {
@@ -60,7 +61,7 @@ function saveTuning() {
       if (tuning[key] !== TUNING_DEFAULTS[key]) changed[key] = tuning[key];
       else delete changed[key];
     }
-    localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify({ changed }));
+    storage.setItem(TUNING_STORAGE_KEY, JSON.stringify({ changed }));
   } catch { /* storage unavailable */ }
 }
 

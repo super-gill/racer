@@ -23,7 +23,19 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 
 ## 3. Running
 
-### 3.0 Windows: PodRacer.exe (no install)
+### 3.0 Windows: the desktop app
+The game in a window of its own, with the LAN host inside.
+
+1. Run `PodRacer-Setup-<version>.exe`. It installs for you only, needs no administrator, and adds **Pod Racer** to the Start menu. A newer version installs over the old one and keeps your career.
+2. **F11** or **Alt+Enter** switches full screen. **Quit** is on the main menu.
+3. Other players don't need the app: with it open, they join from a browser at the address in the LAN lobby.
+
+- **First run:** the installer isn't signed, so Windows SmartScreen may say it "protected your PC": **More info**, then **Run anyway**. A company computer may refuse it altogether. Windows Firewall may ask about network access: allow **private networks** for LAN races.
+- **Your career and settings** are in `%APPDATA%\PodRacer\saves.json`, with the save from the last start beside it (`saves.backup.json`). Copy the folder to back it up. Uninstalling leaves it there.
+- **A career from the browser version:** Settings, **Bring over a career**. It opens your default browser, shows the career it finds there, and moves it on a click. The app has to be on port 8080 (it is, unless something else uses that port, such as an older copy of the game), and the default browser has to be the one you raced in.
+- **Where to get it:** from GitHub, the Actions tab, the latest "Windows .exe" run, under Artifacts (`PodRacer-app`). Or `npm install`, then `npm run build:app` on Windows, which writes it to `dist/app`. `npm run app` runs it from the project folder.
+
+### 3.0.1 Windows: PodRacer.exe (the browser version, no install)
 `PodRacer.exe` is the whole game in one file: the host and everything the browsers load. No Node.js, no `npm` commands.
 
 1. Double-click `PodRacer.exe`. A console window opens with the addresses, and the game opens in your default browser.
@@ -438,7 +450,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
 
-The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
+The career is kept in the desktop app's save file, or in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 ### 5.8.3 Seasons, the ranking and titles
 There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.
@@ -630,7 +642,8 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 | Simulation reports what happened as events | Crashes, laps and impacts are recorded as events. The client turns them into effects, sound and messages. Over the network, the host sends them with each snapshot |
 | Humans drive with raw input | The simulation takes each human's keys (throttle, steer, levers, boost) and moves their levers itself. Over the network, raw input is all players send, so the handling is the same in a LAN race |
 | Three.js served from `node_modules` | No CDN, so it works offline and on networks that block CDNs |
-| Windows .exe is Node's own single executable feature | No extra runtime or packager. The host is bundled into one script with esbuild and injected, with the game's files, into a copy of `node.exe`. Only the Three.js files the game loads go in, not the whole package. Browsers still run the game, so LAN players need nothing. An Electron app with its own window may come later |
+| Windows .exe is Node's own single executable feature | No extra runtime or packager. The host is bundled into one script with esbuild and injected, with the game's files, into a copy of `node.exe`. Only the Three.js files the game loads go in, not the whole package. Browsers still run the game, so LAN players need nothing. |
+| The desktop app is Electron around the same host and pages | The game keeps one set of code for the app and for LAN guests' browsers, and the app brings its own browser engine, so it looks the same everywhere. Saves are in a file, because browser storage belongs to an address and port |
 | No web framework on the host | Fewer dependencies to install and audit. The only addition for LAN play is `ws` for WebSockets |
 | LAN races run only on the host | One copy of the race, so nobody disagrees about who hit whom. Players send keys and get snapshots 60 times a second |
 | Clients play snapshots back 50 ms behind, on a clock that runs at real speed | Pods move evenly frame to frame even when snapshots arrive unevenly (Node timers on Windows fire only every 15.6 ms). On a LAN, add a few ms of network time. No prediction, so your pod is exactly where the host says it is |
@@ -646,6 +659,11 @@ pod-racer/
   server/host.js          Node host: serves the game to the network, starts the LAN race room
   server/server.js        npm start: the host with files from disk
   server/launcher.js      the .exe's entry: host with built-in files, opens the browser
+  server/diskFiles.js     the game's files from the project folder, for the host
+  desktop/main.js         the desktop app: window, host, save file
+  desktop/preload.cjs     what the game's page may ask of the app
+  desktop/saves.js        the save file: safe writes, backup
+  desktop/transfer.js     brings a career over from the browser
   tools/build-exe.mjs     npm run build:exe: builds dist/PodRacer.exe
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
@@ -694,6 +712,8 @@ pod-racer/
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
     dom.js                small page helpers
+    storage.js            where saves go: the browser, or the desktop app's file
+    transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
@@ -719,6 +739,7 @@ pod-racer/
     careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
+  tests/app.test.js       the desktop app
   tests/ui.test.js        the screens in a real browser (section 7.8)
   tsconfig.json           what npm run check looks at
 ```
@@ -768,7 +789,9 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 - `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part.
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
-GitHub runs all three on every pull request.
+- `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.
+
+GitHub runs all of them on every pull request.
 
 ## 8. Known limitations
 

@@ -157,7 +157,7 @@ export function menuKeys(pressed) {
   if (pressed.has('Escape') || pressed.has('Backspace')) { back(); return new Set(); }
   if (pressed.has('ArrowUp') || pressed.has('ArrowDown')) {
     // A row of setting buttons is one stop: its picked button. Everything else is a stop of its own.
-    const stops = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled
+    const stops = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled && !b.hidden
       && (!b.closest('.setting-row') || b.classList.contains('on') || b === document.activeElement));
     const k = stops.indexOf(document.activeElement);
     const step = pressed.has('ArrowUp') ? -1 : 1;

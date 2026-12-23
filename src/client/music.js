@@ -13,6 +13,7 @@
  * the first one; music.unlock() on that press starts it.
  */
 import { trackDef } from '../shared/tracks.js';
+import { storage } from './storage.js';
 
 /** The playlist a race track uses: its music field in shared/tracks.js. */
 export const settingForTrack = (trackId) => trackDef(trackId).music || 'desert';
@@ -27,8 +28,8 @@ const NEXT_KEY = 'pod-proto.music-next';        // { setting: index of the track
 const RESUME_KEY = 'pod-proto.music-resume';    // where the music was when the page closed (menu to workshop and back)
 const RESUME_WITHIN_MS = 30000;
 
-const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not saved, still applied */ } };
+const load = (key, fallback) => { try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { storage.setItem(key, JSON.stringify(value)); } catch { /* not saved, still applied */ } };
 
 let playlists = null;          // from playlist.json, once fetched
 const playlistsReady = fetch(`${BASE}playlist.json`)

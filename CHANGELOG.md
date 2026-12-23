@@ -3,6 +3,13 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.40.0] - 2026-12-23
+
+### Added
+- **Desktop app for Windows**: the game in its own window, with an installer and full screen (F11). Other players still join LAN races from a browser
+- **A proper save file** in the app for the career, settings and builds, with a backup
+- **Bring over a career**, on the app's Settings page: fetches the one you raced in your browser
+
 ## [0.39.0] - 2026-12-23
 
 ### Changed

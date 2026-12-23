@@ -16,6 +16,7 @@ import { standingOf, wonTitles } from '../shared/season.js';
 import { initMenu, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { resetRaceBoard } from './hangar.js';
 import { $, focused, ordinal } from './dom.js';
+import { desktop } from './storage.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
 import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack } from './soloRace.js';
 import { startLan } from './lanPlay.js';
@@ -23,6 +24,8 @@ import { CONTROL_MODE_NOTES, setControlMode } from './controls.js';
 
 /** Wires up the main menu. Picking a track or pod there rebuilds the solo race and the world behind it. */
 export function initMainMenu() {
+  // The desktop app's own buttons.
+  $('menu-quit').hidden = $('menu-transfer').hidden = !desktop;
   fillPodSelect($('title-pod'), false);
   $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
   setMenuTrack(trackInfo.id);
@@ -49,6 +52,8 @@ export function initMainMenu() {
     action: (name) => {
       takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
       if (name === 'lan') startLan();
+      else if (name === 'quit') desktop.quit();
+      else if (name === 'transfer') desktop.transfer().then((text) => toast(text));
       else if (name === 'hangar') goHangar();
       else if (name === 'reset-career') startCareerAgain();
       else if (name === 'start' && setupMode() === 'cup') startTournament(setupCup());
@@ -104,7 +109,7 @@ function showResetNote() {
 
 /** Wipes the career and opens the hangar on the new one. */
 function startCareerAgain() {
-  if (!resetCareer()) { toast("This browser won't save: nothing was changed"); return; }
+  if (!resetCareer()) { toast("Couldn't save: nothing was changed"); return; }
   resetRaceBoard();
   goHangar();
   toast('A new career. Good luck');
