@@ -14,7 +14,7 @@ import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.j
 import { buildOf } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
-import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes } from './aero.js';
+import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
 import { limiterOn } from './pits.js';
 import { gardenDepth, rockfallAt } from './hazards.js';
 
@@ -181,10 +181,11 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.forwardAccel = damp(pod.forwardAccel, (forward - pod.lastForwardSpeed) / dt, 10, dt);
   pod.lastForwardSpeed = forward;
 
-  // Turning comes only from the engines: left engine stronger turns right (positive angular velocity).
+  // Turning comes from the engines: left engine stronger turns right (positive angular velocity).
+  // The one exception is the slide catch, which can only straighten the pod (aero.js).
   // Wider-set engines turn harder, a longer tether turns lazier but settles quicker (podBuild.js).
   const torque = ((thrustL - thrustR) / T.engineThrust) * T.turnGain * build.turn / mass;
-  pod.angVel += (torque - pod.angVel * T.angularDamping * build.damping) * dt;
+  pod.angVel += (torque - pod.angVel * T.angularDamping * build.damping + slideCatchTurn(pod, controls)) * dt;
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
 
   const ox = pod.x, oy = pod.y;

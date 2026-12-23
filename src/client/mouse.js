@@ -7,7 +7,7 @@
  *
  * Click the game to capture the mouse, Esc frees it. While captured:
  *   left button (held)  afterburner
- *   right button        snap the wheel back to centre
+ *   right button        snap the wheel back to centre; held, the slide catch too (shared/aero.js slideCatchTurn)
  *   scroll wheel        more or less steering (client/steerRate.js)
  * A dead zone round the centre gives no turn at all, so the pod runs straight without the wheel
  * having to sit exactly in the middle. Sensitivity, the dead zone and an optional self-centre are in the tuning panel (T) under "Mouse steering", and are
@@ -24,6 +24,7 @@ const SCROLL_LINE = 40;            // pixels per line, for browsers that report 
 export const mouse = {
   wheel: 0,          // -1 full left .. 1 full right
   boost: false,      // left button held while captured
+  slideCatch: false, // right button held while captured
   rate: 1,           // steering amount for this track (steerRate.js), set every frame by main.js
   scrolled: 0,       // scroll steps since the last takeScroll(), up is positive
   wanted: false,     // set every frame by main.js: is capturing allowed right now?
@@ -42,9 +43,12 @@ export function captureMouse() {
   }
 }
 
+/** Both buttons up, whatever the browser last said. */
+function letGo() { mouse.boost = mouse.slideCatch = false; }
+
 export function releaseMouse() {
   if (mouse.locked) document.exitPointerLock();
-  mouse.boost = false;
+  letGo();
 }
 
 addEventListener('mousemove', (e) => {
@@ -59,10 +63,13 @@ addEventListener('mousedown', (e) => {
     return;
   }
   if (e.button === 0) mouse.boost = true;
-  if (e.button === 2) mouse.wheel = 0;
+  if (e.button === 2) { mouse.wheel = 0; mouse.slideCatch = true; }
   e.preventDefault();
 });
-addEventListener('mouseup', (e) => { if (e.button === 0) mouse.boost = false; });
+addEventListener('mouseup', (e) => {
+  if (e.button === 0) mouse.boost = false;
+  if (e.button === 2) mouse.slideCatch = false;
+});
 // One step per event at most, so a mouse notch is always one step; a touchpad's small scrolls add up to one.
 let scrollTravel = 0;
 addEventListener('wheel', (e) => {
@@ -75,8 +82,8 @@ addEventListener('wheel', (e) => {
   scrollTravel = 0;
 });
 addEventListener('contextmenu', (e) => { if (mouse.locked) e.preventDefault(); });
-addEventListener('blur', () => { mouse.boost = false; });
-document.addEventListener('pointerlockchange', () => { if (!mouse.locked) mouse.boost = false; });
+addEventListener('blur', letGo);
+document.addEventListener('pointerlockchange', () => { if (!mouse.locked) letGo(); });
 
 /** Every frame: lets go of the mouse when it isn't wanted, and drifts the wheel back if self-centre is on. */
 export function updateMouse(dt, wanted) {

@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.34.0] - 2026-12-22
+
+### Added
+- **Slide catch.** A button to catch a fishtail: right mouse button with mouse steering, **G** in every scheme
+  - **Tap** it and the mouse wheel is back in the centre at once
+  - **Hold** it and the levers come level while the air brakes open and pull the pod straight, along the way it is travelling. The engines keep their thrust; you pay in air brake drag for as long as you hold it (half a second at top speed costs about 24 km/h), and you can't steer meanwhile
+  - It works harder the faster you go, and bigger air brakes pull harder. A pod with no air brakes only gets the centring
+  - Three tuning values under "Slide catch"
+
 ## [0.32.0] - 2026-12-22
 
 ### Added
