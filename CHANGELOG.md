@@ -3,6 +3,22 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.46.0] - 2026-12-23
+
+### Added
+- **Twenty more parts**, in every slot except cooling flaps and air brakes. Most do something no part did before:
+  - Engines: **Mistral R** (slow out of corners, very fast flat out), **Pit Pony** (the opposite), **Veteran V2** (hardly slows when damaged)
+  - Compressors: **Cartridge starter** (relights in half a second), **Bleed-air stage** (floats over rough ground)
+  - Intakes: **Ram duct** (more push the faster you go), **Snorkel** (follow closely without overheating), **Trumpet stacks** (Backyard)
+  - Nozzles: **Snap-light reheat** (lights at once), **Heavy reversers** (brake later), **Dirty flare** (Backyard: cooks whoever follows you)
+  - Fins: **Canted blades** (keep speed in a turn), **Jump planes** (steer in the air)
+  - Rigging, cockpits and plating: **Sprung outriggers**, **Remora** (a big tow), **Gunship cab**, **Ram bars** (shove rivals), **Skid plates** (cut across the rough)
+  - Tanks: **Drop tanks** (fall away at half fuel), **Jerry cans** (Backyard)
+- Pod ratings count the new effects that change race pace. Parts you already had rate the same
+
+### Changed
+- The junk yard's ads include the new parts, so the ads in a career you have already started will be different ones
+
 ## [0.43.1] - 2026-12-23
 
 ### Fixed

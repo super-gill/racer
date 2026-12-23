@@ -22,7 +22,8 @@ import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS } from './parts.j
 /** Every build multiplier, each 1 on the reference pod. */
 const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
   'grip', 'turn', 'damping', 'toughness', 'cooling', 'reheat', 'reheatFuel', 'reheatHeat', 'tank',
-  'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapOpen', 'flapDrag', 'flapSpeed'];
+  'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapOpen', 'flapDrag', 'flapSpeed',
+  'ram', 'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
 
 /**
  * Multipliers at full strength (buildEffect 1). What each one does:
@@ -37,6 +38,12 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
  *   tank        fuel tank size                    engineDamage / cockpitDamage  damage taken by a part that is hit
  *   heat        how fast the engines make heat    redLine     1 + how far the red line moves (0.9 = 0.1 lower)
  *   wear        wear past the red line            flapOpen / flapDrag / flapSpeed  open-flap cooling, open-flap drag, flap speed
+ *   ram         push at top speed, given back from a standstill (ramPush)
+ *   limp        push lost to engine damage        relight     how long a flameout lasts
+ *   rough       what rough ground and stones do   wake        heat of the jet wash it leaves behind
+ *   light       how fast the afterburner lights   reverse     the reversers' push
+ *   turnDrag    speed scrubbed off by turning     air         grip in the air, and how softly a crooked landing hits
+ *   shove       weight thrown about in a bump     dropDrag    drag from drop tanks until half the fuel is gone
  */
 function rawBuild(spec) {
   const list = specStats(spec);
@@ -85,6 +92,12 @@ export const fuelCapacity = (pod) => FUEL_CAPACITY * buildOf(pod).tank * (pod.ta
  * to about 0.5%, or 1% if it is badly and unevenly worn.
  */
 const RATING_WEIGHTS = { speed: 0.65, accel: 0.05, turning: 0.03, grip: 0.03, response: 0.05, reheat: 0.06, range: 0.07, redLine: 0.06 };
+/**
+ * The same for the build multipliers that change race pace but aren't in the stats: 76 more pods, with the
+ * parts added in 0.46.0. What only matters on some ground or beside other pods (rough, air, draft, shove
+ * and so on) isn't rated.
+ */
+const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
 /** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
 const RATING_ENGINE_WEAR = 0.22;
 /** Rating points for each 1% of pace, times 100. */
@@ -94,17 +107,33 @@ export const STOCK_RATING = 500;
 
 /** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
 export function podRating(spec) {
-  const st = podStats(spec, 1);
-  const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0);
-  return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * (1 - startCondition(spec).engine))));
+  const st = podStats(spec, 1), b = podBuild(spec, 1);
+  const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
+    + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0);
+  return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }
 
 /** A pod's rating with every part as new: what entry limits go by (entry.js), so a repair never puts a pod over one. */
 export const ratingAsNew = (spec) => podRating({ ...spec, cond: {} });
 
+/** The speed (units/s) at which ram is at its full: the stock pod's top speed on dry thrust. */
+export const RAM_SPEED = 95;
+/** Where ram makes no difference, as a share of RAM_SPEED: about the speed of a quick bend, so neither kind is a free gain. */
+const RAM_EVEN = 0.72;
+/** Push multiplier from ram at a speed: build.ram flat out, as much the other way in a slow corner or slower. */
+export const ramPush = (build, speed) => 1 + (build.ram - 1) * clamp((speed / RAM_SPEED - RAM_EVEN) / (1 - RAM_EVEN), -1, 1);
+
+/** Rough ground is never quite nothing, whatever a pod has under it. */
+const ROUGH_MIN = 0.3;
+/** How much of the rough a pod feels: 1 all of it. */
+export const roughFelt = (build) => Math.max(ROUGH_MIN, build.rough);
+
+/** Are a pod's drop tanks (if it has them) still on? They fall away at half fuel; a pit crew fits new ones. */
+export const tanksOn = (pod) => pod.fuel > fuelCapacity(pod) / 2;
+
 /** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
 export function topSpeed(build, T = TUNING_DEFAULTS) {
-  const thrust = 2 * T.engineThrust * build.thrust;
+  const thrust = 2 * T.engineThrust * build.thrust * build.ram;
   const a = T.quadDrag * build.drag, b = T.linearDrag * build.drag;
   return a > 0 ? (-b + Math.sqrt(b * b + 4 * a * thrust)) / (2 * a) : thrust / b;
 }
@@ -112,7 +141,7 @@ export function topSpeed(build, T = TUNING_DEFAULTS) {
 /** A pod's top speed as a fraction of the reference pod's. The AI scales its target speeds by it. */
 export function speedRatio(pod) {
   const b = buildOf(pod);
-  return b.thrust === 1 && b.drag === 1 ? 1 : Math.sqrt(b.thrust / b.drag);
+  return Math.sqrt(b.thrust * b.ram / b.drag);
 }
 
 /**
@@ -134,7 +163,7 @@ export function podStats(spec, effect = tuning.buildEffect) {
   return {
     topSpeed: top,
     speed: top / refTop,
-    accel: b.thrust / mass,
+    accel: b.thrust * ramPush(b, RAM_SPEED / 4) / mass,             // at the speed of a slow corner
     turning: (b.thrust * b.turn) / (mass * b.damping),     // steady turn rate for a given thrust split
     stability: b.damping,
     grip: b.grip,
@@ -164,7 +193,8 @@ export const STAT_GROUPS = [
 export const STAT_RANGE = 0.3;
 
 /** Build multipliers the bars don't show, listed in words when a change of part moves them. */
-const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapOpen', 'flapDrag', 'flapSpeed'];
+const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapOpen', 'flapDrag', 'flapSpeed',
+  'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
 
 /** What a lap time is made of, so these lead the list however small the change. */
 const PACE_STATS = ['speed', 'accel', 'turning'];

@@ -11,7 +11,7 @@ import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
 import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.js';
-import { buildOf } from './podBuild.js';
+import { buildOf, ramPush, roughFelt, tanksOn } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
@@ -35,7 +35,7 @@ export function updateAfterburner(pod, controls, dt) {
     && engineL.reverser === 0 && engineR.reverser === 0
     && !limiterOn(pod);                       // a gate penalty or the pit lane speed limit holds it off
   const lit = Math.min(engineL.afterburner, engineR.afterburner);
-  engineL.afterburner = engineR.afterburner = canLight ? Math.min(1, lit + dt / T.afterburnerLightTime)
+  engineL.afterburner = engineR.afterburner = canLight ? Math.min(1, lit + dt * buildOf(pod).light / T.afterburnerLightTime)
     : Math.max(0, lit - dt * 6);
 }
 
@@ -80,11 +80,12 @@ export function updateEngine(pod, engine, lever, dt) {
   // A bigger intake cools better, a debris screen worse (build.cooling).
   // Closed cooling flaps hold the heat in, open ones let it out; each engine has its own (flaps.js).
   // An engine that is out has cold air blowing through it, so it cools quickly even with its flaps shut.
-  const airflow = engine.flameout > 0 ? T.flameoutCooling : flapCooling(engine, build);
+  // One that relights sooner (build.relight) cools as much in the time it has.
+  const airflow = engine.flameout > 0 ? T.flameoutCooling / build.relight : flapCooling(engine, build);
   const cooling = T.coolRate * build.cooling * (0.5 + 0.5 * engine.integrity) * airflow;
   engine.heat = clamp(engine.heat + (heatGain - cooling * engine.heat) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
-  if (overheated) { engine.flameout = T.flameoutTime; engine.afterburner = 0; }
+  if (overheated) { engine.flameout = T.flameoutTime * build.relight; engine.afterburner = 0; }
   // Running past the red line wears the engine; an overheat flameout costs a chunk (damage.js).
   overstressEngine(pod, engine, dt, overheated);
 
@@ -97,19 +98,21 @@ export function updateEngine(pod, engine, lever, dt) {
   if (!running) { engine.thrust = 0; engine.dryThrust = 0; return 0; }
   const dry = (T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5)) * map.power;
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
-  const reverserLoss = direction < 0 ? T.reverseThrust : 1;
+  const reverserLoss = direction < 0 ? Math.min(1, T.reverseThrust * build.reverse) : 1;
   // Damage cuts dry thrust on both engines alike, set by the worse engine, so a damaged pod is
   // slower but still tracks straight (damage.js). The afterburner adds a fixed push, the same on
   // both engines (so it never turns the pod), and damage doesn't reduce it.
   const { engineL, engineR } = pod.components;
-  const health = 1 - T.damageThrustLoss * (1 - Math.min(engineL.integrity, engineR.integrity));
+  const health = 1 - T.damageThrustLoss * build.limp * (1 - Math.min(engineL.integrity, engineR.integrity));
   // A plain nozzle gets less from the afterburner, a longer nozzle more (build.reheat).
   const afterburner = (T.afterburnerThrust - 1) * engine.afterburner * build.reheat;
   // A compressor stall (hot wash or smoke swallowed right behind another pod, aero.js) knocks most of
   // the push out of this engine for a moment, afterburner and all.
   const stall = stallThrust(engine);
-  engine.dryThrust = dry * direction * reverserLoss * health * stall;   // read by the heat bonus (flaps.js)
-  engine.thrust = engine.dryThrust + afterburner * stall;
+  // Some engines and intakes come alive with speed, others pull best from slow (build.ram). Not in reverse.
+  const ram = direction > 0 ? ramPush(build, pod.speed) : 1;
+  engine.dryThrust = dry * direction * reverserLoss * health * stall * ram;   // read by the heat bonus (flaps.js)
+  engine.thrust = engine.dryThrust + afterburner * stall * ram;
   return engine.thrust * T.engineThrust * build.thrust;   // bigger engines push harder (podBuild.js)
 }
 
@@ -142,6 +145,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
   const rx = -fy, ry = fx;
 
+  const hadTanks = tanksOn(pod);
   updateAfterburner(pod, controls, dt);
   updateFlaps(pod, controls.flapL === true, controls.flapR === true, dt);
   updateAirBrakes(pod, controls, dt);
@@ -157,23 +161,25 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   if (pod.penalty > 0) { thrustL *= T.gatePenaltyThrust; thrustR *= T.gatePenaltyThrust; }
   const mass = podMass(pod);
   const build = buildOf(pod);
+  if (hadTanks && !tanksOn(pod) && build.dropDrag > 1) emit('tanksAway', { pod });
   // Off the marked course on an open course: rough ground drags at the pod and gives less grip.
   // A rock garden is the same underfoot, and harder still on the pod (hazards.js).
   const garden = gardenDepth(pod);
-  const rough = Math.max(roughness(pod), garden);
+  // Skid plates and the like ride over some of it (build.rough).
+  const rough = Math.max(roughness(pod), garden) * Math.min(1, roughFelt(build));
   pod.rough = rough;
 
   // Linear motion: thrust along heading, minus drag, divided by mass. Air drag is cut in another
   // pod's slipstream and raised by open air brakes (aero.js); both act along the travel, so neither turns the pod.
   const speed = pod.speed;
-  const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod);
-  const drag = (T.linearDrag + T.quadDrag * speed) * air * (1 + T.roughDrag * rough) + T.turnDrag * Math.abs(pod.angVel);
+  const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod) * (tanksOn(pod) ? build.dropDrag : 1);
+  const drag = (T.linearDrag + T.quadDrag * speed) * air * (1 + T.roughDrag * rough) + T.turnDrag * build.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
   // In the air there is almost no grip: the pod carries on the way it left the ramp.
-  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? T.airGrip : 1) * (1 - (1 - T.roughGrip) * rough);
+  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? Math.min(0.8, T.airGrip * build.air) : 1) * (1 - (1 - T.roughGrip) * rough);
   const forward = pod.vx * fx + pod.vy * fy;
   const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
@@ -255,7 +261,8 @@ export function updateHeight(pod, ox, oy, dt) {
  * Touchdown. A pod that lands lined up with the way it is travelling carries on. One that lands
  * crooked (it was steered in the air, where there is no grip to bring the travel round with it)
  * digs in sideways: an impact on the cockpit at the sideways speed, capped at the full wreck speed
- * so a bad landing can wear a healthy pod but only destroys one that is already worn.
+ * so a bad landing can wear a healthy pod but only destroys one that is already worn. Jump planes and
+ * sprung rigging soften it (build.air).
  */
 function land(pod) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
@@ -263,7 +270,7 @@ function land(pod) {
   const drop = -pod.vz;
   pod.z = pod.vz = 0;
   emit('land', { pod, x: pod.x, y: pod.y, strength: drop, slip });
-  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip, fullWreckSpeed(pod)), 'Landed sideways', true);
+  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
 /** A pod with its engines off for good: it glides, losing speed slowly, then settles to the ground and slides to a stop. */
@@ -403,7 +410,8 @@ export function collidePods(a, b, canDamage = true) {
   const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
   if (closing > 0) {
     const impulse = closing * (1 + 0.4) / 2;            // per pod when the masses are equal
-    const ma = podMass(a), mb = podMass(b);
+    // Ram bars throw a pod's weight about (build.shove): the other one takes more of the bump, and the damage.
+    const ma = podMass(a) * buildOf(a).shove, mb = podMass(b) * buildOf(b).shove;
     const ia = impulse * 2 * mb / (ma + mb), ib = impulse * 2 * ma / (ma + mb);
     a.vx += nx * ia; a.vy += ny * ia;
     b.vx -= nx * ib; b.vy -= ny * ib;

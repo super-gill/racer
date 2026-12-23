@@ -18,6 +18,9 @@
  *            heat     how fast the engines make heat
  *            redLine  moves the heat where wear starts (tuning.overstressHeat, 0.85), e.g. -0.1 = 0.75
  *            wear     how fast an engine wears once it is past its red line
+ *          Others change how a pod drives rather than how much it has of something: where in the speed
+ *          range it pushes (ram), what it does on rough ground, in the air, in a bump or once damaged,
+ *          and what it does to whoever is behind it. The full list is in podBuild.js.
  *   roll   Backyard parts only: { stat: [low, high] }, each rolled once from the part's seed (spec.rolls).
  *
  * Two trims sit on top, plus or minus 10%: fin size (grip against drag) and rigging length (the
@@ -77,6 +80,15 @@ export const PARTS = {
       look: { length: 5.2, bodyRadius: 0.68 },
       stats: { mass: 0.03 },
       roll: { thrust: [-0.06, 0.12], spool: [-0.15, 0.1], fuel: [-0.04, 0.14], heat: [-0.1, 0.25], redLine: [-0.08, 0.04], wear: [-0.2, 0.6] } },
+    mistral: { name: 'Mistral R', maker: 'vellani', blurb: 'A ramjet with manners. Half asleep out of slow corners, then it wakes up and does not stop.',
+      look: { length: 6.0, bodyRadius: 0.5 },
+      stats: { ram: 0.12, thrust: -0.02, spool: -0.04, fuel: 0.05, mass: -0.02, toughness: -0.02 } },
+    pitpony: { name: 'Pit Pony', maker: 'deepcut', blurb: 'Bred for hauling. Kicks hard out of slow corners and is out of breath by the end of the straight.',
+      look: { length: 4.4, bodyRadius: 0.72 },
+      stats: { ram: -0.12, thrust: 0.05, spool: 0.12, mass: 0.02, heat: -0.08 } },
+    veteran: { name: 'Veteran V2', maker: 'garrison', blurb: 'Shot down four times, flew home five. Hardly slows when damaged and relights almost at once.',
+      look: { length: 5.3, bodyRadius: 0.64 },
+      stats: { limp: -0.7, relight: -0.5, engineDamage: 0.85, thrust: -0.01, mass: 0.03 } },
   },
   compressor: {
     stock: { name: 'Stock stage', maker: 'stock', blurb: 'The baseline.', look: { bulge: 0.12 }, stats: {} },
@@ -87,6 +99,10 @@ export const PARTS = {
     overboost: { name: 'Overboost', maker: 'backyard', blurb: 'A home-made blower bolted on. Big push, big heat, touchy in wash.',
       look: { bulge: 0.3 }, stats: { mass: 0.01 },
       roll: { thrust: [0.04, 0.12], heat: [0.12, 0.35], stall: [0.3, 0.9] } },
+    cartridge: { name: 'Cartridge starter', maker: 'garrison', blurb: 'A blank shell fired into the turbine. Flames out like any other, but is back before you have finished swearing.',
+      look: { bulge: 0.09 }, stats: { relight: -0.7, stall: -0.15, mass: 0.01 } },
+    bleed: { name: 'Bleed-air stage', maker: 'deepcut', blurb: 'Spares some air to blow under the pod, so rough ground drags and batters it less. A little less push.',
+      look: { bulge: 0.17 }, stats: { rough: -0.25, thrust: -0.015 } },
   },
   intakes: {
     bellmouth: { name: 'Bellmouth', maker: 'garrison', blurb: 'Steady airflow. The baseline.',
@@ -97,6 +113,13 @@ export const PARTS = {
       look: { intake: 'screen', intakeScale: 1.25 }, stats: { thrust: -0.03, cooling: -0.08, engineDamage: 0.65, stall: -0.2 } },
     scoop: { name: 'Scoop', maker: 'deepcut', blurb: 'A big mouth. Lots of cooling, but more drag and it swallows more hot wash.',
       look: { intake: 'open', intakeScale: 1.5 }, stats: { cooling: 0.15, drag: 0.02, washHeat: 0.3, mass: 0.01 } },
+    ram: { name: 'Ram duct', maker: 'vellani', blurb: 'Swallows its own bow wave: more push the faster you go, less when you are slow.',
+      look: { intake: 'shock cone', intakeScale: 1.05 }, stats: { ram: 0.08, stall: 0.15 } },
+    snorkel: { name: 'Snorkel', maker: 'deepcut', blurb: 'Breathes from above the dirt. Sit right on a rival\'s tail without choking on the wash.',
+      look: { intake: 'snorkel', intakeScale: 1.15 }, stats: { washHeat: -0.6, stall: -0.6, drag: 0.015 } },
+    trumpets: { name: 'Trumpet stacks', maker: 'backyard', blurb: 'Brass, off a dance band. Great lungs at low speed, all noise at high speed.',
+      look: { intake: 'trumpets', intakeScale: 1.25 }, stats: { mass: -0.01 },
+      roll: { ram: [-0.12, -0.03], spool: [0, 0.14], stall: [-0.1, 0.4] } },
   },
   nozzle: {
     standard: { name: 'Standard reheat', maker: 'stock', blurb: 'The baseline afterburner.',
@@ -110,6 +133,13 @@ export const PARTS = {
     stovepipe: { name: 'Stovepipe', maker: 'backyard', blurb: 'A length of pipe and a fuel line. Who knows.',
       look: { nozzle: 'plain', nozzleLength: 1.2 }, stats: {},
       roll: { reheat: [-0.2, 0.1], reheatFuel: [-0.2, 0.2], reheatHeat: [-0.1, 0.3] } },
+    snap: { name: 'Snap-light reheat', maker: 'vellani', blurb: 'Full reheat the instant you ask, for quick stabs out of a corner. Drinks a little more.',
+      look: { nozzle: 'afterburner', nozzleLength: 0.75 }, stats: { light: 3, reheatFuel: 0.05 } },
+    buckets: { name: 'Heavy reversers', maker: 'garrison', blurb: 'Landing gear for bombers. Brakes far later into a corner; a little less reheat.',
+      look: { nozzle: 'plain', nozzleLength: 1.1 }, stats: { reverse: 0.7, reheat: -0.05, mass: 0.02 } },
+    flare: { name: 'Dirty flare', maker: 'backyard', blurb: 'Blows a wide, filthy, scorching wash. Following you becomes somebody else\'s problem.',
+      look: { nozzle: 'afterburner', nozzleLength: 0.9 }, stats: {},
+      roll: { wake: [0.4, 1.2], reheat: [-0.12, 0.04], reheatFuel: [0, 0.15] } },
   },
   flaps: {
     thermostat: { name: 'Thermostat', maker: 'stock', blurb: 'Auto: holds the engines near a target heat for you.',
@@ -149,6 +179,10 @@ export const PARTS = {
     scrap: { name: 'Scrap fins', maker: 'backyard', blurb: 'Four odd fins off a crop duster.',
       look: { layout: 'both', shape: 'swept', size: 0.8 }, stats: {},
       roll: { grip: [-0.05, 0.25], drag: [0, 0.08], mass: [0, 0.03] } },
+    blades: { name: 'Canted blades', maker: 'vellani', blurb: 'Slip through a turn instead of ploughing it, so you carry more speed out. Thin and easily bent.',
+      look: { layout: 'vertical', shape: 'swept', size: 1.1 }, stats: { turnDrag: -0.6, toughness: -0.04 } },
+    planes: { name: 'Jump planes', maker: 'deepcut', blurb: 'Big enough to steer with in the air, and they set you down straight. Some drag.',
+      look: { layout: 'vertical', shape: 'delta', size: 1.3 }, stats: { air: 3, grip: 0.06, drag: 0.02, mass: 0.01 } },
   },
   rigging: {
     cables: { name: 'Cable rig', maker: 'stock', blurb: 'Cables and a cable coupling. The baseline.',
@@ -162,6 +196,8 @@ export const PARTS = {
     bungee: { name: 'Bungee job', maker: 'backyard', blurb: 'Cheap and light, loose and wobbly.',
       look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none' }, stats: { mass: -0.03 },
       roll: { turn: [-0.05, 0.12], damping: [-0.2, 0] } },
+    sprung: { name: 'Sprung outriggers', maker: 'deepcut', blurb: 'Soaks up rough ground and crooked landings. Heavy, and a little lazy to turn.',
+      look: { spacing: 2.3, distance: 7.6, tether: 'struts', coupling: 'cable' }, stats: { rough: -0.3, air: 1, turn: -0.03, mass: 0.03 } },
   },
   cockpit: {
     teardrop: { name: 'Teardrop', maker: 'garrison', blurb: 'The baseline.',
@@ -173,6 +209,10 @@ export const PARTS = {
     bucket: { name: 'Bucket seat', maker: 'backyard', blurb: 'A seat in a tub in a hope.',
       look: { shape: 'tub', length: 2.8, width: 1.1 }, stats: {},
       roll: { drag: [-0.03, 0.04], mass: [-0.04, 0], cockpitDamage: [1, 1.3] } },
+    remora: { name: 'Remora', maker: 'vellani', blurb: 'Shaped to sit in another pod\'s slipstream: a far stronger tow. Nothing special on its own.',
+      look: { shape: 'needle', length: 3.4, width: 0.95 }, stats: { draft: 0.7, cockpitDamage: 1.1 } },
+    turret: { name: 'Gunship cab', maker: 'garrison', blurb: 'The guns are gone, the attitude stayed. Rivals who lean on you bounce off. Heavy and blunt.',
+      look: { shape: 'tub', length: 3.6, width: 1.15 }, stats: { shove: 0.4, cockpitDamage: 0.75, drag: 0.015, mass: 0.03 } },
   },
   plating: {
     service: { name: 'Service plate', maker: 'garrison', blurb: 'The baseline.', look: { armour: 'standard' }, stats: {} },
@@ -183,6 +223,10 @@ export const PARTS = {
     scrap: { name: 'Scrap plate', maker: 'backyard', blurb: 'Whatever was lying about, welded on.',
       look: { armour: 'heavy' }, stats: {},
       roll: { toughness: [-0.02, 0.1], cockpitDamage: [0.7, 1.1], mass: [0.02, 0.06] } },
+    rambars: { name: 'Ram bars', maker: 'garrison', blurb: 'For drivers who consider overtaking a contact sport. You shove them; they do not shove you.',
+      look: { armour: 'bars' }, stats: { shove: 0.8, mass: 0.03, drag: 0.01 } },
+    skids: { name: 'Skid plates', maker: 'deepcut', blurb: 'Slides over rough ground and stones instead of digging in. Off the course is still on the way.',
+      look: { armour: 'skids' }, stats: { rough: -0.35, mass: 0.02 } },
   },
   tank: {
     standard: { name: 'Standard tank', maker: 'garrison', blurb: 'The baseline.', look: { tank: 'standard' }, stats: {} },
@@ -190,6 +234,11 @@ export const PARTS = {
       look: { tank: 'small' }, stats: { tank: -0.15, mass: -0.02 } },
     long: { name: 'Long-range tank', maker: 'deepcut', blurb: 'More fuel, more reheat, but heavier at the start.',
       look: { tank: 'long range' }, stats: { tank: 0.2, mass: 0.03 } },
+    drop: { name: 'Drop tanks', maker: 'garrison', blurb: 'Lots of fuel in two draggy pods that fall away once half of it is burnt. Slow start, clean finish.',
+      look: { tank: 'drop' }, stats: { tank: 0.3, mass: 0.01, dropDrag: 0.05 } },
+    jerry: { name: 'Jerry cans', maker: 'backyard', blurb: 'As many as the rope would hold. Some of them are water.',
+      look: { tank: 'long range' }, stats: {},
+      roll: { tank: [-0.05, 0.3], fuel: [0, 0.06], mass: [0, 0.05] } },
   },
 };
 
@@ -302,12 +351,21 @@ export const STAT_WORDS = {
   cooling: ['cooling', 1], reheat: ['reheat push', 1], reheatFuel: ['reheat fuel', -1], reheatHeat: ['reheat heat', -1],
   tank: ['tank size', 1], engineDamage: ['engine damage', -1], cockpitDamage: ['cockpit damage', -1],
   heat: ['heat', -1], redLine: ['red line', 1], wear: ['wear past red line', -1],
+  ram: ['push at speed', 1], limp: ['push lost to damage', -1], relight: ['relight time', -1], rough: ['rough ground effect', -1],
+  wake: ['heat in your wash', 1], light: ['reheat light-up speed', 1], reverse: ['reverser push', 1], turnDrag: ['speed lost turning', -1],
+  air: ['grip in the air', 1], shove: ['shove in a bump', 1], dropDrag: ['drag until half empty', -1],
   flapOpen: ['open-flap cooling', 1], flapDrag: ['open-flap drag', -1], flapSpeed: ['flap speed', 1],
 };
 export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
 
 /** A stat's change as a signed fraction (0.1 = 10% more), whichever way it is stored. */
 const change = (key, v) => (MULTIPLY_STATS.has(key) ? v - 1 : v);
+
+/** Ram works both ways, so it takes two phrases: what it does at top speed, and from a standstill. */
+export function ramWords(d) {
+  const signed = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+  return [`${signed(d)} push at top speed`, `${signed(-d)} push from slow`];
+}
 
 /**
  * A part's trade-offs in words: { gains: ['+16% push', ...], costs: ['red line 75%', ...] }.
@@ -322,6 +380,11 @@ export function describeStats(stats, redLineAt = 0.85) {
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
+    else if (key === 'ram') {
+      const [flatOut, slow] = ramWords(d);
+      gains.push(d > 0 ? flatOut : slow); costs.push(d > 0 ? slow : flatOut);
+      continue;
+    }
     else text = `${d > 0 ? '+' : ''}${Math.round(d * 100)}% ${words[0]}`;
     (d * words[1] > 0 ? gains : costs).push(text);
   }

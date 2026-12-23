@@ -9,6 +9,7 @@ import { particles, COLORS, effects } from './effects.js';
 import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
+import { tanksOn } from '../shared/podBuild.js';
 import { tuning } from '../shared/tuning.js';
 import { onCrust, rampLift } from '../shared/track.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
@@ -138,9 +139,25 @@ export class PodView {
     }
 
     this.updateAirBrakes(dt, time, speed);
+    this.updateDropTanks(dt);
 
     this.root.updateMatrixWorld(true);
     this.spawnTrailEffects(dt, speed);
+  }
+
+  /** Drop tanks tumble away behind once half the fuel is gone, and are back on after a stop for fuel. */
+  updateDropTanks(dt) {
+    const tanks = this.model.dropTanks;
+    if (!tanks.length) return;
+    this.tankFall = tanksOn(this.pod) ? 0 : (this.tankFall ?? 1) + dt;
+    const t = this.tankFall;
+    tanks.forEach((tank) => {
+      tank.userData.rest ??= tank.position.clone();
+      tank.visible = t < 0.8;
+      const out = Math.sign(tank.userData.rest.z);
+      tank.position.copy(tank.userData.rest).add(_world.set(-14 * t, -5 * t * t, out * 5 * t));
+      tank.rotation.set(0, out * 2 * t, 3 * t);
+    });
   }
 
   /**

@@ -103,6 +103,9 @@ export function handleEvents() {
       case 'gate':
         if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
         break;
+      case 'tanksAway':
+        if (mine) toast('Drop tanks away');
+        break;
       case 'pitIn':
         if (mine) {
           const work = [e.fuel > 0.01 && `fuel +${Math.round(e.fuel * 100)}%`, e.repair > 0.01 && 'repairs'].filter(Boolean).join(', ');

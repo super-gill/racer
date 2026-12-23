@@ -20,6 +20,8 @@ export const PodFactory = (() => {
   const cable = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6 });
   // Air brake petals: bare metal outside, painted warning red inside (only seen when they open).
   const brakeInner = new THREE.MeshStandardMaterial({ color: 0xc8281e, metalness: 0.2, roughness: 0.55 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9963a, metalness: 0.9, roughness: 0.25, side: THREE.DoubleSide });
+  const pipeMetal = new THREE.MeshStandardMaterial({ color: 0x8d8b84, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide });   // open pipes: seen from inside too
   const UP = new THREE.Vector3(0, 1, 0);
   // Air brake styles, one per maker (parts.js): see buildEngine.
   const garrisonPlate = new THREE.MeshStandardMaterial({ color: 0x5b5e48, metalness: 0.5, roughness: 0.6 });
@@ -294,6 +296,57 @@ export const PodFactory = (() => {
     });
   }
 
+  /** A snorkel standing up off an intake of radius r at x: a bent pipe with its mouth facing forward. */
+  function snorkelGeometry(r, x) {
+    const pieces = [
+      new THREE.CylinderGeometry(r * 0.42, r * 0.5, r * 1.5, 14, 1, true).translate(x - r * 0.5, r * 1.45, 0),
+      new THREE.SphereGeometry(r * 0.42, 14, 10).translate(x - r * 0.5, r * 2.2, 0),
+      new THREE.CylinderGeometry(r * 0.55, r * 0.4, r * 0.7, 14, 1, true).rotateZ(-Math.PI / 2).translate(x - r * 0.15, r * 2.2, 0),
+    ];
+    const merged = mergeGeometries(pieces);
+    pieces.forEach((g) => g.dispose());
+    return merged;
+  }
+
+  /** A ring of brass trumpets round the mouth of an intake of radius r at x. */
+  function trumpetGeometry(r, x) {
+    const pieces = Array.from({ length: 7 }, (_, i) => new THREE.CylinderGeometry(r * 0.3, r * 0.11, r * 0.95, 12, 1, true)
+      .rotateZ(-Math.PI / 2).translate(x + r * 0.3, i ? r * 0.64 : 0, 0).rotateX((i / 6) * Math.PI * 2));
+    const merged = mergeGeometries(pieces);
+    pieces.forEach((g) => g.dispose());
+    return merged;
+  }
+
+  /** Bent tube bumpers for a cockpit of length L and half width W: a hoop round the nose and a rail down each side. */
+  function barsGeometry(L, W) {
+    const at = (x, y, z) => new THREE.Vector3(x, y, z);
+    /** @type {any[]} */
+    const pieces = [-0.18, 0.18].map((y) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      at(-L * 0.36, y, -W * 1.12), at(L * 0.2, y, -W * 1.2), at(L * 0.5, y, -W * 0.65), at(L * 0.6, y, 0),
+      at(L * 0.5, y, W * 0.65), at(L * 0.2, y, W * 1.2), at(-L * 0.36, y, W * 1.12)]), 36, 0.06, 7));
+    for (const [x, z] of [[-L * 0.36, 1.12], [L * 0.2, 1.2], [L * 0.5, 0.65]]) for (const side of [-1, 1]) {
+      pieces.push(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6).translate(x, 0, side * z * W));
+    }
+    // Tubes and cylinders are both indexed with the same attributes, so they merge.
+    const merged = mergeGeometries(pieces);
+    pieces.forEach((g) => g.dispose());
+    return merged;
+  }
+
+  /** A pair of runners turned up at the front, under a cockpit of length L and half width W. */
+  function skidsGeometry(L, W, drop) {
+    const pieces = [];
+    for (const side of [-1, 1]) {
+      const z = side * W * 0.7;
+      pieces.push(new THREE.BoxGeometry(L * 0.85, 0.07, 0.3).translate(-L * 0.05, -drop, z));
+      pieces.push(new THREE.BoxGeometry(L * 0.22, 0.07, 0.3).rotateZ(0.6).translate(L * 0.46, -drop + L * 0.06, z));
+      for (const x of [-L * 0.3, L * 0.2]) pieces.push(new THREE.BoxGeometry(0.08, drop, 0.08).translate(x, -drop / 2, z));
+    }
+    const merged = mergeGeometries(pieces);
+    pieces.forEach((g) => g.dispose());
+    return merged;
+  }
+
   /* ---------- Engine ---------- */
 
   function engineProfile(e) {
@@ -360,6 +413,9 @@ export const PodFactory = (() => {
       bars.forEach((g) => g.dispose());
       ring.dispose();
     }
+
+    if (e.intake === 'snorkel') group.add(new THREE.Mesh(snorkelGeometry(e.intakeRadius, front), pipeMetal));
+    if (e.intake === 'trumpets') group.add(new THREE.Mesh(trumpetGeometry(e.intakeRadius, front), brass));
 
     // Nozzle: dark throat; afterburner nozzles get a ring of iris petals.
     const throat = new THREE.Mesh(new THREE.CircleGeometry(exit * 0.86, 24).rotateY(-Math.PI / 2), intakeDark);
@@ -506,6 +562,27 @@ export const PodFactory = (() => {
       nose.userData.slot = 'plating';
       group.add(nose);
     }
+    if (c.armour === 'bars' || c.armour === 'skids') {
+      const extra = new THREE.Mesh(c.armour === 'bars' ? barsGeometry(c.length, c.width) : skidsGeometry(c.length, c.width, 0.75), c.armour === 'bars' ? chrome : darkMetal);
+      extra.userData.slot = 'plating';
+      group.add(extra);
+    }
+    // Drop tanks: a big pod on a pylon each side. The game hides them once they have fallen away (podView.js).
+    const dropTanks = [];
+    if (c.tank === 'drop') {
+      const r = c.width * 0.3, len = c.length * 0.6;
+      for (const side of [-1, 1]) {
+        const tank = new THREE.Group();
+        tank.add(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14).rotateZ(Math.PI / 2), garrisonPlate));
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(len * 0.4, 0.08, 0.5), darkMetal);
+        pylon.position.set(0, r * 0.4, -side * (r + 0.1));
+        tank.add(pylon);
+        tank.position.set(-c.length * 0.1, -c.width * 0.18, side * (c.width + r + 0.3));
+        tank.traverse((o) => { o.userData.slot = 'tank'; });
+        group.add(tank);
+        dropTanks.push(tank);
+      }
+    }
     // Long-range tank: a pannier slung on each side. Small and standard tanks sit inside the hull.
     if (c.tank === 'long range') {
       const r = c.width * 0.22, len = c.length * 0.5;
@@ -516,7 +593,7 @@ export const PodFactory = (() => {
         group.add(pannier);
       }
     }
-    return { group, material };
+    return { group, material, dropTanks };
   }
 
   /* ---------- Links between the parts ---------- */
@@ -665,6 +742,8 @@ export const PodFactory = (() => {
         mesh(new THREE.CylinderGeometry(0.025, 0.025, span, 4), darkMetal, 0.42, 0, k * r / 2.6);
         mesh(new THREE.CylinderGeometry(0.025, 0.025, span, 4).rotateX(Math.PI / 2), darkMetal, 0.42, k * r / 2.6, 0);
       }
+      if (look.intake === 'snorkel') mesh(snorkelGeometry(r, 0.38), pipeMetal);
+      if (look.intake === 'trumpets') mesh(trumpetGeometry(r, 0.38), brass);
     } else if (slot === 'nozzle') {
       const n = look.nozzleLength, exit = look.nozzle === 'afterburner' ? 0.5 : 0.36;
       mesh(latheAlongX([[exit * 0.86, -n / 2 + 0.1], [exit, -n / 2], [0.53, n / 2], [0.6, n / 2 + 0.3]], 24));
@@ -704,6 +783,10 @@ export const PodFactory = (() => {
       const c = spec.cockpit;
       const canopy = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, c.length * 0.1, c.width * 0.45);
       canopy.scale.set(c.length * 0.22, c.width * 0.5, c.width * 0.55);
+    } else if (slot === 'plating' && look.armour === 'bars') {
+      mesh(barsGeometry(3, 0.9), finish);
+    } else if (slot === 'plating' && look.armour === 'skids') {
+      mesh(skidsGeometry(3, 0.9, 0.6), finish);
     } else if (slot === 'plating') {
       const thick = { light: 0.03, standard: 0.07, heavy: 0.15 }[look.armour], sheets = { light: 1, standard: 2, heavy: 3 }[look.armour];
       for (let i = 0; i < sheets; i++) {
@@ -711,7 +794,8 @@ export const PodFactory = (() => {
         sheet.rotation.set(-0.18, 0, i * 0.04);
       }
     } else if (slot === 'tank') {
-      const len = { small: 0.8, standard: 1.3, 'long range': 2.1 }[look.tank];
+      const len = { small: 0.8, standard: 1.3, 'long range': 2.1, drop: 1.6 }[look.tank];
+      if (look.tank === 'drop') mesh(new THREE.BoxGeometry(0.7, 0.4, 0.08), darkMetal, 0, 0.55);   // the pylon it hangs from
       mesh(new THREE.CapsuleGeometry(0.42, len, 6, 18).rotateZ(Math.PI / 2));
       for (const x of [-len * 0.35, len * 0.35]) ring(0.43, 0.03, x, darkMetal);
       mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), chrome, 0, 0.46);
@@ -721,7 +805,7 @@ export const PodFactory = (() => {
   }
 
   /** Materials shared by every model: never freed. */
-  const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust,
+  const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, garrisonPlate, hazardYellow, hazardBlack, rust, brass, pipeMetal,
     ...Object.values(MAKER_FINISH)]);
   function freeModel(root) {
     root.traverse((/** @type {any} */ o) => {
@@ -743,6 +827,7 @@ export const PodFactory = (() => {
    *   root, body            position/heading group, and the bank/pitch group inside it
    *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, material, reverserPivots, airBrakes }, left then right
    *   cockpit, cockpitBase  cockpit group and its rest position
+   *   dropTanks             groups on the cockpit that fall away in a race, if it has any
    *   links                 group holding the cables or struts (hide it when the pod breaks up)
    *   linkList              the individual links, for the game's pod rig to bend (see buildLinks)
    *   updateLinks()         call after moving engines or cockpit so links stay attached
@@ -780,7 +865,7 @@ export const PodFactory = (() => {
     });
 
     return {
-      root, body, engines, cockpit: cockpit.group, cockpitBase, links: links.group,
+      root, body, engines, cockpit: cockpit.group, cockpitBase, dropTanks: cockpit.dropTanks, links: links.group,
       linkList: links.list, updateLinks: links.update,
       dispose() {
         freeModel(root);
