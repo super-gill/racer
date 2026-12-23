@@ -1,5 +1,5 @@
 /**
- * Credits, owned parts and the junk shop: the garage. Free play (the workshop and every
+ * Credits, owned parts and the junk yard: the garage. Free play (the workshop and every
  * preset) keeps every part unlocked. The garage pod is the one you pay for: it can only fit parts you
  * own, and racing it is what earns credits.
  *
@@ -9,8 +9,8 @@
  *             a Backyard part keeps the roll it came with, for good.
  *   fitted    which owned part is in each slot ('none' for the free "None" fins or air brakes, null if
  *             the part was scrapped and nothing has replaced it)
- *   shop      the junk shop: one hub stocking a rotating mix from every maker, mostly used, some new.
- *             It restocks every SHOP_RESTOCK_RACES paid races.
+ *   shop      the junk yard's small ads: used parts from every maker, and all the Backyard scrap there is.
+ *             New ads come every SHOP_RESTOCK_RACES paid races. New parts are sold by mail order (shops.js).
  *   look      the garage pod's trims, auto-flap target and livery (free to change)
  *
  * A used part is cheaper because it is already worn (parts.js WEAR). Racing damages and wears the fitted
@@ -25,7 +25,7 @@ import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
 
 export const STARTING_CREDITS = 600;
-export const SHOP_SIZE = 8;
+export const SHOP_SIZE = 12;
 export const SHOP_RESTOCK_RACES = 3;
 
 /** What a new part costs, before its maker: the engines are the big buy. */
@@ -65,13 +65,13 @@ export function newPrice(slot, id, roll) {
   return round10(SLOT_PRICE[slot] * (standard ? STANDARD_PRICE : MAKER_PRICE[maker]) + LUCK_PRICE * luck(slot, id, roll));
 }
 
-/** What a part costs at a condition: used goes for 47% (worn) to 74% (barely used) of new, 80% if fully repaired. */
+/** What a part costs at a condition: used goes for 41% (worn) to 74% (barely used) of new, 80% if fully repaired. */
 export function priceAt(slot, id, cond, used = cond < 1, roll) {
   const price = newPrice(slot, id, roll);
   return !used ? price : round10(price * (0.2 + 0.6 * cond));
 }
 
-/** What the junk shop pays for a part you own: half what it would sell it for. */
+/** What the junk yard pays for a part you own: half what it would sell it for. */
 export const sellPrice = (item) => round10(priceAt(item.slot, item.part, item.cond, item.used, item.roll) * 0.5);
 
 /** Words for a part's condition: 'New', 'Used, 72%' or 'Repaired, 100%'. */
@@ -91,31 +91,36 @@ function rng(seed) {
   };
 }
 
+/** How often each maker turns up in the junk yard: mostly scrap and surplus, a racing part now and then. */
+const YARD_MIX = { backyard: 4, stock: 2.5, garrison: 2.5, deepcut: 2.5, vellani: 1 };
+
 /**
- * A fresh stock for the shop: SHOP_SIZE parts in different slots, any maker. About a quarter are new
- * (Backyard scrap rarely is); the rest are used, 45% to 90%. A Backyard part's roll is fixed on the
- * shelf, so what you see is what you get.
+ * A fresh page of ads for the junk yard: SHOP_SIZE used parts, at least one for every slot, from any maker, at
+ * 35% to 90%. A Backyard part's roll is fixed in the ad, so what you see is what you get.
  */
 export function stockShop(seed) {
   const r = rng(seed);
   const slots = [...SLOT_KEYS];
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
-  return slots.slice(0, SHOP_SIZE).map((slot, i) => {
+  while (slots.length < SHOP_SIZE) slots.push(SLOT_KEYS[Math.floor(r() * SLOT_KEYS.length)]);
+  return slots.map((slot, i) => {
     const ids = Object.keys(PARTS[slot]).filter((id) => !isFreePart(slot, id));
-    const part = ids[Math.floor(r() * ids.length)];
-    const scrap = PARTS[slot][part].maker === 'backyard';
-    const cond = r() < (scrap ? 0.1 : 0.25) ? 1 : round2(0.45 + r() * 0.45);
+    let at = r() * ids.reduce((sum, id) => sum + YARD_MIX[PARTS[slot][id].maker], 0);
+    const part = ids.find((id) => (at -= YARD_MIX[PARTS[slot][id].maker]) < 0) ?? ids[0];
+    const cond = round2(0.35 + r() * 0.55);
     const roll = PARTS[slot][part].roll ? 1 + Math.floor(r() * ROLL_MAX) : undefined;
-    const listing = { id: `s${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond, cond < 1, roll) };
+    const listing = { id: `${AD_ID}${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond, true, roll) };
     return roll ? { ...listing, roll } : listing;
   });
 }
+/** What an ad's id starts with. The junk shop before v0.42 used 's', and its stock isn't these ads. */
+const AD_ID = 'y';
 
 const newShopSeed = () => 1 + Math.floor(Math.random() * 0x7fffffff);
 
 /**
  * What a new career's pod differs in from the stock one: heavy mining and army surplus. Slow, tough and steady,
- * and worn to STARTER_COND, so the junk shop's ordinary parts are a step up from the first race.
+ * and worn to STARTER_COND, so the junk yard's ordinary parts are a step up from the first race.
  */
 const STARTER_PARTS = { engines: 'haulmaster', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'tub' };
 export const STARTER_COND = 0.85;
@@ -167,14 +172,21 @@ export function garageSpec(g) {
 
 /**
  * The garage pod's spec with another part in one slot: item is anything with a part, cond and maybe a roll
- * (an owned part, a shop listing), or 'none'. For comparing before you fit or buy; changes nothing.
+ * (an owned part, an ad, a new part), or 'none'. For comparing before you fit or buy; changes nothing.
  */
-export function specWith(g, slot, item) {
-  const spec = garageSpec(g);
-  const { [slot]: _roll, ...rolls } = spec.rolls, { [slot]: _cond, ...cond } = spec.cond;
-  if (item !== 'none' && item.roll) rolls[slot] = item.roll;
-  if (item !== 'none' && item.cond < 1) cond[slot] = item.cond;
-  return sanitizeSpec({ ...spec, parts: { ...spec.parts, [slot]: item === 'none' ? 'none' : item.part }, rolls, cond });
+export const specWith = (g, slot, item) => specWithAll(g, [item === 'none' ? { slot, part: 'none', cond: 1 } : { ...item, slot }]);
+
+/** The garage pod's spec with several other parts on it, each { slot, part, cond, roll? }. The last one for a slot counts. */
+export function specWithAll(g, items) {
+  const spec = garageSpec(g), parts = { ...spec.parts }, rolls = { ...spec.rolls }, cond = { ...spec.cond };
+  for (const item of items) {
+    parts[item.slot] = item.part;
+    delete rolls[item.slot];
+    delete cond[item.slot];
+    if (item.roll) rolls[item.slot] = item.roll;
+    if (item.cond < 1) cond[item.slot] = item.cond;
+  }
+  return sanitizeSpec({ ...spec, parts, rolls, cond });
 }
 
 /** The parts you own that aren't fitted: what is on the racks. */
@@ -187,7 +199,7 @@ export function fitItem(g, slot, id) {
   return true;
 }
 
-/** Buys a shop listing: it joins your parts (not fitted). { ok, text }. */
+/** Buys a part from the junk yard's ads: it joins your parts (not fitted). { ok, text }. */
 export function buyListing(g, listingId) {
   const listing = g.shop.stock.find((l) => l.id === listingId);
   if (!listing) return { ok: false, text: 'That part has gone' };
@@ -198,7 +210,7 @@ export function buyListing(g, listingId) {
   return { ok: true, item, text: `Bought ${PARTS[listing.slot][listing.part].name} for ${listing.price} cr` };
 }
 
-/** Sells a part you own back to the shop. A fitted part has to come off first. { ok, text }. */
+/** Sells a part you own to the junk yard. A fitted part has to come off first. { ok, text }. */
 export function sellItem(g, itemId) {
   const item = g.items.find((it) => it.id === itemId);
   if (!item) return { ok: false, text: 'You don\'t own that part' };
@@ -270,7 +282,7 @@ export function prizeFor(place, out, difficulty, win = null) {
 }
 
 /**
- * Pays a career race and counts it towards the shop's restock. share: how much of the prize is yours.
+ * Pays a career race and counts it towards the junk yard's new ads. share: how much of the prize is yours.
  * Returns { prize, restocked }.
  */
 export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, shopSeed = newShopSeed()) {
@@ -319,9 +331,11 @@ export function sanitizeGarage(raw) {
   const shop = raw.shop;
   const seed = Number.isInteger(shop?.seed) && shop.seed > 0 ? shop.seed : newShopSeed();
   // The stock is rebuilt from its seed (so prices can't be edited), less what was already bought.
-  const left = new Set(Array.isArray(shop?.stock) ? shop.stock.map((l) => l?.id) : []);
+  // A junk shop from before the yard (v0.41) has other parts under other ids: it gets the yard's ads in full.
+  const saved = Array.isArray(shop?.stock) ? shop.stock.map((l) => String(l?.id)) : null;
+  const keep = saved && !saved.some((id) => !id.startsWith(AD_ID)) ? new Set(saved) : null;
   g.shop = { seed, racesLeft: Number.isInteger(shop?.racesLeft) ? Math.min(SHOP_RESTOCK_RACES, Math.max(1, shop.racesLeft)) : SHOP_RESTOCK_RACES,
-    stock: stockShop(seed).filter((l) => !Array.isArray(shop?.stock) || left.has(l.id)) };
+    stock: stockShop(seed).filter((l) => !keep || keep.has(l.id)) };
   // The look goes through the spec sanitizer, which knows every livery field's range.
   const look = sanitizeSpec({ ...defaultLook(), ...(raw.look && typeof raw.look === 'object' ? raw.look : {}) });
   g.look = { trim: look.trim, flaps: { target: look.flaps.target }, livery: look.livery };

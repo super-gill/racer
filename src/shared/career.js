@@ -1,5 +1,5 @@
 /**
- * The career: one save that holds the garage (garage.js: credits, parts, the junk shop) and everything
+ * The career: one save that holds the garage (garage.js: credits, parts, the junk yard) and everything
  * that lasts from race to race: damage and wear, what has been unlocked and what you have won.
  *
  * Damage is permanent. A race has three damage zones (damage.js): two engines and the cockpit. When it
