@@ -1706,12 +1706,15 @@ function tournamentChecks() {
     const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], nextTrack(t));
     me.autodrive = true;
     while (race.phase !== 'finished' && race.time < 400) simStep(FIXED_DT);
-    const before = performance.now();
+    const before = performance.now(), from = race.time;
     finishField(FINISH_FIELD_LIMIT);
     const ms = performance.now() - before;
     drainEvents();
     const order = standings();
-    check(order.every((p) => !p.active), `${trackInfo.name}: field raced to the line in ${ms.toFixed(0)} ms`);
+    // Destroyed early on, the others can need longer than the limit: then they are placed by how far they got.
+    const going = order.filter((p) => p.active), cutOff = !!me.dnf && race.time - from >= FINISH_FIELD_LIMIT - FIXED_DT;
+    check(!going.length || (cutOff && going.every((p, i) => !i || p.progress <= going[i - 1].progress)),
+      `${trackInfo.name}: field raced to the line${going.length ? ' or the time limit' : ''} in ${ms.toFixed(0)} ms`);
     scoreRace(t, order.map((p) => ({ key: p.human ? 'you' : `ai:${p.name}`, name: p.name, human: p.human, dnf: p.dnf })));
   }
   const v = standingsView(t);
