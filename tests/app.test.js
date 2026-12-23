@@ -31,6 +31,7 @@ async function start() {
     ...(built ? { executablePath: path.resolve(built), args: flags } : { args: [...flags, '.'] }),
     env: { ...process.env, PODRACER_DATA: data, PORT: String(PORT) }, timeout: 90000,
   });
+  running = app;
   const page = await app.firstWindow();
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -41,6 +42,8 @@ async function start() {
 
 const hangar = async (page) => { await page.click('#menu-career'); await page.locator('#hangar.show').waitFor(); };
 
+/** @type {any} */
+let running = null;
 try {
   let { app, page, errors } = await start();
   check('the app opens the game', (await page.textContent('#title-version')).includes('Prototype v'));
@@ -76,11 +79,17 @@ try {
   const mark = JSON.parse(saved()[CAREER]);
   const credits = mark.credits = 4321;
   writeFileSync(saveFile, JSON.stringify({ ...saved(), [CAREER]: JSON.stringify(mark) }));
-  const other = http.createServer((_, res) => res.end('something else')).listen(PORT);
+  // The first port is taken on IPv6 only, which Windows lets another program share, and the second as usual.
+  const occupy = (host, port) => new Promise((resolve, reject) => {
+    const server = http.createServer((_, res) => res.end('something else'));
+    server.once('error', reject);
+    server.listen(port, host, () => resolve(server));
+  });
+  const others = [await occupy('::1', PORT).catch(() => occupy('0.0.0.0', PORT)), await occupy('0.0.0.0', PORT + 1)];
   ({ app, page, errors } = await start());
-  check('the career is there on another port too', page.url().includes(String(PORT + 1)) && (await page.textContent('#menu-career')).includes(`${credits} cr`), page.url());
+  check('the career is there on another port too', page.url().includes(String(PORT + 2)) && (await page.textContent('#menu-career')).includes(`${credits} cr`), page.url());
   await app.close();
-  other.close();
+  for (const server of others) server.close();
   writeFileSync(saveFile, '{"pod-proto.career.v2": "{\\"v\\":2,\\"cre');
   ({ app, page, errors } = await start());
   check('a damaged save file falls back to the last good one', (await page.textContent('#menu-career')).includes(`${credits} cr`), await page.textContent('#menu-career'));
@@ -117,7 +126,8 @@ try {
 } catch (err) {
   check('ran to the end', false, err.message);
 } finally {
-  rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+  await running?.close().catch(() => {});
+  try { rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (err) { console.log(`  (left ${data}: ${err.code})`); }
 }
 console.log(failed ? `\nFAIL: ${failed}` : '\nPASS');
 process.exit(failed ? 1 : 0);

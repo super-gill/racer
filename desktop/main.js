@@ -7,6 +7,7 @@
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../server/host.js';
@@ -28,8 +29,21 @@ let port = 0;
 /** After a transfer the page still holds the old career: what it saves is ignored until it has reloaded. */
 let stale = false;
 
+/**
+ * True if another program answers on this port over IPv6. The host listens on IPv4, and Windows lets the two share a
+ * port, but the window's "localhost" tries IPv6 first and would open the other program.
+ */
+const takenOnIPv6 = (at) => new Promise((resolve) => {
+  const socket = net.connect({ host: '::1', port: at });
+  const done = (taken) => { socket.destroy(); resolve(taken); };
+  socket.setTimeout(1000, () => done(false));
+  socket.once('connect', () => done(true));
+  socket.once('error', () => done(false));
+});
+
 async function startOnFreePort(handle) {
   for (port = FIRST_PORT; port < FIRST_PORT + PORTS_TO_TRY; port++) {
+    if (await takenOnIPv6(port)) continue;
     try { return await startHost({ files: diskFiles, port, handle, log: () => {} }); } catch (err) { if (err.code !== 'EADDRINUSE') throw err; }
   }
   throw new Error(`Ports ${FIRST_PORT} to ${FIRST_PORT + PORTS_TO_TRY - 1} are all in use by other programs.`);
