@@ -170,7 +170,9 @@ const parts = {
     check('F spends it', left < 2.6 && left > 0, left.toFixed(2));
     await page.evaluate(() => { __dev.pods.find((p) => p.human).water = 0.05; __dev.fastForward(0.2); });
     await toast('Water tank empty');
-    check('and says when it is gone', (await text('#water-left')) === 'empty');
+    // The message comes with the event, the bar a frame later.
+    await page.waitForFunction(() => document.getElementById('water-left').textContent === 'empty');
+    check('and says when it is gone', true);
   },
 
   async cup(browser, errors) {
