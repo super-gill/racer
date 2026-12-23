@@ -39,13 +39,13 @@ import {
   initLobby, showLobby, refreshLobbyPods, renderLobby, lobbyChoice, lobbyError, toggleReady, savedPod, choosePod, fillPodSelect,
   savedTrack, saveTrack, savedDifficulty, saveDifficulty,
 } from './lobby.js';
-import { loadCareer, saveCareer, loadGaragePod, loanerPod, LOANER_CHOICE } from './careerStore.js';
-import { fixCost, fixEverything } from '../shared/garage.js';
+import { loadCareer, saveCareer, resetCareer, loadGaragePod, loanerPod, LOANER_CHOICE } from './careerStore.js';
+import { fixCost, fixEverything, spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
 import { YOU, startEvent, rivals, lineUp, leagueOf, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { initMenu, showPage, openPage, menuKeys, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
-import { initHangar, enterHangar, leaveHangar, hangarKeys, drawHangarFrame, podSummary } from './hangar.js';
+import { initHangar, resetRaceBoard, enterHangar, leaveHangar, hangarKeys, drawHangarFrame, podSummary } from './hangar.js';
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -798,11 +798,13 @@ initMenu({
     if (name === 'home') showCareerButton();
     else if (name === 'setup') setupPod();
     else if (name === 'settings') renderSettings();
+    else if (name === 'reset') showResetNote();
   },
   action: (name) => {
     takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
     if (name === 'lan') startLan();
     else if (name === 'hangar') goHangar();
+    else if (name === 'reset-career') startCareerAgain();
     else if (name === 'start' && setupMode() === 'cup') startTournament(setupCup());
     else if (name === 'start') startRace();
   },
@@ -835,6 +837,24 @@ function renderSettings() {
 /** Home page: the Career button shows your credits. */
 function showCareerButton() {
   $('menu-career').firstChild.textContent = `Career · ${loadCareer().credits} cr`;
+}
+
+/** Start career again page: what you would lose, and what stays. */
+function showResetNote() {
+  const c = loadCareer(), spares = spareItems(c).length, titles = wonTitles(c.season).length;
+  const lose = [`your ${c.credits} cr`, `your pod${spares ? ` and ${spares} spare part${spares === 1 ? '' : 's'}` : ''}`,
+    `your place in the ranking (${ordinal(standingOf(c.season).rank)})`, ...(titles ? [`${titles} title${titles === 1 ? '' : 's'}`] : []),
+    'your open tracks, results and test times'];
+  $('reset-note').textContent = `You lose ${lose.slice(0, -1).join(', ')}, and ${lose.at(-1)}. You start again with ${STARTING_CREDITS} cr and a stock pod, in 60th. `
+    + 'Settings and free builds stay as they are.';
+}
+
+/** Wipes the career and opens the hangar on the new one. */
+function startCareerAgain() {
+  if (!resetCareer()) { toast("This browser won't save: nothing was changed"); return; }
+  resetRaceBoard();
+  goHangar();
+  toast('A new career. Good luck');
 }
 
 /** Setup page: the practice pod picked there, if a career pod (or another) is still loaded. Career pods race from the hangar. */

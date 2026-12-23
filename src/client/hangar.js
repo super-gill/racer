@@ -63,6 +63,12 @@ function loadPick() {
 }
 const savePick = () => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* not saved, still applied */ } };
 
+/** A new career: the race board goes back to its first picks, in your own pod. */
+export function resetRaceBoard() {
+  try { localStorage.removeItem(PICK_KEY); } catch { /* storage blocked */ }
+  Object.assign(pick, loadPick());
+}
+
 /** The race board's track: the one picked, or the first one open to you while that is locked. */
 const isOpen = (id) => career.unlocks.tracks.includes(id);
 const pickedTrack = () => (isOpen(pick[pick.mode]) ? pick[pick.mode] : TRACKS.find((t) => isSprint(t) === (pick.mode === 'sprint') && isOpen(t.id)).id);

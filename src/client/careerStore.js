@@ -3,7 +3,7 @@
  * this browser, shared by the game and the workshop.
  */
 import { garageSpec } from '../shared/garage.js';
-import { sanitizeCareer, isCareerSave, canRace, LOANER_SPEC } from '../shared/career.js';
+import { newCareer, sanitizeCareer, isCareerSave, canRace, LOANER_SPEC } from '../shared/career.js';
 
 export const CAREER_KEY = 'pod-proto.career.v2';
 /** The save from before careers (v0.19 to v0.23): read once to start the career, then left alone. */
@@ -34,6 +34,16 @@ export function loadCareer() {
 /** Saves the career. Returns false if the browser won't store it. */
 export function saveCareer(c) {
   try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); return true; } catch { return false; }
+}
+
+/**
+ * Throws the career away and starts a new one. The old garage save goes too, so its credits can't come back.
+ * Settings (sound, controls, camera) have keys of their own and stay. Returns false if the browser won't store it.
+ */
+export function resetCareer() {
+  if (!saveCareer(newCareer())) return false;
+  try { localStorage.removeItem(OLD_GARAGE_KEY); } catch { /* the new career is saved, and is read first */ }
+  return true;
 }
 
 /** The loaner, as a saved pod record. */

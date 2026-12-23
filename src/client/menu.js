@@ -5,7 +5,8 @@
  *   practice Single race, Sprint or a cup in any other pod (earns nothing), or the Free build workshop
  *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
  *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
- *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js)
+ *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by main.js), and the way to reset
+ *   reset    start the career again: says what goes, and asks
  *   howto    the rules, in tabs
  *
  * Buttons say what they do with data attributes: data-go="page" opens a page (data-mode is passed
@@ -37,7 +38,7 @@ export const setupCup = () => cupDef(menu.cup);
 export const menuPage = () => menu.page;
 
 /**
- * Wires the buttons. action(name): data-action buttons ('hangar', 'start', 'lan').
+ * Wires the buttons. action(name): data-action buttons ('hangar', 'start', 'lan', 'reset-career').
  * trackPicked(id): a practice track was clicked. difficultyPicked(d): an AI difficulty was clicked.
  * setting(name, value): a Settings button (data-setting, data-value) was clicked.
  * pageShown(name): a page is about to show, to fill it in (settings, home's credits).
