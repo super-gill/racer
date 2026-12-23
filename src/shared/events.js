@@ -18,6 +18,7 @@
  *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)
  *   land        pod, x, y, strength, slip   touched down after a jump (strength = falling speed, slip = sideways speed)
  *   rockfall    x, y, size            a loose rock came down on the road (hazards.js)
+ *   tanksAway   pod                   half the fuel is gone: its drop tanks fall away
  *   stall       pod, engine ('engineL' | 'engineR'), smoke   compressor stall from wash (smoke: true if smoke caused it)
  */
 
