@@ -44,11 +44,13 @@ import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
 import * as Season from '../src/shared/season.js';
-import { RACERS, WORKS_PODS, racerDef, racerPod } from '../src/shared/racers.js';
+import { RACERS, WORKS_PODS, racerDef, racerPod, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
 import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
+
+const PARTS_OF_FIELD = [FRONT, MIDDLE, BACK];
 
 function runRace(label, humans) {
   label = `${trackInfo.name}, ${label}`;
@@ -843,9 +845,11 @@ function seasonChecks() {
 
   // Data: 59 different racers, and leagues whose championships are real, with fees that add up to the plan's.
   check(RACERS.length === 59 && new Set(RACERS.map((r) => r.id)).size === 59 && new Set(RACERS.map((r) => r.number)).size === 59, 'the racers are not 59 different ones');
-  check(RACERS.every((r) => PRESETS[r.pod] && LEAGUES.every((_, l) => { const { spec } = racerPod(r, l); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; })), 'a racer has an invalid pod');
-  const average = LEAGUES.map((_, l) => RACERS.reduce((n, r) => n + podRating(racerPod(r, l).spec), 0) / RACERS.length);
-  check(average.every((v, l) => !l || v > average[l - 1] + 15), `the leagues' pods don't get better on the way up (${average.map(Math.round).join(', ')})`);
+  check(RACERS.every((r) => PRESETS[r.pod] && LEAGUES.every((_, l) => PARTS_OF_FIELD.every((part) => { const { spec } = racerPod(r, l, part); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; }))), 'a racer has an invalid pod');
+  const ratings = (part) => LEAGUES.map((_, l) => RACERS.reduce((n, r) => n + podRating(racerPod(r, l, part).spec), 0) / RACERS.length);
+  const fields = PARTS_OF_FIELD.map(ratings), climbs = (list, by) => list.every((v, l) => !l || v > list[l - 1] + by);
+  check(fields.every((list) => climbs(list, 10)) && fields[0].slice(0, 3).every((v, l) => v > fields[1][l] + 5 && fields[1][l] > fields[2][l]),
+    `the pods don't get better up the leagues and up each field (${fields.map((list) => list.map(Math.round).join(', ')).join(' / ')})`);
   check(podRating(PRESETS['Redline Special']) === STOCK_RATING && podRating(WORKS_PODS['Works Strada']) > podRating(PRESETS['Grey Ghost']) && podRating(PRESETS['Grey Ghost']) > STOCK_RATING
     && podRating({ ...PRESETS['Redline Special'], cond: { engines: 0.5, fins: 0.5 } }) < STOCK_RATING, 'the pod rating does not follow the pod');
   LEAGUES.forEach((l) => l.cups.forEach((id) => {
@@ -867,6 +871,12 @@ function seasonChecks() {
       if (done) return done;
     }
   };
+  // A strong driver always has a race on: every grid has a front runner, flat out, and each league has learners or slower pods too.
+  for (let i = 0; i < 60; i++) {
+    const s = Season.newSeason(), grid = s.field.map((id) => Season.lineUp(s, id));
+    const drawn = [grid, Season.drawField(s).map((id) => Season.lineUp(s, id))];
+    check(drawn.every((g) => new Set(g.map((r) => r.id)).size === 5 && g.some((r) => r.level === 'hard') && g.some((r) => r.level !== 'hard')), 'a Yard League grid has no front runner, or nobody else');
+  }
   const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `a season does not load the same: ${what}`);
 
   // Winning everything: 60th to first in the world in five seasons, with every title won.
@@ -979,13 +989,13 @@ function entryRuleChecks() {
   // Every rival gets into every event of their league, and the championships' rules are there to be met.
   let rules = 0;
   LEAGUES.forEach(({ name, limit, cups }, league) => {
-    for (const r of RACERS) check(!limit || ratingAsNew(racerPod(r, league).spec) <= limit, `${r.name} is over the ${name}'s limit`);
+    for (const r of RACERS) for (const part of PARTS_OF_FIELD) check(!limit || ratingAsNew(racerPod(r, league, part).spec) <= limit, `${r.name} is over the ${name}'s limit`);
     for (const id of cups) {
       const { rule } = cupDef(id);
       if (!rule) continue;
       rules++;
-      for (const r of RACERS) {
-        const spec = meetRule(racerPod(r, league).spec, rule), problems = entryProblems(spec, { limit, rule });
+      for (const r of RACERS) for (const part of PARTS_OF_FIELD) {
+        const spec = meetRule(racerPod(r, league, part).spec, rule), problems = entryProblems(spec, { limit, rule });
         check(!problems.length && JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec), `${r.name} can't enter the ${id}: ${problems.join(' ')}`);
       }
     }
@@ -994,8 +1004,8 @@ function entryRuleChecks() {
     && !entryProblems(pod({}), { limit: null, rule: cupDef('surplus-series').rule }).length && entryProblems(pod({}), { limit: null, rule: cupDef('dash-trophy').rule }).length === 1, 'a championship rule let the wrong pod in');
 
   // A new career: a worn, heavy pod that gets into the Yard League, a little quicker than the loaner.
-  const c = Career.newCareer(3), mine = Garage.garageSpec(c), yard = RACERS.map((r) => podRating(racerPod(r, 0).spec)).sort((a, b) => a - b);
-  check(podRating(mine) > podRating(Career.LOANER_SPEC) && podRating(mine) > yard[0] && podRating(mine) < yard[30], `the starting pod rates ${podRating(mine)}, the loaner ${podRating(Career.LOANER_SPEC)}, the Yard League ${yard[0]} to ${yard.at(-1)}`);
+  const c = Career.newCareer(3), mine = Garage.garageSpec(c), yard = c.season.leagues[0].filter((id) => id !== YOU).map((id) => podRating(Season.lineUp(c.season, id).spec)).sort((a, b) => a - b);
+  check(podRating(mine) > podRating(Career.LOANER_SPEC) && podRating(mine) > yard[0] && podRating(mine) < yard[5], `the starting pod rates ${podRating(mine)}, the loaner ${podRating(Career.LOANER_SPEC)}, the Yard League ${yard[0]} to ${yard.at(-1)}`);
   check(!entryProblems(mine, Season.eventEntry(c.season)).length, 'the starting pod is not let into its own league');
 
   // In a championship the build is locked: no swaps, but an empty slot can be filled. Too good a pod means the loaner.
@@ -2047,9 +2057,9 @@ function racerChecks() {
     const ids = league.tracks.length ? league.tracks : ['smelter', 'mirror', 'mesa'];
     ids.slice(0, 3).forEach((id, i) => {
       const drivers = Array.from({ length: 5 }, (_, j) => members[(i * 5 + j) % members.length]);
-      const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], id, league.level, { drivers });
+      const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], id, undefined, { drivers });
       me.autodrive = true;
-      check(pods.length === 6 && drivers.every((d, j) => pods[j].name === d.name && pods[j].ai.id === d.id), `${id}: the grid is the racers asked for`);
+      check(pods.length === 6 && drivers.every((d, j) => pods[j].name === d.name && pods[j].ai.id === d.id && pods[j].ai.difficulty === d.level), `${id}: the grid is the racers asked for`);
       finishField(900);
       drainEvents();
       raced += 6;

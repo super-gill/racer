@@ -3,7 +3,7 @@
  *
  * They are listed best first, the order they stand in when a career starts: twelve to a league, the last
  * eleven in the Yard League with you (season.js). Each has a pod (a preset's parts, in their own paint and
- * number) that depends on the league they are in, driving quirks (see AI_DRIVERS in config.js) and a skill, which decides the races you don't see.
+ * number) that depends on their league and how good they are in it, driving quirks (see AI_DRIVERS in config.js) and a skill, which decides the races you don't see.
  */
 import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
 import { SLOT_KEYS } from './parts.js';
@@ -93,23 +93,41 @@ export const WORKS_PODS = {
   'Works Circuito': works('Night Shift', { engines: 'circuito' }),
 };
 
-/** What each league flies, bottom first: which pods, and the condition their parts are in (worst, best). */
-const LEAGUE_PODS = [
-  { pods: ['Rustbucket', 'Scrapjack', 'Boneyard', 'Desert Surplus', 'Redline Special'], cond: [0.75, 0.9] },
-  { pods: ['Desert Surplus', 'Hazard Pay', 'Redline Special', 'Night Shift', 'Rustbucket'], cond: [0.85, 0.95] },
-  { pods: ['Copperhead', 'Night Shift', 'Sharktooth', 'Bluebird', 'Desert Surplus'], cond: [1, 1] },
-  { pods: ['Bluebird', 'Cone Ranger', 'Grey Ghost', 'Copperhead'], cond: [1, 1] },
-  { pods: Object.keys(WORKS_PODS), cond: [1, 1] },
+/**
+ * Who races in each league, bottom first: its front runners, the middle of the field and the back markers. level: how
+ * well they drive (ai.js). pods: what they fly. cond: the condition its parts are in (worst, best).
+ * The front runners are there to give a good driver in a pod at the league's rating limit a race; the back markers
+ * are there for someone new to beat. A league's front runners would hold their own in the middle of the next league up.
+ */
+const LEAGUE_FIELDS = [
+  [{ level: 'hard', pods: ['Rustbucket', 'Desert Surplus'], cond: [0.9, 0.95] },
+    { level: 'normal', pods: ['Rustbucket', 'Desert Surplus', 'Redline Special'], cond: [0.77, 0.86] },
+    { level: 'club', pods: ['Boneyard', 'Scrapjack'], cond: [0.72, 0.84] }],
+  [{ level: 'hard', pods: ['Bluebird', 'Copperhead'], cond: [0.95, 0.99] },
+    { level: 'pro', pods: ['Copperhead', 'Night Shift', 'Sharktooth'], cond: [0.92, 0.97] },
+    { level: 'normal', pods: ['Rustbucket', 'Desert Surplus', 'Redline Special'], cond: [0.88, 0.95] }],
+  [{ level: 'hard', pods: ['Grey Ghost', 'Bluebird'], cond: [1, 1] },
+    { level: 'hard', pods: ['Copperhead', 'Sharktooth'], cond: [0.95, 1] },
+    { level: 'pro', pods: ['Night Shift', 'Sharktooth', 'Desert Surplus'], cond: [1, 1] }],
+  [{ level: 'hard', pods: ['Cone Ranger', 'Grey Ghost'], cond: [1, 1] },
+    { level: 'hard', pods: ['Grey Ghost', 'Cone Ranger', 'Bluebird'], cond: [1, 1] },
+    { level: 'hard', pods: ['Bluebird', 'Copperhead'], cond: [1, 1] }],
+  Array(3).fill({ level: 'hard', pods: Object.keys(WORKS_PODS), cond: [1, 1] }),
 ];
+/** The three parts of a league's field, as racerPod counts them. */
+export const FRONT = 0, MIDDLE = 1, BACK = 2;
 
-/** A racer's pod in a league (0 to 4): their favourite if that league flies it, in their own paint. { name, spec } */
-export function racerPod(racer, league) {
-  const { pods, cond: [worst, best] } = LEAGUE_PODS[league];
+/**
+ * A racer's pod in a league (0 to 4) and part of its field: their favourite if that lot flies it, in their own paint.
+ * Returns { name, spec, level }, level being how well they drive there.
+ */
+export function racerPod(racer, league, part) {
+  const { level, pods, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
   const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
   const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
   Object.assign(spec.livery, racer.paint);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
-  return { name, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };
+  return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };
 }
 
 const byId = new Map(RACERS.map((r) => [r.id, r]));

@@ -187,7 +187,7 @@ export function backToMenu() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 export function rebuildSoloRace() {
   const autodrive = client.localPod.autodrive;
-  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, client.drivers ? client.league.level : savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
+  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
   const title = seasonTitles();
   for (const pod of pods) pod.title = title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
   client.localPod.autodrive = autodrive;

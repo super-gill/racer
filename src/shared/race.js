@@ -39,6 +39,7 @@ let testRun = false;
  * trackId: which track (tracks.js) to race on; left out, the track already loaded.
  * difficulty: how well the AI drives, 'easy' | 'normal' | 'hard' (ai.js).
  * drivers: who the AI drives as, [{ name, spec (or pod, a preset's name), lane, pace, ... }], instead of AI_DRIVERS.
+ *   One with a level (ai.js) drives at that, whatever the difficulty.
  * alone: no AI field, just the humans against the clock (a test run). With a pit lane, they pull out of their garage.
  * Returns the human pods in the same order.
  */
@@ -50,7 +51,7 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
   const aiCount = alone ? 0 : Math.max(0, GRID.length - humans.length);
   drivers.slice(0, aiCount).forEach((d, i) => {
     const spec = clone(d.spec ?? PRESETS[d.pod]);
-    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty, phase: i * 2.1 }, crew: d.crew }));
+    pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty: d.level ? sanitizeDifficulty(d.level) : difficulty, phase: i * 2.1 }, crew: d.crew }));
   });
   const humanPods = humans.map((h) => {
     const spec = sanitizeSpec(h.spec);
