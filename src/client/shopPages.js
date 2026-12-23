@@ -79,7 +79,7 @@ function makerPage(career, maker) {
 function yardPage(career) {
   const n = career.shop.racesLeft, ads = inSlot(career.shop.stock), spares = inSlot(spareItems(career));
   return `<div class="masthead"><div class="name">The Junk Yard</div><div class="slogan">Small ads. New ones every ${SHOP_RESTOCK_RACES} career races, next in ${n}</div></div>
-    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.</p>${lockedNote(career)}${slotRow()}
+    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller. Wrecked engines have one good piece, for the engine bench.</p>${lockedNote(career)}${slotRow()}
     <div class="goods">${ads.map((o) => goods(career, o)).join('') || '<p class="about">No ads for that. Race to bring in new ones, or try the parts index.</p>'}</div>
     <h2>Sell your spares</h2><div class="goods">${spares.map((it) => `<div class="card-part slim">${partHead(it)}<button data-do="sell" data-id="${it.id}">Sell · ${credits(sellPrice(it))}</button></div>`).join('')
       || '<p class="about">Nothing spare to sell.</p>'}</div>`;
@@ -100,7 +100,7 @@ function basketPage(career) {
 }
 
 /** Warnings if a build would be over your league's limit with its parts as new, or these slots' parts break your next event's rule. */
-function entryWarnings(career, spec, slots) {
+export function entryWarnings(career, spec, slots) {
   const s = career.season, { limit } = leagueEntry(s), rating = ratingAsNew(spec);
   const barred = entryFaults(spec, eventEntry(s)).some((f) => f.slots.some((slot) => slots.includes(slot)));
   return `${limit && rating > limit ? `<div class="cost">Rates ${rating} as new: over your league's limit of ${limit}.</div>` : ''}${barred
@@ -112,10 +112,10 @@ function goods(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
   const short = o.price > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
   const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your pod, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
-  const ad = used ? adText(o) : null;
+  const ad = used ? adText(o) : null, wreck = o.wreck ? `<div class="have">Its ${o.wreck} is good, the rest is scrap. For the engine bench</div>` : '';
   return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
     <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
-    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
+    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
     <div class="buttons"><button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
     <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>${short ? `<span class="sub"> ${credits(o.price - career.credits)} short</span>` : ''}</div></div>`;
 }

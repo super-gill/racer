@@ -719,7 +719,7 @@ export const PodFactory = (() => {
    * One part off the pod, as it sits on a rack: a group about the size it is on the pod, centred, lying
    * along X. Shape follows the part's look (parts.js), colour its maker.
    */
-  function buildPart(slot, id) {
+  function buildPart(slot, id, build) {
     const part = PARTS[slot][id], look = part.look, finish = MAKER_FINISH[part.maker];
     const root = new THREE.Group();
     const mesh = (geo, material = finish, x = 0, y = 0, z = 0) => {
@@ -730,7 +730,7 @@ export const PodFactory = (() => {
     };
     const ring = (r, tube, x, material = chrome) => mesh(new THREE.TorusGeometry(r, tube, 8, 28).rotateY(Math.PI / 2), material, x);
     // The whole pod's model fields with this part in it, everything else stock.
-    const spec = applyParts({ parts: { ...BASE_PARTS, [slot]: id }, trim: {}, flaps: {} });
+    const spec = applyParts({ parts: { ...BASE_PARTS, [slot]: id }, trim: {}, flaps: {}, build });
     if (slot === 'engines') {
       spec.engine.airBrake = 'none';
       spec.fins.layout = 'none';

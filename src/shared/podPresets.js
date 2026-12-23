@@ -6,6 +6,7 @@
  * 1 unit is roughly 1 metre.
  */
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
+import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 
 /** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
@@ -94,8 +95,23 @@ export const SPEC_SCHEMA = [
 const DEFAULT_LIVERY = { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pattern: 'flames', number: 7, font: 'race', metal: 0.45, wear: 0.2 };
 
 /**
+ * A safe spec.build, the engine built from two pieces (engineBuild.js): { burner, turbine, set }, each piece
+ * { part, roll? }. parts.engines is its burner's engine: if it isn't, another engine has been fitted since, and the
+ * build is dropped (undefined).
+ */
+function sanitizeBuild(raw, engine, roll) {
+  const piece = (kind) => {
+    const { part, roll: seed } = raw?.[kind] ?? {};
+    if (typeof part !== 'string' || !Object.hasOwn(PARTS.engines, part)) return null;
+    return PARTS.engines[part].roll ? { part, roll: Number.isInteger(seed) ? Math.min(ROLL_MAX, Math.max(1, seed)) : 1 } : { part };
+  };
+  const burner = piece('burner'), turbine = piece('turbine');
+  return burner && turbine && burner.part === engine && burner.roll === roll ? { burner, turbine, set: cleanTuning(raw.set) } : undefined;
+}
+
+/**
  * Returns a safe, complete spec: known parts (anything else falls back to the stock part), a roll
- * seed for every Backyard part, the condition of any used part (0.1 to 1), numbers clamped to their
+ * seed for every Backyard part, the condition of any used part (0.1 to 1), a built engine's pieces, numbers clamped to their
  * range, colours in #rrggbb form, and the model fields worked out from the parts. A spec saved before the parts catalogue (shape fields,
  * no parts) gets the nearest parts. Used for saved pods and pods sent over the network.
  */
@@ -112,8 +128,13 @@ export function sanitizeSpec(input) {
     const c = input?.cond?.[slot];
     if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[slot] = Math.round(Math.max(COND_MIN, c) * 1000) / 1000;
   }
+  const build = sanitizeBuild(input?.build, parts.engines, rolls.engines);
+  if (build) for (const kind of PIECE_KINDS) {
+    const c = input.cond?.[kind];
+    if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[kind] = Math.round(Math.max(COND_MIN, c) * 1000) / 1000;
+  }
   /** @type {any} */
-  const out = { parts, rolls, cond, trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
+  const out = { parts, rolls, cond, ...(build ? { build } : {}), trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
     flaps: { ease: 0 }, livery: { ...DEFAULT_LIVERY } };
   for (const [key] of TRIMS) out.trim[key] = 0;
   for (const [, path, , type, opts] of SPEC_SCHEMA) {

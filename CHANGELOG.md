@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.49.0] - 2026-12-23
+
+### Added
+- **The engine bench** (5 in the hangar): build an engine out of two. The burner makes the push and the heat, the turbine sets the spool-up, red line and wear. Any engine you own comes apart. It is never needed: an engine as it was sold still suits any compressor
+- **Airflow**: a built engine's burner has to suit your compressor. Too big a burner runs hot and loses push, too big a compressor stalls and twitches
+- **Settings** for the burner, turbine and compressor, about one rating point a step, for the last few points under a league's limit. The bench shows how many are left
+- **Fire it up** on the stand before you build it, and give your engine a name
+- **Wrecked engines** in the junk yard: two cheap ads with one good piece each. A career you have already started gets them straight away
+
+### Changed
+- A built engine's burner and turbine wear on their own, and a championship that bars a maker bars its pieces too
+
 ## [0.48.0] - 2026-12-23
 
 ### Added

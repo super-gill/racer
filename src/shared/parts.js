@@ -22,6 +22,8 @@
  *          range it pushes (ram), what it does on rough ground, in the air, in a bump or once damaged,
  *          and what it does to whoever is behind it. The full list is in podBuild.js.
  *   roll   Backyard parts only: { stat: [low, high] }, each rolled once from the part's seed (spec.rolls).
+ *   flow   engines and compressors only: the air it wants or gives, which matters once an engine has been
+ *          built from two (spec.build, engineBuild.js).
  *
  * Two trims sit on top, plus or minus 10%: fin size (grip against drag) and rigging length (the
  * cockpit's distance behind the engines: steadier against nimbler). They fine-tune a build without
@@ -31,6 +33,8 @@
  * and wear takes a little off what the part is for (WEAR below). Free play parts are always new.
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
+
+import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
   stock: { name: 'Stock', short: 'Stock' },
@@ -63,50 +67,50 @@ export const SLOT_KEYS = SLOTS.map(([k]) => k);
 export const PARTS = {
   engines: {
     kestrel: { name: 'Kestrel 5', maker: 'stock', blurb: 'The all-round baseline.',
-      look: { length: 5.0, bodyRadius: 0.6 }, stats: {} },
+      flow: 100, look: { length: 5.0, bodyRadius: 0.6 }, stats: {} },
     warden: { name: 'Warden J4', maker: 'garrison', blurb: 'Old Empire workhorse. Hard to hurt, slow to wear, heavy and thirsty.',
-      look: { length: 5.6, bodyRadius: 0.66 },
+      flow: 108, look: { length: 5.6, bodyRadius: 0.66 },
       stats: { thrust: 0.06, spool: -0.05, fuel: 0.06, mass: 0.04, drag: 0.01, toughness: 0.05, heat: -0.05, redLine: 0.05, wear: -0.5 } },
     strada: { name: 'Strada 9 "sprint"', maker: 'vellani', blurb: 'Built for one thing. Huge push, runs hot, low red line, wears fast once past it.',
-      look: { length: 6.2, bodyRadius: 0.56 },
+      flow: 118, look: { length: 6.2, bodyRadius: 0.56 },
       stats: { thrust: 0.08, spool: 0.03, fuel: 0.15, mass: -0.04, heat: 0.25, redLine: -0.1, wear: 0.8, toughness: -0.04 } },
     circuito: { name: 'Circuito 6', maker: 'vellani', blurb: 'Punchy and quick to spool, cools well, but a lower top speed.',
-      look: { length: 4.6, bodyRadius: 0.6 },
+      flow: 96, look: { length: 4.6, bodyRadius: 0.6 },
       stats: { spool: 0.14, thrust: 0.01, drag: 0.05, mass: -0.03, cooling: 0.08, wear: 0.2 } },
     haulmaster: { name: 'Haulmaster', maker: 'deepcut', blurb: 'Mining-rig turbine. Runs very cool and shrugs off hits; slow to spool, slow on top.',
-      look: { length: 5.4, bodyRadius: 0.76 },
+      flow: 104, look: { length: 5.4, bodyRadius: 0.76 },
       stats: { thrust: 0.02, spool: -0.12, drag: 0.04, mass: 0.05, heat: -0.25, cooling: 0.1, engineDamage: 0.8, toughness: 0.06, fuel: 0.04 } },
     frankenjet: { name: 'Frankenjet', maker: 'backyard', blurb: 'Bits of three engines. Could be anything.',
-      look: { length: 5.2, bodyRadius: 0.68 },
+      flow: 110, look: { length: 5.2, bodyRadius: 0.68 },
       stats: { mass: 0.03 },
       roll: { thrust: [-0.06, 0.12], spool: [-0.15, 0.1], fuel: [-0.04, 0.14], heat: [-0.1, 0.25], redLine: [-0.08, 0.04], wear: [-0.2, 0.6] } },
     mistral: { name: 'Mistral R', maker: 'vellani', blurb: 'A ramjet with manners. Half asleep out of slow corners, then it wakes up and does not stop.',
-      look: { length: 6.0, bodyRadius: 0.5 },
+      flow: 112, look: { length: 6.0, bodyRadius: 0.5 },
       stats: { ram: 0.12, thrust: -0.02, spool: -0.04, fuel: 0.05, mass: -0.02, toughness: -0.02 } },
     pitpony: { name: 'Pit Pony', maker: 'deepcut', blurb: 'Bred for hauling. Kicks hard out of slow corners and is out of breath by the end of the straight.',
-      look: { length: 4.4, bodyRadius: 0.72 },
+      flow: 92, look: { length: 4.4, bodyRadius: 0.72 },
       stats: { ram: -0.12, thrust: 0.05, spool: 0.12, mass: 0.02, heat: -0.08 } },
     veteran: { name: 'Veteran V2', maker: 'garrison', blurb: 'Shot down four times, flew home five. Hardly slows when damaged and relights almost at once.',
-      look: { length: 5.3, bodyRadius: 0.64 },
+      flow: 98, look: { length: 5.3, bodyRadius: 0.64 },
       stats: { limp: -0.7, relight: -0.5, engineDamage: 0.85, thrust: -0.01, mass: 0.03 } },
   },
   compressor: {
-    stock: { name: 'Stock stage', maker: 'stock', blurb: 'The baseline.', look: { bulge: 0.12 }, stats: {} },
+    stock: { name: 'Stock stage', maker: 'stock', blurb: 'The baseline.', flow: 100, look: { bulge: 0.12 }, stats: {} },
     low: { name: 'Low-pressure stage', maker: 'garrison', blurb: 'Gentle squeeze. Rarely stalls and runs cooler, less push.',
-      look: { bulge: 0.04 }, stats: { thrust: -0.01, heat: -0.1, stall: -0.35, mass: 0.01 } },
+      flow: 90, look: { bulge: 0.04 }, stats: { thrust: -0.01, heat: -0.1, stall: -0.35, mass: 0.01 } },
     high: { name: 'High-pressure stage', maker: 'vellani', blurb: 'More push, more heat, and it coughs easily in another pod\'s wash.',
-      look: { bulge: 0.22 }, stats: { thrust: 0.06, heat: 0.15, stall: 0.5 } },
+      flow: 116, look: { bulge: 0.22 }, stats: { thrust: 0.06, heat: 0.15, stall: 0.5 } },
     overboost: { name: 'Overboost', maker: 'backyard', blurb: 'A home-made blower bolted on. Big push, big heat, touchy in wash.',
-      look: { bulge: 0.3 }, stats: { mass: 0.01 },
+      flow: 122, look: { bulge: 0.3 }, stats: { mass: 0.01 },
       roll: { thrust: [0.04, 0.12], heat: [0.12, 0.35], stall: [0.3, 0.9] } },
     cartridge: { name: 'Cartridge starter', maker: 'garrison', blurb: 'A blank shell fired into the turbine. Flames out like any other, but is back before you have finished swearing.',
-      look: { bulge: 0.09 }, stats: { relight: -0.7, stall: -0.15, mass: 0.01 } },
+      flow: 98, look: { bulge: 0.09 }, stats: { relight: -0.7, stall: -0.15, mass: 0.01 } },
     bleed: { name: 'Bleed-air stage', maker: 'deepcut', blurb: 'Spares some air to blow under the pod, so rough ground drags and batters it less. A little less push.',
-      look: { bulge: 0.17 }, stats: { rough: -0.25, thrust: -0.015 } },
+      flow: 94, look: { bulge: 0.17 }, stats: { rough: -0.25, thrust: -0.015 } },
     wet: { name: 'Wet take-off kit', maker: 'garrison', blurb: 'Off an overloaded bomber. A big tank of water to spray into the reheat: hold F for more push and cooler engines, once. Heavy until you spend it.',
-      look: { bulge: 0.2 }, stats: { water: 7, waterPush: 0.3, mass: 0.02 } },
+      flow: 102, look: { bulge: 0.2 }, stats: { water: 7, waterPush: 0.3, mass: 0.02 } },
     methanol: { name: 'Water-methanol shot', maker: 'vellani', blurb: 'A small, fierce dose. Hold F with the reheat lit for a huge shove, and count to three.',
-      look: { bulge: 0.15 }, stats: { water: 3, waterPush: 0.6, mass: 0.01 } },
+      flow: 108, look: { bulge: 0.15 }, stats: { water: 3, waterPush: 0.6, mass: 0.01 } },
   },
   intakes: {
     bellmouth: { name: 'Bellmouth', maker: 'garrison', blurb: 'Steady airflow. The baseline.',
@@ -348,6 +352,22 @@ export function partStats(slot, part, seed, cond = 1) {
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /**
+ * A built engine's stats, one entry for each piece (worn to its own condition) and one for each setting.
+ * build: spec.build. cond: { burner, turbine }, new where there is none. Without its compressor: see engineAir.
+ */
+export function engineStats(build, cond = {}) {
+  return [...PIECE_KINDS.map((kind) => {
+    const { part, roll } = build[kind], out = pieceStats(kind, rolledStats(PARTS.engines[part], roll)), wear = 1 - (cond?.[kind] ?? 1);
+    if (wear > 0) for (const [key, v] of Object.entries(PIECE_WEAR[kind])) out[key] = round3((out[key] ?? 0) + v * wear);
+    return out;
+  }), ...tuningStats(build.set)];
+}
+
+/** How a spec's engine and compressor get on (airflow in engineBuild.js), or null for an engine as its maker sold it. */
+export const engineAir = (spec) => (!spec?.build || asSold(spec.build) ? null
+  : airflow(PARTS.engines[spec.build.burner.part].flow, partIn(spec, 'compressor').flow, spec.build.set));
+
+/**
  * How each stat reads in the workshop: [words, good] where good is 1 if more is better, -1 if less is.
  * Multiplying stats (the *Damage ones) are stored as a factor; the rest as an amount added to 1.
  */
@@ -426,8 +446,10 @@ export function rollQuality(part, seed) {
 export function applyParts(spec) {
   const look = (slot) => partIn(spec, slot).look;
   const trim = (key) => 1 + (spec.trim?.[key] ?? 0);
-  const eng = look('engines'), inl = look('intakes'), noz = look('nozzle'), fin = look('fins'), rig = look('rigging');
+  // A built engine is as long as its turbine's and as fat as its burner's.
+  const eng = { ...look('engines') }, inl = look('intakes'), noz = look('nozzle'), fin = look('fins'), rig = look('rigging');
   const cock = look('cockpit');
+  if (spec.build) eng.length = PARTS.engines[spec.build.turbine.part].look.length;
   spec.engine = {
     length: eng.length, bodyRadius: eng.bodyRadius,
     intakeRadius: round2(eng.bodyRadius * inl.intakeScale), bulge: look('compressor').bulge,
@@ -444,11 +466,14 @@ const round2 = (v) => Math.round(v * 100) / 100;
 
 /**
  * Every stat change on a spec: one entry per part (rolled where it is a Backyard part, worn where it
- * is used), then the trims.
+ * is used, two pieces and their airflow for a built engine), then the trims.
  * podBuild.js adds these up into the build multipliers.
  */
 export function specStats(spec) {
-  const list = SLOT_KEYS.map((slot) => partStats(slot, partIn(spec, slot), spec?.rolls?.[slot], spec?.cond?.[slot] ?? 1));
+  const list = SLOT_KEYS.flatMap((slot) => (slot === 'engines' && spec?.build ? engineStats(spec.build, spec.cond)
+    : partStats(slot, partIn(spec, slot), spec?.rolls?.[slot], spec?.cond?.[slot] ?? 1)));
+  const air = engineAir(spec);
+  if (air) list.push(air.stats);
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
   // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;

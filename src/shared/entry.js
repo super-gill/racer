@@ -10,6 +10,8 @@ import { ratingAsNew } from './podBuild.js';
 import { sanitizeSpec } from './podPresets.js';
 
 const barred = (rule, slot, id) => !!rule?.bar && PARTS[slot][id].maker === rule.bar && id !== BASE_PARTS[slot];
+/** The parts in a slot: one, or both engines a built engine's pieces came from. */
+const partsIn = (spec, slot) => (slot === 'engines' && spec.build ? [...new Set([spec.build.burner.part, spec.build.turbine.part])] : [spec.parts[slot]]);
 
 /**
  * The rules of an entry, one by one, and how a pod does against each. entry: { limit, rule } (eventEntry in season.js).
@@ -34,7 +36,8 @@ export function entryChecks(spec, { limit, rule }) {
       text: none ? `The ${on} must come off.` : `It needs the ${name(slot, part)}, not ${on === 'none' ? 'nothing' : `the ${on}`}.` });
   }
   if (rule?.bar) {
-    const slots = SLOT_KEYS.filter((slot) => barred(rule, slot, spec.parts[slot])), names = slots.map((slot) => name(slot)).join(', ');
+    const found = SLOT_KEYS.map((slot) => ({ slot, bad: partsIn(spec, slot).filter((id) => barred(rule, slot, id)) })).filter(({ bad }) => bad.length);
+    const slots = found.map(({ slot }) => slot), names = found.flatMap(({ slot, bad }) => bad.map((id) => name(slot, id))).join(', ');
     out.push({ ok: !slots.length, rule: said, yours: `yours has ${names || 'none'}`, slots, text: `These ${MAKERS[rule.bar].short} parts must come off: ${names}.` });
   }
   return out;

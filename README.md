@@ -471,6 +471,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Droids (4) | Your pit crew: who you have and who you could hire |
+| Engine bench (5) | Building an engine out of two (section 5.8.4) |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
@@ -483,7 +484,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 **The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
 - **Four makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa. Each sells its whole range new, always in stock, in any league, delivered at once.
-- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
+- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. Two more ads are **wrecked engines**, cheap, with one good piece each for the engine bench (section 5.8.4). New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
 - **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
 
@@ -557,6 +558,18 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
+
+### 5.8.4 The engine bench: building an engine out of two
+You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (5 in the hangar).
+
+- **Two pieces.** The **burner** makes the push, the heat and the fuel burn. The **turbine** sets the spool-up, the red line, the wear and how the engine takes a beating. Weight is half and half. Both pieces of one engine add up to exactly that engine. The compressor is a part of its own.
+- **Airflow.** Once an engine has been changed, its burner has to suit the compressor: each burner wants so much air and each compressor gives so much (100 on the stock parts). Within 4 they are **balanced** and give all they have. A burner too big is **starved**: less push, more heat. A compressor too big is **surging**: it stalls easily and the pod twitches. The further apart, the worse.
+- **Settings.** The burner, the turbine and the compressor each go up to three steps either way: push against cooling, spool-up against red line, air against stalls. A step is worth about one rating point, and the burner's and compressor's move the airflow too, so a near miss can be brought into balance.
+- **Nothing happens until you build it.** The bench shows what the plan would do to your pod, what it rates as new and how many points are left under your league's limit. **Fire it up** runs it on the stand: hear it, and read the heat it settles at. Pieces left over go on the shelf, to use again, repair or sell. An engine can have a name.
+- **Pieces wear on their own.** The turbine takes about twice what the burner does. A crash that scraps the engines scraps both.
+- **Rules still count.** The rating limit goes by the finished pod, a championship that bars a maker bars its pieces too, and the engine on your pod can't be changed while your build is locked.
+
+The numbers are in `src/shared/engineBuild.js`, the airflow of each part (`flow`) in `parts.js`.
 
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods leave behind them matters:
@@ -767,7 +780,8 @@ pod-racer/
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
-    garage.js             credits, owned parts, repairs, prices, prize money and the junk yard
+    garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
+    engineBuild.js        what an engine's two pieces do, airflow and settings
     shops.js              the makers' mail order range, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
@@ -807,6 +821,7 @@ pod-racer/
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
+    engineBench.js        the engine bench's page: the plan on the stand and what it would make
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of the parts for the shops, taken from their 3D models

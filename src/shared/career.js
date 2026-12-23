@@ -31,7 +31,7 @@ import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { WORKS_PODS } from './racers.js';
 import { entryFaults, entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem, itemTitle, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
 import { newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
 
@@ -59,7 +59,6 @@ export const LOANER_SPEC = sanitizeSpec({
 });
 
 const round2 = (v) => Math.round(v * 100) / 100;
-const round3 = (v) => Math.round(v * 1000) / 1000;
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -196,7 +195,7 @@ function count(tally, place, out) {
  *   wrecked the zone that took the crash if the pod was destroyed ('engineL' | 'engineR' | 'cockpit'), or null
  * Both engines are one part in the garage, so it takes the average of the two. Pit crew repairs can only
  * cancel this race's damage: a pod never comes home better than it left.
- * Returns { worn: [{ slot, part, from, to }], scrapped: [{ slot, part }], refitted: [{ slot, part }] }.
+ * Returns { worn: [{ slot, part, name, from, to }], scrapped: [{ slot, part, name }], refitted: [{ slot, part, name }] }.
  */
 export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
   const start = startCondition(garageSpec(c));
@@ -215,20 +214,20 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
       let to = from - RACE_WEAR - lost[zone];
       if (wreckedZone) to -= zone === wreckedZone ? 0.3 + 0.55 * rand() : 0.1 + 0.25 * rand();
       if (zone === wreckedZone && to <= 0) gone.push({ item, to });
-      item.cond = round3(Math.max(COND_MIN, to));
+      setCond(item, Math.max(COND_MIN, to));
       item.used = true;
-      if (item.cond < from) report.worn.push({ slot, part: item.part, from, to: item.cond });
+      if (item.cond < from) report.worn.push({ slot, part: item.part, name: itemTitle(item), from, to: item.cond });
     }
   }
   // The worst hit are scrapped; past the limit the crew saves what it can.
   for (const { item } of gone.sort((a, b) => a.to - b.to).slice(0, TOW_SCRAP_MAX)) {
     c.items = c.items.filter((it) => it !== item);
     report.worn = report.worn.filter((w) => w.slot !== item.slot);
-    report.scrapped.push({ slot: item.slot, part: item.part });
+    report.scrapped.push({ slot: item.slot, part: item.part, name: itemTitle(item) });
     // A spare off the rack goes straight on, if you have one.
     const spare = c.items.filter((it) => it.slot === item.slot).sort((a, b) => b.cond - a.cond)[0];
     c.fitted[item.slot] = spare?.id ?? null;
-    if (spare) report.refitted.push({ slot: spare.slot, part: spare.part });
+    if (spare) report.refitted.push({ slot: spare.slot, part: spare.part, name: itemTitle(spare) });
   }
   return report;
 }
@@ -237,7 +236,11 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
 function mend(c, report) {
   const { mends } = crewDef(c.crew);
   if (!mends) return;
-  for (const w of report.worn) w.to = fittedItem(c, w.slot).cond = round3(w.to + (w.from - w.to) * mends);
+  for (const w of report.worn) {
+    const item = fittedItem(c, w.slot);
+    setCond(item, w.to + (w.from - w.to) * mends);
+    w.to = item.cond;
+  }
 }
 
 /**
@@ -382,9 +385,19 @@ export function fitPart(c, slot, id) {
   return !!item && canFit(c, slot, item) && fitItem(c, slot, id);
 }
 
+/** Is the build lock in the way of a plan for the engine bench (garage.js draftEngine)? Only on the engine that is on the pod. */
+export function benchLocked(c, plan) {
+  if (!plan.into || c.fitted.engines !== plan.into || !changesEngine(c, plan)) return false;
+  const made = draftEngine(c, plan);
+  return !!made && !canFit(c, 'engines', made);
+}
+
+/** Builds an engine (garage.js buildEngine), unless the build is locked. { ok, text, item }. */
+export const buildEngineFor = (c, plan) => (benchLocked(c, plan) ? { ok: false, text: 'Your build is locked until this championship ends' } : buildEngine(c, plan));
+
 /** A damage report in words, for the results screen: a list of short lines. */
 export function damageLines(report) {
-  const name = (p) => PARTS[p.slot][p.part].name;
+  const name = (p) => p.name;
   const lines = [];
   if (report.scrapped.length) lines.push(`Scrapped: ${report.scrapped.map(name).join(', ')}.`);
   if (report.refitted.length) lines.push(`Fitted from your spares: ${report.refitted.map(name).join(', ')}.`);

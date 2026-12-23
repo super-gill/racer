@@ -194,7 +194,7 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
@@ -214,6 +214,19 @@ const parts = {
     await click('[data-do="orderfit"]');
     const shopped = await career();
     check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
+    await click('#hangar-panel [data-do="close"]');
+
+    // The engine bench: a setting and a name, tried on the stand, then built into the engine on the pod.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
+    check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
+    await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
+    await click('#hangar-panel [data-do="fire"]');
+    check('it shows the airflow, the limit and how it runs', await text('#hangar-panel').then((page) => ['Burner wants', 'under', 'It runs clean'].every((said) => page.includes(said))));
+    check('and builds nothing until told to', !(await career()).items.some((it) => it.build));
+    await page.fill('#engine-name', 'Old Smokey');
+    await click('#hangar-panel [data-do="buildit"]');
+    const engine = await career().then((c) => c.items.find((it) => it.id === c.fitted.engines));
+    check('a built engine is saved, on the pod', engine.name === 'Old Smokey' && engine.build.set.turbine === 1, JSON.stringify(engine));
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');

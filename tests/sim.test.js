@@ -23,7 +23,7 @@ import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POIN
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
-import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
@@ -1290,6 +1290,91 @@ function waterChecks() {
   return errors.map((e) => `water injection: ${e}`);
 }
 
+/** Engines built from two (shared/engineBuild.js, the bench in garage.js): what the pieces add up to, airflow, settings, wrecks and rules. */
+function engineChecks() {
+  const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
+  const stock = PRESETS['Redline Special'], none = { burner: 0, turbine: 0, compressor: 0 };
+  const built = (burner, turbine, { set = {}, compressor = 'stock', cond = {} } = {}) => sanitizeSpec({ ...clone(stock), cond,
+    parts: { ...BASE_PARTS, engines: burner, compressor }, build: { burner: { part: burner }, turbine: { part: turbine }, set: { ...none, ...set } } });
+  const shop = (engines, extra = {}) => sanitizeSpec({ ...clone(stock), parts: { ...BASE_PARTS, engines }, ...extra });
+  const same = (a, b) => Object.keys(a).every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+  // Both pieces of one engine are that engine, new or worn, with any compressor.
+  for (const id of Object.keys(PARTS.engines)) {
+    check(same(podBuild(built(id, id)), podBuild(shop(id))), `the two halves of a ${id} are not a ${id}`);
+    check(same(podBuild(built(id, id, { cond: { engines: 0.5, burner: 0.5, turbine: 0.5 } })), podBuild(shop(id, { cond: { engines: 0.5 } }))), `a worn ${id} changes when it comes apart`);
+  }
+  check(!engineAir(built('strada', 'strada', { compressor: 'low' })) && !engineAir(shop('strada')), 'an engine as sold is fussy about its compressor');
+  // Airflow: a big burner starves on a small compressor, a small one surges on a big one, and close is close enough.
+  const starved = built('strada', 'warden', { compressor: 'low' }), fed = built('strada', 'warden', { compressor: 'high' }), surging = built('pitpony', 'warden', { compressor: 'high' });
+  check(engineAir(starved).state === 'starved' && engineAir(fed).state === 'balanced' && engineAir(surging).state === 'surging', 'airflow is judged wrongly');
+  const flat = (b, c) => podBuild({ ...b, build: undefined, parts: { ...b.parts, compressor: c } });
+  check(podBuild(starved).thrust < flat(starved, 'low').thrust - 0.05 && podBuild(starved).heat > flat(starved, 'low').heat + 0.1, 'a starved burner does not lose push and run hot');
+  check(podBuild(surging).stall > flat(surging, 'high').stall + 0.3 && podBuild(surging).damping < 1, 'a compressor that is too big does not surge');
+  // Settings: worth a point or so each, and enough to talk a near miss into balance.
+  const near = built('warden', 'circuito'), nudged = built('warden', 'circuito', { set: { compressor: 2 } });
+  check(engineAir(near).state === 'starved' && engineAir(nudged).state === 'balanced' && podRating(nudged) > podRating(near), 'settings do not bring a near miss into balance');
+  const step = podRating(built('kestrel', 'circuito', { set: { burner: 2 } })) - podRating(built('kestrel', 'circuito'));
+  check(step >= 1 && step <= 4, `two steps on the burner are worth ${step} points`);
+  check(sanitizeSpec({ ...near, build: { ...near.build, set: { burner: 99, turbine: 1.5 } } }).build.set.burner === 3, 'settings are not kept within reach');
+  // The build goes when another engine is fitted, or with nonsense in it, and the look follows the pieces.
+  check(!sanitizeSpec({ ...near, parts: { ...near.parts, engines: 'strada' } }).build && !sanitizeSpec({ ...near, build: { burner: { part: 'x' } } }).build, 'a build outlives its engine');
+  check(near.engine.bodyRadius === PARTS.engines.warden.look.bodyRadius && near.engine.length === PARTS.engines.circuito.look.length, 'a built engine does not look like its pieces');
+  // Rules look inside: a barred maker's turbine is still barred.
+  check(entryFaults(near, { limit: null, rule: { text: 'No Vellani.', bar: 'vellani' } })[0]?.text.includes('Circuito'), 'a barred turbine gets past the rules');
+  check(ratingAsNew(built('warden', 'circuito', { cond: { engines: 0.5, burner: 0.2, turbine: 0.8 } })) === podRating(near), 'wear in the pieces counts against a limit');
+
+  // The junk yard's wrecks: one good piece each, cheap, never worth buying just to sell in halves.
+  for (let seed = 1; seed <= 60; seed++) {
+    const wrecks = Garage.stockShop(seed).filter((l) => l.build);
+    check(wrecks.length === Garage.SHOP_WRECKS && wrecks.every((l) => l.build[l.wreck].cond >= 0.7 && Math.min(l.build.burner.cond, l.build.turbine.cond) < 0.25), `the wrecks of yard ${seed} are wrong`);
+    for (const w of wrecks) check(w.price > ['burner', 'turbine'].reduce((sum, kind) => sum + Garage.sellPrice({ kind, ...w.build[kind] }), 0) && w.price < Garage.priceAt('engines', w.part, w.build[w.wreck].cond, true, w.roll), `a wreck is priced at ${w.price}`);
+  }
+  const g = Career.newCareer(42), wreck = g.shop.stock.find((l) => l.build);
+  g.credits = 20000;
+  const w = Shops.orderParts(g, [wreck.id]).items[0], own = Garage.fittedItem(g, 'engines'), before = own.part;
+  check(w?.build && Garage.itemPrice(w) > 0, 'a wreck did not arrive in two pieces');
+  // Its good piece goes into the engine on the pod, which stays on the pod. The leftovers go on the shelf.
+  const good = wreck.wreck, plan = { into: own.id, burner: own.id, turbine: own.id, [good]: w.id, set: { ...none, burner: -1 }, name: '  <b>Old "Smokey"  ' };
+  const wanted = Garage.draftEngine(g, plan), rating = podRating(Garage.specWith(g, 'engines', wanted));
+  check(Career.buildEngineFor(g, plan).ok && g.fitted.engines === own.id && own.build[good].part === wreck.part && own.name === 'bOld Smokey', `the bench did not build the plan (${own.name})`);
+  check(podRating(Garage.garageSpec(g)) === rating && !g.items.includes(w) && g.pieces.length === 2, 'the engine is not what the bench said, or the leftovers are gone');
+  check(g.pieces.some((p) => p.kind === good && p.part === before) && g.pieces.some((p) => p.kind !== good && p.part === wreck.part), 'the wrong pieces are on the shelf');
+  check(JSON.stringify(Career.sanitizeCareer(JSON.parse(JSON.stringify(g)))) === JSON.stringify(g), 'a career with a built engine does not load the same');
+  // The leftovers make an engine as well, and repairs, wear and sales all know the pieces.
+  const [burner, turbine] = ['burner', 'turbine'].map((kind) => g.pieces.find((p) => p.kind === kind));
+  const spare = Garage.buildEngine(g, { into: null, burner: burner.id, turbine: turbine.id, set: none }).item;
+  check(spare && g.pieces.length === 0 && Garage.spareItems(g, 'engines').includes(spare), 'two loose pieces do not make an engine');
+  check(Garage.repairItem(g, spare.id).ok && spare.cond === 1 && spare.build.burner.cond === 1 && Garage.repairCost(spare) === 0, 'a built engine is not repaired whole');
+  Garage.repairItem(g, own.id);
+  Career.applyDamage(g, { end: { engineL: 0.7, engineR: 0.7, cockpit: 1 } }, () => 0.5);
+  check(own.build.turbine.cond < own.build.burner.cond && Math.abs(own.cond - (own.build.turbine.cond + own.build.burner.cond) / 2) < 0.002, 'the pieces do not wear on their own');
+  Garage.setCond(own, 0.5);
+  const engines = g.items.length, value = Garage.sellPrice(spare);
+  check(Garage.sellItem(g, spare.id).ok && value > 0 && g.items.length === engines - 1, 'a built engine does not sell');
+  check(!Garage.buildEngine(g, { into: own.id, burner: 'q999', turbine: own.id, set: none }).ok && !Garage.draftEngine(g, { into: null, burner: own.id, turbine: own.id, set: none }), 'the bench used a piece that is not there, or on the pod');
+  // Putting an engine back as it was sold leaves a plain engine.
+  const h = Garage.newGarage(3), e = Garage.fittedItem(h, 'engines');
+  Garage.buildEngine(h, { into: e.id, burner: e.id, turbine: e.id, set: { ...none, turbine: 2 } });
+  check(!!e.build, 'a setting did not take');
+  Garage.buildEngine(h, { into: e.id, burner: e.id, turbine: e.id, set: none });
+  check(!e.build && h.pieces.length === 0 && JSON.stringify(Garage.garageSpec(h)) === JSON.stringify(Garage.garageSpec(Garage.newGarage(3))), 'an engine put back as sold is not the one that was sold');
+  // In a championship the engine on the pod stays as it is, apart from its name. A spare is fair game.
+  h.season = { ...Career.newCareer(3).season };
+  h.season.at = h.season.calendar.findIndex((ev) => ev.cup);
+  h.season.run = { own: true, t: { round: 1 } };
+  const locked = { into: e.id, burner: e.id, turbine: e.id, set: { ...none, turbine: 1 } };
+  check(Career.buildLocked(h) && !Career.buildEngineFor(h, locked).ok && Career.buildEngineFor(h, { ...locked, set: none, name: 'Mags' }).ok && e.name === 'Mags', 'the build lock does not hold the engine');
+  // A save from before the wrecks gets them once; after that a bought one stays gone.
+  const old = JSON.parse(JSON.stringify(Garage.newGarage(42)));
+  old.shop.stock = old.shop.stock.filter((l) => !l.build); delete old.shop.wrecks; delete old.pieces;
+  const upgraded = Garage.sanitizeGarage(old);
+  check(upgraded.shop.stock.length === YARD_ADS && upgraded.pieces.length === 0, 'an old save does not get the wrecks');
+  upgraded.shop.stock = upgraded.shop.stock.filter((l) => !l.build);
+  check(Garage.sanitizeGarage(upgraded).shop.stock.length === Garage.SHOP_SIZE, 'a wreck that was bought came back');
+  return errors.map((error) => `engine building: ${error}`);
+}
+const YARD_ADS = Garage.SHOP_SIZE + Garage.SHOP_WRECKS;
+
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
 function garageChecks() {
   const errors = [];
@@ -1300,7 +1385,7 @@ function garageChecks() {
   if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
   // The junk yard: a full page of ads with something for every slot, the same from the same seed, all used, from every maker.
   const stock = g.shop.stock;
-  if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== SLOT_KEYS.length) errors.push('the junk yard does not have something for every slot');
+  if (stock.length !== YARD_ADS || new Set(stock.map((l) => l.slot)).size !== SLOT_KEYS.length) errors.push('the junk yard does not have something for every slot');
   if (JSON.stringify(Garage.stockShop(42)) !== JSON.stringify(stock)) errors.push('the shop stock does not follow from its seed');
   const makers = new Set();
   for (let seed = 1; seed <= 50; seed++) for (const l of Garage.stockShop(seed)) { if (!(l.cond >= 0.35 && l.cond <= 0.9)) errors.push(`the junk yard sells a part at ${l.cond}`); makers.add(PARTS[l.slot][l.part].maker); }
@@ -1334,7 +1419,7 @@ function garageChecks() {
   const seedBefore = g.shop.seed;
   let restocks = 0;
   for (let i = 0; i < Garage.SHOP_RESTOCK_RACES; i++) if (Garage.awardRace(g, { place: 1, out: false, difficulty: 'normal' }, 999).restocked) restocks++;
-  if (restocks !== 1 || g.shop.seed === seedBefore || g.shop.stock.length !== Garage.SHOP_SIZE) errors.push('the shop did not restock after its races');
+  if (restocks !== 1 || g.shop.seed === seedBefore || g.shop.stock.length !== YARD_ADS) errors.push('the shop did not restock after its races');
   // Saving and loading changes nothing; junk is made safe, and every slot keeps a part.
   if (JSON.stringify(Garage.sanitizeGarage(JSON.parse(JSON.stringify(g)))) !== JSON.stringify(g)) errors.push('a saved garage does not load the same');
   const hacked = JSON.parse(JSON.stringify(g));
@@ -1377,7 +1462,7 @@ function shopChecks() {
   // A career from the junk shop days gets the yard's ads; one that bought everything does not get them back.
   const old = JSON.parse(JSON.stringify(g));
   old.shop.stock = [{ id: `s${old.shop.seed}-0` }, { id: `s${old.shop.seed}-3` }];
-  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE, 'an old junk shop did not become a full junk yard');
+  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS, 'an old junk shop did not become a full junk yard');
   old.shop.stock = [];
   check(Garage.sanitizeGarage(old).shop.stock.length === 0, 'a sold out junk yard restocks on a reload');
   // Ads: always the same words for the same ad.
@@ -1792,7 +1877,7 @@ const failures = !general ? [] : [
   ...systemsChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),
-  ...garageChecks(),
+  ...garageChecks(), ...engineChecks(),
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),
