@@ -322,6 +322,6 @@ function sanitizeRun(s, raw) {
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.
   return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true,
-    // Saves from before v0.43 don't say if your own pod raced: it did, unless the loaner was used.
+    // Saves from before v0.44 don't say if your own pod raced: it did, unless the loaner was used.
     own: typeof raw.own === 'boolean' ? raw.own : raw.loaner !== true, wrecked: raw.wrecked === true };
 }

@@ -158,7 +158,7 @@ export class PodView {
       this.brakeOpen[i] = damp(this.brakeOpen[i], want, want > this.brakeOpen[i] ? 14 : 6, dt);
       const open = this.brakeOpen[i];
       visual.airBrakes.forEach((hinge, k) => {
-        const buffet = open > 0.05 ? 0.06 * open * clamp(speed / 80, 0, 1) * Math.sin(time * 37 + k * 1.7 + i) : 0;
+        const buffet = open > 0.05 ? 0.06 * open * clamp(speed / 80, 0, 1) * Math.sin(time * 37 + k * 1.7) : 0;
         hinge.rotation.z = -(open * PodFactory.AIR_BRAKE_SWING + buffet);
       });
     });

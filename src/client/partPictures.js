@@ -27,7 +27,7 @@ function take(key) {
   if (!studio) setUp();
   const [slot, part] = key.split(':');
   const model = PodFactory.buildPart(slot, part);
-  model.root.rotation.y = ['plating', 'flaps', 'fins', 'airBrakes'].includes(slot) ? 0.35 : -0.6;
+  model.root.rotation.y = slot === 'airBrakes' ? 0.9 : ['plating', 'flaps', 'fins'].includes(slot) ? 0.35 : -0.6;
   studio.add(model.root);
   // Far enough back that the whole part fits, whichever way it is long.
   const bounds = new THREE.Box3().setFromObject(model.root), size = bounds.getSize(new THREE.Vector3()), middle = bounds.getCenter(new THREE.Vector3());

@@ -64,10 +64,10 @@ export function impactDamage(closing) {
 /**
  * A hit. Up to the pod's wreck speed it damages the part it lands on. Above it the pod crashes,
  * and a crash ends the race. Returns false if the pod was destroyed.
- * A pod coasting on a dry tank is already out, so lighter hits just bounce it, but a crash still destroys it.
+ * A pod coasting on a dry tank just bounces off lighter hits, but a crash still destroys it.
  */
 export function hitPod(pod, x, y, closing, cause, canWreck) {
-  if (pod.state === 'dead' && pod.dnf && closing > wreckSpeed(pod)) { pod.crash(); return false; }
+  if (pod.state === 'dead' && !pod.finished && closing > wreckSpeed(pod)) { pod.crash(); return false; }
   if (pod.state !== 'racing') return true;
   if (!canWreck) return true;                             // no damage on the grid during the countdown
   const part = partAt(pod, x, y), build = buildOf(pod);
