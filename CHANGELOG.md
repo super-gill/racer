@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.43.1] - 2026-12-23
+
+### Fixed
+- **Coasting over the finish line on an empty tank now counts**: you get the place, prize and points for where you crossed. Before, a pod was out of the race the moment its tank ran dry, so it was placed last even if it crossed the line first. This goes for every race type, LAN races and the AI too. Stop short of the line and you are still out
+
 ## [0.43.0] - 2026-12-23
 
 ### Changed

@@ -12,6 +12,7 @@
  *   impact      pod, x, y, strength, kind ('wall' | 'rock' | 'pod'), other
  *   lap         pod, lap, time        completed lap number and its time
  *   finish      pod
+ *   dry         pod                   tank empty: engines off, coasting, still in the race until it stops
  *   out         pod, reason           out of the race, e.g. 'Out of fuel'
  *   grounded    pod                   engines off, and slow enough to settle to the ground
  *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)

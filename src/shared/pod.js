@@ -121,6 +121,7 @@ export class Pod {
    */
   crash(cause = null) {
     if (this.state === 'crashed') return;
+    if (this.state === 'dead' && this.active) this.endCoast();   // hit something hard while coasting on a dry tank
     // final: out of the race (destroyed), so it slams into the ground for good.
     // cause 'fault': it dropped into a fault (no fireball, it's down in the crack).
     emit('crash', { pod: this, vx: this.vx, vy: this.vy, final: !!this.dnf, cause });
@@ -166,15 +167,21 @@ export class Pod {
   }
 
   /**
-   * Tank empty: both engines flame out and the pod is out of the race. It coasts to a stop (stepDeadPod
-   * in physics.js) and is only destroyed if it hits something hard on the way (hitPod in damage.js).
+   * Tank empty: both engines flame out and the pod coasts to a stop (stepDeadPod in physics.js). It is
+   * still in the race while it rolls, so coasting over the line counts as a finish. It is out once it
+   * stops short (endCoast), or if it hits something hard on the way (hitPod in damage.js).
    */
   runOutOfFuel() {
-    this.dnf = 'Out of fuel';
     this.fuel = 0;
     for (const e of [this.components.engineL, this.components.engineR]) e.flameout = tuning.flameoutTime;
-    emit('out', { pod: this, reason: this.dnf });
+    emit('dry', { pod: this });
     this.shutDown();
+  }
+
+  /** A dry tank's coast ended short of the finish: the pod is out of the race. */
+  endCoast() {
+    this.dnf = 'Out of fuel';
+    emit('out', { pod: this, reason: this.dnf });
   }
 
   /** Stopped in the run-off after a sprint: engines off, the pod settles to the ground. */

@@ -525,7 +525,7 @@ function shove(pod, near, road, skill, time, dt, free) {
     ai.shoveRest = time + SHOVE_REST;
   }
   if (!free || !(ai.rough > 0) || !(skill.shove > 0) || pod.finished || time < (ai.shoveRest ?? 10)) return;
-  const n = near.find((o) => o.other.active && Math.abs(o.ahead) < 8 && Math.abs(o.side) > CLEAR_SIDE && Math.abs(o.side) < 12);
+  const n = near.find((o) => o.other.active && o.other.state !== 'dead' && Math.abs(o.ahead) < 8 && Math.abs(o.side) > CLEAR_SIDE && Math.abs(o.side) < 12);
   if (!n) return;
   const beyond = n.side > 0 ? road.hi - n.lat : n.lat - road.lo;
   if (beyond < 10 || podCondition(pod) < 0.5) return;

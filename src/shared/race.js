@@ -86,6 +86,9 @@ export function resetRace() {
   Object.assign(race, { phase: 'countdown', countdown: 3.2, time: 0, finishOrder: [] });
 }
 
+/** A pod with a dry tank slower than this (units/s) has stopped, and is out of the race. */
+const STOPPED = 1;
+
 const raceStarted = () => race.phase !== 'countdown';
 
 /** Tracks how far round the lap a pod is and records lap times when it crosses the line. */
@@ -199,6 +202,8 @@ export function simStep(dt, inputs = new Map()) {
     if (pod.state === 'crashed') continue;
     updateProgress(pod, collideWithTrack(pod, raceStarted()));
     if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted(), race.time);
+    // Out of fuel and rolled to a stop short of the finish.
+    if (pod.state === 'dead' && pod.active && pod.speed < STOPPED) pod.endCoast();
   }
   for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j], raceStarted());
 
