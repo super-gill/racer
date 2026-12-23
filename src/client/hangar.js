@@ -5,7 +5,7 @@
  * engine bench (engineBench.js), and the mail order terminal and the door to the junk yard, which open the parts
  * shops (shopPages.js). Results come back here.
  *
- * One panel at a time opens on the left; your pod's stats stay on the right, and show before and after
+ * One panel at a time opens on the left (the engine bench takes the whole screen); your pod's stats stay on the right, and show before and after
  * whenever you point at a part you could fit, buy or repair. Name tags on the pod and the places are
  * buttons, so the keyboard reaches everything the mouse does.
  *
@@ -30,7 +30,8 @@ import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, row, changeLines, partHead, changeFrom } from './partCards.js';
 import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
-import { benchPage, benchActions, benchDraft, benchSpec, benchSound, openBench, nameEngine } from './engineBench.js';
+import { benchPage, benchActions, benchDraft, benchHead, benchPieces, benchSound, openBench, nameEngine } from './engineBench.js';
+import * as benchView from './benchView.js';
 import { audio } from './audio.js';
 import { takePictures } from './partPictures.js';
 import { toast } from './hud.js';
@@ -204,8 +205,8 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel }[state.panel]();
-  panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
+  const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel }[state.panel]();
+  panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1>${head}<button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
 }
@@ -259,8 +260,8 @@ function repairGain(item) {
   return change;
 }
 
-/** The engine bench: the plan on it (engineBench.js). */
-const enginePanel = () => ['Engine bench', benchPage(career)];
+/** The engine bench: the plan on it (engineBench.js), over the engine in pieces (benchView.js). */
+const enginePanel = () => ['Engine bench', benchPage(career), benchHead(career)];
 
 /** The parts shops: the page open there (shopPages.js). */
 const shopPanel = () => ['Parts shops', shopPage(career)];
@@ -551,7 +552,10 @@ function onInput(e) {
   podStale = 0.15;
   preview(null);
 }
-function onChange(e) { if (e.target.matches('select')) e.target.blur(); }
+function onChange(e) {
+  if (!e.target.matches('select')) return;
+  if (e.target.dataset.bench === 'stand') { actions.stand(e.target.value); $('hangar-panel').querySelector('[data-bench="stand"]')?.focus(); } else e.target.blur();
+}
 
 /* ---------- Clicks ---------- */
 
@@ -611,7 +615,7 @@ for (const [name, act] of Object.entries(shopActions)) {
 for (const [name, act] of Object.entries(benchActions)) {
   actions[name] = (id) => {
     const at = $('hangar-panel').scrollTop, result = act(career, id);
-    if (name === 'fire') { audio.unlock(); audio.testFire(benchSound(career)); room.fireEngine(); }
+    if (name === 'fire') { audio.unlock(); audio.testFire(benchSound(career)); benchView.fire(); }
     if (result?.text) changed(result, true);
     else { renderPanel(); preview(null); room.showEngine(benchDraft(career)); }
     $('hangar-panel').scrollTop = at;
@@ -707,7 +711,6 @@ function preview(what) {
     const item = fittedItem(career, state.slot);
     if (item) { after = specWith(career, state.slot, repaired(item)); name = 'once it is repaired'; }
   }
-  if (!after && state.panel === 'build') { after = benchSpec(career); name = 'with the engine on the stand'; }
   renderStats(after, name);
 }
 
@@ -791,7 +794,11 @@ export function drawHangarFrame(dt) {
   const shops = ['shop', 'mail'].includes(state.panel);
   if (shops) takePictures($('hangar-panel'));
   room.setInset(state.panel && !shops ? $('hangar-panel').offsetWidth : 0, $('hangar-stats').offsetWidth);
+  const bench = state.panel === 'build';
+  if (bench) room.setInset(0, 0);
+  room.showStand(!bench);
   room.drawHangar(dt);
+  if (bench) benchView.draw(dt, benchPieces(career), $('hangar-panel'));
   placeTags();
 }
 let signShown = false;

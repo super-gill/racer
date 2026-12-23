@@ -53,7 +53,7 @@ let pod = null, stands = null, brakesOpen = 0;
 const spares = new THREE.Group();
 let spareModels = [];
 const bays = {};                         // slot: { centre, frame material, label sign }
-let testStand = null, testEngine = null, firing = 0;      // the engine bench's stand, the engine on it, seconds left of its run
+let testStand = null, testEngine = null;                  // the engine bench's stand and the engine on it
 let credits, board, map, league;                 // painted signs
 const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
 let hovered = null;
@@ -445,16 +445,11 @@ export function showEngine(item) {
   const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3()), scale = Math.min(0.72, 3.9 / size.x);
   model.root.scale.setScalar(scale);
   model.root.position.y = 1.1 + size.y * scale / 2;
-  // The glow of a test run, at the back.
-  const glow = new THREE.PointLight(0xff8a3a, 0, 9, 2);
-  glow.position.set(-size.x / 2 - 0.4, 0, 0);
-  model.root.add(glow);
   testStand.add(model.root);
-  testEngine = { key, model, glow, y: model.root.position.y };
+  testEngine = { key, model };
 }
-const FIRE_TIME = 3.4;
-/** Runs the engine on the stand: it shakes and lights the floor behind it. */
-export function fireEngine() { if (testEngine) firing = FIRE_TIME; }
+/** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js). */
+export function showStand(there) { if (testStand) testStand.visible = there; }
 
 /** Fills the racks: items is every spare, each { id, slot, part }. */
 export function showSpares(items) {
@@ -623,12 +618,6 @@ export function drawHangar(dt) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   camera.updateMatrixWorld();
-  if (testEngine && firing > 0) {
-    firing = Math.max(0, firing - dt);
-    const power = Math.min(1, (FIRE_TIME - firing) / 1.1, firing / 1.1);
-    testEngine.model.root.position.y = testEngine.y + (Math.random() - 0.5) * 0.035 * power;
-    testEngine.glow.intensity = power * (45 + Math.random() * 25);
-  }
   if (brakesOpen > 0) {
     brakesOpen = Math.max(0, brakesOpen - dt * 1.6);
     for (const e of pod.engines) for (const hinge of e.airBrakes) hinge.rotation.z = -brakesOpen * PodFactory.AIR_BRAKE_SWING;
