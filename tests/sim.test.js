@@ -8,14 +8,14 @@
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
  */
-import { FIXED_DT, LAPS, POD_CONTACT_CIRCLES } from '../src/shared/config.js';
+import { FIXED_DT, LAPS, POD_CONTACT_CIRCLES, SAMPLE_SPACING } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles } from '../src/shared/physics.js';
-import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
+import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -228,7 +228,7 @@ function steeringChecks() {
   return errors;
 }
 
-/** Running dry: out of the race and coasting to a stop, whole, unless it hits a wall above its wreck speed. */
+/** Running dry: coasting to a stop, whole, and out once it stops short of the finish, unless it hits a wall above its wreck speed. */
 function dryTankChecks() {
   const errors = [];
   const runDry = (speed, { finished = false, turn = 0 } = {}) => {
@@ -257,6 +257,28 @@ function dryTankChecks() {
   if (bump.pod.state !== 'dead') errors.push('coasting gently into a wall destroyed the pod');
   const done = runDry(100, { finished: true, turn: Math.PI / 2 });
   if (done.crashes || done.pod.dnf || done.pod.state !== 'dead') errors.push('running dry after the finish changed the result');
+
+  // Running dry just short of the finish and coasting over it: a finish, in the place it crossed the line.
+  // On a sprint and a circuit, for a human and an AI pod.
+  for (const trackId of ['salt-mile', 'desert']) for (const human of [true, false]) {
+    const what = `${human ? 'your' : 'an AI'} pod coasting over the line on ${trackId}`;
+    setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], trackId);
+    race.phase = 'racing';
+    const pod = pods.find((p) => p.human === human);
+    const back = 40, at = wrapIndex(raceLaps * lapSamples - Math.round(back / SAMPLE_SPACING) + startIndex), p = track.pts[at];
+    Object.assign(pod, { x: p.x, y: p.y, heading: p.angle, vx: Math.cos(p.angle) * 80, vy: Math.sin(p.angle) * 80, fuel: 1e-6 });
+    pod.trackIndex = pod.routeIndex = at;
+    pod.progress = raceLaps * lapSamples - Math.round(back / SAMPLE_SPACING);
+    pod.highestLine = raceLaps - 1;
+    drainEvents();
+    simStep(FIXED_DT);
+    if (pod.state !== 'dead' || !pod.active || race.phase !== 'racing') errors.push(`${what}: out before it stopped`);
+    for (let t = 0; t < 12; t += FIXED_DT) simStep(FIXED_DT);
+    const types = drainEvents().filter((e) => e.pod === pod).map((e) => e.type);
+    if (!pod.finished || pod.dnf || standings()[0] !== pod || !types.includes('finish') || types.includes('out')) {
+      errors.push(`${what}: ${pod.finished ? 'finished' : pod.dnf ?? 'still going'}, placed ${standings().indexOf(pod) + 1}`);
+    }
+  }
   return errors;
 }
 

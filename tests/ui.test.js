@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, settings, practice races, the race display, the hangar,
- * a season event, starting the career again, the LAN lobby and the workshop.
+ * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *
@@ -234,6 +234,38 @@ const parts = {
     await shown('#hangar');
     const fresh = await career();
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
+  },
+
+  async coast(browser, errors) {
+    // A season race: the tank runs dry just short of the line and the pod coasts over it first.
+    const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
+    await shown('#hangar');
+    const before = await career();
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    await click('#hangar-panel [data-do="seasongo"]');
+    await hidden('#hangar');
+    await page.evaluate(async () => {
+      const t = await import('/shared/track.js');
+      __dev.fastForward(8);
+      const me = __dev.pods.find((p) => p.human), short = 10;      // samples before the line
+      const at = t.wrapIndex(t.startIndex + t.raceLaps * t.lapSamples - short), p = t.track.pts[at];
+      Object.assign(me, {
+        x: p.x, y: p.y, z: 0, heading: p.angle, vx: Math.cos(p.angle) * 80, vy: Math.sin(p.angle) * 80, angVel: 0, fuel: 1e-6,
+        route: 0, trackIndex: at, routeIndex: at, progress: t.raceLaps * t.lapSamples - short, highestLine: t.raceLaps - 1,
+      });
+      __dev.fastForward(12);
+    });
+    await shown('#results-screen');
+    const row = await text('#results-table tr:first-child');
+    check('coasting over the line first on an empty tank is a win', row.startsWith('1. You') && !row.includes('Out'), row);
+    check('with the prize for 1st', (await text('#results-pay')).includes('for 1st'), await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    const after = await career();
+    check('and the win in the career record', after.record.wins === before.record.wins + 1, `${after.record.wins} wins`);
+    // The first event is a single ranked race, or the first round of a championship.
+    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[0];
+    check('and the points for 1st', run ? run.pos === 1 && run.points === 10 : result?.place === 1 && result.points === 25, JSON.stringify(result));
   },
 
   async lan(browser, errors) {

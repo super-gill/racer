@@ -65,13 +65,14 @@ export function handleEvents() {
           payRace(false);
         }
         break;
+      case 'dry':
+        if (mine) { showWarning('Out of fuel: coasting', 3); alarms.powerDown(); }
+        break;
       case 'out':
         if (mine) {
-          const dry = e.reason === 'Out of fuel';
           client.wrecked = e.part ?? null;
           showWarning(e.reason, 3);
-          if (dry) alarms.powerDown();
-          client.resultsTimer = dry ? 3 : 1.5;     // time to see it coast down
+          client.resultsTimer = 1.5;
           payRace(true);
         }
         break;
