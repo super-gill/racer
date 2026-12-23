@@ -1,6 +1,6 @@
 /**
  * The career: one save that holds the garage (garage.js: credits, parts, the junk yard) and everything
- * that lasts from race to race: damage and wear, what has been unlocked and what you have won.
+ * that lasts from race to race: damage and wear, your crew and home track, and what you have won.
  *
  * Damage is permanent. A race has three damage zones (damage.js): two engines and the cockpit. When it
  * is over, what the zones lost comes off the condition of the parts in them, and the next race starts
@@ -12,12 +12,16 @@
  * free, nothing on it is yours to repair, but the dealer keeps half the prize money. A pod destroyed in a
  * cup sits out the rest of it, and you carry on in the loaner, unless you repair it fully (cupPod).
  *
- * Home track: one of your open tracks, picked by you (home). It is always open for test runs: you alone
- * against the clock, no prize, and the crew puts the pod back as it was. times keeps your best and latest
+ * Home track: where you are based (home), any track there is. Test runs are free there: you alone against the
+ * clock, no prize, and the crew puts the pod back as it was. Anywhere else costs a fee for each visit. times keeps your best and latest
  * lap per track, so a change of parts can be judged on the stopwatch.
  *
  * Seasons: ranked events and championships, the ranking of 60 and the titles are in season.js. A career
- * holds the season under way; this file pays what an event earns and opens the tracks a new league brings.
+ * holds the season under way; this file takes the entry fee and pays what an event earns.
+ *
+ * Running costs: after each career race you pay your crew (crew.js) and for your home track (payCosts). The basic
+ * droids and the test track (FREE_TRACK) cost nothing, so nobody gets stuck: if the credits run out, you are back
+ * to those, and an entry fee you can't pay comes out of what the event earns. The prices are in LEAGUES (season.js).
  *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
@@ -28,7 +32,8 @@ import { cupDef, isCupId } from './cups.js';
 import { WORKS_PODS } from './racers.js';
 import { entryFaults, entryProblems } from './entry.js';
 import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem } from './garage.js';
-import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, eventEntry, leagueTracks, leagueOf, LEAGUES } from './season.js';
+import { newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, LEAGUES } from './season.js';
+import { CREWS, crewDef } from './crew.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -38,8 +43,8 @@ export const TOW_SCRAP_MAX = 2;
 /** Your share of the prize money in the loaner. */
 export const LOANER_SHARE = 0.5;
 
-/** Tracks open at the start of a career. Each league you reach opens more, and they stay open. */
-export const STARTING_TRACKS = leagueTracks(0);
+/** The test track: practice there is free, and so is being based there. Everybody starts there. */
+export const FREE_TRACK = 'mirror';
 
 /** How worn the loaner is: enough to be a little slower than the pod a career starts with. */
 const LOANER_COND = 0.78;
@@ -55,19 +60,19 @@ export const LOANER_SPEC = sanitizeSpec({
 });
 
 const round2 = (v) => Math.round(v * 100) / 100;
+const round3 = (v) => Math.round(v * 1000) / 1000;
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-const newUnlocks = () => ({ tracks: [...STARTING_TRACKS], makers: [], specialists: [] });
 const newTally = () => ({ races: 0, podiums: 0, wins: 0 });
 const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 
 /** Championship prizes: given are the ones whose first win has paid out, owed are the parts still to choose (championship ids). */
 const newPrizes = () => ({ given: [], owed: [] });
 
-/** A career is a garage plus unlocks, a record of results, your home track, your test times, the season and its prizes. */
-const withCareer = (garage, unlocks = newUnlocks(), record = newRecord(), home = null, times = {}, season = newSeason(), prizes = newPrizes()) =>
-  ({ ...garage, v: CAREER_VERSION, unlocks, record, home, times, season, prizes });
+/** A career is a garage plus a record of results, your home track, your crew, your test times, the season and its prizes. */
+const withCareer = (garage, record = newRecord(), home = FREE_TRACK, crew = CREWS[0].id, times = {}, season = newSeason(), prizes = newPrizes()) =>
+  ({ ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes });
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -85,8 +90,6 @@ export function sanitizeCareer(raw) {
   if (raw.v === 1) return withCareer(garage);
   const strings = (list) => [...new Set((Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && s.length <= 40))];
   const season = sanitizeSeason(raw.season);
-  const unlocks = { tracks: strings([...leagueTracks(leagueOf(season)), ...strings(raw.unlocks?.tracks)]).filter(isTrackId),
-    makers: strings(raw.unlocks?.makers), specialists: strings(raw.unlocks?.specialists) };
   const tally = (t) => Object.fromEntries(Object.keys(newTally()).map((k) => [k, isCount(t?.[k]) ? t[k] : 0]));
   /** @type {any} */
   const record = { ...tally(raw.record), kinds: {}, cups: {} };
@@ -99,18 +102,76 @@ export function sanitizeCareer(raw) {
   const cups = (list) => strings(list).filter((id) => isCupId(id));
   const given = cups(raw.prizes?.given);
   const prizes = { given, owed: cups(raw.prizes?.owed).filter((id) => given.includes(id) && cupDef(id).first?.pick) };
-  const c = withCareer(garage, unlocks, record, unlocks.tracks.includes(raw.home) ? raw.home : null, times, season, prizes);
+  const c = withCareer(garage, record, isTrackId(raw.home) ? raw.home : FREE_TRACK, crewDef(raw.crew).id, times, season, prizes);
   grantPrizes(c);                          // a championship won before there were prizes pays out now
   return c;
 }
 
 const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
-/** Makes one of your open tracks your home track. Returns false if it isn't open to you. */
+/** What a track costs after each career race if it is your home. */
+export const homeCost = (id) => (id === FREE_TRACK ? 0 : trackLeague(id).base);
+/** What a practice visit to a track costs you. */
+export const visitCost = (c, id) => ([c.home, FREE_TRACK].includes(id) ? 0 : trackLeague(id).visit);
+
+/** Makes a track your home track. Returns false if there is no such track. */
 export function setHome(c, id) {
-  if (!c.unlocks.tracks.includes(id)) return false;
+  if (!isTrackId(id)) return false;
   c.home = id;
   return true;
+}
+
+/** Hires a crew (crew.js) in place of the one you have. Returns false if there is no such crew. */
+export function hireCrew(c, id) {
+  if (!CREWS.some((crew) => crew.id === id)) return false;
+  c.crew = id;
+  return true;
+}
+
+/** Pays for a practice visit. Returns false, and takes nothing, if you can't afford it. */
+export function payVisit(c, id) {
+  const cost = visitCost(c, id);
+  if (cost > c.credits) return false;
+  c.credits -= cost;
+  return true;
+}
+
+/**
+ * After a career race: your crew's wage, then your home track. What you can't pay in full you lose, and nothing is
+ * taken for it: back to the basic droids, or to the test track.
+ * Returns { crew, home, lost }: the credits each took, and what you lost, in words.
+ */
+function payCosts(c) {
+  const lost = [];
+  const pay = (cost, what, drop) => {
+    if (cost <= c.credits) { c.credits -= cost; return cost; }
+    lost.push(what);
+    drop();
+    return 0;
+  };
+  const { wage, name } = crewDef(c.crew);
+  const crew = pay(wage, `the ${name.toLowerCase()}`, () => { c.crew = CREWS[0].id; });
+  const home = pay(homeCost(c.home), `your base at ${trackDef(c.home).name}`, () => { c.home = FREE_TRACK; });
+  return { crew, home, lost };
+}
+
+/**
+ * Starts the next season event, or carries on with the one under way. A new one takes its entry fee; what you can't
+ * pay now comes out of what the event earns.
+ */
+export function enterEvent(c) {
+  if (c.season.run) return c.season.run;
+  const fee = entryFee(c.season), paid = Math.min(fee, c.credits), run = startEvent(c.season);
+  c.credits -= paid;
+  run.owes = fee - paid;
+  return run;
+}
+
+/** Takes what is owed of an entry fee out of some winnings. Returns the credits taken. */
+function takeFee(c, run, winnings) {
+  const taken = Math.min(run?.owes ?? 0, winnings);
+  if (taken) { run.owes -= taken; c.credits -= taken; }
+  return taken;
 }
 
 /**
@@ -155,7 +216,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
       let to = from - RACE_WEAR - lost[zone];
       if (wreckedZone) to -= zone === wreckedZone ? 0.3 + 0.55 * rand() : 0.1 + 0.25 * rand();
       if (zone === wreckedZone && to <= 0) gone.push({ item, to });
-      item.cond = round2(Math.max(COND_MIN, to));
+      item.cond = round3(Math.max(COND_MIN, to));
       item.used = true;
       if (item.cond < from) report.worn.push({ slot, part: item.part, from, to: item.cond });
     }
@@ -173,26 +234,37 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
   return report;
 }
 
+/** The crew puts right its share of what a race took off each part still on the pod. Changes the report to match. */
+function mend(c, report) {
+  const { mends } = crewDef(c.crew);
+  if (!mends) return;
+  for (const w of report.worn) w.to = fittedItem(c, w.slot).cond = round3(w.to + (w.from - w.to) * mends);
+}
+
 /**
- * Settles a career race once it is over for you: damage (unless it was the loaner), prize money, the
- * shop's restock and the record.
+ * Settles a career race once it is over for you: damage (unless it was the loaner) and what the crew mends of it,
+ * prize money, running costs, the shop's restock and the record.
  *   loaner      raced the scrap dealer's pod
  *   abandoned   quit or restarted part way: the damage stays, but no prize and it doesn't count
  *   win         what a win pays in your league (season.js), instead of the difficulty's rate
+ *   season      a race of the season event under way: what is owed of its entry fee comes out of the prize
  *   place, out, difficulty, track, end, wrecked   how it went (see prizeFor and applyDamage)
- * Returns { prize, restocked, damage } where damage is applyDamage's report, or null in the loaner.
+ * Returns { prize, restocked, damage, costs, fee }: damage is applyDamage's report, or null in the loaner, costs what
+ * payCosts took, or null if abandoned, and fee what the entry fee took.
  * @param {any} c the career
- * @param {{ loaner?: boolean, abandoned?: boolean, place?: number, out?: boolean, difficulty?: string, win?: number | null,
+ * @param {{ loaner?: boolean, abandoned?: boolean, season?: boolean, place?: number, out?: boolean, difficulty?: string, win?: number | null,
  *   track?: string, end?: Record<string, number>, wrecked?: string | null }} how
  * @param {{ rand?: () => number, shopSeed?: number }} [fixed] set by the tests, random otherwise
  */
-export function settleRace(c, { loaner = false, abandoned = false, place, out, difficulty, win, track, end, wrecked = null }, { rand, shopSeed } = {}) {
+export function settleRace(c, { loaner = false, abandoned = false, season = false, place, out, difficulty, win, track, end, wrecked = null }, { rand, shopSeed } = {}) {
   const damage = loaner ? null : applyDamage(c, { end, wrecked }, rand);
-  if (abandoned) return { prize: 0, restocked: false, damage };
+  if (abandoned) return { prize: 0, restocked: false, damage, costs: null, fee: 0 };
+  if (damage) mend(c, damage);
   const { prize, restocked } = awardRace(c, { place, out, difficulty, win, share: loaner ? LOANER_SHARE : 1 }, shopSeed);
   count(c.record, place, out);
   for (const kind of trackDef(track).kinds) count(c.record.kinds[kind] ??= newTally(), place, out);
-  return { prize, restocked, damage };
+  const fee = season ? takeFee(c, c.season.run, prize) : 0;
+  return { prize, restocked, damage, fee, costs: payCosts(c) };
 }
 
 /** Records a finished cup and pays its prize for your final place. loaner: any round was in the loaner. */
@@ -208,12 +280,12 @@ export function settleCup(c, cupId, place, loaner = false) {
 /**
  * Scores a race of the season event under way (order: see season.js scoreSeasonRace). Returns null while it
  * has more races to come, or what it came to: season.js settleEvent's result plus prize, the credits it paid
- * (a championship's), opened, the tracks a new league brings, and gift, the prize that isn't money
- * (words, or null). A season's bonus for winning the league is paid too.
+ * (a championship's), fee, what was taken from it for the entry fee, and gift, the prize that isn't money
+ * (words, or null). A season's bonus for winning the league is paid too. An entry fee still not paid is let go.
  */
 export function scoreLeagueRace(c, order, rand) {
-  const done = scoreSeasonRace(c.season, order, rand);
-  return done && payEvent(c, done, rand);
+  const { run } = c.season, done = scoreSeasonRace(c.season, order, rand);
+  return done && payEvent(c, done, rand, run);
 }
 
 /** Lets the next season event go by. Returns the same as scoreLeagueRace. */
@@ -222,13 +294,12 @@ export const skipLeagueEvent = (c, rand) => payEvent(c, skipEvent(c.season, rand
 /** One ranked event win in this many also brings a used part. */
 const PART_CHANCE = 3;
 
-function payEvent(c, done, rand = Math.random) {
+function payEvent(c, done, rand = Math.random, run = null) {
   const prize = done.cup && done.place ? settleCup(c, done.cup, done.place, done.loaner) : 0;
   const bonus = done.season?.bonus ?? 0;
   c.credits += bonus;
   c.earned += bonus;
-  const opened = leagueTracks(leagueOf(c.season)).filter((id) => !c.unlocks.tracks.includes(id));
-  c.unlocks.tracks.push(...opened);
+  const fee = takeFee(c, run, prize + bonus);
   let gift = grantPrizes(c);
   if (!done.cup && done.place === 1 && done.points && rand() < 1 / PART_CHANCE) {
     // done.season: the event ended the season, so the league you won it in is the one before.
@@ -238,7 +309,7 @@ function payEvent(c, done, rand = Math.random) {
     addItem(c, { slot, part, cond: round2(0.6 + 0.3 * rand()), roll: 1 + Math.floor(rand() * ROLL_MAX) });
     gift = `a used ${PARTS[slot][part].name}`;
   }
-  return { ...done, prize, opened, gift };
+  return { ...done, prize, fee, gift };
 }
 
 /** The parts these makers sell for a slot: [{ slot, part }]. The free "None" options aren't parts. */

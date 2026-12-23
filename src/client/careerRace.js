@@ -4,7 +4,6 @@
  */
 import { race, standings } from '../shared/race.js';
 import { track, trackInfo } from '../shared/track.js';
-import { trackDef } from '../shared/tracks.js';
 import { formatTime } from '../shared/utils.js';
 import { toast } from './hud.js';
 import { net } from './net.js';
@@ -25,6 +24,7 @@ export const nextCupPod = (c) => cupPod(c, { picked: client.careerPod, wrecked: 
 /** How the local pod's race went, for the career (shared/career.js settleRace). */
 const raceOutcome = () => ({
   loaner: careerPod() === 'loaner',
+  season: client.season,
   track: trackInfo.id,
   difficulty: client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty(),
   win: client.mode === 'solo' && client.drivers ? client.league.win : null,
@@ -45,12 +45,13 @@ export function payRace(out) {
   const place = standings().indexOf(client.localPod) + 1;
   const outcome = raceOutcome();
   const c = loadCareer();
-  const { prize, restocked, damage } = settleRace(c, { ...outcome, place, out });
+  const { prize, restocked, damage, costs, fee } = settleRace(c, { ...outcome, place, out });
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
   const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  lines.push(...costLines(costs, fee));
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
     lines.push(...damageLines(damage));
@@ -59,6 +60,12 @@ export function payRace(out) {
   showLines(el, lines);
   if (client.mode === 'solo' && !client.tournament && !outcome.loaner && !canRace(c)) $('results-prompt').textContent = 'Press Enter for the hangar';
   toast(`+${prize} cr`);
+}
+
+/** What the race cost you: the crew, your home track and any entry fee still owed. */
+function costLines({ crew, home, lost }, fee) {
+  const paid = [[fee, 'the entry fee you owed'], [crew, 'your crew'], [home, 'your home track']].filter(([cost]) => cost).map(([cost, what]) => `${cost} cr for ${what}`);
+  return [paid.length ? `Costs: ${paid.join(', ')}.` : '', lost.length ? `You can't pay for ${lost.join(' or ')}, so you are back to what is free.` : ''].filter(Boolean);
 }
 
 /** A test run is over: the best lap against your times on this track, which it joins. */
@@ -119,10 +126,10 @@ export const tableRows = (order) => order.map((pod) => ({
 }));
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
-export function eventLines({ place, points, prize, loaner, title, season, opened, gift }) {
+export function eventLines({ place, points, prize, loaner, fee, title, season, gift }) {
   const c = loadCareer(), now = standingOf(c.season), lines = [];
   const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
-  lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}`);
+  lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}${fee ? ` ${fee} cr of it went on the entry fee you owed.` : ''}`);
   if (title) lines.push(`You are the ${named(title)}!`);
   if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : 'It is on the rack.'}`);
   if (!season) {
@@ -132,7 +139,6 @@ export function eventLines({ place, points, prize, loaner, title, season, opened
   const was = LEAGUES[season.league], next = LEAGUES[season.to];
   lines.push(`Season ${season.n} is over: ${ordinal(season.place)} in the ${was.name}.${season.bonus ? ` You are the ${named(was.id)}! +${season.bonus} cr.` : ''}`);
   lines.push(season.to > season.league ? `Invited up to the ${next.name}.` : season.to < season.league ? `Down to the ${next.name} for next season.` : `Another season in the ${next.name}.`);
-  if (opened.length) lines.push(`New tracks open: ${opened.map((id) => trackDef(id).name).join(', ')}.`);
   return lines;
 }
 

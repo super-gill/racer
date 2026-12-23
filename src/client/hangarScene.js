@@ -5,7 +5,7 @@
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
  * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
- * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' }.
+ * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' | 'crew' }.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -38,6 +38,7 @@ const VIEWS = {
   bench: [[2.5, 5.4, 14], [6.5, 2, 2]],
   home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
   season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
+  crew: [[-2.4, 4.2, 14.5], [-6.6, 1.5, 6]],
 };
 
 const scene = new THREE.Scene();
@@ -266,6 +267,33 @@ function buildPlaces(steel, darkSteel) {
     w.add(can);
   });
   box(0.5, 0.4, 0.5, darkSteel, 2.1, 2.05, 0.3, w);
+
+  // Pit crew: two droids waiting for work, front left.
+  const k = place('crew', -6.6, 6, 0.35);
+  const shell = std(0xc9b48a, 0.5, 0.3), band = std(0xd8572a, 0.6, 0.2), eye = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
+  for (const [x, z, size, turn] of [[-0.75, 0, 1, 0.3], [0.75, -0.3, 0.78, -0.4]]) {
+    const droid = new THREE.Group();
+    const round = (top, bottom, h, y, material) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 18), material);
+      m.position.y = y;
+      m.castShadow = m.receiveShadow = true;
+      droid.add(m);
+    };
+    round(0.42, 0.34, 0.9, 0.95, shell);
+    round(0.44, 0.44, 0.12, 1.2, band);
+    round(0.1, 0.1, 0.2, 1.5, darkSteel);
+    round(0.5, 0.4, 0.16, 1.66, shell);
+    box(0.34, 0.12, 0.06, eye, 0, 1.67, 0.46, droid);
+    for (const side of [-1, 1]) {
+      box(0.12, 0.6, 0.14, darkSteel, side * 0.2, 0.3, 0, droid);
+      box(0.24, 0.1, 0.42, darkSteel, side * 0.2, 0.05, 0.08, droid);
+      box(0.1, 0.62, 0.1, steel, side * 0.52, 0.95, 0.06, droid);
+    }
+    droid.position.set(x, 0, z);
+    droid.rotation.y = turn;
+    droid.scale.setScalar(size);
+    k.add(droid);
+  }
 
   // Home track: its map, framed on the wall over the rack.
   const h = place('home', -7.7, BACK + 0.2, 0);
@@ -527,7 +555,7 @@ function anchors() {
 }
 /** Where each place's name tag hangs, in the hangar. */
 /** @type {Record<string, [number, number, number]>} */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);

@@ -65,6 +65,7 @@
  *   arches                 lap fractions of stone arches over the course (visual only)
  *   pit                    a pit lane, built like a shortcut (from, to, halfWidth, via). box / limiter: fractions
  *                          along the lane of the crew's box and the speed-limited stretch. The crew works on its own
+ *                          spare: the race needs no stop, so the AI only comes in badly damaged
  *   look.rough             colours of the rough ground
  *
  * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
@@ -477,6 +478,8 @@ export const TRACKS = [
     controlPoints: layout([-250, -420], 0, MIRROR_LEGS),
     obstacles: [],
     shortcuts: [],
+    // Down the outside of the start straight: also the garage a career's test runs pull out of.
+    pit: { from: 0.92, to: 0.09, halfWidth: 8, via: [[-455, -461], [-400, -472], [-100, -472], [-20, -468]], box: [0.33, 0.43], limiter: [0.22, 0.68], spare: true },
     ramps: [],
     hotZones: [],
     crust: [[0.14, 0.20], [0.52, 0.60], [0.84, 0.90]],

@@ -237,7 +237,7 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 | **Crossroads Stadium** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 24 (18 before 0.25.0): two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 35 s. |
 | **Leapfrog Stadium** | The same arena, laid out as a trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls. Each straight has a **big ramp** 40 units before its first crossroads that throws you clean over it from about 350 km/h on full throttle (about 15 units high and 140 long at 600 km/h, 23 high at 770), then runs flat across its second crossroads underneath the next straight's jumpers. Come off the ramp slow and you land in the junction, in the cross traffic. Pods in the air pass over pods on the ground. Dry lap about 56 s. |
 | **Wreckers Basin** | The first **open course**: a wide walled basin (up to 90 either side of the line) with a marked course 44 units wide through it: raceway kerbs along the pit straight, plain desert road everywhere else. Past the red and white kerbs is rough ground: slower, less grip, and above about 245 km/h it shakes the pod apart (clatter wear on engines and cockpit). Nine checkpoint gates (beacon towers): miss one and you lose about half your power for 3 s. Fast sweepers, two **fault lines** (cracks right across the basin, 20 units wide) with five ramps the organisers have laid over each and gaps between, so you have to pick a ramp and line up on it (miss and you drop in: no damage, but the crew has to lift you out), a slalom between spires on the west plains, **the Narrows** (a short walled S, half width 14), the **Boneyard** hairpin among old pod wrecks, and the **Rattler Ravine** shortcut across the inside of the west loop (half width 14, its own single ramp over the fault, about 3 s quicker clean). 4 laps, with a **pit lane** beside the start straight: drive in, keep to the 280 km/h limiter, stop in the box and the crew refuels, repairs and cools the pod on their own. Dry lap about 64 s. |
-| **Mirror Lake Oval** | A big oval round a still lake on the salt, the widest circuit (half width 34), edged by low salt banks. Three gentle bends and two long straights, none of them slow: the whole lap is flat out, so a slipstream, cool engines and fuel saved for the afterburner are the only ways past. 5 laps, everyone with 30% extra fuel. Dry lap about 46 s. |
+| **Mirror Lake Oval** | A big oval round a still lake on the salt, the widest circuit (half width 34), edged by low salt banks. Three gentle bends and two long straights, none of them slow: the whole lap is flat out, so a slipstream, cool engines and fuel saved for the afterburner are the only ways past. 5 laps, everyone with 30% extra fuel. It has a pit lane, though the race needs no stop: rivals only come in badly damaged. The free test track of a career. Dry lap about 46 s. |
 | **Mesa Loop** | The long haul: a wide canyon (half width 30) winding between mesas, about twice as long as any other circuit. Two hairpins into a spur, esses, long straights with a jump on two of them, and two buttes standing in the middle of the road (pick a side). **Smuggler's Cut** (half width 14, its own jump) runs straight on across the mouth of the first spur and saves about 5 s and the fuel that goes with it. 3 laps with no pits and 50% extra fuel: a dry race needs about 84% of it, so there are only about 10 s of afterburner to spend, or a little more on the lean map. Dry lap about 104 s. |
 | **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with your flaps open. 4 laps, dry lap about 44 s. |
 | **Rockfall Pass** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
@@ -430,13 +430,14 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, the flap target and paint |
 | Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
-| Map on the wall (H) | Your home track |
+| Map on the wall (H) | Your home track, and test runs anywhere |
+| Droids (4) | Your pit crew: who you have and who you could hire |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
 **Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500, the best build about 600, the pod you start with 426 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`) and gets a pod's average over all the tracks right to about 1%, but a pod can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
 
-**Home track:** pick one of the tracks open to you. It is always there for **test runs**: you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap there, so you can try a part and see what it did.
+**Test runs:** you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap on each track, so you can try a part and see what it did. They are free at **Mirror Lake Oval**, where every career starts, and at your **home track**. Anywhere else charges for each visit (section 5.8.3). On a track with a pit lane you pull out of your pit box, and the first lap counts from the line.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
@@ -454,14 +455,14 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
-- **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
+- **The save** also holds your home track and test times, the season and your titles, your crew, and your results, overall, per track kind and per championship.
 
 The career is kept in the desktop app's save file, or in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 ### 5.8.3 Seasons, the ranking and titles
 There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.
 
-| League (ranks) | Tracks it opens | Championships | Bonus for winning it |
+| League (ranks) | Its ranked events are at | Championships | Bonus for winning it |
 |---|---|---|---|
 | Yard League (60 to 49) | Desert Canyon, Crossroads Stadium, Salt Flat Sprint | Scrap Derby, Surplus Series | 500 cr |
 | Territory Series (48 to 37) | Salt Flats, Foundry Canyon, Salt Dash, Canyon Dash | Canyon Cup, Dash Trophy | 1,000 cr |
@@ -472,10 +473,31 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **A season** is five events at your league's level: ranked event (one race), championship, ranked event, championship, ranked event. The calendar moves only when you race the next event or skip it (no points). Between events, repair, shop, test and race for money as much as you like.
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
-- **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League. Tracks you have opened stay open.
+- **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League.
 - **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (Deepcut mine plating) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
 - **In a championship your build is locked** from the first race in your own pod to the last. Repairs are fine, and so is a part for a slot a crash has emptied, or a change that gets the pod back within the entry rules. While you have only raced the loaner, your pod is still free to change.
 - **If your pod can't enter,** both boards tick or cross each rule and show what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Between a championship's races, Esc on the standings goes back to the hangar.
+- **Every track is open** from the start: on the race board, for test runs and as your home track.
+- **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
+
+  | League | Entry fee: ranked event | Championship | Whole season | Home track there, a race | Test visit there |
+  |---|---|---|---|---|---|
+  | Yard League | Free | Free | Free | 10 cr | 10 cr |
+  | Territory Series | 50 cr | 175 cr | 500 cr | 20 cr | 20 cr |
+  | Homeworld Championship | 70 cr | 270 cr | 750 cr | 30 cr | 30 cr |
+  | Sector Tour | 100 cr | 400 cr | 1,100 cr | 45 cr | 40 cr |
+  | Grand Circuit | 140 cr | 540 cr | 1,500 cr | | |
+
+  | Pit crew | Wage, a race | Mends of each race's damage | Pit stops |
+  |---|---|---|---|
+  | Basic droids | Free | Nothing | |
+  | Tuned droids | 10 cr | 20% | 13% shorter |
+  | Two mechanics and droids | 25 cr | 35% | 26% shorter |
+  | Full human crew | 55 cr | 50% | 38% shorter |
+  | Top crew | 120 cr | 65% | 47% shorter |
+
+  You pay the crew and the home track after each career race you finish or drop out of, not one you quit. Any crew can be hired in any league. Rivals have the crew of their league.
+- **You can always race:** the basic droids, Mirror Lake Oval and the loaner are free. If you can't pay the crew or the home track, you are back to those. An entry fee you can't pay comes out of what the event earns you, and whatever is still owed at the end is let go.
 - **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
@@ -705,7 +727,8 @@ pod-racer/
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     garage.js             credits, owned parts, repairs, prices, prize money and the junk yard
     shops.js              the makers' mail order range, orders, and the junk yard's ad texts
-    career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
+    career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
+    crew.js               the pit crews: wages, what they mend and how quick they are
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a pod must meet to be let into a career race
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
