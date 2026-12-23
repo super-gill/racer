@@ -3,6 +3,35 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.39.0] - 2026-12-23
+
+### Changed
+- **Tidied up the code**, with no change to how the game plays: `main.js` is split into ten modules by what they do (section 7.3 of the README)
+
+### Added
+- `npm run test:ui` checks the menus, settings, race display, hangar, a season race, the LAN lobby and the workshop in a real browser
+- `npm run check` reads the code for mistakes. Both run on every pull request
+
+### Fixed
+- On a slow start the hangar's part labels could fly off the screen and the camera could jump: the first frame could count as negative time
+
+## [0.38.0] - 2026-12-23
+
+### Added
+- **Start career again**, at the bottom of the Settings page. It says what you will lose and asks before it wipes anything, then opens the hangar on a brand new career: 600 cr, the stock pod, 60th. Settings and free builds stay as they are. It can't be undone
+
+## [0.37.0] - 2026-12-23
+
+### Added
+- **Rivals get tougher league by league.** Each league sets how well its racers drive and what they fly: learners in worn scrapyard pods in the Yard League, up to flat-out drivers in new works pods in the Grand Circuit. A racer who moves up or down changes pod to match
+- **Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500. It is on your pod in the hangar, on your rivals before a race, and on every part and repair as a change ("Pod rating 500 to 519")
+- **Prizes for a first championship win**, on top of the money: a hot Frankenjet, a Strada 9, a new part of your choice, or a whole pod in parts. The season board shows the prize before you enter. Titles you have already won pay out too
+- Winning a ranked event now and then brings a used part
+
+### Changed
+- **The league replaces Easy, Normal and Hard in the career.** They are still there in Practice and on a LAN
+- **Career race wins pay by league:** 180, 300, 450, 650 and 900 cr, with the other places in proportion
+
 ## [0.36.0] - 2026-12-23
 
 ### Changed

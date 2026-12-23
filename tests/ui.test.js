@@ -1,0 +1,264 @@
+/**
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, the hangar,
+ * a season event, starting the career again, the LAN lobby and the workshop.
+ *
+ *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
+ *
+ * It clicks and types like a player and reads what the page says. Races are run to the end with
+ * __dev.fastForward, with the AI driving (?autodrive). Any error on a page fails the run.
+ */
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright-core';
+
+const PORT = Number(process.env.UI_TEST_PORT) || 8197;
+const HOME = `http://localhost:${PORT}/`;
+const only = process.argv.slice(2);                // names of the parts to run, or all of them
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
+  if (!ok) failed++;
+};
+
+async function launch() {
+  // Software drawing: slow, but the same on every machine, with or without a graphics card.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
+  for (const channel of ['chrome', 'msedge']) {
+    try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
+  }
+  return null;
+}
+
+async function startServer() {
+  const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(HOME)).ok) return server; } catch { /* not up yet */ }
+    await new Promise((r) => { setTimeout(r, 100); });
+  }
+  server.kill();
+  throw new Error(`The host didn't start on port ${PORT}`);
+}
+
+/** A page of the game in a browser of its own (nothing saved), with the helpers the parts use. */
+async function open(browser, path = '', errors = []) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+  // Everything runs except the drawing itself, which is what takes the time without a graphics card.
+  // The shaders are still built, so a broken one is still reported.
+  await context.addInitScript(() => {
+    for (const gl of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl.prototype[draw]) gl.prototype[draw] = () => {};
+    }
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60000);
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`${msg.text()} ${msg.location().url}`); });
+  const go = async (to) => { await page.goto(HOME + to); await page.waitForFunction(() => window.__dev || document.title.includes('Workshop')); };
+  await go(path);
+  const text = async (sel) => (await page.locator(sel).textContent()).trim();
+  const shown = (sel) => page.locator(`${sel}.show`).waitFor();
+  const hidden = (sel) => page.waitForFunction((s) => !document.querySelector(s).classList.contains('show'), sel);
+  const click = (sel) => page.locator(sel).first().click();
+  const menuPage = (name) => shown(`.menu-page[data-page="${name}"]`);
+  const toast = (part) => page.waitForFunction((p) => document.getElementById('toast').textContent.includes(p), part);
+  const career = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
+  /** Runs the race on until the results are up. */
+  const finish = async () => {
+    for (let i = 0; i < 60; i++) {
+      if (await page.evaluate(() => { __dev.fastForward(20); return __dev.race.phase === 'finished'; })) break;
+    }
+    await shown('#results-screen');
+  };
+  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, finish };
+}
+
+const parts = {
+  async menus(browser, errors) {
+    const { page, go, text, click, menuPage } = await open(browser, '', errors);
+    await menuPage('home');
+    check('the title page opens', (await text('#title-version')).includes('Prototype v'));
+    for (const name of ['practice', 'multi', 'settings', 'howto']) {
+      await click(`[data-page="home"] [data-go="${name}"]`);
+      await menuPage(name);
+      await page.keyboard.press('Escape');
+      await menuPage('home');
+    }
+    check('every menu page opens, and Esc goes back', true);
+
+    await click('[data-page="home"] [data-go="settings"]');
+    const picks = { control: 'linked', camera: 'north', hud: '0', alarms: '1', music: '0' };
+    for (const [setting, value] of Object.entries(picks)) await click(`[data-setting="${setting}"][data-value="${value}"]`);
+    const lit = () => page.evaluate((names) => Object.fromEntries(names.map((n) => [n, document.querySelector(`[data-setting="${n}"].on`)?.dataset.value])), Object.keys(picks));
+    check('a setting lights up when picked', JSON.stringify(await lit()) === JSON.stringify(picks), JSON.stringify(await lit()));
+    await go('?menu=settings');
+    await menuPage('settings');
+    check('settings are still there after a reload', JSON.stringify(await lit()) === JSON.stringify(picks), JSON.stringify(await lit()));
+
+    await go('');
+    await click('[data-go="practice"]');
+    await click('[data-mode="cup"]');
+    await menuPage('setup');
+    check('a cup lists its races', await page.locator('#setup-tracks .track-row').count() >= 3);
+  },
+
+  async race(browser, errors) {
+    const { page, text, shown, hidden, click, menuPage, toast, finish } = await open(browser, '?autodrive', errors);
+    await click('[data-go="practice"]');
+    await click('[data-mode="practice"]');
+    await menuPage('setup');
+    await click('[data-track="flats"]');
+    await click('[data-difficulty="easy"]');
+    await page.locator('#title-pod').selectOption({ index: 1 });
+    await click('#setup-start');
+    await hidden('#title-screen');
+    check('a practice race starts on the track picked', await page.evaluate(() => __dev.track.count > 0 && __dev.pods.length === 6));
+    const lap = await text('#hud-lap');
+    check('the race display shows the lap', /^1\/\d/.test(lap), lap);
+    await page.evaluate(() => __dev.fastForward(12));
+    await page.waitForFunction(() => Number(document.getElementById('hud-spd').textContent) > 50);
+    check('and the speed', true);
+    for (const [key, says] of [['c', 'Camera'], ['v', 'Camera'], ['u', 'HUD size'], ['2', 'Fuel map'], ['m', 'Controls'], ['l', 'larm'], ['n', 'Sound off']]) {
+      await page.keyboard.press(key);
+      await toast(says);
+    }
+    check('the race keys answer', true);
+    await page.keyboard.press('t'); await shown('#tuning');
+    await page.keyboard.press('t'); await hidden('#tuning');
+    await page.keyboard.press('h'); await shown('#help-screen');
+    await page.keyboard.press('h'); await hidden('#help-screen');
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    const at = await page.evaluate(() => __dev.race.time);
+    await page.waitForTimeout(400);
+    check('P pauses the race', await page.evaluate(() => __dev.race.time) === at);
+    await page.keyboard.press('p'); await hidden('#pause-screen');
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => __dev.race.phase === 'countdown');
+    check('R restarts it', true);
+    await finish();
+    check('the results come up, with no prize in practice', (await text('#results-pay')).startsWith('Free play'), await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await hidden('#results-screen');
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    await page.keyboard.press('q');
+    await menuPage('home');
+    check('Q leaves for the main menu', true);
+  },
+
+  async cup(browser, errors) {
+    const { page, text, shown, hidden, click, finish } = await open(browser, '?autodrive', errors);
+    await click('[data-go="practice"]');
+    await click('[data-mode="cup"]');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    await finish();
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    check('a cup race is scored', await page.locator('#standings-table tr').count() >= 6, await text('#standings-summary'));
+    check('and the next one is offered', (await text('#standings-prompt')).includes('race 2 of'));
+    await page.keyboard.press('Enter');
+    await hidden('#standings-screen');
+    check('which starts', await page.evaluate(() => __dev.race.phase === 'countdown'));
+  },
+
+  async career(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    await shown('#hangar');
+    const start = await career();
+    check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
+    for (const place of ['season', 'shop', 'bench', 'home', 'board']) {
+      await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
+      await shown('#hangar-panel');
+      await click('#hangar-panel [data-do="close"]');
+      await hidden('#hangar-panel');
+    }
+    check('every place in it opens', true);
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
+    await click('#hangar-panel [data-do="sethome"]');
+    await click('#hangar-panel [data-do="test"]');
+    await hidden('#hangar');
+    await finish();
+    check('a test run pays nothing', (await text('#results-pay')).includes('no prize') && (await career()).credits === start.credits);
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    await click('#hangar-panel [data-do="go"]');
+    await hidden('#hangar');
+    await finish();
+    const paid = await career();
+    check('a career race pays and is recorded', paid.credits > start.credits && paid.record.races === 1, await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+    check('and goes back to the hangar', true);
+
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    await click('#hangar-panel [data-do="seasongo"]');
+    await hidden('#hangar');
+    await page.evaluate(() => __dev.fastForward(8));
+    await page.keyboard.press('r');
+    check('a season race cannot be restarted', await page.evaluate(() => __dev.race.phase !== 'countdown'));
+    await finish();
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    const s = (await career()).season;
+    check('a season race is scored in the career', s.at > 0 || s.run?.t.round > 0, await text('#standings-summary'));
+
+    // Leaving part way through a race: the damage and the result count.
+    await go('?menu=hangar&autodrive');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    await click('#hangar-panel [data-do="seasongo"]');
+    await page.evaluate(() => __dev.fastForward(8));
+    const before = (await career()).season;
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    await page.keyboard.press('q'); await shown('#hangar');
+    const after = (await career()).season;
+    check('retiring from a season race counts', after.at > before.at || (after.run?.t.round ?? 0) > (before.run?.t.round ?? 0));
+
+    await go('?menu=settings');
+    await click('[data-go="reset"]');
+    check('starting again says what you lose', (await text('#reset-note')).includes('You lose your'));
+    await click('[data-action="reset-career"]');
+    await shown('#hangar');
+    const fresh = await career();
+    check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
+  },
+
+  async lan(browser, errors) {
+    const a = await open(browser, '', errors), b = await open(browser, '', errors);
+    for (const { click } of [a, b]) { await click('[data-go="multi"]'); await click('[data-action="lan"]'); }
+    await a.page.waitForFunction(() => document.querySelectorAll('#lobby-table tr').length >= 2 && !document.getElementById('lobby-ready').disabled);
+    check('two players meet in the lobby', true);
+    for (const { page, click } of [a, b]) {
+      await page.locator('#lobby-ready:not([disabled])').waitFor();
+      await click('#lobby-ready');
+    }
+    for (const { hidden } of [a, b]) await hidden('#lobby-screen');
+    await a.page.waitForFunction(() => __dev.race.phase !== 'countdown');
+    check('and race once both are ready', await b.page.evaluate(() => __dev.pods.length === 6));
+    await a.page.keyboard.press('p');
+    await a.toast('No pausing');
+    check('there is no pausing on a LAN', true);
+  },
+
+  async workshop(browser, errors) {
+    const { page } = await open(browser, 'workshop.html?mode=free', errors);
+    await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
+    check('the workshop opens', true);
+  },
+};
+
+const server = await startServer();
+const browser = await launch();
+try {
+  // Parts don't share anything saved, so they run side by side.
+  await Promise.all(Object.entries(parts).filter(([name]) => !only.length || only.includes(name)).map(async ([name, run]) => {
+    const errors = [], began = Date.now();
+    try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+    check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
+    console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
+  }));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(failed ? `\nFAIL: ${failed}` : '\nPASS');
+process.exit(failed ? 1 : 0);

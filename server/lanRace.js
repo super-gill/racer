@@ -37,11 +37,14 @@ const RESULTS_TIME = 10;              // seconds the finished race stays up befo
 const EMPTY_RACE_TIME = 3;            // seconds a race carries on with no players connected before it is ended
 const MAX_CONNECTIONS = 16;
 const STEPS_PER_SNAPSHOT = Math.round(1 / FIXED_DT / SNAPSHOT_RATE);
+/** @type {Map<string, [number, number]>} */
 const TUNING_LIMITS = new Map(TUNING_META.map(([, key, , min, max]) => [key, [min, max]]));
 
 /**
  * Runs the race room on an http server. addresses: this machine's LAN addresses (shown in the
  * lobby so players can tell others where to join).
+ * @param {import('node:http').Server} httpServer
+ * @param {{ addresses?: string[], port?: number, log?: (text: string) => void }} [options]
  */
 export function startLanRace(httpServer, { addresses = [], port, log = console.log } = {}) {
   const wss = new WebSocketServer({ server: httpServer, path: NET_PATH, maxPayload: 64 * 1024 });
@@ -371,13 +374,13 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
     checkReady();
   }
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (/** @type {any} */ ws) => {
     if (wss.clients.size > MAX_CONNECTIONS) { ws.close(4001, 'Host is full'); return; }
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('message', (data) => {
       let msg;
-      try { msg = JSON.parse(data); } catch { return; }
+      try { msg = JSON.parse(String(data)); } catch { return; }
       if (msg && typeof msg.type === 'string') handle(ws, msg);
     });
     ws.on('close', () => drop(ws));
@@ -386,7 +389,7 @@ export function startLanRace(httpServer, { addresses = [], port, log = console.l
 
   // Drop connections that have silently gone away (a laptop lid closed, Wi-Fi lost).
   const heartbeat = setInterval(() => {
-    for (const ws of wss.clients) {
+    for (const ws of /** @type {Set<any>} */ (wss.clients)) {
       if (!ws.alive) { ws.terminate(); continue; }
       ws.alive = false;
       ws.ping();

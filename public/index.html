@@ -146,7 +146,20 @@
       <div class="menu-tabs setting-row" id="set-alarms"></div>
       <h2>Music volume [B]</h2>
       <div class="menu-tabs setting-row" id="set-music"></div>
-      <div class="menu-buttons"><button data-back class="back">Back</button></div>
+      <h2>Career</h2>
+      <div class="menu-buttons">
+        <button data-go="reset">Start career again<span>Back to a brand new career. Asks first</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="reset">
+      <h2>Start career again?</h2>
+      <div class="sub" id="reset-note"></div>
+      <div class="menu-buttons">
+        <button data-back class="primary">Keep my career</button>
+        <button data-action="reset-career">Wipe it and start again<span>This can't be undone</span></button>
+      </div>
     </div>
 
     <div class="menu-page" data-page="setup">
@@ -179,7 +192,7 @@
       </div>
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more on harder AI), which you spend on parts in the junk shop and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts in the junk shop and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
         <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">

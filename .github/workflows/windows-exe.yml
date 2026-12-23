@@ -12,6 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  # The code checker, and the menus, hangar and race display in a real browser.
+  screens:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:ui
+
   build:
     runs-on: windows-latest
     steps:

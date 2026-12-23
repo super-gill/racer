@@ -408,6 +408,7 @@ export function routesNear(pod) {
  * The next count centreline samples ahead of a sample on a route, following the main track except
  * where takeShortcut(shortcut) says to turn off into a shortcut. Each entry: { p, route, index }.
  * Used by the AI to look ahead along the way it means to go.
+ * @param {(shortcut: any) => boolean} [takeShortcut]
  */
 export function pathAhead(routeId, index, count, takeShortcut = () => false) {
   const out = [];

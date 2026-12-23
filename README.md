@@ -277,7 +277,7 @@ Four courses, each one run, point to point, six abreast on the grid, with a barr
 - All four make up the Salt Week cup (section 5.1.2).
 
 ### 5.1.3 AI drivers and difficulty
-Pick how well the AI drives on the race setup page (Practice) or the race board (Career), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
+Pick how well the AI drives on the race setup page (Practice), under **AI drivers**: Easy, Normal (the default) or Hard. The pick is remembered. In a career your league sets it (section 5.8.3). In a LAN race it is picked in the lobby (section 3.4). Your own pod, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
 
 All AI drivers:
 - follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks;
@@ -414,16 +414,18 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own and what the junk shop has for it |
 | A spare on the racks | The same panel, on that spare, ready to fit or sell |
 | Season board (S) | The season's calendar and next event, your league's table, the ranking of 60, the titles (section 5.8.3) |
-| Race board (R) | Any other race or sprint for prize money: the track, the AI drivers, your pod or the loaner |
+| Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
 | Junk shop door (1) | Everything in stock |
 | Workbench (2) | Trims, the flap target and paint |
 | Map on the wall (H) | Your home track |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
+**Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500, the best build about 600 and the loaner 426. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), so it is a guide: a pod can still suit one track better than another.
+
 **Home track:** pick one of the tracks open to you. It is always there for **test runs**: you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap there, so you can try a part and see what it did.
 
-**Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%.
+**Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
 The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
 
@@ -436,7 +438,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
 
-The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
+The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 ### 5.8.3 Seasons, the ranking and titles
 There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.
@@ -454,6 +456,17 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League. Tracks you have opened stay open.
 - **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
+- **Your league sets the opposition and the pay:**
+
+| League | Drivers | Pods | A race win pays |
+|---|---|---|---|
+| Yard League | Halfway from Easy to Normal | Scrapyard pods, 75 to 90% condition | 180 cr |
+| Territory Series | Normal | Working pods, 85 to 95% condition | 300 cr |
+| Homeworld Championship | Halfway from Normal to Hard | Good pods, as new | 450 cr |
+| Sector Tour | Hard | The quicker pods, as new | 650 cr |
+| Grand Circuit | Hard | Works pods, the quickest builds there are | 900 cr |
+
+- **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole pod in parts for your racks. The season board shows it. Later wins pay the money only. One ranked event win in three brings a used part.
 - **The loaner** earns full ranking points, but still half the prize money.
 - Quitting after the start, or closing the page, retires you from that race only. A championship under way is saved after each race.
 
@@ -592,7 +605,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ### 7.1 Stack
 - **Host:** a small Node.js web server (`server/host.js`, started by `server/server.js` for `npm start` or by `server/launcher.js` in the .exe). It serves files read-only from four folders and only answers GET and HEAD. It also runs the LAN race room (`server/lanRace.js`) over WebSockets at `/ws`, using the `ws` library.
-- **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are.
+- **Client:** plain JavaScript modules in the browser, with Three.js 0.160.0 for rendering only. There's no build step: the browser loads the modules as they are. TypeScript only checks them (`npm run check`).
 - **Assets:** textures and sound effects are generated in code. The only files are the music (`public/music`, see section 7.7).
 
 ### 7.2 Design decisions
@@ -629,7 +642,7 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ```
 pod-racer/
-  package.json            scripts: npm start, npm test
+  package.json            scripts: npm start, npm test, npm run test:ui, npm run check
   server/host.js          Node host: serves the game to the network, starts the LAN race room
   server/server.js        npm start: the host with files from disk
   server/launcher.js      the .exe's entry: host with built-in files, opens the browser
@@ -667,10 +680,20 @@ pod-racer/
     career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
     cups.js               the championships and cups: tracks, prizes and titles
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
-    racers.js             the 59 racers you share the ranking with, and their pods
+    racers.js             the 59 racers you share the ranking with, and what each league flies
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
-    main.js               entry point: loop, keys, events to effects and messages
+    main.js               entry point: sets up the first race, then the frame loop
+    state.js              what this browser is doing: screen, race, whose pod (one shared object)
+    commands.js           what each key does on each screen
+    controls.js           control schemes, pausing, capturing the mouse, live engine settings
+    menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
+    soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
+    careerRace.js         what a race pays and costs the career, and what the results say about it
+    lanPlay.js            LAN races, this browser's side
+    raceEvents.js         race events to effects, sound and messages
+    raceView.js           scenery and pod models for the loaded race
+    dom.js                small page helpers
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
@@ -696,6 +719,8 @@ pod-racer/
     careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
   tests/lan.test.js       LAN race room test
+  tests/ui.test.js        the screens in a real browser (section 7.8)
+  tsconfig.json           what npm run check looks at
 ```
 
 The host maps web addresses to folders: `/` to `public/`, `/shared/` to `src/shared/`, `/client/` to `src/client/` and `/vendor/three/` to `node_modules/three/`.
@@ -737,13 +762,20 @@ node tools/add-music.mjs desert "C:\Music\New desert piece.mp3"
 
 Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack). It trims silence off both ends (for a clean crossfade), evens the loudness out to match the others (-18 LUFS), saves it as Opus at 80 kbit/s in `public/music/<setting>/` (about 1.8 MB for three minutes) and adds it to the end of that setting's playlist. To take a track out, delete its file and its line in `playlist.json`. To add a setting for a new track, give the track a new `music` name and add tracks with that name. No restart needed, just refresh the page. The .exe carries its files inside, so it needs rebuilding.
 
+### 7.8 Checks
+
+- `npm test`: races every track without graphics, and the LAN race room. A few minutes.
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part.
+- `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
+
+GitHub runs all three on every pull request.
+
 ## 8. Known limitations
 
 - LAN races have one room: one lobby and one race at a time.
 - The host's tuning resets to the defaults when it restarts.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
 - A Practice or LAN cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN). Career championships are.
-- The AI drivers' level is still your pick in every league, and rivals higher up don't yet bring better pods.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
 - Collision shapes are two circles per pod (five in a row against another pod), the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.

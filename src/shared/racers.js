@@ -3,11 +3,13 @@
  *
  * They are listed best first, the order they stand in when a career starts: twelve to a league, the last
  * eleven in the Yard League with you (season.js). Each has a pod (a preset's parts, in their own paint and
- * number), driving quirks (see AI_DRIVERS in config.js) and a skill, which decides the races you don't see.
+ * number) that depends on the league they are in, driving quirks (see AI_DRIVERS in config.js) and a skill, which decides the races you don't see.
  */
-import { PRESETS, clone } from './podPresets.js';
+import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
+import { SLOT_KEYS } from './parts.js';
 
-// name, number, pod preset, base colour, accent colour, pattern, lane, pace, rough
+// name, number, favourite pod (a preset), base colour, accent colour, pattern, lane, pace, rough
+/** @type {[string, number, string, string, string, string, number, number, number][]} */
 const ROWS = [
   // Grand Circuit
   ['Oriane Solace',     1, 'Night Shift',     '#101418', '#e8c25a', 'stripes',     0, 1.03, 0],
@@ -75,13 +77,40 @@ const ROWS = [
   ['Posy Grindle',     85, 'Scrapjack',       '#d09090', '#503040', 'checker',    -7, 0.95, 0],
 ];
 
-export const RACERS = ROWS.map(([name, number, pod, base, accent, pattern, lane, pace, rough], i) => {
-  const spec = clone(PRESETS[pod]);
-  Object.assign(spec.livery, { number, base, accent, pattern });
-  return { id: name.toLowerCase().replace(/ /g, '-'), name, number, pod, spec, lane, pace, rough, shortcut: 0.5,
-    // One league apart is worth about 1; the rest is each racer's own, so the order is not quite the talent.
-    skill: (ROWS.length - i) / 12 + ((number * 37) % 100) / 125 - 0.4 };
-});
+export const RACERS = ROWS.map(([name, number, pod, base, accent, pattern, lane, pace, rough], i) => ({
+  id: name.toLowerCase().replace(/ /g, '-'), name, number, pod, paint: { number, base, accent, pattern }, lane, pace, rough, shortcut: 0.5,
+  // One league apart is worth about 1; the rest is each racer's own, so the order is not quite the talent.
+  skill: (ROWS.length - i) / 12 + ((number * 37) % 100) / 125 - 0.4,
+}));
+
+/** The top league's pods: the quickest builds the catalogue allows that still get home. Each is a preset with parts swapped. */
+const works = (name, parts) => ({ ...PRESETS[name], parts: { ...PRESETS[name].parts, compressor: 'high', intakes: 'cone', nozzle: 'cooled', flaps: 'gills',
+  airBrakes: 'none', fins: 'none', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'long', ...parts } });
+export const WORKS_PODS = {
+  'Works Kestrel': works('Redline Special', { engines: 'kestrel' }),
+  'Works Warden': works('Sharktooth', { engines: 'warden', fins: 'swept' }),
+  'Works Strada': works('Grey Ghost', { engines: 'strada', plating: 'service' }),
+  'Works Circuito': works('Night Shift', { engines: 'circuito' }),
+};
+
+/** What each league flies, bottom first: which pods, and the condition their parts are in (worst, best). */
+const LEAGUE_PODS = [
+  { pods: ['Rustbucket', 'Scrapjack', 'Boneyard', 'Desert Surplus', 'Redline Special'], cond: [0.75, 0.9] },
+  { pods: ['Desert Surplus', 'Hazard Pay', 'Redline Special', 'Night Shift', 'Rustbucket'], cond: [0.85, 0.95] },
+  { pods: ['Copperhead', 'Night Shift', 'Sharktooth', 'Bluebird', 'Desert Surplus'], cond: [1, 1] },
+  { pods: ['Bluebird', 'Cone Ranger', 'Grey Ghost', 'Copperhead'], cond: [1, 1] },
+  { pods: Object.keys(WORKS_PODS), cond: [1, 1] },
+];
+
+/** A racer's pod in a league (0 to 4): their favourite if that league flies it, in their own paint. { name, spec } */
+export function racerPod(racer, league) {
+  const { pods, cond: [worst, best] } = LEAGUE_PODS[league];
+  const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
+  const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
+  Object.assign(spec.livery, racer.paint);
+  const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
+  return { name, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };
+}
 
 const byId = new Map(RACERS.map((r) => [r.id, r]));
 /** The racer with this id, or null (you, for one). */

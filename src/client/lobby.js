@@ -1,6 +1,6 @@
 /**
  * LAN lobby screen: your name and pod, who else is in, which AI drivers fill the grid, and the
- * ready button. Pure display and form handling; main.js wires it to the connection.
+ * ready button. Pure display and form handling; lanPlay.js wires it to the connection.
  */
 import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, trackTags, isSprint } from '../shared/tracks.js';
@@ -9,13 +9,12 @@ import { standingsTableHtml, standingsSummary } from './standings.js';
 import { GARAGE_CHOICE, LOANER_CHOICE, loadCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace } from '../shared/career.js';
 import { CUPS } from '../shared/cups.js';
+import { $, escapeHtml } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
 const TRACK_KEY = 'pod-proto.track';
 const DIFFICULTY_KEY = 'pod-proto.difficulty';
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } };
 
@@ -74,6 +73,7 @@ export const savedDifficulty = () => sanitizeDifficulty(load(DIFFICULTY_KEY, DEF
 export const saveDifficulty = (d) => save(DIFFICULTY_KEY, sanitizeDifficulty(d));
 
 let onChange = () => {};
+/** @type {(ready: boolean) => void} */
 let onReady = () => {};
 let myReady = false;
 

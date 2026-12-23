@@ -53,6 +53,14 @@ export const DIFFICULTIES = {
   normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
   hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
 };
+/** A level part way between two others (0 to 1); what isn't a number comes from the better one. */
+const between = (a, b, f) => Object.fromEntries(Object.keys(a).map((k) => [k, typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : b[k]]));
+/** Every level a driver can have: the three you can pick, and two in between that only the career's leagues use (season.js). */
+const LEVELS = {
+  ...DIFFICULTIES,
+  club: between(DIFFICULTIES.easy, DIFFICULTIES.normal, 0.5),
+  pro: between(DIFFICULTIES.normal, DIFFICULTIES.hard, 0.5),
+};
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
   easy: 'Relaxed: they wander about the road, brake early and hardly use the afterburner.',
@@ -60,11 +68,11 @@ export const DIFFICULTY_BLURBS = {
   hard: 'Flat out: as fast as mouse steering allows, engines run hot, every drop of fuel used.',
 };
 export const DEFAULT_DIFFICULTY = 'normal';
-export const sanitizeDifficulty = (d) => (Object.hasOwn(DIFFICULTIES, d) ? d : DEFAULT_DIFFICULTY);
+export const sanitizeDifficulty = (d) => (Object.hasOwn(LEVELS, d) ? d : DEFAULT_DIFFICULTY);
 
 /** A driver's difficulty settings, with its personal pace (ai.pace, about 1) applied to the cornering. */
 function skillOf(pod) {
-  const base = DIFFICULTIES[sanitizeDifficulty(pod.ai.difficulty)];
+  const base = LEVELS[sanitizeDifficulty(pod.ai.difficulty)];
   const pace = pod.ai.pace ?? 1;
   // Never ask the assist for more than it can give, or the plan and the pod disagree.
   return { ...base, corner: Math.min(base.corner * pace, tuning.assistTurnRate * 0.95) };
@@ -102,7 +110,7 @@ function lapHash(pod, shortcut) {
  */
 export function takesShortcut(pod, shortcut) {
   if (shortcut.pit) return wantsPit(pod);
-  const skill = DIFFICULTIES[sanitizeDifficulty(pod.ai.difficulty)];
+  const skill = LEVELS[sanitizeDifficulty(pod.ai.difficulty)];
   if (skill.shortcuts !== 'smart') return lapHash(pod, shortcut) < (pod.ai.shortcut ?? 0);
   pod.ai.shortcutGains ??= new Map();
   let gain = pod.ai.shortcutGains.get(shortcut);
@@ -112,7 +120,7 @@ export function takesShortcut(pod, shortcut) {
     pod.ai.shortcutGains.set(shortcut, gain);
   }
   // A shortcut that doesn't pay is still tried now and then (it looks tempting); Hard hardly ever falls for it.
-  const hard = skill === DIFFICULTIES.hard;
+  const hard = skill === LEVELS.hard;
   const chance = gain > 0.5 ? (hard ? 1 : 0.8) : hard ? 0.05 : 0.2;
   return lapHash(pod, shortcut) < chance;
 }

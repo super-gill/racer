@@ -4,31 +4,45 @@
  *   id, name, blurb   what the menus, the season board and the LAN lobby show (id is also what the career save records)
  *   tracks            track ids (tracks.js), raced in this order
  *   prize             career credits for finishing it 1st, 2nd, 3rd... on top of each race's prize money
+ *   first             what the first win also brings (career.js grantPrizes): text says it, and one of
+ *                       part  { slot, part, roll } for the rack
+ *                       pick  a maker whose new parts you choose one from, or 'any'
+ *                       pod   { name, cond }: a whole preset pod's parts, for the rack
  *   title             what its champion is called until somebody else wins it (season.js)
  *   quick             also offered as a cup in Practice and the LAN lobby
  * Which league races which is in season.js (LEAGUES).
  */
 const CHAMPIONSHIPS = [
   { id: 'canyon-cup', name: 'Canyon Cup', blurb: 'An all-round pod wins it: canyon, gorge and open salt.', title: 'Canyon Champion', quick: true,
-    tracks: ['desert', 'foundry', 'flats'], prize: [600, 300, 150] },
+    tracks: ['desert', 'foundry', 'flats'], prize: [600, 300, 150],
+    first: { text: 'a new Deepcut part of your choice', pick: 'deepcut' } },
   { id: 'salt-week', name: 'Salt Week', blurb: 'Four sprints for a pod with top speed and cool engines: salt, canyon, slag and salt again.', title: 'Salt Flats Champion', quick: true,
-    tracks: ['salt-dash', 'canyon-dash', 'slag-run', 'salt-mile'], prize: [900, 450, 225] },
+    tracks: ['salt-dash', 'canyon-dash', 'slag-run', 'salt-mile'], prize: [900, 450, 225],
+    first: { text: 'a new Vellani high-pressure stage', part: { slot: 'compressor', part: 'high' } } },
   { id: 'scrap-derby', name: 'Scrap Derby', blurb: 'Where everybody starts: a canyon, the salt and the crossover.', title: 'Scrap Derby Champion',
-    tracks: ['desert', 'salt-mile', 'crossroads'], prize: [300, 150, 75] },
+    tracks: ['desert', 'salt-mile', 'crossroads'], prize: [300, 150, 75],
+    first: { text: 'a Frankenjet engine with a very good roll', part: { slot: 'engines', part: 'frankenjet', roll: 1144 } } },
   { id: 'surplus-series', name: 'Surplus Series', blurb: 'The same three yards, the other way round the calendar.', title: 'Surplus Champion',
-    tracks: ['crossroads', 'desert', 'salt-mile'], prize: [300, 150, 75] },
+    tracks: ['crossroads', 'desert', 'salt-mile'], prize: [300, 150, 75],
+    first: { text: 'a new Garrison part of your choice', pick: 'garrison' } },
   { id: 'dash-trophy', name: 'Dash Trophy', blurb: 'Three sprints: straight salt, a bending canyon and the long lake bed.', title: 'Salt Flats Amateur Champion',
-    tracks: ['salt-dash', 'canyon-dash', 'salt-mile'], prize: [600, 300, 150] },
+    tracks: ['salt-dash', 'canyon-dash', 'salt-mile'], prize: [600, 300, 150],
+    first: { text: 'a new Strada 9 engine', part: { slot: 'engines', part: 'strada' } } },
   { id: 'stadium-series', name: 'Stadium Series', blurb: 'Short laps in front of a crowd, ending flat out on the oval.', title: 'Stadium Champion',
-    tracks: ['crossroads', 'leapfrog', 'mirror'], prize: [900, 450, 225] },
+    tracks: ['crossroads', 'leapfrog', 'mirror'], prize: [900, 450, 225],
+    first: { text: 'a new Vellani part of your choice', pick: 'vellani' } },
   { id: 'iron-cup', name: 'Iron Cup', blurb: 'Rocks, jumps and rough ground. Bring a tough pod home four times.', title: 'Iron Champion',
-    tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375] },
+    tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375],
+    first: { text: 'a whole used pod, the Cone Ranger, in parts', pod: { name: 'Cone Ranger', cond: 0.8 } } },
   { id: 'basin-endurance', name: 'Basin Endurance', blurb: 'Two long races at Wreckers Basin, won and lost in the pit lane.', title: 'Basin Champion',
-    tracks: ['basin', 'basin'], prize: [1500, 750, 375] },
+    tracks: ['basin', 'basin'], prize: [1500, 750, 375],
+    first: { text: 'any new part of your choice', pick: 'any' } },
   { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion',
-    tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625] },
+    tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625],
+    first: { text: 'a whole new pod, the Grey Ghost, in parts', pod: { name: 'Grey Ghost', cond: 1 } } },
   { id: 'grand-championship', name: 'Grand Championship', blurb: 'One track of every kind, eight races, the best twelve pilots there are.', title: 'Grand Champion',
-    tracks: ['desert', 'crossroads', 'salt-dash', 'smelter', 'mirror', 'rockfall', 'mesa', 'basin'], prize: [4000, 2000, 1000] },
+    tracks: ['desert', 'crossroads', 'salt-dash', 'smelter', 'mirror', 'rockfall', 'mesa', 'basin'], prize: [4000, 2000, 1000],
+    first: { text: 'a whole new works pod, in parts', pod: { name: 'Works Strada', cond: 1 } } },
 ];
 
 /** The ones you can also race on their own, in Practice and on a LAN. */

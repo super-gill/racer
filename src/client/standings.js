@@ -2,13 +2,13 @@
  * The tournament standings table: one row per driver, their place and points in each race so far,
  * and their total. Used by the solo standings screen and the LAN lobby between races.
  */
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+import { escapeHtml, ordinal } from './dom.js';
 
 /** Shortest name that still tells the tracks apart: "Desert", "Foundry", "Salt". */
 const shortTrack = (name) => name.split(' ')[0];
 
-/** HTML for the table. view: standingsView() from shared/tournament.js. myKey: the row to highlight. titleOf(key): a driver's title, if any. */
+/** HTML for the table. view: standingsView() from shared/tournament.js. myKey: the row to highlight. titleOf(key): a driver's title, if any.
+ * @param {any} view @param {string} myKey @param {(key: string) => string | null} [titleOf] */
 export function standingsTableHtml(view, myKey, titleOf = () => null) {
   const head = `<tr class="head"><td></td><td></td>${view.tracks.map((t, i) =>
     `<td class="${i === view.round - 1 ? 'latest' : ''}">${escapeHtml(shortTrack(t.name))}</td>`).join('')}<td>Pts</td></tr>`;

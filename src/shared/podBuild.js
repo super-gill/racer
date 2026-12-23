@@ -79,6 +79,20 @@ export const redLineOf = (pod) => clamp(tuning.overstressHeat + buildOf(pod).red
  */
 export const fuelCapacity = (pod) => FUEL_CAPACITY * buildOf(pod).tank * (pod.tankScale ?? 1);
 
+/**
+ * How much each stat (podStats) is worth in race pace. Fitted to about 150 pods, mixed builds and worn ones,
+ * raced alone by the Hard AI on six tracks: it gets a pod's race time right to about 2%.
+ */
+const RATING_WEIGHTS = { speed: 0.7, accel: 0.07, turning: 0.07, stability: 0.14, grip: 0.02, response: 0.14, cooling: 0.025, reheat: 0.19, range: 0.14, redLine: 0.15 };
+/** The rating of the Redline Special on new stock parts. */
+export const STOCK_RATING = 500;
+
+/** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
+export function podRating(spec) {
+  const st = podStats(spec, 1);
+  return Math.max(1, Math.round(STOCK_RATING + 800 * Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)));
+}
+
 /** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
 export function topSpeed(build, T = TUNING_DEFAULTS) {
   const thrust = 2 * T.engineThrust * build.thrust;
@@ -128,7 +142,8 @@ export function podStats(spec, effect = tuning.buildEffect) {
   };
 }
 
-/** The stat bars, in groups: [title, [[podStats key, label], ...]]. More is better in every one. */
+/** The stat bars, in groups: [title, [[podStats key, label], ...]]. More is better in every one.
+ * @type {[title: string, bars: string[][]][]} */
 export const STAT_GROUPS = [
   ['Handling', [['speed', 'Top speed'], ['accel', 'Acceleration'], ['turning', 'Turning'],
     ['stability', 'Stability'], ['grip', 'Grip'], ['toughness', 'Toughness'], ['armour', 'Armour']]],
@@ -177,5 +192,5 @@ export function compareBuilds(before, after) {
   const rank = (r) => { const k = PACE_STATS.indexOf(r.key); return k < 0 ? PACE_STATS.length : k; };
   rows.sort((p, q) => rank(p) - rank(q) || Math.abs(q.change) - Math.abs(p.change));
   const pick = (good) => rows.filter((r) => r.good === good).map(({ good: _, ...r }) => r);
-  return { better: pick(true), worse: pick(false) };
+  return { better: pick(true), worse: pick(false), rating: [podRating(before), podRating(after)] };
 }

@@ -17,8 +17,8 @@ import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
+import { $, escapeHtml } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const hudCache = {};
 /** Only touches the DOM when the text actually changes. */
 function setText(id, text) {
@@ -324,7 +324,7 @@ export function updateHud(dt, modes) {
   const gauge = `${tuning.heatSweetSpot}|${redLine}|${flapSys.system}|${flapSys.target}`;
   if (hudCache.gauge !== gauge) {
     hudCache.gauge = gauge;
-    for (const bar of document.querySelectorAll('#hud-heat .heat-bar')) {
+    for (const bar of /** @type {any} */ (document.querySelectorAll('#hud-heat .heat-bar'))) {
       const sweet = bar.querySelector('.sweet'), target = bar.querySelector('.target');
       sweet.style.bottom = `${Math.min(tuning.heatSweetSpot, redLine - 0.05) * 100}%`;
       sweet.style.top = `${(1 - redLine) * 100}%`;
@@ -461,7 +461,6 @@ function updateAeroRow(me, dt) {
 const formatDistance = (units) => `${(units * SPEED_DISPLAY / 3600).toFixed(1)} km`;
 
 /** Makes text safe to put inside HTML (player names will come from other people over the network). */
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function renderResults() {
   const sprint = isSprint(trackInfo);

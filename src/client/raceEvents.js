@@ -1,0 +1,122 @@
+/**
+ * Turns what happened in the simulation (shared/events.js) into effects, sound and messages.
+ */
+import { SPEED_DISPLAY } from '../shared/config.js';
+import { drainEvents } from '../shared/events.js';
+import { track, trackInfo, raceLaps } from '../shared/track.js';
+import { tuning } from '../shared/tuning.js';
+import { clamp, formatTime } from '../shared/utils.js';
+import { effects } from './effects.js';
+import { showCentre, showWarning, toast, showStall } from './hud.js';
+import { audio } from './audio.js';
+import { alarms } from './alarms.js';
+import { loadCareer } from './careerStore.js';
+import { client } from './state.js';
+import { payRace } from './careerRace.js';
+
+/** On a test run: how a lap compares with your best on this track. */
+function lapGap(time) {
+  const best = client.test ? loadCareer().times[trackInfo.id]?.best : null;
+  return best ? ` (${time < best ? '-' : '+'}${Math.abs(time - best).toFixed(2)})` : '';
+}
+
+/** Turns what happened in the simulation into effects, sound and messages. */
+export function handleEvents() {
+  for (const e of drainEvents()) {
+    const mine = !!client.localPod && e.pod === client.localPod;
+    switch (e.type) {
+      case 'go':
+        showCentre('Go', 0.8);
+        break;
+      case 'crash':
+        if (e.cause === 'fault') {                 // down into a fault: a cloud of dust, no fireball
+          effects.dustBurst(e.pod.x, e.pod.y, 40);
+          if (mine) { audio.bang(0.6); showWarning('Into the fault! The crew will lift you out', 2.4); }
+          break;
+        }
+        client.views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
+        effects.explosion(e.pod.x, 2, e.pod.y);
+        // Out of the race (destroyed): it slams into the ground.
+        if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
+        if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
+        else if (e.final && client.followed === e.pod) audio.bang(0.7);
+        break;
+      case 'respawn':
+        client.views.get(e.pod.id).resetPieces();
+        break;
+      case 'recovered':
+        if (mine) toast('Recovered to track');
+        break;
+      case 'impact':
+        effects.sparks(e.x, e.y, e.strength);
+        if ((mine || (client.localPod && e.other === client.localPod)) && e.strength > 8) {
+          const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
+          audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
+        }
+        break;
+      case 'lap':
+        if (mine && e.lap < raceLaps) toast(`Lap ${e.lap}: ${formatTime(e.time)}${lapGap(e.time)}`);
+        break;
+      case 'finish':
+        if (mine) {
+          // A sprint's finish is a speed trap: show what you crossed it at.
+          showCentre(track.closed ? 'Finish' : `Trap ${Math.round(e.pod.trapSpeed * SPEED_DISPLAY)} km/h`, 2.5);
+          client.resultsTimer = 1.5;
+          payRace(false);
+        }
+        break;
+      case 'out':
+        if (mine) {
+          const dry = e.reason === 'Out of fuel';
+          client.wrecked = e.part ?? null;
+          showWarning(e.reason, 3);
+          if (dry) alarms.powerDown();
+          client.resultsTimer = dry ? 3 : 1.5;     // time to see it coast down
+          payRace(true);
+        }
+        break;
+      case 'grounded':
+        effects.dustBurst(e.pod.x, e.pod.y, 25);
+        break;
+      case 'jump':
+        effects.dustBurst(e.x, e.y, 8);
+        break;
+      case 'rockfall': {
+        // A rock comes down: dust all round it, and a thump if it lands near the pod you're watching.
+        effects.dustBurst(e.x, e.y, 26);
+        const near = client.followed ? Math.hypot(client.followed.x - e.x, client.followed.y - e.y) : Infinity;
+        if (near < 160) audio.bang(0.4 * (1 - near / 160));
+        break;
+      }
+      case 'stall':
+        // A compressor stall: a bang and a belch of flame from that engine (aero.js).
+        client.views.get(e.pod.id)?.onStall(e.engine, e.smoke);
+        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); alarms.stall(e.engine); }
+        else if (client.followed === e.pod) audio.bang(0.15);
+        break;
+      case 'clatter':
+        // Stones off the rough: a puff of grit (the gravel hiss in audio.js is the sound, not thumps,
+        // which sounded like hitting a wall).
+        effects.dustBurst(e.x, e.y, 3);
+        break;
+      case 'gate':
+        if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
+        break;
+      case 'pitIn':
+        if (mine) {
+          const work = [e.fuel > 0.01 && `fuel +${Math.round(e.fuel * 100)}%`, e.repair > 0.01 && 'repairs'].filter(Boolean).join(', ');
+          toast(`Pit crew: ${work || 'check over'} (${e.total.toFixed(1)} s)`);
+        }
+        break;
+      case 'pitOut':
+        if (mine) toast('Go go go');
+        break;
+      case 'land':
+        // A hard or crooked landing throws up more dust and thumps louder.
+        effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
+        if (mine) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
+        if (mine && e.slip > tuning.impactDamageSpeed) toast('Landed sideways');
+        break;
+    }
+  }
+}

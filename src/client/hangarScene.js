@@ -20,13 +20,15 @@ const POD_AT = new THREE.Vector3(-0.4, 0, 2), POD_TURN = -0.42;
  * The rack: lower row, then upper, each bay [slot, width, columns, shelves of its own]. Bays in a row run left
  * to right. Long parts (engines, cockpits, tanks) lie lengthways, stacked; the rest stand side by side.
  */
+/** @type {{ y: number, height: number, bays: [slot: string, width: number, columns: number, rows: number][] }[]} */
 const RACK = [
   { y: 0.35, height: 3.05, bays: [['engines', 7.6, 2, 2], ['cockpit', 4.6, 1, 2], ['plating', 3.3, 2, 1], ['tank', 3.4, 1, 3], ['rigging', 3.3, 2, 1]] },
   { y: 4.05, height: 2.35, bays: [['intakes', 3.7, 2, 1], ['compressor', 3.7, 2, 1], ['nozzle', 3.7, 2, 1], ['flaps', 3.7, 2, 1], ['airBrakes', 3.7, 2, 1], ['fins', 3.7, 2, 1]] },
 ];
 const RACK_WIDTH = 22.2, RACK_DEPTH = 2.2;
 
-/** Camera places: [position, look at]. A slot's own view is worked out from its bay. */
+/** Camera places: [position, look at]. A slot's own view is worked out from its bay.
+ * @type {Record<string, [number, number, number][]>} */
 const VIEWS = {
   pod: [[0, 7.4, 19.5], [0, 3.1, -2]],
   board: [[5.2, 4.6, 1.8], [12.2, 3.7, -5.6]],
@@ -53,6 +55,7 @@ let hovered = null;
 
 const std = (color, roughness = 0.8, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
+/** @param {THREE.Object3D} [parent] */
 function box(w, h, d, material, x, y, z, parent = scene) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y, z);
@@ -74,7 +77,8 @@ function sign(w, h, pixels = 96, lit = true) {
 }
 const STENCIL = '"Courier New", "Consolas", monospace';
 
-/** A tiling texture of stains and scuffs over a base colour, with optional ribs or slab joints. */
+/** A tiling texture of stains and scuffs over a base colour, with optional ribs or slab joints.
+ * @param {string} base @param {any[][]} stains @param {[number, number]} repeat @param {(g: CanvasRenderingContext2D) => void} [lines] */
 function surface(base, stains, repeat, lines) {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -482,6 +486,7 @@ export function hover(found) {
 }
 
 /** Points on the pod its slot tags hang from, in pod space. The near engine carries the engine tags. */
+/** @returns {Record<string, [number, number, number]>} */
 function anchors() {
   const { engine: e, cockpit: c, fins } = pod.root.userData.spec;
   const near = pod.engines[1].base, back = near.x - e.length / 2, front = near.x + e.length / 2, R = e.bodyRadius;
@@ -501,6 +506,7 @@ function anchors() {
   };
 }
 /** Where each place's name tag hangs, in the hangar. */
+/** @type {Record<string, [number, number, number]>} */
 const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
 
 const project = (v) => {

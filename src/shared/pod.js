@@ -40,7 +40,12 @@ export class Pod {
    * ai: AI driving settings (difficulty, lane, pace, ...); humans get some too, used when the AI drives their pod.
    */
   constructor({ id, name, spec, color, human = false, ai }) {
-    Object.assign(this, { id, name, spec, color, human, ai });
+    this.id = id;
+    this.name = name;
+    this.spec = spec;
+    this.color = color;
+    this.human = human;
+    this.ai = ai;
     this.autodrive = false;          // a human pod driven by the AI (testing, or after finishing)
     this.reset(0, 0);
   }

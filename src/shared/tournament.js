@@ -15,6 +15,7 @@ export const POINTS = [10, 8, 6, 5, 4, 3];
 export const FINISH_FIELD_LIMIT = 90;
 
 /** Starts a cup from cups.js. */
+/** @param {{ id: string, name: string, tracks: string[] }} cup */
 export function newTournament(cup = CUPS[0]) {
   return { cup: cup.id, name: cup.name, round: 0, tracks: [...cup.tracks], entries: [], lastRound: null };
 }

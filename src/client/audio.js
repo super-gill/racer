@@ -8,7 +8,7 @@ export const audio = {
   muted: false,
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const AudioCtx = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
     if (!AudioCtx) return;
     try {
       const ctx = new AudioCtx();

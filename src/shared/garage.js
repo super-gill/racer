@@ -118,7 +118,10 @@ function defaultLook() {
   return { trim: clone(ref.trim), flaps: { target: ref.flaps.target }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
 }
 
-function addItem(g, { slot, part, cond, used = cond < 1, roll }) {
+/** Puts a part on the rack.
+ * @param {any} g the garage or career
+ * @param {{ slot: string, part: string, cond: number, used?: boolean, roll?: number }} item */
+export function addItem(g, { slot, part, cond, used = cond < 1, roll }) {
   const item = { id: `p${g.nextId++}`, slot, part, cond, used };
   if (PARTS[slot][part].roll) item.roll = roll ?? 1;
   g.items.push(item);
@@ -244,18 +247,18 @@ export function fixEverything(g) {
   return { ok: true, text: left ? `Spent ${spent} cr. Another ${left} cr would finish the job` : `Fixed everything for ${spent} cr` };
 }
 
-/** Prize money for a race: place is 1 for the winner; out = didn't finish. */
-export function prizeFor(place, out, difficulty) {
+/** Prize money for a race: place is 1 for the winner; out = didn't finish. win: what a win pays, in a league's races (season.js), instead of the difficulty's rate. */
+export function prizeFor(place, out, difficulty, win = null) {
   const base = out ? PRIZE_OUT : (PRIZES[place - 1] ?? PRIZE_REST);
-  return round10(base * DIFFICULTY_PAY[sanitizeDifficulty(difficulty)]);
+  return round10(base * (win ? win / PRIZES[0] : DIFFICULTY_PAY[sanitizeDifficulty(difficulty)]));
 }
 
 /**
  * Pays a career race and counts it towards the shop's restock. share: how much of the prize is yours.
  * Returns { prize, restocked }.
  */
-export function awardRace(g, { place, out, difficulty, share = 1 }, shopSeed = newShopSeed()) {
-  const prize = round10(prizeFor(place, out, difficulty) * share);
+export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, shopSeed = newShopSeed()) {
+  const prize = round10(prizeFor(place, out, difficulty, win) * share);
   g.credits += prize;
   g.earned += prize;
   g.races += 1;
