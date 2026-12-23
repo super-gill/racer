@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { camera, sun } from './scene.js';
 import { tuning } from '../shared/tuning.js';
 import { wrapAngle } from '../shared/utils.js';
+import { storage } from './storage.js';
 
 /**
  * Chase camera presets. up, back and ahead are multiples of the camera height (tuning slider plus
@@ -24,8 +25,8 @@ const NORTH_FOV = 50;
 const MODE_KEY = 'pod-proto.camera-mode';
 const CHASE_VIEW_KEY = 'pod-proto.chase-view';
 
-const load = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
-const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* not saved, still applied */ } };
+const load = (key) => { try { return storage.getItem(key); } catch { return null; } };
+const save = (key, value) => { try { storage.setItem(key, value); } catch { /* not saved, still applied */ } };
 
 /** Camera settings shared with the rest of the client. Chase is the default: players prefer it. */
 export const view = {

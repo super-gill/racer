@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bring over a career</title>
+<!-- Opened in the browser by the desktop app (desktop/transfer.js), to fetch the career kept there. -->
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/game.css">
+<script type="importmap">
+  { "imports": { "three": "/vendor/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div class="overlay show">
+  <div class="card menu-card">
+    <h1>Bring over a career</h1>
+    <div class="sub" id="transfer-note">Looking for a career in this browser...</div>
+    <div class="menu-buttons"><button id="transfer-go" class="primary" hidden>Move it to the app<span>Replaces what is in the app now. The app keeps a copy</span></button></div>
+  </div>
+</div>
+<script type="module" src="/client/transfer.js"></script>
+</body>
+</html>

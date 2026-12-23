@@ -1,4 +1,4 @@
-# Builds PodRacer.exe on Windows, checks it runs (pages, Three.js, a LAN race), and keeps it as
+# Builds the desktop app and its installer (job: app). Also builds PodRacer.exe on Windows, checks it runs (pages, Three.js, a LAN race), and keeps it as
 # a download on the workflow run (Actions tab > the run > Artifacts > PodRacer-windows).
 name: Windows .exe
 
@@ -23,6 +23,33 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:ui
+
+  # The desktop app: builds the installer, checks the app, installs it and checks that too.
+  # Download it from the run: Artifacts > PodRacer-app.
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:app
+      - run: npm run test:app -- "dist/app/win-unpacked/Pod Racer.exe"
+      - name: Install it, as a player would
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/app/PodRacer-Setup-*.exe
+          Start-Process -Wait $setup.FullName -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter "Pod Racer.exe" | Select-Object -First 1
+          if (-not $exe) { throw 'The installer did not install the app' }
+          npm run test:app -- "$($exe.FullName)"
+          if ($LASTEXITCODE) { throw 'The installed app failed its checks' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PodRacer-app
+          path: dist/app/PodRacer-Setup-*.exe
+          retention-days: 30
 
   build:
     runs-on: windows-latest

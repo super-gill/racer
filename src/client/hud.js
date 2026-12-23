@@ -18,6 +18,7 @@ import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
 import { $, escapeHtml } from './dom.js';
+import { storage } from './storage.js';
 
 const hudCache = {};
 /** Only touches the DOM when the text actually changes. */
@@ -38,7 +39,7 @@ const HUD_SIZE_KEY = 'pod-proto.hud-size';
 const DEFAULT_HUD_SIZE = 1;
 let hudSize = DEFAULT_HUD_SIZE;
 try {
-  const saved = HUD_SIZES.findIndex((s) => s.name === localStorage.getItem(HUD_SIZE_KEY));
+  const saved = HUD_SIZES.findIndex((s) => s.name === storage.getItem(HUD_SIZE_KEY));
   if (saved >= 0) hudSize = saved;
 } catch { /* storage blocked: use the default */ }
 
@@ -56,7 +57,7 @@ window.addEventListener('resize', applyHudSize);
 /** Steps to the next HUD size (wrapping round), saves it and returns its name as shown. */
 export function cycleHudSize() {
   hudSize = (hudSize + 1) % HUD_SIZES.length;
-  try { localStorage.setItem(HUD_SIZE_KEY, HUD_SIZES[hudSize].name); } catch { /* not saved, still applied */ }
+  try { storage.setItem(HUD_SIZE_KEY, HUD_SIZES[hudSize].name); } catch { /* not saved, still applied */ }
   applyHudSize();
   return hudCache['mode-hud'];
 }

@@ -10,17 +10,18 @@ import { GARAGE_CHOICE, LOANER_CHOICE, loadCareer, loadGaragePod, loanerPod } fr
 import { canRace } from '../shared/career.js';
 import { CUPS } from '../shared/cups.js';
 import { $, escapeHtml } from './dom.js';
+import { storage } from './storage.js';
 
 const NAME_KEY = 'pod-proto.player-name';
 const TRACK_KEY = 'pod-proto.track';
 const DIFFICULTY_KEY = 'pod-proto.difficulty';
 
-const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
-const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } };
+const load = (key, fallback) => { try { return storage.getItem(key) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { storage.setItem(key, value); } catch { /* storage unavailable */ } };
 
 /** The pod saved from the Pod Workshop ("Race this pod"), or the default pod. */
 export function loadWorkshopPod() {
-  try { return sanitizeSavedPod(JSON.parse(localStorage.getItem(MY_POD_STORAGE_KEY) || 'null')); }
+  try { return sanitizeSavedPod(JSON.parse(storage.getItem(MY_POD_STORAGE_KEY) || 'null')); }
   catch { return sanitizeSavedPod(null); }
 }
 

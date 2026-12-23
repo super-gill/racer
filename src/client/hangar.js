@@ -28,6 +28,7 @@ import { toast } from './hud.js';
 import * as room from './hangarScene.js';
 import { renderer } from './scene.js';
 import { $, escapeHtml, ordinal, focused } from './dom.js';
+import { storage } from './storage.js';
 
 const slotName = (slot) => SLOTS.find(([k]) => k === slot)[1];
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -56,16 +57,16 @@ const PICK_KEY = 'pod-proto.race-board';
 const pick = loadPick();
 function loadPick() {
   let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(PICK_KEY)); } catch { /* storage blocked or bad JSON */ }
+  try { raw = JSON.parse(storage.getItem(PICK_KEY)); } catch { /* storage blocked or bad JSON */ }
   const track = (id, sprint) => (isTrackId(id) && isSprint(trackDef(id)) === sprint ? id : TRACKS.find((t) => isSprint(t) === sprint).id);
   return { mode: raw?.mode === 'sprint' ? 'sprint' : 'race',
     race: track(raw?.race, false), sprint: track(raw?.sprint, true), pod: raw?.pod === 'loaner' ? 'loaner' : 'garage' };
 }
-const savePick = () => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* not saved, still applied */ } };
+const savePick = () => { try { storage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* not saved, still applied */ } };
 
 /** A new career: the race board goes back to its first picks, in your own pod. */
 export function resetRaceBoard() {
-  try { localStorage.removeItem(PICK_KEY); } catch { /* storage blocked */ }
+  try { storage.removeItem(PICK_KEY); } catch { /* storage blocked */ }
   Object.assign(pick, loadPick());
 }
 

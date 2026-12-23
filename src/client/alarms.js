@@ -19,6 +19,7 @@
  * everything else.
  */
 import { audio } from './audio.js';
+import { storage } from './storage.js';
 
 export const ALARM_VOLUMES = [
   { name: 'Off', gain: 0 },
@@ -38,7 +39,7 @@ const DAMAGE_STEPS = [0.75, 0.35];
 
 let volume = DEFAULT_VOLUME;
 try {
-  const saved = ALARM_VOLUMES.findIndex((v) => v.name === localStorage.getItem(VOLUME_KEY));
+  const saved = ALARM_VOLUMES.findIndex((v) => v.name === storage.getItem(VOLUME_KEY));
   if (saved >= 0) volume = saved;
 } catch { /* storage blocked: use the default */ }
 
@@ -161,7 +162,7 @@ export const alarms = {
   /** Steps to the next alarm volume (wrapping round), saves it and returns "Alarms: Normal" etc. */
   cycleVolume() {
     volume = (volume + 1) % ALARM_VOLUMES.length;
-    try { localStorage.setItem(VOLUME_KEY, ALARM_VOLUMES[volume].name); } catch { /* not saved, still applied */ }
+    try { storage.setItem(VOLUME_KEY, ALARM_VOLUMES[volume].name); } catch { /* not saved, still applied */ }
     if (ALARM_VOLUMES[volume].gain > 0) play('lowFuel');   // a sample at the new level
     return this.label();
   },

@@ -1,9 +1,10 @@
 /**
  * Keeps the career (credits, parts and their condition, junk shop, unlocks, record; shared/career.js) in
- * this browser, shared by the game and the workshop.
+ * the browser or the desktop app's save file (storage.js), shared by the game and the workshop.
  */
 import { garageSpec } from '../shared/garage.js';
 import { newCareer, sanitizeCareer, isCareerSave, canRace, LOANER_SPEC } from '../shared/career.js';
+import { storage } from './storage.js';
 
 export const CAREER_KEY = 'pod-proto.career.v2';
 /** The save from before careers (v0.19 to v0.23): read once to start the career, then left alone. */
@@ -18,31 +19,31 @@ export const LOANER_NAME = 'Loaner';
 export function loadCareer() {
   let text = null, raw = null;
   try {
-    text = localStorage.getItem(CAREER_KEY) ?? localStorage.getItem(OLD_GARAGE_KEY);
+    text = storage.getItem(CAREER_KEY) ?? storage.getItem(OLD_GARAGE_KEY);
     raw = JSON.parse(text);
   } catch { /* storage blocked or bad JSON */ }
   const c = sanitizeCareer(raw);
   if (raw?.v === c.v && raw.season && raw.prizes) return c;
   // Never throw away a save this version can't read: keep a copy beside it before starting again.
   if (text && !isCareerSave(raw)) {
-    try { localStorage.setItem(`${CAREER_KEY}.unreadable`, text); } catch { return c; }
+    try { storage.setItem(`${CAREER_KEY}.unreadable`, text); } catch { return c; }
   }
   saveCareer(c);
   return c;
 }
 
-/** Saves the career. Returns false if the browser won't store it. */
+/** Saves the career. Returns false if it couldn't be stored. */
 export function saveCareer(c) {
-  try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); return true; } catch { return false; }
+  try { storage.setItem(CAREER_KEY, JSON.stringify(c)); return true; } catch { return false; }
 }
 
 /**
  * Throws the career away and starts a new one. The old garage save goes too, so its credits can't come back.
- * Settings (sound, controls, camera) have keys of their own and stay. Returns false if the browser won't store it.
+ * Settings (sound, controls, camera) have keys of their own and stay. Returns false if it couldn't be stored.
  */
 export function resetCareer() {
   if (!saveCareer(newCareer())) return false;
-  try { localStorage.removeItem(OLD_GARAGE_KEY); } catch { /* the new career is saved, and is read first */ }
+  try { storage.removeItem(OLD_GARAGE_KEY); } catch { /* the new career is saved, and is read first */ }
   return true;
 }
 

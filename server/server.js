@@ -6,25 +6,11 @@
  *
  * The Windows .exe (npm run build:exe) starts the same host from launcher.js instead.
  */
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { startHost, lanAddresses } from './host.js';
+import { diskFiles } from './diskFiles.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';        // 0.0.0.0 = reachable from other machines on the network
-
-/** Files from the project folder on disk. */
-const diskFiles = {
-  async open(relative) {
-    const file = path.join(ROOT, ...relative.split('/'));
-    const info = await stat(file);
-    if (!info.isFile()) return null;
-    return { size: info.size, pipe: (res, start, end) => createReadStream(file, { start, end }).pipe(res) };
-  },
-};
 
 try {
   await startHost({ files: diskFiles, port: PORT, host: HOST });

@@ -13,6 +13,7 @@ import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './ca
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
 import { $, escapeHtml } from './dom.js';
+import { storage } from './storage.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
 music.play('menu');
@@ -424,13 +425,13 @@ document.getElementById('btn-paste').onclick = async () => {
 };
 /** The pod currently saved for the game, or the default. */
 function readMyPod() {
-  try { return sanitizeSavedPod(JSON.parse(localStorage.getItem(MY_POD_STORAGE_KEY) || 'null')); }
+  try { return sanitizeSavedPod(JSON.parse(storage.getItem(MY_POD_STORAGE_KEY) || 'null')); }
   catch { return sanitizeSavedPod(null); }
 }
 /** Which pod the game races: the garage pod, the free build or a preset. */
 function showMyPod() {
   let choice = WORKSHOP_CHOICE;
-  try { choice = localStorage.getItem(POD_CHOICE_KEY) ?? WORKSHOP_CHOICE; } catch { /* storage blocked */ }
+  try { choice = storage.getItem(POD_CHOICE_KEY) ?? WORKSHOP_CHOICE; } catch { /* storage blocked */ }
   document.getElementById('my-pod').textContent = choice === GARAGE_CHOICE ? GARAGE_POD_NAME : choice === LOANER_CHOICE ? LOANER_NAME
     : PRESETS[choice] ? choice : `Free build (${readMyPod().name})`;
 }
@@ -439,8 +440,8 @@ showMyPod();
 document.getElementById('btn-mine').onclick = () => {
   const name = presetSelect.value || 'Custom';
   try {
-    localStorage.setItem(MY_POD_STORAGE_KEY, JSON.stringify({ name, spec: sanitizeSpec(spec) }));
-    localStorage.setItem(POD_CHOICE_KEY, WORKSHOP_CHOICE);   // the game races this pod next, solo and LAN
+    storage.setItem(MY_POD_STORAGE_KEY, JSON.stringify({ name, spec: sanitizeSpec(spec) }));
+    storage.setItem(POD_CHOICE_KEY, WORKSHOP_CHOICE);   // the game races this pod next, solo and LAN
     showMyPod();
     toast('Picked: this free build races next (earns no credits)');
   } catch { toast('Could not save: browser storage is blocked'); }

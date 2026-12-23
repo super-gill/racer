@@ -2,8 +2,8 @@
  * The pod racer host: a small, dependency-free web server that serves the game and the Pod
  * Workshop to any browser on the local network, plus the LAN race room (lanRace.js) at /ws.
  *
- * Used by server.js (npm start, files read from disk) and launcher.js (the Windows .exe, files
- * built into the program). Either way it serves read-only from four folders and only answers
+ * Used by server.js (npm start), desktop/main.js (the desktop app) and launcher.js (the browser
+ * .exe, files built into the program). Each way it serves read-only from four folders and only answers
  * GET and HEAD.
  */
 import http from 'node:http';
@@ -89,9 +89,13 @@ function send(res, status, text) {
  * file (pipe sends bytes start to end inclusive, the whole file if they're left out), or null if
  * there is none. Answers single byte ranges, which audio needs to seek. Resolves to the listening http server, or rejects with the listen
  * error (err.code 'EADDRINUSE' when the port is taken).
+ * @param {{ files: any, port: number, host?: string, log?: (text: string) => void,
+ *   handle?: (req: http.IncomingMessage, res: http.ServerResponse) => boolean }} options
+ *   handle: a first look at each request; true if it answered it (the desktop app's save transfer).
  */
-export function startHost({ files, port, host = '0.0.0.0', log = console.log }) {
+export function startHost({ files, port, host = '0.0.0.0', log = console.log, handle }) {
   const server = http.createServer(async (req, res) => {
+    if (handle?.(req, res)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     const { pathname } = new URL(req.url, 'http://localhost');
     const file = resolveFile(pathname);

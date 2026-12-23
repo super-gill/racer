@@ -4,6 +4,7 @@
  */
 import { lobbyChoice } from './lobby.js';
 import { YOU } from '../shared/season.js';
+import { storage } from './storage.js';
 
 // Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, flaps, heat target).
 // Linked levers is the keyboard way to play. Keyboard assisted steering was dropped from the choices (December 2026);
@@ -18,7 +19,7 @@ export const CONTROL_MODE_KEY = 'pod-proto.control-mode';
 
 const savedControlMode = () => {
   try {
-    const m = localStorage.getItem(CONTROL_MODE_KEY);
+    const m = storage.getItem(CONTROL_MODE_KEY);
     if (m === 'assisted') return 'linked';   // the old keyboard default: the nearest keyboard scheme
     return CONTROL_MODES.includes(m) ? m : DEFAULT_CONTROL_MODE;
   } catch { return DEFAULT_CONTROL_MODE; }

@@ -14,6 +14,7 @@
  */
 import { isSprint } from '../shared/tracks.js';
 import { clamp } from '../shared/utils.js';
+import { storage } from './storage.js';
 
 export const STEER_RATES = [0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.5, 2];
 // Sprints: AI drivers held to 30% run the other three sprints as fast as with full steering.
@@ -23,7 +24,7 @@ const STORAGE_KEYS = { circuit: 'pod-proto.steer-circuit', sprint: 'pod-proto.st
 const rates = { ...DEFAULTS };
 for (const kind of Object.keys(rates)) {
   try {
-    const saved = Number(localStorage.getItem(STORAGE_KEYS[kind]));
+    const saved = Number(storage.getItem(STORAGE_KEYS[kind]));
     if (STEER_RATES.includes(saved)) rates[kind] = saved;
   } catch { /* storage blocked: use the default */ }
 }
@@ -36,7 +37,7 @@ export const steerRateName = (rate) => `${Math.round(rate * 100)}%`;
 export function setSteerRate(kind, rate) {
   if (!STEER_RATES.includes(rate)) return;
   rates[kind] = rate;
-  try { localStorage.setItem(STORAGE_KEYS[kind], String(rate)); } catch { /* not saved, still applied */ }
+  try { storage.setItem(STORAGE_KEYS[kind], String(rate)); } catch { /* not saved, still applied */ }
 }
 
 /** Moves an amount up (1) or down (-1) one step, stopping at the ends. */
