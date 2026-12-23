@@ -8,6 +8,7 @@
 import { TUNING_META, TUNING_DEFAULTS, tuning, applyTuning, resetTuning } from '../shared/tuning.js';
 import { LOCAL_TUNING_KEYS } from '../shared/netState.js';
 import { toast } from './hud.js';
+import { $ } from './dom.js';
 
 /** Set by setHostTuning: send(key, value) passes a handling change to the LAN host. */
 let hostSend = null;
@@ -26,7 +27,6 @@ export function refreshTuningPanel() {
 }
 
 const TUNING_STORAGE_KEY = 'pod-proto.tuning.v2';
-const $ = (id) => document.getElementById(id);
 
 /**
  * Only values you changed are saved, so a new version's defaults still reach you for everything else.

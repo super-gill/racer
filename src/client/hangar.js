@@ -27,9 +27,8 @@ import { loadCareer, saveCareer } from './careerStore.js';
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
 import { renderer } from './scene.js';
+import { $, escapeHtml, ordinal } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const slotName = (slot) => SLOTS.find(([k]) => k === slot)[1];
 const percent = (v) => `${Math.round(v * 100)}%`;
 const credits = (n) => `${n.toLocaleString('en-GB')} cr`;
@@ -277,7 +276,6 @@ const row = (name, options, current) => `<div class="menu-tabs setting-row">${op
 
 /* ---------- The season board ---------- */
 
-const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 const racerName = (id) => (id === YOU ? 'You' : racerDef(id).name);
 const nameCell = (id) => { const title = titleOf(career.season, id); return `${escapeHtml(racerName(id))}${title ? `<div class="worn-title">${escapeHtml(title)}</div>` : ''}`; };
 

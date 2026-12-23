@@ -17,8 +17,8 @@ import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
+import { $, escapeHtml } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const hudCache = {};
 /** Only touches the DOM when the text actually changes. */
 function setText(id, text) {
@@ -461,7 +461,6 @@ function updateAeroRow(me, dt) {
 const formatDistance = (units) => `${(units * SPEED_DISPLAY / 3600).toFixed(1)} km`;
 
 /** Makes text safe to put inside HTML (player names will come from other people over the network). */
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function renderResults() {
   const sprint = isSprint(trackInfo);

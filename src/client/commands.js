@@ -1,0 +1,75 @@
+/**
+ * What each key does on each screen, once per press. Keys held to drive are in input.js.
+ */
+import { isOver } from '../shared/tournament.js';
+import { toggleCameraMode, cycleChaseView } from './camera.js';
+import { toast, cycleHudSize } from './hud.js';
+import { audio } from './audio.js';
+import { alarms } from './alarms.js';
+import { music } from './music.js';
+import { takePressed } from './input.js';
+import { toggleReady } from './lobby.js';
+import { loadCareer, saveCareer } from './careerStore.js';
+import { fixEverything } from '../shared/garage.js';
+import { menuKeys, menuPage } from './menu.js';
+import { hangarKeys } from './hangar.js';
+import { $ } from './dom.js';
+import { CONTROL_MODE_NAMES, CONTROL_MODES, client, careerPod } from './state.js';
+import { showCupRepairs } from './careerRace.js';
+import { raceAgain, startTournamentRace, scoreTournamentRace, leaveRace, goHangar } from './soloRace.js';
+import { systemsKeys, setPaused, setControlMode, escFreedMouse } from './controls.js';
+import { renderSettings, showMusicVolume, cyclePod } from './menuPages.js';
+
+export function handleCommands() {
+  const pressed = takePressed();
+  // Sound keys work everywhere, menus included.
+  if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
+  if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
+  if (pressed.has('KeyL')) { toast(alarms.cycleVolume()); if (menuPage() === 'settings') renderSettings(); }
+  if (client.screen === 'title') {
+    const rest = menuKeys(pressed);
+    if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
+    else if (menuPage() === 'setup' && rest.has('ArrowRight')) cyclePod(1);
+    return;
+  }
+  if (client.screen === 'hangar') { hangarKeys(pressed); return; }
+  if (client.screen === 'lobby') {
+    if (pressed.has('Enter')) toggleReady();
+    return;
+  }
+  if (client.screen === 'standings') {
+    if (pressed.has('KeyR') && !isOver(client.tournament) && client.season && client.careerPod !== 'loaner') {
+      const c = loadCareer(), result = fixEverything(c);
+      if (result.ok) saveCareer(c);
+      showCupRepairs(result.text);
+    }
+    if (pressed.has('Enter')) { if (isOver(client.tournament)) leaveRace(); else startTournamentRace(); }
+    return;
+  }
+  if (client.mode === 'solo' && client.tournament) {
+    // No restarts in a tournament: the result stands. Quit from the pause screen instead.
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
+    if (pressed.has('KeyR')) toast(client.season ? 'No restarts in a ranked race' : 'No restarts in a tournament');
+    if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
+    if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
+  } else if (client.mode === 'solo') {
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { if (careerPod()) goHangar(); else raceAgain(); return; }
+    if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
+    if (pressed.has('KeyR')) { setPaused(false); raceAgain(); return; }
+    if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
+  } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
+    toast('No pausing or restarting in a LAN race');
+  }
+  if (!client.paused) systemsKeys(pressed);
+  if (pressed.has('KeyM')) {
+    setControlMode(CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length]);
+    toast(client.controlMode === 'mouse' ? 'Controls: Mouse steering (click to capture the mouse, Esc frees it)'
+      : `Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
+  }
+  if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
+  if (pressed.has('KeyV')) toast(`Camera: ${cycleChaseView()}`);
+  if (pressed.has('KeyU')) toast(`HUD size: ${cycleHudSize()}`);
+  if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
+  if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
+  if (pressed.has('Backspace')) client.recoverRequested = true;
+}

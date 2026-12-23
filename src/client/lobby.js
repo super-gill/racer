@@ -9,13 +9,12 @@ import { standingsTableHtml, standingsSummary } from './standings.js';
 import { GARAGE_CHOICE, LOANER_CHOICE, loadCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace } from '../shared/career.js';
 import { CUPS } from '../shared/cups.js';
+import { $, escapeHtml } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const NAME_KEY = 'pod-proto.player-name';
 const TRACK_KEY = 'pod-proto.track';
 const DIFFICULTY_KEY = 'pod-proto.difficulty';
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const load = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } };
 

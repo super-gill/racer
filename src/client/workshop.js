@@ -12,6 +12,7 @@ import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, ne
 import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
+import { escapeHtml } from './dom.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
 music.play('menu');
@@ -171,7 +172,6 @@ function showPartTradeOffs(host) {
     host.appendChild(t);
   }
 }
-const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmtTrim = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
 function rebuild() {

@@ -17,10 +17,9 @@ import { TRACKS, isSprint, trackTags } from '../shared/tracks.js';
 import { POINTS } from '../shared/tournament.js';
 import { CUPS, cupDef } from '../shared/cups.js';
 import { DIFFICULTY_BLURBS } from '../shared/ai.js';
+import { $, escapeHtml } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const root = () => $('title-screen');
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const menu = {
   page: 'home',
