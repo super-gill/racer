@@ -146,7 +146,20 @@
       <div class="menu-tabs setting-row" id="set-alarms"></div>
       <h2>Music volume [B]</h2>
       <div class="menu-tabs setting-row" id="set-music"></div>
-      <div class="menu-buttons"><button data-back class="back">Back</button></div>
+      <h2>Career</h2>
+      <div class="menu-buttons">
+        <button data-go="reset">Start career again<span>Back to a brand new career. Asks first</span></button>
+        <button data-back class="back">Back</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="reset">
+      <h2>Start career again?</h2>
+      <div class="sub" id="reset-note"></div>
+      <div class="menu-buttons">
+        <button data-back class="primary">Keep my career</button>
+        <button data-action="reset-career">Wipe it and start again<span>This can't be undone</span></button>
+      </div>
     </div>
 
     <div class="menu-page" data-page="setup">

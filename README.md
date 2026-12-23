@@ -436,7 +436,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
 
-The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
+The career is kept in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 ### 5.8.3 Seasons, the ranking and titles
 There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.

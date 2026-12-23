@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.38.0] - 2026-12-23
+
+### Added
+- **Start career again**, at the bottom of the Settings page. It says what you will lose and asks before it wipes anything, then opens the hangar on a brand new career: 600 cr, the stock pod, 60th. Settings and free builds stay as they are. It can't be undone
+
 ## [0.36.0] - 2026-12-23
 
 ### Changed

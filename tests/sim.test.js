@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers' or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset' or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -37,6 +37,7 @@ import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import * as Career from '../src/shared/career.js';
+import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
 import * as Season from '../src/shared/season.js';
 import { RACERS, racerDef } from '../src/shared/racers.js';
@@ -1387,9 +1388,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -1727,6 +1728,48 @@ function tournamentChecks() {
   return fails;
 }
 if (wanted('tournament')) failures.push(...tournamentChecks());
+
+/** Starting the career again: everything goes, and neither save can bring the old credits back. */
+function resetChecks() {
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
+  console.log('\nStart career again');
+  const kept = new Map(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: (k) => { kept.delete(k); } };
+  const use = (s) => Object.defineProperty(globalThis, 'localStorage', { value: s, configurable: true, writable: true });
+  use(storage);
+  try {
+    // A career that began as an old garage save, now rich and up a league.
+    const { credits: start } = Career.newCareer(3);
+    const { v, unlocks, record, home, times, season, ...garage } = Career.newCareer(3);
+    storage.setItem('pod-proto.garage.v1', JSON.stringify({ ...garage, v: 1, credits: 90000 }));
+    storage.setItem('pod-proto.hud-test', 'big');
+    const rich = CareerStore.loadCareer();
+    check(rich.credits === 90000, 'the old garage save starts the career');
+    rich.record.wins = rich.record.races = 9;
+    rich.unlocks.tracks.push('smelter');
+    Career.recordTest(rich, 'desert', 50);
+    rich.season.won.push({ title: Season.TITLES[0].key, season: 1 });
+    CareerStore.saveCareer(rich);
+
+    use({ ...storage, setItem: () => { throw new Error('full'); } });
+    check(!CareerStore.resetCareer() && CareerStore.loadCareer().credits === 90000, 'a browser that will not save keeps the old career');
+    use(storage);
+
+    check(CareerStore.resetCareer(), 'the reset is saved');
+    const fresh = CareerStore.loadCareer(), blank = Career.newCareer(3);
+    check(fresh.credits === start && fresh.earned === blank.earned && fresh.items.length === blank.items.length, `back to ${start} cr and the first pod`);
+    check(['unlocks', 'record', 'home', 'times'].every((k) => JSON.stringify(fresh[k]) === JSON.stringify(blank[k])), 'tracks, results and times are gone');
+    check(Season.standingOf(fresh.season).rank === 60 && !fresh.season.won.length, 'back in 60th with no titles');
+    storage.removeItem(CareerStore.CAREER_KEY);
+    check(CareerStore.loadCareer().credits === start, 'the old garage save does not come back');
+    check(storage.getItem('pod-proto.hud-test') === 'big', 'settings stay');
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage;
+  }
+  return fails;
+}
+if (wanted('reset')) failures.push(...resetChecks());
 
 /** The racers' pods get round: each league's own racers, on the tracks it opens. A wreck is a fair result. */
 function racerChecks() {
