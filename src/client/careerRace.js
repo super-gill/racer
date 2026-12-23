@@ -12,14 +12,14 @@ import { savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost } from '../shared/garage.js';
 import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { YOU, lineUp, leagueOf, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { YOU, lineUp, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { podSummary } from './hangar.js';
 import { $, showLines, ordinal } from './dom.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 
 /** Season event: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
-export const nextCupPod = (c) => cupPod(c, { picked: client.careerPod, wrecked: !!c.season.run?.wrecked });
+export const nextCupPod = (c) => cupPod(c, { picked: client.careerPod, wrecked: !!c.season.run?.wrecked, entry: eventEntry(c.season) });
 
 /** How the local pod's race went, for the career (shared/career.js settleRace). */
 const raceOutcome = () => ({
@@ -146,7 +146,7 @@ export function showCupRepairs(note = '') {
   if (!client.season || client.careerPod === 'loaner') return;
   const c = loadCareer(), cost = fixCost(c);
   showLines($('standings-pay'), [note, podSummary(c),
-    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${c.season.run?.wrecked ? ', unless you fix everything on your pod first' : ' until the empty slots are filled'}.`,
+    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${!canRace(c) ? ' until the empty slots are filled' : c.season.run?.wrecked && fixCost(c) ? ', unless you fix everything on your pod first' : ': your pod no longer meets the entry rules'}.`,
     cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 

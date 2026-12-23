@@ -416,7 +416,7 @@ Every pod is measured against the **Redline Special**, which handles exactly as 
 ### 5.8.1 Credits, the hangar and the junk shop
 Two ways to build:
 
-- **Your hangar** (Career): only the parts you own. You start with **600 cr** and the Redline Special's stock parts, new. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
+- **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: mining engines, Garrison air brakes, fins and struts. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
 In the hangar your pod sits on stands with its spare parts on the racks behind it. Click things, or use the keys (Tab moves between the tags, Esc closes a panel, then goes back to the main menu):
@@ -433,19 +433,19 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
-**Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500, the best build about 600 and the loaner 426. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), so it is a guide: a pod can still suit one track better than another.
+**Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500, the best build about 600, the pod you start with 426 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`) and gets a pod's average over all the tracks right to about 1%, but a pod can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
 
 **Home track:** pick one of the tracks open to you. It is always there for **test runs**: you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap there, so you can try a part and see what it did.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker (engines are the big buy; Vellani is the dear maker, Backyard the cheap one), and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
+The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. Any part can be bought in any league, and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
 
 A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
 
 ### 5.8.2 Career: lasting damage, repairs and the loaner
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
-- **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 20% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
+- **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the tracks open to you, the season and your titles, and your results, overall, per track kind and per championship.
@@ -467,6 +467,8 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League. Tracks you have opened stay open.
+- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (Deepcut mine plating) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The boards say what is wrong with your pod; until you change it, you can enter in the loaner. The rules are in `src/shared/entry.js`.
+- **In a championship your build is locked** from the first race to the last. Repairs are fine, and so is a part for a slot a crash has emptied.
 - **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
@@ -696,7 +698,8 @@ pod-racer/
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     garage.js             credits, owned parts, repairs, prices, prize money and the junk shop
     career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
-    cups.js               the championships and cups: tracks, prizes and titles
+    cups.js               the championships and cups: tracks, prizes, entry rules and titles
+    entry.js              entry rules: what a pod must meet to be let into a career race
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
     racers.js             the 59 racers you share the ranking with, and what each league flies
     netState.js           LAN messages: snapshot packing, input and name checks

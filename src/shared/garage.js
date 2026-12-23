@@ -20,6 +20,7 @@
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, COND_MIN, partStats } from './parts.js';
+import { podRating, STOCK_RATING } from './podBuild.js';
 import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
 
@@ -30,8 +31,14 @@ export const SHOP_RESTOCK_RACES = 3;
 /** What a new part costs, before its maker: the engines are the big buy. */
 const SLOT_PRICE = { engines: 900, compressor: 500, intakes: 350, nozzle: 450, flaps: 300, airBrakes: 250,
   fins: 250, rigging: 300, cockpit: 300, plating: 350, tank: 200 };
-/** Makers: Vellani is the dear one, Backyard scrap is cheap. */
-const MAKER_PRICE = { stock: 0.6, garrison: 0.9, deepcut: 1.0, vellani: 1.4, backyard: 0.45 };
+/** Makers: Vellani's racing parts are the ones to save up for, Backyard scrap is cheap. */
+const MAKER_PRICE = { stock: 0.6, garrison: 1.8, deepcut: 2, vellani: 7, backyard: 0.45 };
+/** The other makers' parts that every stock pod comes with (BASE_PARTS): made by the thousand, so cheap. */
+const STANDARD_PRICE = 0.9;
+/** A lucky roll isn't scrap: what a Backyard part costs on top for every point it would add to a stock pod's rating. */
+const LUCK_PRICE = 40;
+const luck = (slot, id, roll) => (roll == null || !PARTS[slot][id].roll ? 0
+  : Math.max(0, podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, [slot]: id }, rolls: { [slot]: roll } })) - STOCK_RATING));
 
 /** Prize money by finishing place (1st first); further back gets PRIZE_REST, out of the race PRIZE_OUT. */
 export const PRIZES = [300, 220, 170, 130, 100, 80];
@@ -41,7 +48,7 @@ export const PRIZE_OUT = 40;
 export const DIFFICULTY_PAY = { easy: 0.6, normal: 1, hard: 1.4 };
 
 /** Repairing a part from nothing to 100% costs this share of its new price. */
-export const REPAIR_RATE = 0.2;
+export const REPAIR_RATE = 0.15;
 /** A replacement for a scrapped part is always to be had: the stock part, reconditioned to this. */
 export const REPLACEMENT_COND = 0.7;
 
@@ -51,19 +58,21 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /** True for the free "None" options (no fins, no air brakes): never sold, always yours to fit. */
 export const isFreePart = (slot, id) => id === 'none' && Object.hasOwn(PARTS[slot], 'none');
 
-/** What a part costs new. */
-export function newPrice(slot, id) {
+/** What a part costs new. roll: a Backyard part's (without it, the price of an ordinary one). */
+export function newPrice(slot, id, roll) {
   if (isFreePart(slot, id)) return 0;
-  return round10(SLOT_PRICE[slot] * MAKER_PRICE[PARTS[slot][id].maker]);
+  const { maker } = PARTS[slot][id], standard = id === BASE_PARTS[slot] && maker !== 'stock';
+  return round10(SLOT_PRICE[slot] * (standard ? STANDARD_PRICE : MAKER_PRICE[maker]) + LUCK_PRICE * luck(slot, id, roll));
 }
 
 /** What a part costs at a condition: used goes for 47% (worn) to 74% (barely used) of new, 80% if fully repaired. */
-export function priceAt(slot, id, cond, used = cond < 1) {
-  return !used ? newPrice(slot, id) : round10(newPrice(slot, id) * (0.2 + 0.6 * cond));
+export function priceAt(slot, id, cond, used = cond < 1, roll) {
+  const price = newPrice(slot, id, roll);
+  return !used ? price : round10(price * (0.2 + 0.6 * cond));
 }
 
 /** What the junk shop pays for a part you own: half what it would sell it for. */
-export const sellPrice = (item) => round10(priceAt(item.slot, item.part, item.cond, item.used) * 0.5);
+export const sellPrice = (item) => round10(priceAt(item.slot, item.part, item.cond, item.used, item.roll) * 0.5);
 
 /** Words for a part's condition: 'New', 'Used, 72%' or 'Repaired, 100%'. */
 export const condWords = ({ cond, used }) => (cond < 1 ? `Used, ${Math.round(cond * 100)}%` : used ? 'Repaired, 100%' : 'New');
@@ -96,20 +105,27 @@ export function stockShop(seed) {
     const part = ids[Math.floor(r() * ids.length)];
     const scrap = PARTS[slot][part].maker === 'backyard';
     const cond = r() < (scrap ? 0.1 : 0.25) ? 1 : round2(0.45 + r() * 0.45);
-    const listing = { id: `s${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond) };
-    if (PARTS[slot][part].roll) listing.roll = 1 + Math.floor(r() * ROLL_MAX);
-    return listing;
+    const roll = PARTS[slot][part].roll ? 1 + Math.floor(r() * ROLL_MAX) : undefined;
+    const listing = { id: `s${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond, cond < 1, roll) };
+    return roll ? { ...listing, roll } : listing;
   });
 }
 
 const newShopSeed = () => 1 + Math.floor(Math.random() * 0x7fffffff);
 
-/** A new garage: some credits, the Redline Special's stock parts (new), and a stocked shop. */
+/**
+ * What a new career's pod differs in from the stock one: heavy mining and army surplus. Slow, tough and steady,
+ * and worn to STARTER_COND, so the junk shop's ordinary parts are a step up from the first race.
+ */
+const STARTER_PARTS = { engines: 'haulmaster', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'tub' };
+export const STARTER_COND = 0.85;
+
+/** A new garage: some credits, a worn and heavy pod (STARTER_PARTS), and a stocked shop. */
 export function newGarage(shopSeed = newShopSeed()) {
   const g = { credits: STARTING_CREDITS, nextId: 1, items: [], fitted: {},
     shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed) },
     look: defaultLook(), races: 0, earned: 0 };
-  for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: BASE_PARTS[slot], cond: 1 }).id;
+  for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: STARTER_PARTS[slot] ?? BASE_PARTS[slot], cond: STARTER_COND }).id;
   return g;
 }
 
@@ -195,7 +211,7 @@ export function sellItem(g, itemId) {
 
 /** What it costs to repair a part to 100%, in steps of 5 cr. 0 if there is nothing to repair. */
 export const repairCost = (item) => (item.cond >= 1 ? 0 : Math.max(5, Math.ceil(repairPrice(item, 1 - item.cond) / 5) * 5));
-const repairPrice = (item, amount) => newPrice(item.slot, item.part) * REPAIR_RATE * amount;
+const repairPrice = (item, amount) => newPrice(item.slot, item.part, item.roll) * REPAIR_RATE * amount;
 
 /** Repairs a part you own to 100%, or as far as your credits go. { ok, text }. */
 export function repairItem(g, itemId) {

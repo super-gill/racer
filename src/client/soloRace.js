@@ -14,8 +14,8 @@ import { takePressed, resetSystems } from './input.js';
 import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
-import { canRace } from '../shared/career.js';
-import { YOU, startEvent, rivals, leagueOf, LEAGUES } from '../shared/season.js';
+import { canRace, cupPod } from '../shared/career.js';
+import { YOU, startEvent, rivals, leagueOf, leagueEntry, LEAGUES } from '../shared/season.js';
 import { showPage, setMenuTrack } from './menu.js';
 import { enterHangar, leaveHangar } from './hangar.js';
 import { $, showLines } from './dom.js';
@@ -28,11 +28,13 @@ import {
 
 /**
  * R, or Enter on the results of a practice race: the race again. A career pod comes to the grid as the last
- * race left it. With parts missing it can't, so that goes to the hangar instead.
+ * race left it. With parts missing, or a spare fitted that puts it over the league's limit, it can't, so that
+ * goes to the hangar instead.
  */
 export function raceAgain() {
   settleAbandoned();
-  if (client.myPod.garage && !canRace(loadCareer())) { goHangar(); return; }
+  const c = loadCareer();
+  if (client.myPod.garage && !(client.test ? canRace(c) : cupPod(c, { entry: leagueEntry(c.season) }) === 'garage')) { goHangar(); return; }
   if (careerPod()) { refreshCareerPod(); rebuildSoloRace(); }
   restart();
 }

@@ -103,7 +103,7 @@ function showResetNote() {
   const lose = [`your ${c.credits} cr`, `your pod${spares ? ` and ${spares} spare part${spares === 1 ? '' : 's'}` : ''}`,
     `your place in the ranking (${ordinal(standingOf(c.season).rank)})`, ...(titles ? [`${titles} title${titles === 1 ? '' : 's'}`] : []),
     'your open tracks, results and test times'];
-  $('reset-note').textContent = `You lose ${lose.slice(0, -1).join(', ')}, and ${lose.at(-1)}. You start again with ${STARTING_CREDITS} cr and a stock pod, in 60th. `
+  $('reset-note').textContent = `You lose ${lose.slice(0, -1).join(', ')}, and ${lose.at(-1)}. You start again with ${STARTING_CREDITS} cr and a worn pod, in 60th. `
     + 'Settings and free builds stay as they are.';
 }
 
