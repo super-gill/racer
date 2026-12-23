@@ -26,9 +26,9 @@ import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { WORKS_PODS } from './racers.js';
-import { entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem } from './garage.js';
-import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, leagueTracks, leagueOf, LEAGUES } from './season.js';
+import { entryFaults, entryProblems } from './entry.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem } from './garage.js';
+import { newSeason, sanitizeSeason, scoreSeasonRace, skipEvent, eventEntry, leagueTracks, leagueOf, LEAGUES } from './season.js';
 
 export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -289,11 +289,28 @@ export function cupPod(c, { picked = 'garage', wrecked = false, entry = null } =
   return picked === 'loaner' || !canRace(c) || (wrecked && fixCost(c) > 0) || (entry && entryProblems(garageSpec(c), entry).length) ? 'loaner' : 'garage';
 }
 
-/** Is a championship under way? Then your build is locked until it ends: repairs only, and a part for an empty slot. */
-export const buildLocked = (c) => !!(c.season.run && c.season.calendar[c.season.at].cup);
+/**
+ * Has your own pod raced in the championship under way? Then its build is locked until it ends (canFit). While only
+ * the loaner has raced for you, your pod is free to change, so one that didn't meet the rules can still join in.
+ */
+export const buildLocked = (c) => !!(c.season.run?.own && c.season.calendar[c.season.at].cup);
+
+/**
+ * Can this go in a slot now? item: a part with its cond and roll, or 'none'. With the build locked only an empty
+ * slot takes a part, or a change that puts right what keeps the pod out: after a crash the wrong part may be all there was.
+ */
+export function canFit(c, slot, item) {
+  if (!buildLocked(c) || c.fitted[slot] === null) return true;
+  const entry = eventEntry(c.season), before = entryFaults(garageSpec(c), entry), after = entryFaults(specWith(c, slot, item), entry);
+  const breaks = (faults) => faults.some((f) => f.slots.includes(slot));
+  return after.length < before.length || (breaks(before) && !breaks(after));
+}
 
 /** Fits a part you own (or 'none'), unless the build is locked. Returns false if you can't. */
-export const fitPart = (c, slot, id) => !(buildLocked(c) && c.fitted[slot] !== null) && fitItem(c, slot, id);
+export function fitPart(c, slot, id) {
+  const item = id === 'none' ? id : c.items.find((it) => it.id === id);
+  return !!item && canFit(c, slot, item) && fitItem(c, slot, id);
+}
 
 /** A damage report in words, for the results screen: a list of short lines. */
 export function damageLines(report) {

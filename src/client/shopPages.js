@@ -9,9 +9,10 @@
 import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS, catalogue, findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
 import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
-import { buildLocked, fitPart } from '../shared/career.js';
+import { buildLocked, canFit, fitPart } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
-import { leagueEntry } from '../shared/season.js';
+import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
+import { entryFaults } from '../shared/entry.js';
 import { partPicture } from './partPictures.js';
 import { partHead, changeLines, changeFrom, credits, row, slotName } from './partCards.js';
 import { escapeHtml } from './dom.js';
@@ -53,7 +54,7 @@ export function shopPage(career) {
 }
 
 const slotRow = () => row('shopslot', [['all', 'Everything'], ...SLOTS], shop.slot);
-const lockedNote = (career) => (buildLocked(career) ? '<div class="notice">Your build is locked until this championship ends. You can buy parts for the rack.</div>' : '');
+const lockedNote = (career) => (buildLocked(career) ? '<div class="notice">Your build is locked until this championship ends. You can buy parts for the rack, and fit one that gets your pod back within the entry rules.</div>' : '');
 
 /** The front page: the shops, or everything there is for one slot. */
 function indexPage(career) {
@@ -93,26 +94,28 @@ function basketPage(career) {
   const after = basketSpec(career), off = short > 0 ? ' disabled' : '';
   return `${head}${lockedNote(career)}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
       <tr class="total"><td colspan="2">Total</td><td>${credits(total)}</td><td></td></tr></table>
-    <div class="card-part" data-preview="basket"><div class="against">All of it on your pod:</div>${changeLines(compareBuilds(garageSpec(career), after))}${overLimit(career, after)}</div>
+    <div class="card-part" data-preview="basket"><div class="against">All of it on your pod:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
     ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the pod, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
-    <button class="buy" data-do="orderfit"${off || (buildLocked(career) ? ' disabled' : '')}>Order and fit</button> <button data-do="order"${off}>Order for the rack</button>`;
+    <button class="buy" data-do="orderfit"${off || (offers.some((o) => canFit(career, o.slot, o)) ? '' : ' disabled')}>Order and fit</button> <button data-do="order"${off}>Order for the rack</button>`;
 }
 
-/** A warning if a build would be over your league's limit with its parts as new. */
-function overLimit(career, spec) {
-  const { limit } = leagueEntry(career.season), rating = ratingAsNew(spec);
-  return limit && rating > limit ? `<div class="cost">Rates ${rating} as new: over your league's limit of ${limit}.</div>` : '';
+/** Warnings if a build would be over your league's limit with its parts as new, or these slots' parts break your next event's rule. */
+function entryWarnings(career, spec, slots) {
+  const s = career.season, { limit } = leagueEntry(s), rating = ratingAsNew(spec);
+  const barred = entryFaults(spec, eventEntry(s)).some((f) => f.slots.some((slot) => slots.includes(slot)));
+  return `${limit && rating > limit ? `<div class="cost">Rates ${rating} as new: over your league's limit of ${limit}.</div>` : ''}${barred
+    ? `<div class="cost">Not allowed in your next event, the ${escapeHtml(eventInfo(s.calendar[s.at]).name)}.</div>` : ''}`;
 }
 
 /** One thing for sale: a catalogue entry, or an ad with what its seller says. */
 function goods(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
-  const short = o.price > career.credits, locked = buildLocked(career) && career.fitted[o.slot] !== null, inBasket = shop.basket.includes(o.id);
+  const short = o.price > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
   const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your pod, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
   const ad = used ? adText(o) : null;
   return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
     <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
-    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${overLimit(career, specWith(career, o.slot, o))}
+    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
     <div class="buttons"><button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
     <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>${short ? `<span class="sub"> ${credits(o.price - career.credits)} short</span>` : ''}</div></div>`;
 }

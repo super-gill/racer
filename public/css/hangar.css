@@ -161,3 +161,14 @@
 .site-yard .masthead { background: none; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); margin: 0 0 12px; }
 .site-yard .masthead .name { font-size: 34px; }
 .site-yard .photo { filter: grayscale(1) sepia(0.35); }
+
+/* To enter: a yes or no for your pod, and a tick or a cross for each rule. */
+#hangar .event-name { color: #fff2dc; font-size: 20px; margin: 2px 0 6px; }
+#hangar .entry { margin: 14px 0 12px; padding: 10px 12px 11px; border: 1px solid var(--hud-ok); background: rgba(159, 220, 106, 0.07); }
+#hangar .entry.no { border-color: #ff7a55; background: rgba(255, 122, 85, 0.09); }
+#hangar .entry .verdict { font-size: 15px; margin-bottom: 7px; color: var(--hud-ok); }
+#hangar .entry.no .verdict { color: #ff7a55; }
+#hangar .check { display: flex; gap: 9px; margin-top: 5px; line-height: 1.4; }
+#hangar .check b { width: 1em; }
+#hangar .check span { color: #fff2dc; }
+#hangar .check i { display: block; font-style: normal; color: var(--hud-dim); }

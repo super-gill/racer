@@ -21,7 +21,7 @@ import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
-import { entryProblems, meetRule } from '../src/shared/entry.js';
+import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
@@ -935,7 +935,7 @@ function seasonChecks() {
 }
 
 /** Entry rules (shared/entry.js): league limits, championship rules, the locked build, and that rivals keep to them. */
-function entryChecks() {
+function entryRuleChecks() {
   const errors = [];
   const check = (ok, what) => { if (!ok) errors.push(what); };
   const { LEAGUES, YOU } = Season;
@@ -975,17 +975,40 @@ function entryChecks() {
 
   // In a championship the build is locked: no swaps, but an empty slot can be filled. Too good a pod means the loaner.
   const spare = Garage.addItem(c, { slot: 'compressor', part: 'high', cond: 1 });
-  const lap = () => Career.scoreLeagueRace(c, [YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99);
+  const lap = (loaner = false) => { Season.racedIn(c.season, loaner); return score(); };
+  const score = () => Career.scoreLeagueRace(c, [YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99);
   Season.startEvent(c.season);
   check(!Career.buildLocked(c), 'a ranked event locked the build');
   lap();
   Season.startEvent(c.season);
+  check(!Career.buildLocked(c), 'the build is locked before a championship\'s first race');
+  lap();
   check(Career.buildLocked(c) && !Career.fitPart(c, 'compressor', spare.id), 'a part was swapped during a championship');
   c.fitted.compressor = null;
   check(Career.fitPart(c, 'compressor', spare.id), 'an empty slot could not be filled during a championship');
-  for (let i = 0; i < 3; i++) lap();
+  for (let i = 0; i < 2; i++) lap();
   check(!Career.buildLocked(c) && Career.fitPart(c, 'fins', 'none'), 'the build was still locked after the championship');
   check(Career.cupPod(c, { entry: limited(400) }) === 'loaner' && Career.cupPod(c, { entry: open }) === 'garage', 'a pod over the limit was let in');
+
+  // The Dash Trophy, as it was played: a pod with air brakes is kept out and told why, taking them off lets it in, and
+  // a first race in the loaner doesn't lock the brakes on for the rest of it.
+  const d = Career.newCareer(3), s = d.season;
+  s.leagues[1][0] = YOU; s.leagues[0] = s.leagues[0].map((id) => (id === YOU ? 'swapped' : id));
+  s.calendar[s.at] = { cup: 'dash-trophy' };
+  const entry = Season.eventEntry(s), pick = () => Career.cupPod(d, { entry }), faults = entryFaults(Garage.garageSpec(d), entry);
+  check(entry.limit === 535 && pick() === 'loaner' && faults.length === 1 && faults[0].slots[0] === 'airBrakes' && faults[0].part === 'none' && /must come off/.test(faults[0].text), 'the Dash Trophy does not say what is wrong');
+  Season.startEvent(s);
+  Season.racedIn(s, true);
+  check(!Career.buildLocked(d) && Career.fitPart(d, 'airBrakes', 'none') && pick() === 'garage', 'a pod with its air brakes off is not let into the Dash Trophy');
+  Season.racedIn(s, false);
+  const petals = Garage.addItem(d, { slot: 'airBrakes', part: 'petals', cond: 1 }), delta = Garage.addItem(d, { slot: 'fins', part: 'delta', cond: 1 });
+  check(Career.buildLocked(d) && !Career.fitPart(d, 'airBrakes', petals.id) && !Career.fitPart(d, 'fins', delta.id), 'the build was not locked once your own pod had raced');
+  // A crash can leave the wrong part on: the right one can still go back, and nothing else can change.
+  s.calendar[s.at] = { cup: 'iron-cup' };
+  const mine2 = Garage.addItem(d, { slot: 'plating', part: 'mine', cond: 0.5 }), scrap = Garage.addItem(d, { slot: 'plating', part: 'scrap', cond: 1 });
+  check(!Career.fitPart(d, 'plating', scrap.id) && !Career.fitPart(d, 'fins', delta.id) && Career.fitPart(d, 'plating', mine2.id) && !entryProblems(Garage.garageSpec(d), Season.eventEntry(s)).length, 'the part a championship asks for could not go back on');
+  // Every rule reads as a tick when it is met and a cross when it isn't.
+  check(entryChecks(pod({}), { limit: 535, rule: cupDef('surplus-series').rule }).every((e) => e.ok && e.rule && e.yours) && entryChecks(pod({}), { limit: 400, rule: cupDef('iron-cup').rule }).every((e) => !e.ok && e.text), 'the entry checks do not add up');
 
   // Prices: racing parts are dear, what a stock pod comes with is not, and a gem costs more than a dud.
   const price = Garage.newPrice, byRating = (roll) => podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, engines: 'frankenjet' }, rolls: { engines: roll } })),
@@ -1528,7 +1551,7 @@ const failures = !general ? [] : [
   ...shopChecks(),
   ...careerChecks(),
   ...seasonChecks(),
-  ...entryChecks(),
+  ...entryRuleChecks(),
   ...buildChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),

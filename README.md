@@ -425,7 +425,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 |---|---|
 | A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
 | A spare on the racks | The same panel, on that spare, ready to fit |
-| Season board (S) | The season's calendar and next event, your league's table, the ranking of 60, the titles (section 5.8.3) |
+| Season board (S) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, your league's calendar and table, the ranking of 60 and the titles (section 5.8.3) |
 | Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, the flap target and paint |
@@ -473,8 +473,9 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League. Tracks you have opened stay open.
-- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (Deepcut mine plating) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The boards say what is wrong with your pod; until you change it, you can enter in the loaner. The rules are in `src/shared/entry.js`.
-- **In a championship your build is locked** from the first race to the last. Repairs are fine, and so is a part for a slot a crash has emptied.
+- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (Deepcut mine plating) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
+- **In a championship your build is locked** from the first race in your own pod to the last. Repairs are fine, and so is a part for a slot a crash has emptied, or a change that gets the pod back within the entry rules. While you have only raced the loaner, your pod is still free to change.
+- **If your pod can't enter,** both boards tick or cross each rule and show what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Between a championship's races, Esc on the standings goes back to the hangar.
 - **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
