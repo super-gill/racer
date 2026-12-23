@@ -117,7 +117,8 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 | Input | Action |
 |---|---|
 | Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
-| Right mouse button | Tap: wheel back to centre. Hold: slide catch (section 4.4) |
+| Right mouse button (hold) | Air brakes: only their drag (section 5.9). Steering and thrust carry on as they are |
+| Middle mouse button (press the scroll wheel) | Wheel back to centre |
 | Scroll wheel | Steering amount up / down, 15% to 200% (see below) |
 | Left mouse button (hold) | Afterburner (Shift works too) |
 | W / S | Both levers forward / back, as linked levers (they stay where you leave them) |
@@ -195,9 +196,9 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | Esc | Menu: back a page |
 
 ### 4.4 Slide catch
-A button for catching a fishtail: the **right mouse button** with mouse steering, or **G** in any scheme.
+A button for catching a fishtail: hold **G**, in any scheme.
 
-- **Tap:** the mouse wheel is back in the centre at once, which costs next to nothing.
+- **Tap:** with mouse steering, the wheel is back in the centre at once, which costs next to nothing.
 - **Hold:** the levers come level and the air brakes open. Fanned just so, they stop the spin and pull the nose round to the way the pod is travelling. The engines keep their thrust; the price is the air brakes' drag for as long as you hold it (at top speed about 24 km/h in half a second, 42 km/h in a second). Steering does nothing while it is held.
 - It pulls harder the faster you go (full bite from 350 km/h) and with bigger air brakes. Pods with no air brakes (Copperhead, Grey Ghost) only get the centring.
 - With manual levers the lower lever comes up to the higher one and stays there.
@@ -466,7 +467,7 @@ Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods 
 - **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the flaps open, heat 0.46 dead behind against 0.29 alone; an auto thermostat opens up and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
-- **Air brakes:** four big petals on each engine, red inside, fan out whenever a lever is in reverse and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's petals flick open too, for show only. The Pod Workshop has an **Air brakes** button to see them open.
+- **Air brakes:** four big petals on each engine, red inside, fan out whenever a lever is in reverse, or while you hold the right mouse button, and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's petals flick open too, for show only. The Pod Workshop has an **Air brakes** button to see them open.
 - **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open. Pods in a tow trail faint streaks of air past their nose.
 - **AI:** Normal and Hard drivers tuck into the slipstream of a pod ahead on a straight, a little to one side (Hard closer in, wider when their engines are hot or the leader is smoking), then pull out to pass. Easy drivers don't go looking for a tow.
 - Worked out on the host in LAN races. Every number is in the tuning panel under "Aero" (`src/shared/aero.js`).

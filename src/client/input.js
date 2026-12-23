@@ -64,12 +64,13 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  * the left hand runs the engines while the right hand drives. In mouse, linked and assisted modes Down also
  * works both; the arrows don't drive in those modes (W A S D only). In manual mode Up and Down stay on the right lever.
  *
- * Slide catch, held: G, or the right mouse button with mouse steering. It keeps the wheel in the centre while held.
+ * Slide catch, held: G. It keeps the mouse wheel in the centre while held.
+ * Air brakes, held: the right mouse button with mouse steering. Only the brakes: nothing else changes.
  */
 export function readLocalInput(mode, recover = false) {
   const both = isDown('KeyF') || (mode !== 'manual' && isDown('ArrowDown'));
   const mouseMode = mode === 'mouse';
-  const slideCatch = isDown('KeyG') || (mouseMode && mouse.slideCatch);
+  const slideCatch = isDown('KeyG');
   if (slideCatch && mouseMode) centreWheel();
   return {
     mode,
@@ -83,6 +84,7 @@ export function readLocalInput(mode, recover = false) {
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
     slideCatch,
+    airBrake: mouseMode && mouse.airBrake,
     recover,
     flapL: both || isDown('ArrowLeft') || (mouseMode && isDown('KeyA')),
     flapR: both || isDown('ArrowRight') || (mouseMode && isDown('KeyD')),

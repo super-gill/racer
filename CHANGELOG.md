@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.36.0] - 2026-12-23
+
+### Changed
+- **Mouse buttons.** With mouse steering the **right button (hold) is now just the air brakes**: they slow you, while your steering and engines carry on as they are. Pressing the **scroll wheel** puts the steering back in the centre. The left button is still the afterburner
+- The slide catch from 0.34.0 is on **G** only
+
 ## [0.34.0] - 2026-12-22
 
 ### Added
