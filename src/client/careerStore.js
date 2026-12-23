@@ -1,5 +1,5 @@
 /**
- * Keeps the career (credits, parts and their condition, junk shop, unlocks, record; shared/career.js) in
+ * Keeps the career (credits, parts and their condition, junk yard, unlocks, record; shared/career.js) in
  * the browser or the desktop app's save file (storage.js), shared by the game and the workshop.
  */
 import { garageSpec } from '../shared/garage.js';

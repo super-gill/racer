@@ -164,19 +164,33 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'bench', 'home', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
       await hidden('#hangar-panel');
     }
     check('every place in it opens', true);
+
+    // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
+    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
+      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    }
+    check('every shop shows its parts', true);
+    await click('[data-do="add"][data-id="new:compressor:stock"]');
+    await click('[data-do="site"][data-id="basket"]');
+    await click('[data-do="orderfit"]');
+    const shopped = await career();
+    check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
+    await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="sethome"]');
     await click('#hangar-panel [data-do="test"]');
     await hidden('#hangar');
     await finish();
-    check('a test run pays nothing', (await text('#results-pay')).includes('no prize') && (await career()).credits === start.credits);
+    check('a test run pays nothing', (await text('#results-pay')).includes('no prize') && (await career()).credits === shopped.credits);
     await page.keyboard.press('Enter');
     await shown('#hangar');
 
@@ -185,7 +199,7 @@ const parts = {
     await hidden('#hangar');
     await finish();
     const paid = await career();
-    check('a career race pays and is recorded', paid.credits > start.credits && paid.record.races === 1, await text('#results-pay'));
+    check('a career race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
     await page.keyboard.press('Enter');
     await shown('#hangar');
     check('and goes back to the hangar', true);

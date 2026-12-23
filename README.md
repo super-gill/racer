@@ -66,7 +66,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
      Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the junk shop and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -413,7 +413,7 @@ Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) an
 
 Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
-### 5.8.1 Credits, the hangar and the junk shop
+### 5.8.1 Credits, the hangar and the parts shops
 Two ways to build:
 
 - **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: mining engines, Garrison air brakes, fins and struts. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
@@ -423,12 +423,13 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 | Where | What it does |
 |---|---|
-| A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own and what the junk shop has for it |
-| A spare on the racks | The same panel, on that spare, ready to fit or sell |
+| A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
+| A spare on the racks | The same panel, on that spare, ready to fit |
 | Season board (S) | The season's calendar and next event, your league's table, the ranking of 60, the titles (section 5.8.3) |
 | Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
-| Junk shop door (1) | Everything in stock |
+| Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, the flap target and paint |
+| Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
 | Map on the wall (H) | Your home track |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
@@ -439,9 +440,14 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-The **junk shop** is one hub stocking 8 parts in 8 different slots, a rotating mix from every maker: about three in four are **used** (45% to 90% condition), the rest **new**. It restocks after every 3 races in your garage pod. Prices follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. Any part can be bought in any league, and a used part costs 47% to 74% of new. You can sell spare parts back for half what the shop would ask.
+**The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
-A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed on the shelf**: what the shop shows is what you get, for good.
+- **Four makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa. Each sells its whole range new, always in stock, in any league, delivered at once.
+- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
+- **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
+- **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
+
+A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed in the ad**: what the junk yard shows is what you get, for good.
 
 ### 5.8.2 Career: lasting damage, repairs and the loaner
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
@@ -696,7 +702,8 @@ pod-racer/
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
-    garage.js             credits, owned parts, repairs, prices, prize money and the junk shop
+    garage.js             credits, owned parts, repairs, prices, prize money and the junk yard
+    shops.js              the makers' mail order range, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, unlocks, results, home track
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a pod must meet to be let into a career race
@@ -733,7 +740,10 @@ pod-racer/
     steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
-    hangar.js             the hangar's panels: parts, season board, race board, junk shop, workbench, home track
+    hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
+    shopPages.js          the parts shops' pages: index, makers, junk yard, basket
+    partCards.js          how a part is written up: name, condition, what it would change
+    partPictures.js       photos of the parts for the shops, taken from their 3D models
     hangarScene.js        the hangar room in 3D: the pod on stands, the racks, what a click lands on
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)

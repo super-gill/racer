@@ -105,3 +105,59 @@
 #hangar .worn-title { color: var(--hud-dim); font-size: 10px; }
 #hangar .stay { position: sticky; bottom: -20px; margin: 10px -18px 0; padding: 10px 18px 14px; background: #1c130b; border-top: 1px solid var(--hud-line); }
 #hangar .rating { font-size: 13px; }
+
+/* The parts shops (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
+#hangar:is([data-panel="shop"], [data-panel="mail"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
+#hangar:is([data-panel="shop"], [data-panel="mail"]) #hangar-bar { display: none; }
+#hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
+#hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hangar .address b { white-space: nowrap; }
+.shop-page { --page: #e9e4d8; --ink: #262019; --soft: #655b4c; --rule: #b3a88f; --paper: #f7f3ea; --brand: #41515f; --on-brand: #ffffff; --hud-dim: var(--soft); --hud-line: var(--rule); --hud-fg: var(--ink);
+  background: var(--page); color: var(--ink); padding: 0 18px 22px; font-family: Verdana, "DejaVu Sans", sans-serif; }
+.shop-page .masthead { margin: 0 -18px 12px; padding: 16px 18px 14px; background: var(--brand); color: var(--on-brand); }
+.shop-page .masthead .name { font-size: 26px; font-weight: bold; }
+.shop-page .masthead .slogan { margin-top: 3px; font-size: 13px; }
+.shop-page .about { margin: 0 0 10px; line-height: 1.5; }
+#hangar .shop-page h2 { color: var(--ink); font-size: 14px; font-weight: bold; letter-spacing: 0; }
+.shop-page .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.shop-page .card-part { position: relative; display: flex; flex-direction: column; margin: 0; background: var(--paper); }
+.shop-page .card-part.slim { flex-direction: row; }
+.shop-page .card-part > .buttons { margin-top: auto; }
+#hangar .shop-page .buttons .sub { display: block; margin-top: 6px; }
+.shop-page .photo { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; background: #d8d2c6; margin-bottom: 8px; border: 1px solid var(--rule); box-sizing: border-box; }
+.shop-page .price { position: absolute; top: 9px; right: 11px; padding: 4px 9px; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: bold; }
+#hangar .shop-page .part-name { color: var(--ink); font-weight: bold; }
+#hangar .shop-page .gain { color: #2c6318; }
+#hangar .shop-page .cost, #hangar .shop-page .cond.bad { color: #a32a10; }
+#hangar .shop-page .cond.worn { color: #8a4b00; }
+.shop-page .seller { white-space: nowrap; font-weight: bold; }
+.shop-page .seller::before { content: '- '; }
+.shop-page .have { margin-top: 4px; font-style: italic; }
+.shop-page .notice, .shop-page .bill ~ .about { margin: 10px 0; padding: 7px 10px; background: #fff3c4; color: #4a3500; border: 1px solid #c9a227; }
+#hangar .shop-page button { font-family: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); }
+#hangar .shop-page button:hover, #hangar .shop-page button:focus { background: #fff; border-color: var(--brand); }
+#hangar .shop-page button:focus { outline: 2px solid var(--brand); }
+#hangar .shop-page button.on, #hangar .shop-page button.buy { background: var(--brand); color: var(--on-brand); }
+#hangar .shop-page > button { padding: 9px 16px; margin-top: 12px; }
+.shop-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+#hangar .shop-link { text-align: left; padding: 12px 14px; }
+.shop-link b { display: block; font-size: 15px; text-decoration: underline; margin-bottom: 4px; }
+.shop-page .bill { width: 100%; border-collapse: collapse; margin-bottom: 12px; background: var(--paper); }
+.shop-page .bill td { padding: 8px 10px; border: 1px solid var(--rule); }
+#hangar .shop-page .bill button { padding: 5px 10px; }
+.shop-page .bill .total { font-weight: bold; }
+
+/* Each shop's own look. */
+.site-garrison { --page: #cfcdb4; --paper: #e2e0ca; --rule: #8e8f6c; --soft: #535436; --brand: #4a5230; }
+.site-garrison .masthead { border-bottom: 4px double #cfcdb4; }
+.site-garrison .masthead .name { font-family: "Courier New", monospace; text-transform: uppercase; letter-spacing: 0.12em; }
+.site-deepcut { --page: #dcdad4; --paper: #f1f0ec; --rule: #8b8983; --soft: #55534e; --brand: #23221f; --on-brand: #ffc928; }
+.site-deepcut .masthead { border-bottom: 12px solid; border-image: repeating-linear-gradient(135deg, #ffc928 0 14px, #23221f 14px 28px) 12; }
+.site-deepcut .masthead .name { font-family: Impact, "Arial Narrow", sans-serif; font-weight: normal; font-size: 32px; text-transform: uppercase; }
+.site-vellani { --page: #fbf8f3; --paper: #ffffff; --rule: #dccfc2; --soft: #6f5f57; --brand: #a01420; }
+.site-vellani .masthead { padding: 26px 18px 22px; text-align: center; }
+.site-vellani .masthead .name { font-family: Georgia, "DejaVu Serif", serif; font-style: italic; font-weight: normal; font-size: 36px; }
+.site-yard { --page: #e6dcc3; --paper: #f1e8d2; --rule: #7a6c50; --soft: #5d5038; --brand: #3a2413; --on-brand: #ffcf8a; font-family: Georgia, "DejaVu Serif", serif; }
+.site-yard .masthead { background: none; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); margin: 0 0 12px; }
+.site-yard .masthead .name { font-size: 34px; }
+.site-yard .photo { filter: grayscale(1) sepia(0.35); }
