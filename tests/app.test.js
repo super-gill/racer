@@ -37,6 +37,8 @@ async function start() {
   page.on('pageerror', (err) => errors.push(err.message));
   page.setDefaultTimeout(60000);
   await page.waitForFunction(() => /** @type {any} */ (window).__dev);
+  // It has drawn the game by now. Without a graphics card, drawing on would take the whole computer: stop it here.
+  await page.evaluate(() => { for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[draw] = () => {}; });
   return { app, page, errors };
 }
 
@@ -100,10 +102,17 @@ try {
   await page.click('[data-page="home"] [data-go="settings"]');
   await page.click('#menu-transfer');
   const url = await app.evaluate(async () => { for (let i = 0; i < 100 && !(/** @type {any} */ (globalThis).opened); i++) await new Promise((r) => { setTimeout(r, 50); }); return /** @type {any} */ (globalThis).opened; });
-  const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome' });
   const tab = await browser.newPage();
-  tab.setDefaultTimeout(15000);
-  await tab.goto(`http://localhost:${PORT}/transfer.html`);
+  tab.setDefaultTimeout(60000);
+  // If the page doesn't come up, say what it was waiting for.
+  const waiting = new Set();
+  tab.on('request', (req) => waiting.add(req.url()));
+  tab.on('requestfinished', (req) => waiting.delete(req.url()));
+  tab.on('requestfailed', (req) => { waiting.delete(req.url()); console.log(`  (failed: ${req.url()} ${req.failure()?.errorText})`); });
+  const began = Date.now();
+  await tab.goto(`http://localhost:${PORT}/transfer.html`).catch((err) => { throw new Error(`${err.message.split('\n')[0]} app at ${page.url()}, waiting for ${[...waiting].join(', ')}`); });
+  console.log(`  (the browser's page took ${Date.now() - began} ms)`);
   await tab.waitForFunction(() => !document.getElementById('transfer-note').textContent.startsWith('Looking'));
   check('the page is no use without the app\'s secret', (await tab.textContent('#transfer-note')).includes('from the app'));
   const forged = await tab.evaluate(async () => (await fetch('/desktop-transfer', { method: 'POST', headers: { 'X-Transfer': 'x'.repeat(48) }, body: '{"pod-proto.track":"flats"}' })).status);
