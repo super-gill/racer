@@ -11,18 +11,40 @@ import { sanitizeSpec } from './podPresets.js';
 
 const barred = (rule, slot, id) => !!rule?.bar && PARTS[slot][id].maker === rule.bar && id !== BASE_PARTS[slot];
 
-/** Why a pod can't enter, in short sentences. Empty if it can. entry: { limit, rule } (eventEntry in season.js). */
-export function entryProblems(spec, { limit, rule }) {
-  const out = [], rating = ratingAsNew(spec);
-  if (limit && rating > limit) out.push(`It rates ${rating} with its parts as new, and the limit is ${limit}.`);
-  if (rule?.slot && spec.parts[rule.slot] !== rule.part) {
-    const wanted = PARTS[rule.slot][rule.part].name;
-    out.push(rule.part === 'none' ? `The ${PARTS[rule.slot][spec.parts[rule.slot]].name} must come off.` : `It needs the ${wanted}, not the ${PARTS[rule.slot][spec.parts[rule.slot]].name}.`);
+/**
+ * The rules of an entry, one by one, and how a pod does against each. entry: { limit, rule } (eventEntry in season.js).
+ * Returns [{ ok, rule, yours, text, slots, part }]:
+ *   rule, yours  the rule in a few words, and what this pod has
+ *   text         what is wrong, in a short sentence, if it isn't ok
+ *   slots        the slots that break it. None if the whole pod rates too high
+ *   part         what has to be in that slot, if the rule asks for one part ('none' for nothing)
+ */
+export function entryChecks(spec, { limit, rule }) {
+  const name = (slot, id = spec.parts[slot]) => PARTS[slot][id].name;
+  /** @type {{ ok: boolean, rule: string, yours: string, text: string, slots: string[], part?: string }[]} */
+  const out = [], said = rule?.text.replace(/\.$/, '');
+  if (limit) {
+    const rating = ratingAsNew(spec);
+    out.push({ ok: rating <= limit, rule: `Rating ${limit} or less`, yours: `yours is ${rating}`, slots: [],
+      text: `It rates ${rating} with its parts as new, and the limit is ${limit}.` });
   }
-  const wrong = SLOT_KEYS.filter((slot) => barred(rule, slot, spec.parts[slot])).map((slot) => PARTS[slot][spec.parts[slot]].name);
-  if (wrong.length) out.push(`These ${MAKERS[rule.bar].short} parts must come off: ${wrong.join(', ')}.`);
+  if (rule?.slot) {
+    const { slot, part } = rule, none = part === 'none', on = spec.parts[slot] === 'none' ? 'none' : name(slot);
+    out.push({ ok: spec.parts[slot] === part, rule: said, yours: `yours has ${on === 'none' ? on : `the ${on}`}`, slots: [slot], part,
+      text: none ? `The ${on} must come off.` : `It needs the ${name(slot, part)}, not ${on === 'none' ? 'nothing' : `the ${on}`}.` });
+  }
+  if (rule?.bar) {
+    const slots = SLOT_KEYS.filter((slot) => barred(rule, slot, spec.parts[slot])), names = slots.map((slot) => name(slot)).join(', ');
+    out.push({ ok: !slots.length, rule: said, yours: `yours has ${names || 'none'}`, slots, text: `These ${MAKERS[rule.bar].short} parts must come off: ${names}.` });
+  }
   return out;
 }
+
+/** The rules a pod breaks, from entryChecks. Empty if it can enter. */
+export const entryFaults = (spec, entry) => entryChecks(spec, entry).filter((check) => !check.ok);
+
+/** Why a pod can't enter, in short sentences. */
+export const entryProblems = (spec, entry) => entryFaults(spec, entry).map((f) => f.text);
 
 /** A rival's pod made to meet a championship's rule: whatever it doesn't allow is swapped for what it does. */
 export function meetRule(spec, rule) {

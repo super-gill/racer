@@ -10,9 +10,10 @@ import { toast } from './hud.js';
 import { net } from './net.js';
 import { savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer } from './careerStore.js';
-import { fixCost } from '../shared/garage.js';
+import { fixCost, garageSpec } from '../shared/garage.js';
+import { entryProblems } from '../shared/entry.js';
 import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { YOU, lineUp, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { YOU, lineUp, racedIn, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { podSummary } from './hangar.js';
 import { $, showLines, ordinal } from './dom.js';
@@ -106,6 +107,7 @@ export function scoreSeason(order) {
   const c = loadCareer();
   if (!c.season.run) return null;                 // already settled, in another tab
   client.tournament = c.season.run.t;
+  racedIn(c.season, careerPod() === 'loaner');
   const done = scoreLeagueRace(c, tableRows(order));
   saveCareer(c);
   return done;
@@ -141,12 +143,20 @@ export function seasonTitles() {
   return (key) => titleOf(season, key);
 }
 
+/** Between a championship's races: why the next one is in the loaner, and what would change that. */
+function loanerNote(c) {
+  const next = 'The next race is in the scrap dealer\'s loaner (half the prizes)';
+  if (!canRace(c)) return `${next} until the empty slots are filled.`;
+  if (c.season.run?.wrecked && fixCost(c)) return `${next}, unless you fix everything on your pod first.`;
+  return `${next}, because your pod doesn't meet the entry rules. ${entryProblems(garageSpec(c), eventEntry(c.season)).join(' ')} Press Esc to put that right in the hangar.`;
+}
+
 /** Between the races of a championship: what state your pod is in, and R to fix it. */
 export function showCupRepairs(note = '') {
   if (!client.season || client.careerPod === 'loaner') return;
   const c = loadCareer(), cost = fixCost(c);
   showLines($('standings-pay'), [note, podSummary(c),
-    nextCupPod(c) === 'garage' ? '' : `The next race is in the scrap dealer's loaner (half the prizes)${!canRace(c) ? ' until the empty slots are filled' : c.season.run?.wrecked && fixCost(c) ? ', unless you fix everything on your pod first' : ': your pod no longer meets the entry rules'}.`,
+    nextCupPod(c) === 'garage' ? '' : loanerNote(c),
     cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 

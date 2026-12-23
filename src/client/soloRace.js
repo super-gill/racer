@@ -91,7 +91,6 @@ export function startTournamentRace() {
     const c = loadCareer(), run = startEvent(c.season);
     // As the last race and any repairs left it. Destroyed and not fixed, or with parts missing, the event goes on in the loaner.
     client.myPod = nextCupPod(c) === 'loaner' ? loanerPod() : loadGaragePod();
-    if (client.myPod.loaner) run.loaner = true;
     saveCareer(c);
     client.tournament = run.t;
     client.drivers = rivals(c.season);
@@ -124,7 +123,7 @@ function showStandings(view, lines = []) {
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
   $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY, seasonTitles());
-  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
+  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}${client.season ? '   Esc: hangar' : ''}`;
   showLines($('standings-pay'), lines);
   if (!view.over) showCupRepairs();
   $('standings-screen').classList.add('show');

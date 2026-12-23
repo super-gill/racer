@@ -227,6 +227,38 @@ const parts = {
     const after = (await career()).season;
     check('retiring from a season race counts', after.at > before.at || (after.run?.t.round ?? 0) > (before.run?.t.round ?? 0));
 
+    // The Dash Trophy bars air brakes: the season board says so, and one press takes them off and lets the pod in.
+    await page.evaluate(async () => {
+      const [C, S, store] = await Promise.all(['/shared/career.js', '/shared/season.js', '/client/careerStore.js'].map((file) => import(file)));
+      let c;
+      for (let i = 0; i < 100; i++) {
+        c = C.newCareer(3);
+        const [yard, territory] = c.season.leagues;
+        [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+        delete c.season.calendar;
+        c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
+        C.skipLeagueEvent(c);
+        if (S.eventInfo(c.season.calendar[c.season.at]).name !== 'Dash Trophy') C.skipLeagueEvent(c), C.skipLeagueEvent(c);
+        if (S.eventInfo(c.season.calendar[c.season.at]).name === 'Dash Trophy') break;
+      }
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    check('the season board says why a pod is kept out', (await text('.entry.no')).includes('No air brakes') && (await text('[data-do="seasongo"]')).includes('loaner'), await text('.entry'));
+    await click('[data-do="meet"]');
+    await page.locator('.entry.yes').waitFor();
+    check('and one press lets it in', !(await text('[data-do="seasongo"]')).includes('loaner'), await text('.entry'));
+    await click('[data-do="seasongo"]');
+    await hidden('#hangar');
+    await finish();
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    await page.keyboard.press('Escape');
+    await shown('#hangar');
+    const { run } = (await career()).season;
+    check('Esc between races goes to the hangar, with the championship under way', run.t.round === 1 && run.own && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
+
     await go('?menu=settings');
     await click('[data-go="reset"]');
     check('starting again says what you lose', (await text('#reset-note')).includes('You lose your'));

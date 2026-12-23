@@ -43,6 +43,7 @@ export function handleCommands() {
       if (result.ok) saveCareer(c);
       showCupRepairs(result.text);
     }
+    if (pressed.has('Escape') && client.season) { leaveRace(); return; }
     if (pressed.has('Enter')) { if (isOver(client.tournament)) leaveRace(); else startTournamentRace(); }
     return;
   }

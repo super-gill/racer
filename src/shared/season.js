@@ -16,7 +16,8 @@
  *   points           { id: ranking points this season }
  *   calendar, at     the five events ({ track } or { cup }) and which is next
  *   field            the five racers on your grid for the next event
- *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked }), or null
+ *   run              the event you are part way through ({ t: tournament.js, loaner, own, wrecked }), or null: whether the loaner
+ *                    and your own pod have raced in it for you, and whether yours was destroyed
  *   results          how each event went for you: { place, points }, or null if you skipped it
  *   last             last season in brief ({ n, league, place, to, bonus }), or null
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
@@ -176,10 +177,13 @@ const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 export function startEvent(s) {
   if (!s.run) {
     const { name, tracks } = eventInfo(s.calendar[s.at]);
-    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, wrecked: false };
+    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, own: false, wrecked: false };
   }
   return s.run;
 }
+
+/** Notes which pod you raced in the event under way. Once your own has, a championship's build is locked (career.js). */
+export function racedIn(s, loaner) { s.run[loaner ? 'loaner' : 'own'] = true; }
 
 /**
  * Scores a race of the event under way. order: as tournament.js scoreRace, with racers' ids (and YOU) as keys.
@@ -317,5 +321,7 @@ function sanitizeRun(s, raw) {
   }
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.
-  return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true, wrecked: raw.wrecked === true };
+  return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true,
+    // Saves from before v0.44 don't say if your own pod raced: it did, unless the loaner was used.
+    own: typeof raw.own === 'boolean' ? raw.own : raw.loaner !== true, wrecked: raw.wrecked === true };
 }
