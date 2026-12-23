@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.35.0] - 2026-12-23
+## [0.37.0] - 2026-12-23
 
 ### Added
 - **Rivals get tougher league by league.** Each league sets how well its racers drive and what they fly: learners in worn scrapyard pods in the Yard League, up to flat-out drivers in new works pods in the Grand Circuit. A racer who moves up or down changes pod to match
@@ -14,6 +14,12 @@ Versions stay below 1.0 until the first full release.
 ### Changed
 - **The league replaces Easy, Normal and Hard in the career.** They are still there in Practice and on a LAN
 - **Career race wins pay by league:** 180, 300, 450, 650 and 900 cr, with the other places in proportion
+
+## [0.36.0] - 2026-12-23
+
+### Changed
+- **Mouse buttons.** With mouse steering the **right button (hold) is now just the air brakes**: they slow you, while your steering and engines carry on as they are. Pressing the **scroll wheel** puts the steering back in the centre. The left button is still the afterburner
+- The slide catch from 0.34.0 is on **G** only
 
 ## [0.34.0] - 2026-12-22
 

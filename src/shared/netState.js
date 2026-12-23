@@ -155,7 +155,7 @@ export function sanitizeInput(input) {
     balance: Number.isFinite(input?.balance) ? Math.max(-1, Math.min(1, input.balance)) : 0,
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
-    slideCatch: input?.slideCatch === true,
+    slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true,
     recover: input?.recover === true,
     flapL: input?.flapL === true, flapR: input?.flapR === true,
     fuelMap: FUEL_MAPS.includes(input?.fuelMap) ? input.fuelMap : null,
