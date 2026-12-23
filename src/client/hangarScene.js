@@ -39,6 +39,7 @@ const VIEWS = {
   home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
   season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
   crew: [[-2.4, 4.2, 14.5], [-6.6, 1.5, 6]],
+  build: [[5, 3.9, 15.6], [7.9, 1.5, 8]],
 };
 
 const scene = new THREE.Scene();
@@ -52,6 +53,7 @@ let pod = null, stands = null, brakesOpen = 0;
 const spares = new THREE.Group();
 let spareModels = [];
 const bays = {};                         // slot: { centre, frame material, label sign }
+let testStand = null, testEngine = null, firing = 0;      // the engine bench's stand, the engine on it, seconds left of its run
 let credits, board, map, league;                 // painted signs
 const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
 let hovered = null;
@@ -268,6 +270,17 @@ function buildPlaces(steel, darkSteel) {
   });
   box(0.5, 0.4, 0.5, darkSteel, 2.1, 2.05, 0.3, w);
 
+  // Engine bench, front right: a test stand bolted to the floor. showEngine puts the engine on it.
+  testStand = place('build', 7.9, 8, -0.3);
+  for (const x of [-0.9, 0.9]) {
+    box(0.22, 1.1, 1.1, standMetal, x, 0.55, 0, testStand);
+    box(0.5, 0.1, 1.5, darkSteel, x, 0.05, 0, testStand);
+  }
+  box(2.2, 0.14, 0.3, darkSteel, 0, 0.45, 0, testStand);
+  for (const [i, color] of [0x8df0a8, 0xffcf8a, 0xff7a55].entries()) box(0.12, 0.12, 0.06, new THREE.MeshBasicMaterial({ color }), 1.55 + i * 0.2, 1.32, 0.95, testStand);
+  box(0.8, 0.5, 0.2, darkSteel, 1.75, 1.3, 0.8, testStand);
+  box(0.1, 1.1, 0.1, darkSteel, 1.75, 0.55, 0.8, testStand);
+
   // Pit crew: two droids waiting for work, front left.
   const k = place('crew', -6.6, 6, 0.35);
   const shell = std(0xc9b48a, 0.5, 0.3), band = std(0xd8572a, 0.6, 0.2), eye = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
@@ -421,6 +434,28 @@ export function showPod(spec) {
 }
 const standMetal = std(0xc8641e, 0.6, 0.3);
 
+/** Puts an engine on the test stand: { part, build? } (garage.js), or null for none. */
+export function showEngine(item) {
+  if (!built) build();
+  const key = item ? `${item.part}/${item.build?.turbine.part}` : null;
+  if (testEngine?.key === key) return;
+  if (testEngine) { testStand.remove(testEngine.model.root); testEngine.model.dispose(); testEngine = null; }
+  if (!item) return;
+  const model = PodFactory.buildPart('engines', item.part, item.build);
+  const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3()), scale = Math.min(0.72, 3.9 / size.x);
+  model.root.scale.setScalar(scale);
+  model.root.position.y = 1.1 + size.y * scale / 2;
+  // The glow of a test run, at the back.
+  const glow = new THREE.PointLight(0xff8a3a, 0, 9, 2);
+  glow.position.set(-size.x / 2 - 0.4, 0, 0);
+  model.root.add(glow);
+  testStand.add(model.root);
+  testEngine = { key, model, glow, y: model.root.position.y };
+}
+const FIRE_TIME = 3.4;
+/** Runs the engine on the stand: it shakes and lights the floor behind it. */
+export function fireEngine() { if (testEngine) firing = FIRE_TIME; }
+
 /** Fills the racks: items is every spare, each { id, slot, part }. */
 export function showSpares(items) {
   if (!built) build();
@@ -436,7 +471,7 @@ export function showSpares(items) {
     const long = bay.rows > 1, cols = Math.max(1, Math.min(bay.cols, long ? bay.cols : mine.length));
     const room = { x: (bay.width - 0.3) / bay.cols, y: bay.height / bay.rows };
     mine.slice(0, bay.cols * bay.rows).forEach((item, i) => {
-      const model = PodFactory.buildPart(slot, item.part);
+      const model = PodFactory.buildPart(slot, item.part, item.build);
       model.root.rotation.y = long ? -0.12 : slot === 'airBrakes' ? 0.9 : ['plating', 'flaps', 'fins'].includes(slot) ? 0.25 : -0.8;
       // Scaled to fit its place on the shelf, standing on it.
       const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
@@ -555,7 +590,7 @@ function anchors() {
 }
 /** Where each place's name tag hangs, in the hangar. */
 /** @type {Record<string, [number, number, number]>} */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], build: [7.9, 2.9, 8], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);
@@ -588,6 +623,12 @@ export function drawHangar(dt) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   camera.updateMatrixWorld();
+  if (testEngine && firing > 0) {
+    firing = Math.max(0, firing - dt);
+    const power = Math.min(1, (FIRE_TIME - firing) / 1.1, firing / 1.1);
+    testEngine.model.root.position.y = testEngine.y + (Math.random() - 0.5) * 0.035 * power;
+    testEngine.glow.intensity = power * (45 + Math.random() * 25);
+  }
   if (brakesOpen > 0) {
     brakesOpen = Math.max(0, brakesOpen - dt * 1.6);
     for (const e of pod.engines) for (const hinge of e.airBrakes) hinge.rotation.z = -brakesOpen * PodFactory.AIR_BRAKE_SWING;

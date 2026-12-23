@@ -133,7 +133,6 @@ function frame(now) {
   }
   updateHud(dt, {
     control: CONTROL_MODE_NAMES[client.controlMode],
-    flapKeys: client.controlMode === 'mouse' ? 'hold A D F' : 'hold Left Right F',
     mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',

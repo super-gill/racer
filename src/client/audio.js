@@ -87,6 +87,39 @@ export const audio = {
     this.roarGain.gain.setTargetAtTime(silent ? 0 : 0.12 * afterburner, t, 0.08);
     this.gravelGain.gain.setTargetAtTime(silent ? 0 : 0.07 * (pod.rough ?? 0) * Math.min(1, pod.speed / 50), t, 0.06);
   },
+  /**
+   * An engine run up and shut down on the bench, about three seconds. spool and thrust: build multipliers, which set how
+   * fast it climbs and how deep it roars. state: how its air suits it (engineBuild.js): starved it gasps at full revs,
+   * surging it coughs on the way down.
+   */
+  testFire({ spool, thrust, state }) {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t = ctx.currentTime, up = 1.1 / spool, top = t + up, down = t + 2.3, end = t + 3.4;
+    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.connect(out).connect(ctx.destination);
+    lp.frequency.setValueAtTime(250, t);
+    lp.frequency.exponentialRampToValueAtTime(1700 * thrust, top);
+    lp.frequency.setValueAtTime(1700 * thrust, down);
+    lp.frequency.exponentialRampToValueAtTime(200, end);
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.09, top);
+    if (state === 'starved') for (let k = 0; top + k * 0.16 < down; k++) out.gain.linearRampToValueAtTime(k % 2 ? 0.085 : 0.03, top + k * 0.16);
+    out.gain.setValueAtTime(0.085, down);
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
+    for (const [type, low, high] of /** @type {[OscillatorType, number, number][]} */ ([['sawtooth', 40, 120 / thrust], ['square', 61, 181 / thrust], ['sine', 300, 1700]])) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(low, t);
+      osc.frequency.exponentialRampToValueAtTime(high, top);
+      osc.frequency.setValueAtTime(high, down);
+      osc.frequency.exponentialRampToValueAtTime(low, end);
+      osc.connect(lp);
+      osc.start(t);
+      osc.stop(end);
+    }
+    if (state === 'surging') for (const at of [2350, 2650, 2850]) setTimeout(() => this.bang(0.5), at);
+  },
   bang(strength) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx;

@@ -1,8 +1,9 @@
 /**
  * The hangar: the career's home. Everything a career does starts here, by clicking on things in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
- * season board for the season's ranked races, the race board for any other race, the workbench for trims and paint, your home track's map, and the
- * mail order terminal and the door to the junk yard, which open the parts shops (shopPages.js). Results come back here.
+ * season board for the season's ranked races, the race board for any other race, the workbench for trims and paint, your home track's map, the
+ * engine bench (engineBench.js), and the mail order terminal and the door to the junk yard, which open the parts
+ * shops (shopPages.js). Results come back here.
  *
  * One panel at a time opens on the left; your pod's stats stay on the right, and show before and after
  * whenever you point at a part you could fit, buy or repair. Name tags on the pod and the places are
@@ -13,7 +14,7 @@
  */
 import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '../shared/parts.js';
 import { garageSpec, specWith, spareItems, fittedItem, isFreePart, itemStats, repairCost, repairItem, replacementPrice,
-  buyReplacement, fixCost, fixEverything } from '../shared/garage.js';
+  buyReplacement, fixCost, fixEverything, itemTitle, setCond } from '../shared/garage.js';
 import { findOffer } from '../shared/shops.js';
 import { canRace, missingSlots, skipLeagueEvent, cupPod, fitPart, canFit, buildLocked, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
 import { CREWS, crewDef } from '../shared/crew.js';
@@ -29,6 +30,8 @@ import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, row, changeLines, partHead, changeFrom } from './partCards.js';
 import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
+import { benchPage, benchActions, benchDraft, benchSpec, benchSound, openBench, nameEngine } from './engineBench.js';
+import { audio } from './audio.js';
 import { takePictures } from './partPictures.js';
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
@@ -38,12 +41,12 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'] };
-const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew' };
+const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], build: ['Engine bench', '5'] };
+const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Digit5: 'build', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew', Numpad5: 'build' };
 
 const state = {
   open: false,
-  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | null
+  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | 'build' (the engine bench) | null
   slot: null,             // the slot the slot panel is about
   item: null,             // the spare picked on the rack, lit in that panel
   choosing: false,        // the home panel: picking a track
@@ -116,6 +119,7 @@ export function enterHangar(panel = null) {
   state.choosing = false;
   career = loadCareer();
   state.shownCredits ??= career.credits;
+  openBench(career);
   $('hangar').classList.add('show');
   refresh(true);
   openPanel(panel);
@@ -134,6 +138,7 @@ export function leaveHangar() {
 function refresh(rebuild = false) {
   if (rebuild) room.showPod(garageSpec(career));
   if (rebuild) room.showSpares(spareItems(career));
+  room.showEngine(benchDraft(career));
   room.lightBay(state.panel === 'slot' ? state.slot : null);
   room.showBoard(boardLines());
   showHomeMap();
@@ -162,6 +167,8 @@ function openSpot(spot) {
 
 function openPanel(panel, slot = null, item = null) {
   if (panel === 'shop') openSite('yard');
+  if (panel === 'build') openBench(career, item);
+  room.showEngine(benchDraft(career));
   if (panel === 'mail') openSite('index', slot ?? 'all');
   Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: 'next' });
   $('hangar-panel').classList.toggle('show', !!panel);
@@ -173,7 +180,7 @@ function openPanel(panel, slot = null, item = null) {
   preview(null);
   if (!panel) { focused()?.blur?.(); return; }
   focusFirst();
-  if (['season', 'shop', 'mail'].includes(panel)) $('hangar-panel').scrollTop = 0;   // the calendar first: its Race button stays in view at the bottom
+  if (['season', 'shop', 'mail', 'build'].includes(panel)) $('hangar-panel').scrollTop = 0;   // the calendar first: its Race button stays in view at the bottom
 }
 
 /** Closes the open panel, with the keyboard back on what opened it. Returns false if none was open. */
@@ -197,7 +204,7 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel }[state.panel]();
+  const [title, body] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1><button data-do="close">Close</button></div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
@@ -213,7 +220,7 @@ function slotPanel() {
   if (item) {
     const { gains, costs } = describeStats(itemStats(item));
     const cost = repairCost(item);
-    on = `<div class="card-part fitted"${cost ? ' data-preview="repair"' : ''}>${partHead(item)}<div class="blurb">${escapeHtml(PARTS[slot][item.part].blurb)}</div>
+    on = `<div class="card-part fitted"${cost ? ' data-preview="repair"' : ''}>${partHead(item)}${item.build ? '' : `<div class="blurb">${escapeHtml(PARTS[slot][item.part].blurb)}</div>`}
       <div class="against">The part itself, against stock:</div>${changeLines({ better: gains, worse: costs }, 'This is the baseline.')}`
       + (cost ? `<div class="against">Repaired to 100%:</div>${changeLines(repairGain(item), 'A stronger start to the next race.')}
         <button data-do="repair" data-id="${item.id}"${career.credits ? '' : ' disabled'}>Repair · ${credits(cost)}</button>` : '') + '</div>';
@@ -232,17 +239,28 @@ function slotPanel() {
       <button data-do="fit" data-id="none"${off('none')}>Take it off</button></div>`);
   }
   return [slotName(slot), `<h2>On the pod</h2>${on}<h2>On the rack</h2>${buildLocked(career) && career.fitted[slot] !== null ? `<div class="sub">${LOCKED}</div>` : ''}${cards.join('') || '<div class="sub">No spares for this slot.</div>'}`
+    + (slot === 'engines' && item ? `<h2>Build your own</h2><button class="small" data-do="openup" data-id="${item.id}">Work on it at the engine bench</button>` : '')
     + `<h2>For sale</h2><button class="small" data-do="shopfor" data-id="${slot}">See every shop's parts for this slot</button>`];
 }
 const asRows = ({ gains, costs }) => ({ better: gains, worse: costs });
 
+/** A part as it would be with its repairs done. */
+function repaired(item) {
+  const out = clone(item);
+  setCond(out, 1);
+  return out;
+}
+
 /** What repairing a fitted part gives back: how the pod drives, and the Condition it starts a race with. */
 function repairGain(item) {
-  const now = garageSpec(career), after = specWith(career, item.slot, { ...item, cond: 1 });
+  const now = garageSpec(career), after = specWith(career, item.slot, repaired(item));
   const change = compareBuilds(now, after), a = startCondition(now), b = startCondition(after);
   for (const zone of ['engine', 'cockpit']) if (b[zone] - a[zone] > 0.004) change.better.push({ text: `${zone === 'engine' ? 'engines start' : 'cockpit starts'} at ${percent(b[zone])}, not ${percent(a[zone])}` });
   return change;
 }
+
+/** The engine bench: the plan on it (engineBench.js). */
+const enginePanel = () => ['Engine bench', benchPage(career)];
 
 /** The parts shops: the page open there (shopPages.js). */
 const shopPanel = () => ['Parts shops', shopPage(career)];
@@ -502,7 +520,6 @@ function benchPanel() {
   const spec = garageSpec(career);
   let group = '', html = '<div class="sub">Trims and paint are free. Trims show on the stats as you move them.</div>';
   for (const [g, path, label, type, opts] of SPEC_SCHEMA) {
-    if (path === 'flaps.target' && spec.flaps.system !== 'auto') continue;    // only the thermostat has a target
     if (g !== group) { group = g; html += `<h2>${g}</h2>`; }
     const [part, field] = path.split('.'), value = spec[part][field], id = `bench-${path.replace('.', '-')}`;
     const input = type === 'select' ? `<select id="${id}" data-look="${path}">${opts.map((o) => `<option${o === value ? ' selected' : ''}>${o}</option>`).join('')}</select>`
@@ -517,6 +534,8 @@ const benchValue = (path, v) => (typeof v !== 'number' || path === 'livery.numbe
 
 let podStale = 0;                        // the bench changed the pod: rebuild it once the slider rests
 function onInput(e) {
+  // The build button follows the name without drawing the panel again, which would take a click on it away.
+  if (e.target.dataset?.bench === 'name') { $('hangar-panel').querySelector('[data-do="buildit"]').disabled = !nameEngine(career, e.target.value); return; }
   const path = e.target.dataset?.look;
   if (!path) return;
   const [, , , type, opts] = SPEC_SCHEMA.find((s) => s[1] === path);
@@ -544,7 +563,7 @@ const actions = {
   slot: (id) => openPanel('slot', id),
   fit: (id) => {
     const slot = state.slot, item = career.items.find((it) => it.id === id) ?? 'none';
-    fitNow(slot, id, changeFrom(career, item, slot), item === 'none' ? 'Taken off' : `Fitted ${PARTS[slot][item.part].name}`);
+    fitNow(slot, id, changeFrom(career, item, slot), item === 'none' ? 'Taken off' : `Fitted ${itemTitle(item)}`);
   },
   repair: (id) => changed(repairItem(career, id), true),
   replace: (id) => changed(buyReplacement(career, id), true),
@@ -574,6 +593,7 @@ const actions = {
   tracks: () => { state.choosing = true; renderPanel(); focusFirst(); },
   visit: (id) => { Object.assign(state, { choosing: false, track: id }); renderPanel(); $('hangar-panel').scrollTop = 0; focusFirst(); },
   test: (id) => handlers.testRun(id, canRace(career) ? pick.pod : 'loaner'),
+  openup: (id) => openPanel('build', null, id),
   hire: (id) => { hireCrew(career, id); changed({ ok: true, text: `${crewDef(id).name}: hired` }); },
 };
 // The shops' own buttons: buying and selling change the career, the rest only the page.
@@ -585,6 +605,16 @@ for (const [name, act] of Object.entries(shopActions)) {
     preview(null);
     if (result === 'page') $('hangar-panel').scrollTop = 0;
     else { $('hangar-panel').querySelector(`[data-do="add"][data-id="${id}"], [data-do="drop"][data-id="${id}"]`)?.focus({ preventScroll: true }); $('hangar-panel').scrollTop = at; }
+  };
+}
+// So does the engine bench: building, repairing and selling change the career, the rest only the plan.
+for (const [name, act] of Object.entries(benchActions)) {
+  actions[name] = (id) => {
+    const at = $('hangar-panel').scrollTop, result = act(career, id);
+    if (name === 'fire') { audio.unlock(); audio.testFire(benchSound(career)); room.fireEngine(); }
+    if (result?.text) changed(result, true);
+    else { renderPanel(); preview(null); room.showEngine(benchDraft(career)); }
+    $('hangar-panel').scrollTop = at;
   };
 }
 function picked() { savePick(); renderPanel(); preview(null); room.showBoard(boardLines()); }
@@ -609,7 +639,7 @@ function renderTags() {
   $('hangar-tags').innerHTML = SLOTS.map(([slot, label]) => {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
-    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Cooling f', 'F').replace('Fuel t', 'T'))} ${cond}</button>`;
+    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T'))} ${cond}</button>`;
   }).join('') + Object.entries(PLACES).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b>${key}</b></button>`).join('');
   if (at) $('hangar-tags').querySelector(`[data-tag="${at}"]`)?.focus();
 }
@@ -671,12 +701,13 @@ function preview(what) {
   if (kind === 'basket') { after = basketSpec(career); name = 'with everything in the basket'; }
   else if (['item', 'offer', 'prize'].includes(kind)) {
     const item = kind === 'prize' ? { slot: id, part, cond: 1 } : offer ?? career.items.find((it) => it.id === id);
-    if (item) { after = specWith(career, item.slot, item); name = `with the ${PARTS[item.slot][item.part].name}`; }
+    if (item) { after = specWith(career, item.slot, item); name = `with the ${itemTitle(item)}`; }
   } else if (kind === 'none') { after = specWith(career, state.slot, 'none'); name = 'without them'; }
   else if (kind === 'repair') {
     const item = fittedItem(career, state.slot);
-    if (item) { after = specWith(career, state.slot, { ...item, cond: 1 }); name = 'once it is repaired'; }
+    if (item) { after = specWith(career, state.slot, repaired(item)); name = 'once it is repaired'; }
   }
+  if (!after && state.panel === 'build') { after = benchSpec(career); name = 'with the engine on the stand'; }
   renderStats(after, name);
 }
 

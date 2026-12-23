@@ -3,7 +3,8 @@
  * change on your pod.
  */
 import { SLOTS, PARTS, MAKERS, BASE_PARTS, rollQuality } from '../shared/parts.js';
-import { garageSpec, specWith, condWords } from '../shared/garage.js';
+import { garageSpec, specWith, condWords, itemTitle } from '../shared/garage.js';
+import { PIECES, PIECE_KINDS } from '../shared/engineBuild.js';
 import { compareBuilds } from '../shared/podBuild.js';
 import { escapeHtml } from './dom.js';
 
@@ -24,11 +25,13 @@ export function changeLines({ better, worse, rating }, none = 'Drives the same.'
     + (line('gain', '&#9650;', better) + line('cost', '&#9660;', worse) || `<div class="even">${none}</div>`);
 }
 
-/** A part's name, maker, condition and roll. */
+/** A part's name, maker, condition and roll. For a built engine or a wreck, both its pieces. */
 export function partHead(item) {
-  const part = PARTS[item.slot][item.part], roll = rollQuality(part, item.roll);
-  return `<div class="part-name">${escapeHtml(part.name)} <span class="maker">${MAKERS[part.maker].short}</span></div>`
-    + `<div class="cond ${condClass(item.cond)}">${escapeHtml(condWords(item))}${roll ? ` · rolled ${roll.word}` : ''}</div>`;
+  const part = PARTS[item.slot][item.part], built = item.build, roll = built ? null : rollQuality(part, item.roll);
+  const maker = built && built.burner.part !== built.turbine.part ? 'Built' : MAKERS[part.maker].short;
+  return `<div class="part-name">${escapeHtml(`${item.wreck ? 'Wrecked ' : ''}${itemTitle(item)}`)} <span class="maker">${maker}</span></div>`
+    + (built ? PIECE_KINDS.map((kind) => `<div class="cond ${condClass(built[kind].cond)}">${PIECES[kind].name}: ${escapeHtml(PARTS.engines[built[kind].part].name)}, ${Math.round(built[kind].cond * 100)}%</div>`).join('')
+      : `<div class="cond ${condClass(item.cond)}">${escapeHtml(condWords(item))}${roll ? ` · rolled ${roll.word}` : ''}</div>`);
 }
 
 /** What a part (owned or for sale) would change if it went on the pod. An empty slot is compared with a new stock part. */

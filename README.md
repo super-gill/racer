@@ -124,7 +124,7 @@ A pod going flat out in a straight line is always faster than a turning one.
 
 ### 4.1 Mouse steering (default): right hand drives, left hand runs the engines
 
-The main scheme. A steering wheel made from the mouse, for analogue steering, while the left hand stays on W A S D and the number row to run the engines: throttle, each engine's cooling flaps, the auto flaps' target heat and the fuel map. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again. M switches to a keyboard scheme (saved in this browser).
+The main scheme. A steering wheel made from the mouse, for analogue steering, while the left hand stays on W A S D and the number row to run the engines: throttle, the cooler's target heat and the fuel map. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again. M switches to a keyboard scheme (saved in this browser).
 
 | Input | Action |
 |---|---|
@@ -134,8 +134,7 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 | Scroll wheel | Steering amount up / down, 15% to 200% (see below) |
 | Left mouse button (hold) | Afterburner (Shift works too) |
 | W / S | Both levers forward / back, as linked levers (they stay where you leave them) |
-| A / D (hold) | Cooling flaps on the left / right engine (manual flap systems, section 5.4.1). F works both; Left / Right / Down arrows work too |
-| Q / E | Auto flaps: target heat down / up 5% during the race (section 5.4.1) |
+| Q / E | Cooler: target heat down / up 5% during the race, up to the cooler's own limit (section 5.4.1) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich (section 5.5.1) |
 | Space / X | Both levers full / cut |
 | Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
@@ -161,7 +160,6 @@ Why it exists: a key is all or nothing and the engines lag, so with classic leve
 | W | Push both levers forward. They stay there when released |
 | S | Pull both levers back, past zero into reverse |
 | A, D | Turn. While held, the inside lever is pulled back. On release, the levers ease back into line |
-| Left / Right / Down | Cooling flaps, held: left engine / right engine / both (section 5.4.1). The arrows no longer drive in linked mode, so your right hand is free for the flaps |
 | Space | Both levers to full instantly |
 | X | Cut both levers to zero |
 | Shift | Afterburner (see section 5.3) |
@@ -190,11 +188,11 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 |---|---|
 | Backspace | Recover to the track (3 s cooldown) |
 | G (hold) | Slide catch, in every scheme (section 4.4) |
-| F (hold) | Cooling flaps on both engines: closes normally open flaps, opens normally closed ones; Auto ignores it (see section 5.4.1). Left / Right arrow (hold) work one engine each, in either lever mode |
+| F (hold) | Water injection, in every scheme, on a pod with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
 | M | Switch control scheme: mouse steering (default), linked levers, manual levers (saved in this browser; also on the main menu's Settings page) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
-| Q / E | Auto flaps: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
+| Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
 | V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
 | T | Show or hide the tuning panel |
@@ -239,7 +237,7 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 | **Wreckers Basin** | The first **open course**: a wide walled basin (up to 90 either side of the line) with a marked course 44 units wide through it: raceway kerbs along the pit straight, plain desert road everywhere else. Past the red and white kerbs is rough ground: slower, less grip, and above about 245 km/h it shakes the pod apart (clatter wear on engines and cockpit). Nine checkpoint gates (beacon towers): miss one and you lose about half your power for 3 s. Fast sweepers, two **fault lines** (cracks right across the basin, 20 units wide) with five ramps the organisers have laid over each and gaps between, so you have to pick a ramp and line up on it (miss and you drop in: no damage, but the crew has to lift you out), a slalom between spires on the west plains, **the Narrows** (a short walled S, half width 14), the **Boneyard** hairpin among old pod wrecks, and the **Rattler Ravine** shortcut across the inside of the west loop (half width 14, its own single ramp over the fault, about 3 s quicker clean). 4 laps, with a **pit lane** beside the start straight: drive in, keep to the 280 km/h limiter, stop in the box and the crew refuels, repairs and cools the pod on their own. Dry lap about 64 s. |
 | **Mirror Lake Oval** | A big oval round a still lake on the salt, the widest circuit (half width 34), edged by low salt banks. Three gentle bends and two long straights, none of them slow: the whole lap is flat out, so a slipstream, cool engines and fuel saved for the afterburner are the only ways past. 5 laps, everyone with 30% extra fuel. It has a pit lane, though the race needs no stop: rivals only come in badly damaged. The free test track of a career. Dry lap about 46 s. |
 | **Mesa Loop** | The long haul: a wide canyon (half width 30) winding between mesas, about twice as long as any other circuit. Two hairpins into a spur, esses, long straights with a jump on two of them, and two buttes standing in the middle of the road (pick a side). **Smuggler's Cut** (half width 14, its own jump) runs straight on across the mouth of the first spur and saves about 5 s and the fuel that goes with it. 3 laps with no pits and 50% extra fuel: a dry race needs about 84% of it, so there are only about 10 s of afterburner to spend, or a little more on the lean map. Dry lap about 104 s. |
-| **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with your flaps open. 4 laps, dry lap about 44 s. |
+| **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with cool engines. 4 laps, dry lap about 44 s. |
 | **Rockfall Pass** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
 | **Badlands Marathon** | The long haul in the open: an open course (like Wreckers Basin) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
 
@@ -282,7 +280,7 @@ Four courses, each one run, point to point, six abreast on the grid, with a barr
 | **Slag Run** | 7.8 km | 50% | 41 s | Fast sweepers with a lane each. About half the course is slag heat (engines heat 1.4x faster), with cool gaps between to spend the afterburner in. |
 | **Salt Flat Sprint** | 9 km | 60% | 46 s | The original: a lane each down the lake bed, a few gentle kinks. |
 
-- Everyone starts **part full** (fuel is weight, and on the longer ones it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, flaps, and where to spend the afterburner.
+- Everyone starts **part full** (fuel is weight, and on the longer ones it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
 - Past the finish both reversers deploy and the pod stops in the run-off.
 - AI drivers keep to their own lane, where there are lanes, and pull out only to pass. On the Canyon Dash they spread from the grid onto their racing line.
@@ -296,7 +294,7 @@ All AI drivers:
 - plan their speed along it: how fast each bend can be taken and where to start braking for it;
 - steer by asking the **steering assist for a turn rate**, exactly as mouse steering does, so they get no handling help a player can't have, and turn no faster than the assist's full rate;
 - pace the afterburner to finish with a small reserve, working out the fuel they need from their own pace so far, and light it only where there is room to use it;
-- run the engines hot for the heat bonus but keep them under the red line, and work whatever flaps their pod has;
+- run the engines hot for the heat bonus but keep them under the red line, and light the afterburner to suit the heat their cooler runs at;
 - **keep clear of other pods**, AI and players alike: a gap from a pod beside them, braking for one in front, and the one further back giving way when there isn't room for two (a dead heat with a player goes to the player);
 - pull out to pass a slower pod in front (Normal and Hard; Easy only goes round a much slower one). In shortcuts, over ramps and among rocks they wait behind.
 
@@ -335,12 +333,13 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
 - Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
 - Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), makes 5x the heat, and fuel burn is about 6x full dry revs.
+- **Shock diamonds**, the bright beads of a real reheat flame, stand in each jet while it is lit.
 
 ### 5.4 Heat
 - **A running engine always makes heat:** a little at idle, more with revs, five times full dry with the afterburner lit. It never goes cold while it runs.
-- **It sheds a share of the heat it holds,** so the hotter it is the faster it cools. From a cold start it warms up and settles at a nominal heat where the two match. The cooling flaps (5.4.1) set how low that is, and the revs, the fuel map (5.5.1), slag heat, hot wash and damage move it:
+- **It sheds a share of the heat it holds,** so the hotter it is the faster it cools. From a cold start it warms up and settles at a nominal heat where the two match. How far the cooler's vents (5.4.1) stand open sets how low that is, and the revs, the fuel map (5.5.1), slag heat, hot wash and damage move it:
 
-| Stock engine settles at | Flaps open | Flaps half open | Flaps shut |
+| Stock engine settles at | Vents open | Vents half open | Vents shut |
 |---|---|---|---|
 | Idle | 12% | 20% | Keeps climbing (about 1.8% a second) |
 | Full dry revs, Lean map | 27% | 44% | Keeps climbing (about 4% a second) |
@@ -348,20 +347,46 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 | Full dry revs, Rich map | 36% | 57% | Keeps climbing (about 5.2% a second) |
 | Afterburner | Overheats in about 5.5 s from 31% | Overheats in about 3 s from 50% | Overheats in about 2 s from 60% |
 
-- **With the flaps shut heat only goes up,** at any revs, until you open them or the engine flames out.
-- At full heat the engine **flames out**. It loses thrust, spools down, cools as cold air blows through it (whatever its flaps), and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
+- **With the vents shut heat only goes up,** at any revs, until the cooler opens them.
+- At full heat the engine **flames out**. It loses thrust, spools down, cools as cold air blows through it (whatever its vents), and relights after 1.5 s, then has to spool back up. The pod pulls towards the dead engine.
 - Heat is the **short-term** limit on afterburner use: how long you can hold it right now.
 
-### 5.4.1 Cooling flaps
+### 5.4.1 Coolers
 - **A hot engine makes more power.** Both engines get the same extra push, set by their average heat: up to 15% more dry thrust at full heat (7.5% at half heat). It's the same on both sides, so it never turns the pod, and it doesn't make the afterburner itself stronger (the afterburner just heats the engines faster).
-- **Each engine has its own flaps.** Most tracks turn one way more than the other, so one engine works harder and runs hotter: you can vent just that one without cooling the other. With mouse steering hold **A** for the left engine's flaps and **D** for the right's. In every scheme **Left arrow** works the left engine's, **Right arrow** the right's, **F** both (and **Down** both, except with manual levers).
-- **The flap system is part of the build:** it comes with the cooling flaps part you fit in the workshop (Thermostat = auto, Manual gills and Big louvres = normally open, Quick shutters and Rattle flaps = normally closed). Big louvres cool more open but drag more; Quick shutters move faster. The flaps take 0.6 s to move. Closed: the engines shed no heat at all, and 2% less drag. Open: cooling 60% faster than half open, 2% more drag.
-- **Auto:** a thermostat holds the engines near a target heat you set in the workshop (30% to 80%, default 60%). During a race **Q** and **E** move that target down and up 5% a press (tuning "Auto: Q / E target step"), within the same 30% to 80%; the green marker on the gauge and the bottom-right panel ("Auto 65% [Q E]") follow it, and the next race starts from the workshop value again. It runs a separate thermostat for each engine, so it never chills a cool engine because the other is hot. Easy, but its heat reading lags 1.2 s, so it overshoots when you light the afterburner, and it aims 5% under the target, so it runs a little cooler than you asked. A higher target is faster and closer to the red line. The flap keys do nothing.
-- **Normally open:** the safe pick. Without touching them the engines settle at about 30% heat, for a small heat bonus. Hold a flap key to close that engine's flaps (or F for both) and heat up, let go to cool.
-- **Normally closed:** hot and fast. Hold a flap key to open that engine's flaps and dump heat, for example the outside engine through a long bend. Never open them and at full dry revs a stock engine reaches the red line in about 19 s from cold (8 s from 50%), then wears and flames out, again and again. The expert pick.
-- **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear. On Auto a green marker shows its target. Over each heat bar a small strip fills green as that engine's flaps open. Under the fuel bar in the centre cluster: each engine's flaps (shut, part or open) and the current power bonus. The bottom-right panel names your flap system.
-- **Presets:** Copperhead, Sharktooth and Grey Ghost are normally closed; Desert Surplus, Rustbucket and Scrapjack normally open; the rest Auto (Night Shift at 50%, Hazard Pay 55%, Bluebird 65%, Cone Ranger 70%). AI drivers work whatever flaps their pod has, each engine on its own: on normally closed they open an engine's flaps once it is hot and close them again once it has cooled, at heats set by their difficulty (Hard 82% to 70%, Normal 72% to 55%, Easy 62% to 42%).
-- Roughly: 20 s at full dry from cold, normally closed reaches about 89% heat and about 7% more top speed than normally open. Auto at 60% settles around 54%.
+- **Every cooler is automatic.** It opens and shuts each engine's vents to hold that engine near the cooler's **working heat**, so you never work them by hand, and a cool engine is not chilled because the other is hot. Shut vents shed no heat at all and save 2% drag; open ones cool 60% faster than half open for 2% more drag. The vents take 0.6 s to move and the heat reading lags 1.2 s, so the engines overshoot when you light the afterburner. It aims 5% under the working heat.
+- **The cooler you fit is the choice** (one part, slot Cooler). It decides how hot the engines run, and so how hard they push, how long you can hold the afterburner and how fast they recover:
+
+| Cooler | Working heat | Reheat from there to the red line | What it is for |
+|---|---|---|---|
+| Thermostat (stock) | 60% | 2.4 s | The middle of everything |
+| Fixed gills (Garrison) | 60% | 2.1 s | 1.2% less drag and light, but little cooling when it matters |
+| Big louvres (Deepcut) | 55% | 3.7 s | Long reheats and safe on slag. Runs cool, so less push, and drags with the vents open |
+| Fuel-spray cooler (Deepcut) | 60% | 4.1 s | Reheat mode paid for in fuel: 8% more reheat push, 6% more reheat fuel |
+| Quick shutters (Vellani) | 75% | 1.0 s | The most push without the afterburner, and the shortest reheats |
+| Bleed-air cooler (Vellani) | 75% | 2.2 s | Runs hot, with a reheat mode paid for in engine wear: 4% for every 10 s of reheat |
+| Rattle vents (Backyard) | 50% to 70% | varies | Working heat, cooling and speed are all rolled |
+
+- **Reheat mode:** extra cooling for as long as the afterburner is lit. It works by itself, and "Reheat cooling on" shows under the fuel bar while it does.
+- **Running cooler:** **Q** and **E** move the target heat down and up 5% a press during a race (tuning "Q / E heat target step"), from 30% up to the cooler's working heat, never past it. The next race starts from the workshop or workbench setting "Run cooler by" (0 to 30%). Cooler engines push less but leave more room for the afterburner or a slag stretch.
+- **A low red line caps the cooler:** it never holds the engines closer than 5% under it, so a hot cooler does less for a Strada 9.
+- **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear, and a green marker at the target heat. Over each heat bar a small strip fills green as that engine's vents open. Under the fuel bar in the centre cluster: each engine's vents (shut, part or open) and the current power bonus.
+- **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Fixed gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
+
+### 5.4.2 Water injection
+A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. It comes with a compressor part, so it takes the place of one that helps all race:
+
+| Kit | Water | Extra push (of full dry thrust) | Weight |
+|---|---|---|---|
+| Wet take-off kit (Garrison) | 7 s | 30% | 2%, plus 8% of water until it is spent |
+| Water-methanol shot (Vellani) | 3 s | 60% | 1%, plus 4% of water until it is spent |
+
+- **For sprints.** Driven alone by a Hard AI against the stock compressor, the kits are 1.6% (Wet take-off) and 2.5% (methanol) quicker on average over the four sprints, and 4 to 5% on the Salt Dash. Over the eleven circuits it is 0.1% and 0.6%, where a High-pressure stage is worth 3.7%.
+- **When to spend it is the skill.** Off the line it gains the most time; saved for the finish it adds the most trap speed.
+- **Rating:** it counts at about what it gains on a sprint (`RATING_WATER` in `podBuild.js`), even on a circuit, so it isn't a cheap way under an entry limit.
+- **Black smoke:** a thick black trail while it flows, for everyone to see, that stops the moment it does. It is looks only: it doesn't stall whoever is behind.
+- **HUD:** a blue bar under the fuel shows the seconds left, on pods that have it.
+- **AI drivers** spend it as soon as they light the afterburner. No rival's pod carries a kit yet.
+- Cooling, water weight and ramp are in the tuning panel under "Water injection" (`src/shared/water.js`).
 
 ### 5.5 Fuel
 - Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
@@ -382,7 +407,7 @@ Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; eve
 | Normal | - | - | - |
 | Rich | +4% | +15% | +20% |
 
-Measured over 20 s at full dry with the flaps open: Lean 93.8, Normal 96.5, Rich 99.3 top speed (about 3% either way). The map sets how fast the engines heat up, and so where they settle (section 5.4): on shut flaps from cold a stock engine reaches the red line in 22 s on Lean, 19 s on Normal and 17 s on Rich. The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
+Measured over 20 s at full dry with the vents jammed open: Lean 93.8, Normal 96.5, Rich 99.3 top speed (about 3% either way). The map sets how fast the engines heat up, and so where they settle (section 5.4): with the vents shut, from cold a stock engine reaches the red line in 22 s on Lean, 19 s on Normal and 17 s on Rich. The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
 
 The AI picks maps too: it goes Lean when it would otherwise run short (every difficulty), and Normal and Hard run Rich whenever even Rich leaves their fuel reserve at the finish and the engines aren't near the red line. Alone on Desert Canyon Hard spends about 70% of the race on Rich and is about 1 s quicker for it; on Salt Flats, where fuel is tight, it stays on Normal.
 
@@ -403,11 +428,11 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Pod build: parts change handling
-A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play every part is unlocked; your **garage pod** can only fit parts you own (section 5.8.1).
+A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooler, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play every part is unlocked; your **garage pod** can only fit parts you own (section 5.8.1).
 
 Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
 
-Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the auto thermostat never aims above it, and the AI's heat limits move with it.
+Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the cooler never aims above it, and the AI's heat limits move with it.
 
 Some parts change **how the pod drives**, not just how much it has of something:
 
@@ -420,6 +445,7 @@ Some parts change **how the pod drives**, not just how much it has of something:
 | Fighting other pods | Ram bars, Gunship cab, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
 | Following other pods | Remora, Snorkel | A stronger tow, or far less heat and stalling in the wash |
 | Corners | Canted blades, Heavy reversers, Snap-light reheat | Loses less speed turning, brakes harder, or lights the reheat at once |
+| One-shot push | Wet take-off kit, Water-methanol shot | Water injection: seconds of extra reheat push and cooling (section 5.4.2) |
 | Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
 
 Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
@@ -441,10 +467,11 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | Season board (S) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, your league's calendar and table, the ranking of 60 and the titles (section 5.8.3) |
 | Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
-| Workbench (2) | Trims, the flap target and paint |
+| Workbench (2) | Trims, how far the cooler is eased off and paint |
 | Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Droids (4) | Your pit crew: who you have and who you could hire |
+| Engine bench (5) | Building an engine out of two (section 5.8.4) |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
@@ -457,14 +484,14 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 **The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
 - **Four makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa. Each sells its whole range new, always in stock, in any league, delivered at once.
-- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
+- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. Two more ads are **wrecked engines**, cheap, with one good piece each for the engine bench (section 5.8.4). New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
 - **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
 
 A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed in the ad**: what the junk yard shows is what you get, for good.
 
 ### 5.8.2 Career: lasting damage, repairs and the loaner
-- **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, flaps, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
+- **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, cooler, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
@@ -532,11 +559,23 @@ The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
+### 5.8.4 The engine bench: building an engine out of two
+You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (5 in the hangar).
+
+- **Two pieces.** The **burner** makes the push, the heat and the fuel burn. The **turbine** sets the spool-up, the red line, the wear and how the engine takes a beating. Weight is half and half. Both pieces of one engine add up to exactly that engine. The compressor is a part of its own.
+- **Airflow.** Once an engine has been changed, its burner has to suit the compressor: each burner wants so much air and each compressor gives so much (100 on the stock parts). Within 4 they are **balanced** and give all they have. A burner too big is **starved**: less push, more heat. A compressor too big is **surging**: it stalls easily and the pod twitches. The further apart, the worse.
+- **Settings.** The burner, the turbine and the compressor each go up to three steps either way: push against cooling, spool-up against red line, air against stalls. A step is worth about one rating point, and the burner's and compressor's move the airflow too, so a near miss can be brought into balance.
+- **Nothing happens until you build it.** The bench shows what the plan would do to your pod, what it rates as new and how many points are left under your league's limit. **Fire it up** runs it on the stand: hear it, and read the heat it settles at. Pieces left over go on the shelf, to use again, repair or sell. An engine can have a name.
+- **Pieces wear on their own.** The turbine takes about twice what the burner does. A crash that scraps the engines scraps both.
+- **Rules still count.** The rating limit goes by the finished pod, a championship that bars a maker bars its pieces too, and the engine on your pod can't be changed while your build is locked.
+
+The numbers are in `src/shared/engineBuild.js`, the airflow of each part (`flow`) in `parts.js`.
+
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods leave behind them matters:
 
 - **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
-- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the flaps open, heat 0.46 dead behind against 0.29 alone; an auto thermostat opens up and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
+- **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the vents jammed open, heat 0.46 dead behind against 0.29 alone; the cooler opens its vents and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
 - **Air brakes:** plates on each engine, always a mirror image of the other engine's, fan out whenever a lever is in reverse, or while you hold the right mouse button, and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's brakes flick open too, for show only. Each maker lays them out differently: six short petals all round (Vellani), one big plate on the outside (Garrison), a pair of chunky doors on the outside (Deepcut) or four odd panels fanned round the outside (Backyard). The Pod Workshop has an **Air brakes** button to see them open.
 - **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open. Pods in a tow trail faint streaks of air past their nose.
@@ -614,20 +653,20 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Heat | Heat at full dry revs | 0.045 | Heat made per second at full revs |
 | Heat | Heat at idle (of full dry) | 0.4 | Heat made at idle, as a fraction of full dry |
 | Heat | Afterburner heat multiple | 5 | Heat with afterburner lit, as a multiple of full dry |
-| Heat | Cooling | 0.09 | Share of its heat an engine sheds per second with the flaps half open. Heat at full dry / Cooling is where it settles (50%) |
-| Heat | Cooling while flamed out | 3.5 | Cooling while an engine is out, whatever its flaps, as a multiple of half open |
+| Heat | Cooling | 0.09 | Share of its heat an engine sheds per second with the vents half open. Heat at full dry / Cooling is where it settles (50%) |
+| Heat | Cooling while flamed out | 3.5 | Cooling while an engine is out, whatever its vents, as a multiple of half open |
 | Heat | Relight seconds | 1.5 | Dead time after a flameout |
-| Cooling flaps | Power bonus at full heat | 0.15 | Extra dry thrust at full heat (both engines, by average heat). 0 turns it off |
-| Cooling flaps | Cooling, closed | 0 | Cooling with the flaps closed, as a fraction of half open. 0: none, so heat only climbs |
-| Cooling flaps | Cooling, open | 1.6 | Cooling with the flaps open, as a multiple of half open |
-| Cooling flaps | Drag open / saved closed | 0.02 | Drag added fully open, and taken off fully closed |
-| Cooling flaps | Flap move seconds | 0.6 | Time to go from closed to open |
-| Cooling flaps | Auto: sensor lag seconds | 1.2 | How late Auto's heat reading is. Why it overshoots on afterburner |
-| Cooling flaps | Auto: aims under target by | 0.05 | How much cooler than its target Auto runs |
-| Cooling flaps | Auto: Q / E target step | 0.05 | How far one press of Q or E moves the auto target heat during a race |
-| Cooling flaps | Auto: response | 6 | How far Auto opens the flaps per unit of heat over its aim |
-| Cooling flaps | AI manual flaps: cool off at / heat up below | 0.68 / 0.45 | Heat levels at which AI drivers work normally closed or normally open flaps. Only used where no difficulty sets its own (each difficulty does, section 5.1.3) |
-| Cooling flaps | Gauge sweet spot from | 0.6 | Bottom of the green band on the heat gauge (its top is the red line) |
+| Cooling | Power bonus at full heat | 0.15 | Extra dry thrust at full heat (both engines, by average heat). 0 turns it off |
+| Cooling | Stock cooler: working heat | 0.6 | The hottest the Thermostat runs the engines. Other coolers add to it or take from it |
+| Cooling | Cooling, vents shut | 0 | Cooling with the vents shut, as a fraction of half open. 0: none, so heat only climbs |
+| Cooling | Cooling, vents open | 1.6 | Cooling with the vents open, as a multiple of half open |
+| Cooling | Vent drag open / saved shut | 0.02 | Drag added fully open, and taken off fully shut |
+| Cooling | Vent move seconds | 0.6 | Time to go from shut to open |
+| Cooling | Thermostat: sensor lag seconds | 1.2 | How late its heat reading is. Why it overshoots on afterburner |
+| Cooling | Thermostat: aims under target by | 0.05 | How much cooler than its target it runs |
+| Cooling | Thermostat: response | 6 | How far the vents open per unit of heat over its aim |
+| Cooling | Q / E heat target step | 0.05 | How far one press of Q or E moves the target heat during a race |
+| Cooling | Gauge sweet spot from | 0.6 | Bottom of the green band on the heat gauge (its top is the red line) |
 | Fuel | Starting fuel % | 100 | Tank level at the start. Takes effect on restart |
 | Fuel | Burn at idle | 0.03 | Fuel per second per engine at idle (tank = 100) |
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
@@ -729,8 +768,9 @@ pod-racer/
     steeringAssist.js     assisted steering: turn-rate controller that sets the linked lever split
     pod.js                pod state: engines, fuel, wreck, respawn, recover
     physics.js            jet engine model, movement, mass, collisions
-    flaps.js              cooling flaps: flap systems, thermostat, AI flap key, cooling, drag and the hot-engine power bonus
+    flaps.js              coolers: working heat, thermostats, vents, reheat modes, drag and the hot-engine power bonus
     hazards.js            rock gardens, falling rocks and furnace vents: their timing and what they do to a pod
+    water.js              water injection: flow, push, cooling and weight
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     damage.js             part condition, impact and overstress damage, destroyed pods
@@ -740,7 +780,8 @@ pod-racer/
     tournament.js         tournaments: the series of tracks, points, the standings table
     events.js             what happened this step, for the client to react to
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
-    garage.js             credits, owned parts, repairs, prices, prize money and the junk yard
+    garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
+    engineBuild.js        what an engine's two pieces do, airflow and settings
     shops.js              the makers' mail order range, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
@@ -780,6 +821,7 @@ pod-racer/
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
+    engineBench.js        the engine bench's page: the plan on the stand and what it would make
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of the parts for the shops, taken from their 3D models
@@ -909,14 +951,14 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Auto-rotate | Toggle the turntable spin |
 
 ### 10.4 Pod spec
-A pod is described entirely by a spec object: `parts` (one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.target` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`, `flaps.system`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts.
+A pod is described entirely by a spec object: `parts` (one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.ease` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts.
 
 | Group | Field | Range / options | Meaning |
 |---|---|---|---|
 | parts | engines ... tank | part ids | One per slot. Unknown ids fall back to the stock part |
 | rolls | slot | 1 to 99999 | Seed for a Backyard part's rolled stats, set when it is fitted |
 | trim | fins, rigging | -0.1 to 0.1 | Fin size and rigging length, plus or minus 10% |
-| flaps | target | 0.3 to 0.8 | Auto flaps target heat (Thermostat only) |
+| flaps | ease | 0 to 0.3 | How far under its working heat the cooler runs |
 | livery | base, accent, trim | Colours | Paint colours |
 | livery | pattern | plain, flames, stripes, checker, split, sharkmouth, camo, hazard | Paint scheme. Sharkmouth paints jaws and eyes round each nose (corners show from above); camo uses accent and trim blobs; hazard paints accent chevron bands edged in trim |
 | livery | number | 0 to 99 | Racing number, shown in a roundel on top of each engine and the cockpit |

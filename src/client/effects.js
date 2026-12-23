@@ -90,7 +90,7 @@ export class ParticleSystem {
   }
 }
 
-export const particles = new ParticleSystem(4000);
+export const particles = new ParticleSystem(6000);
 
 export const COLORS = {
   dust: [0.84, 0.69, 0.50],
@@ -183,6 +183,12 @@ export const effects = {
       particles.spawn(x, y + 0.2, z, vx * 0.4 + randRange(-2, 2), randRange(1, 4), vz * 0.4 + randRange(-2, 2),
         { size: randRange(0.6, 1.2), grow: -0.5, life: randRange(0.15, 0.35), color: COLORS.fire, alpha: 0.95, drag: 2 });
     }
+  },
+  /** Water injection: thick black smoke billowing out behind a jet. fx, fz: the way the pod points; flow: 0 to 1. */
+  waterSmoke(x, y, z, vx, vz, fx, fz, flow) {
+    particles.spawn(x + randRange(-0.3, 0.3), y + randRange(-0.2, 0.3), z + randRange(-0.3, 0.3),
+      vx * 0.15 - fx * 6 + randRange(-1.5, 1.5), randRange(0.2, 1.6), vz * 0.15 - fz * 6 + randRange(-1.5, 1.5),
+      { size: randRange(2, 3.2), grow: randRange(3.5, 6), life: randRange(1.8, 2.8), color: COLORS.blackSmoke, alpha: randRange(0.45, 0.65) * flow, drag: 1.4 });
   },
   explosion(x, y, z) {
     for (let i = 0; i < 40; i++) {

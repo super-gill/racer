@@ -13,7 +13,8 @@ import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { fuelToFinish } from '../shared/physics.js';
-import { FLAP_SYSTEM_NAMES, flapSystem } from '../shared/flaps.js';
+import { heatTargetOf, hasReheatMode } from '../shared/flaps.js';
+import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
@@ -261,7 +262,7 @@ function updateBalance(m) {
 }
 
 /**
- * Updates everything on screen. modes: { control, camera, onGrid, mouse, flapKeys } names for the mode panel;
+ * Updates everything on screen. modes: { control, camera, onGrid, mouse } names for the mode panel;
  * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
  * racing on mouse steering, otherwise null.
  */
@@ -293,23 +294,22 @@ export function updateHud(dt, modes) {
   updateBalance(modes.mouse ?? null);
   $('mode-steer-row').style.display = $('mode-buttons-row').style.display = modes.mouse ? '' : 'none';
   if (modes.mouse) setText('mode-steer', modes.mouse.rateName);
-  // Cooling flaps: the pod's system, and where each engine's flaps are now.
+  // The cooler: the heat it holds (Q / E move it during a race), and where each engine's vents are now.
   const { engineL, engineR } = me.components;
-  const flapSys = flapSystem(me);
+  const heatTarget = heatTargetOf(me);
   const flapWord = (e) => (e.flapPos < 0.2 ? 'shut' : e.flapPos > 0.8 ? 'open' : 'part');
-  // On auto, the target heat too: Q / E move it during a race (and the marker on the gauge with it).
-  setText('mode-flaps', flapSys.system === 'auto' ? `Auto ${Math.round(flapSys.target * 100)}% [Q E]` : FLAP_SYSTEM_NAMES[flapSys.system]);
-  if (modes.flapKeys) setText('mode-flap-keys', modes.flapKeys);
+  setText('mode-flaps', `${Math.round(heatTarget * 100)}%`);
   // Fuel map (fuelMap.js): picked with 1 / 2 / 3.
   const fuelMap = sanitizeFuelMap(me.fuelMap);
   setText('fuel-map', FUEL_MAP_NAMES[fuelMap]);
   setText('mode-fuel-map', FUEL_MAP_NAMES[fuelMap]);
   if (hudCache.fuelMapClass !== fuelMap) { hudCache.fuelMapClass = fuelMap; $('fuel-map').className = fuelMap; }
-  setText('heat-flaps', `Flaps L ${flapWord(engineL)} R ${flapWord(engineR)}`);
+  // A cooler with a reheat mode says so while it is working (flaps.js).
+  setText('heat-flaps', engineL.afterburner > 0.5 && hasReheatMode(me) ? 'Reheat cooling on' : `Vents L ${flapWord(engineL)} R ${flapWord(engineR)}`);
 
   const redLine = redLineOf(me);                     // this pod's own red line (its engine parts, parts.js)
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {
-    // Each heat bar shows its engine's flaps: the vent cap on top fills from the middle as they open,
+    // Each heat bar shows its engine's vents: the cap on top fills from the middle as they open,
     // and the bar's outline goes green while they are mostly open.
     const vent = $(id === 'heat-l' ? 'flap-l' : 'flap-r');
     vent.firstElementChild.style.width = `${(engine.flapPos * 100).toFixed(0)}%`;
@@ -321,8 +321,8 @@ export function updateHud(dt, modes) {
     el.style.height = `${(engine.flameout > 0 ? 100 : engine.heat * 100).toFixed(1)}%`;
     el.classList.toggle('hot', engine.heat > redLine || engine.flameout > 0);
   }
-  // Heat gauge: the green sweet spot runs up to the red line; on auto flaps a marker shows its target.
-  const gauge = `${tuning.heatSweetSpot}|${redLine}|${flapSys.system}|${flapSys.target}`;
+  // Heat gauge: the green sweet spot runs up to the red line, and a marker shows the heat the cooler holds.
+  const gauge = `${tuning.heatSweetSpot}|${redLine}|${heatTarget}`;
   if (hudCache.gauge !== gauge) {
     hudCache.gauge = gauge;
     for (const bar of /** @type {any} */ (document.querySelectorAll('#hud-heat .heat-bar'))) {
@@ -330,8 +330,7 @@ export function updateHud(dt, modes) {
       sweet.style.bottom = `${Math.min(tuning.heatSweetSpot, redLine - 0.05) * 100}%`;
       sweet.style.top = `${(1 - redLine) * 100}%`;
       bar.querySelector('.redline').style.top = `${(1 - redLine) * 100}%`;
-      target.style.display = flapSys.system === 'auto' ? 'block' : 'none';
-      target.style.bottom = `${flapSys.target * 100}%`;
+      target.style.bottom = `${heatTarget * 100}%`;
     }
   }
   setText('heat-bonus', `+${Math.round(tuning.heatPowerBonus * (engineL.heat + engineR.heat) / 2 * 100)}%`);
@@ -374,6 +373,14 @@ export function updateHud(dt, modes) {
   const spare = Math.round(fuelPct - needPct);
   setText('fuel-spare', !me.active ? '' : short ? (pitLane ? 'pit for fuel' : 'short to finish') : `${spare} spare`);
   $('fuel-spare').classList.toggle('short', short);
+  // Water injection: seconds left, on a pod that has it.
+  const water = waterCapacity(me);
+  $('water-row').style.display = water > 0 ? '' : 'none';
+  if (water > 0) {
+    $('water-fill').style.width = `${(clamp(me.water / water, 0, 1) * 100).toFixed(1)}%`;
+    $('water-row').classList.toggle('on', me.waterFlow > 0);
+    setText('water-left', me.water > 0 ? `${me.water.toFixed(1)} s` : 'empty');
+  }
 
   // Warnings: flameouts, overheating, wrong way, low fuel. The alarms (alarms.js) sound from hudWarnings.
   hudWarnings = null;

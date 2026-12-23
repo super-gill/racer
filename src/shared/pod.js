@@ -5,6 +5,7 @@
  */
 import { IDLE_SPOOL } from './config.js';
 import { fuelCapacity } from './podBuild.js';
+import { waterCapacity } from './water.js';
 import { startCondition } from './parts.js';
 import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCentre } from './track.js';
 import { tuning } from './tuning.js';
@@ -21,9 +22,8 @@ export function newEngineState() {
     power: 0,            // revs above idle, 0 to 1
     reverser: 0,         // reverser buckets, 0 stowed to 1 deployed
     afterburner: 0,      // 0 unlit to 1 fully lit
-    flapPos: 0.5,        // cooling flaps, 0 closed to 1 open (flaps.js)
-    flapSensed: 0,       // auto flaps: the thermostat's lagging reading of this engine's heat
-    flapAiHold: false,   // AI: holding this engine's flap key
+    flapPos: 0.5,        // the cooler's vents, 0 shut to 1 open (flaps.js)
+    flapSensed: 0,       // the thermostat's lagging reading of this engine's heat
     wash: 0,             // hot jet wash going into the intake from a pod just ahead, 0 to 1 (aero.js)
     smoke: 0,            // smoke from a damaged pod ahead going into the intake, 0 to 1
     stallRisk: 0,        // how much of that is close enough to stall the engine (over tuning.stallThreshold it can)
@@ -77,6 +77,8 @@ export class Pod {
     const load = trackInfo.fuelLoad ?? 1;
     this.tankScale = Math.max(1, load);
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
+    this.water = waterCapacity(this);   // seconds of water injection left, 0 without a kit (water.js)
+    this.waterFlow = 0;             // how hard it is spraying now, 0 to 1
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
     this.crashTimer = 0;
@@ -98,8 +100,8 @@ export class Pod {
     this.levers = new Levers();
     this.draft = 0;                 // how deep in another pod's slipstream, 0 to 1 (aero.js)
     this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out
-    // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and, on auto flaps,
-    // the target heat (flaps.js; null means the one set in the workshop).
+    // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and the
+    // coolers' target heat (flaps.js; null means the one the pod was built with).
     this.fuelMap = 'normal';
     this.heatTarget = null;
     // Open courses: how far onto the rough it is (0 to 1, physics.js), seconds its engines are still held
@@ -132,6 +134,7 @@ export class Pod {
     this.crashCount++;
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;
+    this.waterFlow = 0;
   }
 
   /** In the air after a jump. */
@@ -151,6 +154,7 @@ export class Pod {
     this.z = this.vz = 0;
     this.state = 'racing';
     this.airBrake = 0;
+    this.waterFlow = 0;
     this.ghostTimer = 1.2;
     this.stuckTimer = 0;
     for (const e of [this.components.engineL, this.components.engineR]) {
@@ -197,6 +201,7 @@ export class Pod {
 
   /** Engines off for good. A moving pod glides first and settles once it has slowed (stepDeadPod). */
   shutDown() {
+    this.waterFlow = 0;
     this.state = 'dead';
     if (!this.coasting) emit('grounded', { pod: this });
   }

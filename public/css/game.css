@@ -96,6 +96,8 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 .fuel-bar { margin: 6px auto 2px; width: 170px; height: 6px; border: 1px solid var(--hud-line); background: rgba(0,0,0,0.35); }
 .fuel-fill { height: 100%; width: 100%; background: var(--hud-fg); }
 .fuel-bar { position: relative; }
+#water-fill { background: #7fb6ff; }
+#water-row.on .label { color: #7fb6ff; }
 .fuel-fill.low { background: var(--hud-hot); }
 .fuel-need { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; left: 0; }
 #fuel-spare { color: var(--hud-dim); }

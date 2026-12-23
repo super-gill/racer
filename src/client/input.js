@@ -45,7 +45,7 @@ export function takePressed() {
 }
 
 /**
- * The left hand's live engine settings for this race (fuel map, auto flaps' target heat). They're
+ * The left hand's live engine settings for this race (fuel map, the coolers' target heat). They're
  * kept here and sent with every input as the setting itself, so the LAN host always has the latest
  * (shared/race.js, applySystemsInput). controls.js changes them on 1 / 2 / 3 and Q / E and resets them for
  * each race. heatTarget null: the one the pod was built with.
@@ -59,16 +59,13 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  *       'linked' (W/S both levers, A/D split), 'manual' (W/S left lever, Up/Down right lever)
  *       or 'mouse' (W/S both levers, the captured mouse sets the split, left button afterburner: client/mouse.js).
  *
- * Cooling flaps (shared/flaps.js), held: Left arrow the left engine's, Right arrow the right's, F both.
- * With mouse steering A and D are free (the mouse steers), so they work the left and right engine's flaps:
- * the left hand runs the engines while the right hand drives. In mouse, linked and assisted modes Down also
- * works both; the arrows don't drive in those modes (W A S D only). In manual mode Up and Down stay on the right lever.
+ * The arrows only drive in manual mode (Up and Down, the right lever).
  *
  * Slide catch, held: G. It keeps the mouse wheel in the centre while held.
+ * Water injection, held: F, with the afterburner lit (shared/water.js).
  * Air brakes, held: the right mouse button with mouse steering. Only the brakes: nothing else changes.
  */
 export function readLocalInput(mode, recover = false) {
-  const both = isDown('KeyF') || (mode !== 'manual' && isDown('ArrowDown'));
   const mouseMode = mode === 'mouse';
   const slideCatch = isDown('KeyG');
   if (slideCatch && mouseMode) centreWheel();
@@ -84,10 +81,9 @@ export function readLocalInput(mode, recover = false) {
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
     slideCatch,
+    water: isDown('KeyF'),
     airBrake: mouseMode && mouse.airBrake,
     recover,
-    flapL: both || isDown('ArrowLeft') || (mouseMode && isDown('KeyA')),
-    flapR: both || isDown('ArrowRight') || (mouseMode && isDown('KeyD')),
     fuelMap: systems.fuelMap,
     heatTarget: systems.heatTarget,
   };

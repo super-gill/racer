@@ -3,6 +3,41 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.49.0] - 2026-12-23
+
+### Added
+- **The engine bench** (5 in the hangar): build an engine out of two. The burner makes the push and the heat, the turbine sets the spool-up, red line and wear. Any engine you own comes apart. It is never needed: an engine as it was sold still suits any compressor
+- **Airflow**: a built engine's burner has to suit your compressor. Too big a burner runs hot and loses push, too big a compressor stalls and twitches
+- **Settings** for the burner, turbine and compressor, about one rating point a step, for the last few points under a league's limit. The bench shows how many are left
+- **Fire it up** on the stand before you build it, and give your engine a name
+- **Wrecked engines** in the junk yard: two cheap ads with one good piece each. A career you have already started gets them straight away
+
+### Changed
+- A built engine's burner and turbine wear on their own, and a championship that bars a maker bars its pieces too
+
+## [0.48.0] - 2026-12-23
+
+### Added
+- **Water injection**: hold **F** with the afterburner lit for more push and cooler engines, until the tank runs dry. One tank a race. Two new compressor parts carry it: the **Wet take-off kit** (Garrison: 7 seconds, heavy) and the **Water-methanol shot** (Vellani: 3 seconds, fierce). Made for sprints: spend it off the line for time, or save it for the speed trap. On a circuit it is hardly worth carrying
+- **Black smoke** pours out behind a pod while its water flows, and stops dead when it does
+- A blue water bar under the fuel, on pods that have a kit
+- Pod ratings count water injection at what it is worth on a sprint
+
+### Changed
+- **Shock diamonds**: every afterburner flame now has a proper string of bright diamonds standing in it, in place of three plain dots
+- The junk yard's ads include the new parts, so the ads in a career you have already started will be different ones
+
+## [0.47.0] - 2026-12-23
+
+### Changed
+- **Cooling is automatic on every pod**: no more vents to work by hand (the F, A / D and arrow cooling keys are gone). Q and E still run the engines cooler during a race, or back up to the cooler's own limit
+- **The cooler you fit now matters**: each one runs the engines at its own heat, so they differ in push, in how long you can hold the afterburner and in how they cope with slag. Quick shutters run hot and fast, Big louvres run cool with long reheats, Fixed gills are slippery but cool poorly, Rattle vents are a gamble
+- Pods and parts you already own keep the same cooler part, now automatic. Four stock pods and the works pods carry different coolers
+
+### Added
+- **Fuel-spray cooler** (Deepcut): a reheat mode that cools the engines while the afterburner is lit, and burns more fuel doing it
+- **Bleed-air cooler** (Vellani): runs hot, with a reheat mode that costs engine wear instead
+
 ## [0.46.0] - 2026-12-23
 
 ### Added

@@ -78,6 +78,7 @@ export function packPod(pod) {
     // Open courses: rough ground, a missed gate's penalty, the pit stop (pits.js).
     r3(pod.rough ?? 0), r3(pod.penalty ?? 0), pod.gatesMissed ?? 0, pod.pitStops ?? 0,
     pod.pit ? PIT_PHASES.indexOf(pod.pit.phase) : -1, r3(pod.pit?.time ?? 0), r3(pod.pit?.total ?? 0),
+    r3(pod.water), r3(pod.waterFlow),
   ];
 }
 
@@ -115,6 +116,7 @@ export function unpackPod(pod, a) {
   const phase = PIT_PHASES[a[i++]];
   const time = a[i++] ?? 0, total = a[i++] ?? 0;
   pod.pit = phase ? { phase, time, total } : null;
+  pod.water = a[i++] ?? 0; pod.waterFlow = a[i++] ?? 0;
 }
 
 /** A simulation event with pod references replaced by pod ids. */
@@ -155,9 +157,8 @@ export function sanitizeInput(input) {
     balance: Number.isFinite(input?.balance) ? Math.max(-1, Math.min(1, input.balance)) : 0,
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
-    slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true,
+    slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true, water: input?.water === true,
     recover: input?.recover === true,
-    flapL: input?.flapL === true, flapR: input?.flapR === true,
     fuelMap: FUEL_MAPS.includes(input?.fuelMap) ? input.fuelMap : null,
     heatTarget: sanitizeHeatTarget(input?.heatTarget),
   };

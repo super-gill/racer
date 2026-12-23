@@ -14,7 +14,7 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
+import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
@@ -23,17 +23,16 @@ import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POIN
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
-import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
-import { FLAP_SYSTEMS, aiFlapKeys } from '../src/shared/flaps.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
 import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
-import { flapSystem } from '../src/shared/flaps.js';
+import { heatTargetOf, topHeat } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero, washHeat, draftDrag } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
@@ -95,7 +94,7 @@ function holdLevers(left, right, boost, seconds = 3, spec = PRESETS['Redline Spe
  */
 function steeringChecks() {
   const errors = [];
-  const keys = (mode, steer) => ({ mode, throttle: 1, steer, left: 0, right: 0, full: false, cut: false, boost: false, flapL: false, flapR: false });
+  const keys = (mode, steer) => ({ mode, throttle: 1, steer, left: 0, right: 0, full: false, cut: false, boost: false });
   const drive = (mode, hold, after = 3) => {
     const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
     let turned = 0;                                                       // unwrapped heading change
@@ -416,6 +415,14 @@ function damageChecks() {
   return errors.map((e) => `damage: ${e}`);
 }
 
+/** Runs a check with the coolers' vents jammed (they never move): 0 shut, 1 open. So a thermostat can't hide the heat. */
+function withVentsJammed(at, run) {
+  const { flapMoveTime } = tuning;
+  tuning.flapMoveTime = 1e9;
+  try { return run((pod) => { pod.components.engineL.flapPos = pod.components.engineR.flapPos = at; return pod; }); }
+  finally { tuning.flapMoveTime = flapMoveTime; }
+}
+
 /**
  * Aero (aero.js). A follower is held a set distance behind a leader on a straight, both flat out, so
  * only the air between them differs. The slipstream must add speed, most dead behind; the hot jet core
@@ -426,12 +433,12 @@ function aeroChecks() {
   const errors = [];
   const track0 = trackInfo.id;
   loadTrack('salt-mile');
-  const tow = ({ gap, lateral = 0, seconds = 20, smoky = false, leaderBoost = false }) => {
-    // Flaps wide open, so a thermostat doesn't hide the heat the wash adds.
-    const spec = { ...clone(PRESETS['Redline Special']), flaps: { system: 'normally open', target: 0.6 } };
+  // Vents wide open, so a thermostat doesn't hide the heat the wash adds.
+  const tow = ({ gap, lateral = 0, seconds = 20, smoky = false, leaderBoost = false }) => withVentsJammed(1, (jam) => {
+    const spec = PRESETS['Redline Special'];
     const lead = new Pod({ id: 0, name: 'lead', spec, color: 0, ai: {} });
     const pod = new Pod({ id: 1, name: 'tow', spec, color: 0, ai: {} });
-    for (const p of [lead, pod]) { p.x = p.y = p.heading = 0; p.vx = 60; }
+    for (const p of [lead, pod]) { jam(p); p.x = p.y = p.heading = 0; p.vx = 60; }
     if (smoky) lead.components.engineL.integrity = lead.components.engineR.integrity = 0.2;
     let stalls = 0, wash = 0, draft = 0, heat = 0, speed = 0, n = 0, ns = 0;
     drainEvents();
@@ -447,7 +454,7 @@ function aeroChecks() {
     }
     // avgSpeed: over the last 10 s, so one random stall just before the end doesn't decide a comparison.
     return { speed: pod.vx, avgSpeed: speed / ns, stalls, wash: wash / n / 2, draft: draft / n, heat: heat / n, airBrake: pod.airBrake };
-  };
+  });
   const alone = tow({ gap: 2000 });
   const behind = tow({ gap: 22 });
   const aside = tow({ gap: 22, lateral: 4.5 });
@@ -740,100 +747,97 @@ function hotZoneChecks() {
  * moves handling the right way; build effect 0 makes every pod the same; no preset is best at everything.
  */
 /**
- * Cooling flaps (flaps.js): the flap system is part of the build. Normally closed runs hot and pushes
- * harder, normally open runs cool, holding F flips either, the heat bonus never turns the pod, and
- * auto holds near its target but overshoots on afterburner.
+ * Coolers (flaps.js). A running engine always makes heat; shut vents only ever let it climb. Every cooler
+ * is automatic: it holds near its own working heat on each engine by itself, overshoots on the
+ * afterburner, and can be eased cooler but never hotter. Each part must do what it says it does, and
+ * the heat bonus never turns the pod.
  */
-function flapChecks() {
+function coolerChecks() {
   const errors = [];
-  const withFlaps = (system, target = 0.6) => ({ ...clone(PRESETS['Redline Special']), flaps: { system, target } });
-  // key: true, false, or a function of (pod, t) giving the flap key each step.
-  const hold = (system, seconds, { key = false, left = 1, right = 1, boost = false, target, setup = () => {} } = {}) => {
-    const pod = new Pod({ id: 0, name: 'test', spec: withFlaps(system, target), color: 0, ai: {} });
+  const stock = PRESETS['Redline Special'];
+  const fitted = (cooler, ease = 0, extra = {}) => sanitizeSpec({ ...clone(stock), parts: { ...stock.parts, flaps: cooler }, flaps: { ease }, ...extra });
+  const both = (pod) => [pod.components.engineL, pod.components.engineR];
+  /** Flat out for some seconds, on the spot: only speed, spin and heat matter here. */
+  const hold = (spec, seconds, { lever = 1, boost = false, map = 'normal', setup = (_) => {}, until = (_) => false } = {}) => {
+    const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
+    pod.fuelMap = map;
     setup(pod);
-    let peak = 0, sum = 0, n = 0;
-    for (let t = 0; t < seconds; t += FIXED_DT) {
-      // key: true / false for both engines, [left, right], or a function giving either.
-      let k = typeof key === 'function' ? key(pod, t) : key;
-      if (!Array.isArray(k)) k = [k, k];
-      stepPodPhysics(pod, { left, right, boost: typeof boost === 'function' ? boost(t) : boost, flapL: k[0], flapR: k[1] }, FIXED_DT);
-      const h = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
+    let peak = 0, sum = 0, n = 0, rising = true, t = 0;
+    for (; t < seconds && !until(pod); t += FIXED_DT) {
+      const before = pod.components.engineL.heat;
+      stepPodPhysics(pod, { left: lever, right: lever, boost: typeof boost === 'function' ? boost(t) : boost }, FIXED_DT);
+      const h = Math.max(...both(pod).map((e) => e.heat));
+      if (pod.components.engineL.heat <= before) rising = false;
       peak = Math.max(peak, h);
       if (t > seconds / 2) { sum += h; n++; }
-      pod.x = pod.y = 0;                   // stay put: only speed, spin and heat matter here
-    }
-    return { pod, peak, late: sum / Math.max(1, n), heat: pod.components.engineL.heat, speed: pod.speed, wear: 1 - pod.components.engineL.integrity };
-  };
-  const closed = hold('normally closed', 20), open = hold('normally open', 20);
-  const openHeld = hold('normally open', 20, { key: true }), closedHeld = hold('normally closed', 20, { key: true });
-  console.log(`\n=== Cooling flaps ===\n  20 s at full dry: normally closed heat ${closed.heat.toFixed(2)} speed ${closed.speed.toFixed(1)}, normally open ${open.heat.toFixed(2)} / ${open.speed.toFixed(1)}`);
-  if (!(closed.heat > 0.3)) errors.push(`normally closed flaps don't warm the engines at full dry (${closed.heat.toFixed(2)})`);
-  if (!(open.heat > 0.2 && open.heat < 0.4)) errors.push(`normally open flaps should settle warm but low at full dry (${open.heat.toFixed(2)})`);
-  if (!(closed.speed > open.speed * 1.03)) errors.push('normally closed not faster than normally open');
-  // A running engine always makes heat: from cold it warms up and never goes cold again, even idling with
-  // the flaps wide open. Shut flaps only ever let it climb, at idle too. The fuel map sets how fast it heats.
-  const settle = (system, lever, start, map = 'normal') => {
-    const pod = new Pod({ id: 0, name: 'test', spec: withFlaps(system), color: 0, ai: {} });
-    const { engineL } = pod.components;
-    engineL.heat = start; engineL.flapPos = system === 'normally open' ? 1 : 0; pod.fuelMap = map;
-    let rising = true;
-    for (let t = 0; t < 40; t += FIXED_DT) {
-      const before = engineL.heat;
-      stepPodPhysics(pod, { left: lever, right: lever, boost: false }, FIXED_DT);
-      if (engineL.flameout > 0) break;
-      if (engineL.heat <= before) rising = false;
       pod.x = pod.y = 0;
+      if (!until(pod) && lever === 1 && !boost) pod.fuel = Math.max(pod.fuel, 5);
     }
-    return { heat: engineL.heat, rising };
+    return { pod, peak, late: sum / Math.max(1, n), heat: pod.components.engineL.heat, speed: pod.speed, wear: 1 - pod.components.engineL.integrity, rising, t };
   };
-  const idleWarm = settle('normally open', 0, 0), idleCooled = settle('normally open', 0, 0.8);
-  const openWarm = settle('normally open', 1, 0), openCooled = settle('normally open', 1, 0.8);
-  console.log(`  flaps open, 40 s from cold / from 80%: idle settles at ${idleWarm.heat.toFixed(2)} / ${idleCooled.heat.toFixed(2)}, full dry at ${openWarm.heat.toFixed(2)} / ${openCooled.heat.toFixed(2)}`);
-  if (!(idleWarm.heat > 0.05 && idleCooled.heat > 0.05 && idleCooled.heat < 0.2)) errors.push('an idling engine with open flaps goes cold, or stays hot');
-  if (!(Math.abs(openWarm.heat - openCooled.heat) < 0.03 && openWarm.heat > idleWarm.heat + 0.1)) errors.push('open flaps do not settle at one heat for the revs');
-  for (const lever of [0, 1]) if (!settle('normally closed', lever, 0.2).rising) errors.push(`shut flaps let the engine cool (lever ${lever})`);
-  const [leanHeat, richHeat] = ['lean', 'rich'].map((m) => settle('normally open', 1, 0, m).heat);
+  const jammed = (at, seconds, opts = {}) => withVentsJammed(at, (jam) => hold(stock, seconds, { ...opts, setup: (p) => { jam(p); for (const e of both(p)) e.heat = opts.from ?? 0; } }));
+
+  // The heat itself: open vents settle warm but low, idle or flat out, from hot or cold; shut ones only climb.
+  const shut = jammed(0, 15), open = jammed(1, 20);
+  console.log(`\n=== Coolers ===\n  flat out: vents shut 15 s heat ${shut.heat.toFixed(2)}, open 20 s heat ${open.heat.toFixed(2)}`);
+  if (!(open.heat > 0.2 && open.heat < 0.4)) errors.push(`open vents should settle warm but low at full dry (${open.heat.toFixed(2)})`);
+  if (!(jammed(0, 20).speed > open.speed * 1.03)) errors.push('hot engines are not faster than cool ones');
+  const [idleWarm, idleCooled, openWarm, openCooled] = [[0, 0], [0, 0.8], [1, 0], [1, 0.8]].map(([lever, from]) => jammed(1, 40, { lever, from }));
+  if (!(idleWarm.heat > 0.05 && idleCooled.heat > 0.05 && idleCooled.heat < 0.2)) errors.push('an idling engine with open vents goes cold, or stays hot');
+  if (!(Math.abs(openWarm.heat - openCooled.heat) < 0.03 && openWarm.heat > idleWarm.heat + 0.1)) errors.push('open vents do not settle at one heat for the revs');
+  for (const lever of [0, 1]) if (!jammed(0, 15, { lever, from: 0.2 }).rising) errors.push(`shut vents let the engine cool (lever ${lever})`);
+  const [leanHeat, richHeat] = ['lean', 'rich'].map((map) => jammed(1, 40, { map }).heat);
   if (!(leanHeat < openWarm.heat && openWarm.heat < richHeat)) errors.push('fuel map does not move the heat the engines settle at');
-  // An overheated engine cools while it is out even with its flaps shut, so it doesn't flame out again on relighting.
-  const relit = hold('normally closed', tuning.flameoutTime + 0.05, { setup: (p) => { for (const e of [p.components.engineL, p.components.engineR]) { e.heat = 1; e.flameout = tuning.flameoutTime; } } });
+  // An overheated engine cools while it is out even with its vents shut, so it doesn't flame out again on relighting.
+  const relit = withVentsJammed(0, (jam) => hold(stock, tuning.flameoutTime + 0.05, { setup: (p) => { jam(p); for (const e of both(p)) { e.heat = 1; e.flameout = tuning.flameoutTime; } } }));
   if (!(relit.heat < 0.75)) errors.push(`an engine relights nearly as hot as it went out (${relit.heat.toFixed(2)})`);
-  // Holding F flips the flaps.
-  if (Math.abs(openHeld.heat - closed.heat) > 1e-9 || Math.abs(closedHeld.heat - open.heat) > 1e-9) errors.push('holding F does not flip the flaps');
-  if (Math.abs(hold('auto', 5, { key: true }).speed - hold('auto', 5).speed) > 1e-9) errors.push('F changes auto flaps');
   // Hot engines push harder, but the same on both: a hot pod going straight never turns.
-  const hotStraight = hold('normally closed', 3, { setup: (p) => { p.components.engineL.heat = 0.8; p.components.engineR.heat = 0.2; } });
-  if (Math.abs(hotStraight.pod.angVel) > 1e-6) errors.push(`uneven heat turns the pod (spin ${hotStraight.pod.angVel.toFixed(4)})`);
-  // Auto: settles near (just under) its target on a long dry run, a higher target runs hotter and faster.
-  const auto6 = hold('auto', 60, { target: 0.6 }), auto4 = hold('auto', 60, { target: 0.4 });
-  console.log(`  auto, 60 s full dry: target 0.6 settles at ${auto6.late.toFixed(2)} (${auto6.speed.toFixed(1)}), target 0.4 at ${auto4.late.toFixed(2)} (${auto4.speed.toFixed(1)})`);
-  if (!(auto6.late > 0.45 && auto6.late < 0.6)) errors.push(`auto at target 0.6 settled at ${auto6.late.toFixed(2)}`);
-  if (!(auto6.late > auto4.late + 0.1 && auto6.speed > auto4.speed)) errors.push('a higher auto target is not hotter and faster');
-  // Auto overshoots on afterburner (its sensor lags); a driver holding normally closed flaps open does better.
-  const bursts = (t) => t % 15 < 2;
-  const autoAb = hold('auto', 60, { target: 0.6, boost: bursts });
-  const aiKey = (pod) => { const k = aiFlapKeys(pod); return [k.left, k.right]; };
-  const manualAb = hold('normally closed', 60, { boost: bursts, key: aiKey });
-  console.log(`  60 s with afterburner bursts: auto peak ${autoAb.peak.toFixed(2)}, normally closed worked by the AI peak ${manualAb.peak.toFixed(2)}, wear ${manualAb.wear.toFixed(3)}`);
-  if (!(autoAb.peak > 0.62)) errors.push(`auto didn't overshoot its target on afterburner (${autoAb.peak.toFixed(2)})`);
-  if (!(manualAb.peak < tuning.overstressHeat + 0.05)) errors.push(`the AI let normally closed flaps run past the red line (${manualAb.peak.toFixed(2)})`);
-  // Each engine has its own flaps: venting one leaves the other hot, and auto never chills a cool engine.
-  const oneSide = hold('normally closed', 20, { key: [false, true] });
-  const { engineL: oL, engineR: oR } = oneSide.pod.components;
-  console.log(`  normally closed, right flap held open 20 s: left heat ${oL.heat.toFixed(2)}, right ${oR.heat.toFixed(2)}`);
-  if (!(oL.heat > 0.6 && oR.heat < 0.4 && oL.flapPos === 0 && oR.flapPos === 1)) errors.push('one flap key worked both engines');
-  if (Math.abs(oneSide.pod.angVel) > 1e-6) errors.push('one engine venting turned the pod');
-  const autoSplit = hold('auto', 0.5, { setup: (p) => { p.components.engineL.heat = p.components.engineL.flapSensed = 0.8; } });
-  const { engineL: aL, engineR: aR } = autoSplit.pod.components;
-  if (!(aL.flapPos > 0.9 && aR.flapPos < 0.1)) errors.push(`auto flaps not per engine (left ${aL.flapPos.toFixed(2)}, right ${aR.flapPos.toFixed(2)})`);
-  // Normally closed and never opened: overheats and wears the engines.
-  const cooked = hold('normally closed', 60);
-  console.log(`  normally closed, never opened, 60 s at full dry: peak heat ${cooked.peak.toFixed(2)}, engine wear ${cooked.wear.toFixed(3)}`);
-  if (!(cooked.wear > 0)) errors.push('closed flaps for a minute did no harm');
-  // Every preset names a valid flap system, and old specs without one get auto.
-  for (const [name, spec] of Object.entries(PRESETS)) if (!FLAP_SYSTEMS.includes(spec.flaps?.system)) errors.push(`${name} has no flap system`);
-  const old = clone(PRESETS['Redline Special']); delete old.flaps;
-  if (sanitizeSpec(old).flaps.system !== 'auto') errors.push('a spec without flaps does not default to auto');
-  return errors.map((e) => `flaps: ${e}`);
+  const uneven = hold(stock, 3, { setup: (p) => { p.components.engineL.heat = 0.8; p.components.engineR.heat = 0.2; } });
+  if (Math.abs(uneven.pod.angVel) > 1e-6) errors.push(`uneven heat turns the pod (spin ${uneven.pod.angVel.toFixed(4)})`);
+  // A thermostat for each engine: a hot one is vented and a cool one is not chilled with it.
+  const split = hold(stock, 0.5, { setup: (p) => { p.components.engineL.heat = p.components.engineL.flapSensed = 0.8; } });
+  const [aL, aR] = both(split.pod);
+  if (!(aL.flapPos > 0.9 && aR.flapPos < 0.1)) errors.push(`vents not per engine (left ${aL.flapPos.toFixed(2)}, right ${aR.flapPos.toFixed(2)})`);
+
+  // Every cooler holds near its own working heat by itself, and never flames an engine out at full dry.
+  const boostTime = (spec, limit = 20) => hold(spec, limit, { boost: true, until: (p) => Math.max(...both(p).map((e) => e.heat)) > tuning.overstressHeat,
+    setup: (p) => { for (const e of both(p)) { e.heat = e.flapSensed = topHeat(p) - 0.05; e.flapPos = 0.5; e.spool = 1; } } });
+  const row = {};
+  for (const id of Object.keys(PARTS.flaps)) {
+    const spec = fitted(id), top = topHeat({ spec }), dry = hold(spec, 60), burn = boostTime(spec);
+    row[id] = { top, late: dry.late, peak: dry.peak, speed: dry.speed, reheat: burn.t, wear: burn.wear / burn.t > 0.002, fuel: podBuild(spec).reheatFuel };
+    if (!(dry.late > top - 0.13 && dry.late < top + 0.03)) errors.push(`${id} should hold about ${top.toFixed(2)} heat, held ${dry.late.toFixed(2)}`);
+    if (!(dry.peak < tuning.overstressHeat && dry.wear === 0)) errors.push(`${id} overheats at full dry (${dry.peak.toFixed(2)})`);
+  }
+  console.log(Object.entries(row).map(([id, c]) => `  ${id.padEnd(10)} works at ${(c.top * 100).toFixed(0)}%, settles at ${(c.late * 100).toFixed(0)}%, ${c.speed.toFixed(1)} top, reheat to the red line ${c.reheat.toFixed(1)} s`).join('\n'));
+  const { thermostat: base, gills, louvres, spray, shutters, bleed } = row;
+  if (!(shutters.late > base.late + 0.08 && shutters.speed > base.speed && shutters.reheat < base.reheat)) errors.push('quick shutters should run hotter and faster, with less reheat');
+  if (!(louvres.late < base.late && louvres.speed < base.speed && louvres.reheat > base.reheat * 1.2)) errors.push('big louvres should run cooler and slower, with more reheat');
+  if (!(gills.reheat < base.reheat && gills.speed > base.speed)) errors.push('fixed gills should be quicker through the air, with less reheat');
+  // Reheat modes: longer burns, paid for in fuel (spray) or in engine wear (bleed); no other cooler wears the engine under the red line.
+  if (!(spray.reheat > base.reheat * 1.4 && spray.fuel > 1 && !spray.wear)) errors.push('the fuel-spray cooler should buy reheat with fuel');
+  if (!(bleed.reheat > shutters.reheat * 1.4 && bleed.wear)) errors.push('the bleed-air cooler should buy reheat with engine wear');
+  for (const id of ['thermostat', 'gills', 'louvres', 'shutters']) if (row[id].wear) errors.push(`${id} wears the engine under the red line`);
+
+  // The driver can ease it off, never push it past what the part allows.
+  const eased = fitted('thermostat', 0.2), easedRun = hold(eased, 60);
+  if (!(easedRun.late < base.late - 0.1 && easedRun.speed < base.speed)) errors.push('easing the cooler off does not run the engines cooler and slower');
+  const pod = new Pod({ id: 0, name: 'test', spec: fitted('louvres'), color: 0, ai: {} });
+  pod.heatTarget = 0.8;
+  if (heatTargetOf(pod) !== topHeat(pod)) errors.push('Q / E can run the engines hotter than the cooler allows');
+  pod.heatTarget = 0.4;
+  if (heatTargetOf(pod) !== 0.4) errors.push('Q / E cannot run the engines cooler');
+  // A low red line caps every cooler under it.
+  const strada = { spec: sanitizeSpec({ ...clone(stock), parts: { ...stock.parts, engines: 'strada', flaps: 'shutters' } }) };
+  if (!(topHeat(strada) < podStats(strada.spec).redLineHeat)) errors.push('a cooler can hold the engines at their red line');
+  // The thermostat reads late, so it overshoots on the afterburner.
+  const bursts = hold(stock, 45, { boost: (t) => t % 15 < 2 });
+  if (!(bursts.peak > 0.62)) errors.push(`the thermostat didn't overshoot on afterburner (${bursts.peak.toFixed(2)})`);
+  // Specs saved with the old manual flaps still load: same part, now automatic.
+  const old = { ...clone(stock), parts: { ...stock.parts, flaps: 'gills' }, flaps: { system: 'normally open', target: 0.4 } };
+  const loaded = sanitizeSpec(old);
+  if (loaded.parts.flaps !== 'gills' || JSON.stringify(loaded.flaps) !== '{"ease":0}') errors.push('an old manual-flap spec does not load as an automatic cooler');
+  return errors.map((e) => `coolers: ${e}`);
 }
 
 /** Seasons, the ranking of 60, going up and down, titles, and what they pay (shared/season.js, racers.js). */
@@ -1097,13 +1101,13 @@ function buildChecks() {
   const sprintStats = podStats(sprint), haulStats = podStats(hauler);
   if (!(sprintStats.redLineHeat < 0.85 && sprintStats.durability < 1 && sprintStats.cooling < 1)) errors.push('the sprint engine should run hot with a low red line');
   if (!(haulStats.cooling > 1 && haulStats.response < 1)) errors.push('the Haulmaster should run cool and spool slowly');
-  // A sprint engine left on closed flaps cooks itself; the stock engine wears far less in the same minute.
-  const cook = (spec) => {
-    const pod = new Pod({ id: 0, name: 'test', spec: { ...spec, flaps: { system: 'normally closed', target: 0.6 } }, color: 0, ai: {} });
+  // A sprint engine with its vents jammed shut cooks itself; the stock engine wears far less in the same time.
+  const cook = (spec) => withVentsJammed(0, (jam) => {
+    const pod = jam(new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }));
     pod.state = 'racing';
     for (let t = 0; t < 40; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
     return 1 - Math.min(pod.components.engineL.integrity, pod.components.engineR.integrity);
-  };
+  });
   const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
   if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
   // Intakes, nozzles, plating and fuel tanks each trade one thing for another.
@@ -1160,7 +1164,7 @@ function buildChecks() {
   if (best.length) errors.push(`${best[0][0]} is best at everything`);
   console.log(`\n=== Pod build ===\n  turn rate: short rig ${short.toFixed(3)}, stock ${base.toFixed(3)}, +10% rigging ${trimmedLong.toFixed(3)}, strut frame ${long.toFixed(3)}`);
   console.log(`  top speed: no fins ${top(finless).toFixed(1)}, stock ${top(ref).toFixed(1)}, square quad ${top(finned).toFixed(1)}, Strada ${top(sprint).toFixed(1)}, Haulmaster ${top(hauler).toFixed(1)}`);
-  console.log(`  engine wear, 40 s flat out on closed flaps: Strada ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Warden ${cookedGarrison.toFixed(3)}`);
+  console.log(`  engine wear, 40 s flat out with the vents shut: Strada ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Warden ${cookedGarrison.toFixed(3)}`);
   for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join(' ')}`);
   return errors.map((e) => `pod build: ${e}`);
 }
@@ -1234,6 +1238,143 @@ function partEffectChecks() {
   return errors.map((e) => `part effects: ${e}`);
 }
 
+/** Water injection (shared/water.js): only with the afterburner lit, more push and less heat, once, and never a turn. */
+function waterChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const fit = (compressor) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, compressor } });
+  /** Flat out on the spot from 60; reheat and water: true, false or a function of the time. */
+  const run = (compressor, seconds, { boost = true, water = true, steer = 0 } = {}) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: fit(compressor), color: 0, ai: {} });
+    pod.vx = Math.cos(pod.heading) * 60; pod.vy = Math.sin(pod.heading) * 60;
+    for (const e of [pod.components.engineL, pod.components.engineR]) { e.spool = 1; e.heat = 0.2; }
+    const at = (v, t) => (typeof v === 'function' ? v(t) : v);
+    let distance = 0;
+    drainEvents();
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      stepPodPhysics(pod, { left: 1, right: 1 - steer, boost: at(boost, t), water: at(water, t) }, FIXED_DT);
+      distance += pod.speed * FIXED_DT;
+      pod.x = pod.y = 0;
+    }
+    return { pod, distance, speed: pod.speed, heat: pod.components.engineL.heat, empties: drainEvents().filter((e) => e.type === 'waterOut').length };
+  };
+  for (const id of ['wet', 'methanol']) {
+    const dry = run(id, 2, { water: false }), wet = run(id, 2), full = dry.pod.water;
+    check(full > 1 && dry.pod.waterFlow === 0, `${id}: the water flows without being asked`);
+    check(wet.speed > dry.speed + 5 && wet.heat < dry.heat - 0.05, `${id}: no more push, or no cooler, on water (${wet.speed.toFixed(1)} at ${wet.heat.toFixed(2)}, ${dry.speed.toFixed(1)} at ${dry.heat.toFixed(2)})`);
+    check(Math.abs(wet.pod.angVel) < 1e-9, `${id}: the water turns the pod`);
+    check(run(id, 2, { boost: false }).pod.water === full, `${id}: water is spent with the afterburner out`);
+    // Once: it runs dry, says so once, stops flowing, and a respawn does not refill it.
+    const spent = run(id, full + 3, { boost: (t) => t % 2 < 1.99 });
+    spent.pod.water = Math.min(spent.pod.water, FIXED_DT / 2);
+    spent.pod.respawn(false);
+    check(spent.pod.water < 0.1 && spent.pod.waterFlow === 0, `${id}: water comes back`);
+    const empty = run(id, 1.5 + full * 3, { boost: true });
+    check(empty.pod.water > 0 || empty.empties === 1, `${id}: running dry was said ${empty.empties} times`);
+    // When to spend it: early covers more ground, late is faster at the end.
+    const reheat = (t) => t < 1.5 || t > 6.5;
+    const early = run(id, 8, { boost: reheat, water: (t) => t < 1.5 }), late = run(id, 8, { boost: reheat, water: (t) => t > 6.5 });
+    check(early.distance > late.distance && late.speed > early.speed + 3, `${id}: no choice between a launch (${early.distance.toFixed(0)}, ${early.speed.toFixed(1)}) and a trap speed (${late.distance.toFixed(0)}, ${late.speed.toFixed(1)})`);
+    console.log(`  ${id}: 2 s of reheat from 60 ends at ${wet.speed.toFixed(1)} on water, ${dry.speed.toFixed(1)} dry; rated ${podRating(fit(id))}`);
+    // The kit is weight until it is spent, and counts towards the rating.
+    check(podMass(dry.pod) > podMass(wet.pod) + 0.01, `${id}: the water weighs nothing`);
+    check(podRating(fit(id)) > STOCK_RATING + 10, `${id}: not in the pod rating`);
+  }
+  const none = run('stock', 2);
+  check(none.pod.water === 0 && none.pod.waterFlow === 0 && none.speed === run('stock', 2, { water: false }).speed, 'a pod without a kit gains from the water key');
+  // Over the network: the key, and what is left.
+  check(sanitizeInput({ water: true }).water === true && sanitizeInput({ water: 1 }).water === false, 'the water key does not reach the host');
+  const { pod } = run('wet', 1), copy = new Pod({ id: 0, name: 'copy', spec: fit('wet'), color: 0, ai: {} });
+  unpackPod(copy, packPod(pod));
+  check(Math.abs(copy.water - pod.water) < 0.001 && copy.waterFlow === pod.waterFlow && pod.waterFlow === 1, 'the water does not reach the other players');
+  return errors.map((e) => `water injection: ${e}`);
+}
+
+/** Engines built from two (shared/engineBuild.js, the bench in garage.js): what the pieces add up to, airflow, settings, wrecks and rules. */
+function engineChecks() {
+  const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
+  const stock = PRESETS['Redline Special'], none = { burner: 0, turbine: 0, compressor: 0 };
+  const built = (burner, turbine, { set = {}, compressor = 'stock', cond = {} } = {}) => sanitizeSpec({ ...clone(stock), cond,
+    parts: { ...BASE_PARTS, engines: burner, compressor }, build: { burner: { part: burner }, turbine: { part: turbine }, set: { ...none, ...set } } });
+  const shop = (engines, extra = {}) => sanitizeSpec({ ...clone(stock), parts: { ...BASE_PARTS, engines }, ...extra });
+  const same = (a, b) => Object.keys(a).every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+  // Both pieces of one engine are that engine, new or worn, with any compressor.
+  for (const id of Object.keys(PARTS.engines)) {
+    check(same(podBuild(built(id, id)), podBuild(shop(id))), `the two halves of a ${id} are not a ${id}`);
+    check(same(podBuild(built(id, id, { cond: { engines: 0.5, burner: 0.5, turbine: 0.5 } })), podBuild(shop(id, { cond: { engines: 0.5 } }))), `a worn ${id} changes when it comes apart`);
+  }
+  check(!engineAir(built('strada', 'strada', { compressor: 'low' })) && !engineAir(shop('strada')), 'an engine as sold is fussy about its compressor');
+  // Airflow: a big burner starves on a small compressor, a small one surges on a big one, and close is close enough.
+  const starved = built('strada', 'warden', { compressor: 'low' }), fed = built('strada', 'warden', { compressor: 'high' }), surging = built('pitpony', 'warden', { compressor: 'high' });
+  check(engineAir(starved).state === 'starved' && engineAir(fed).state === 'balanced' && engineAir(surging).state === 'surging', 'airflow is judged wrongly');
+  const flat = (b, c) => podBuild({ ...b, build: undefined, parts: { ...b.parts, compressor: c } });
+  check(podBuild(starved).thrust < flat(starved, 'low').thrust - 0.05 && podBuild(starved).heat > flat(starved, 'low').heat + 0.1, 'a starved burner does not lose push and run hot');
+  check(podBuild(surging).stall > flat(surging, 'high').stall + 0.3 && podBuild(surging).damping < 1, 'a compressor that is too big does not surge');
+  // Settings: worth a point or so each, and enough to talk a near miss into balance.
+  const near = built('warden', 'circuito'), nudged = built('warden', 'circuito', { set: { compressor: 2 } });
+  check(engineAir(near).state === 'starved' && engineAir(nudged).state === 'balanced' && podRating(nudged) > podRating(near), 'settings do not bring a near miss into balance');
+  const step = podRating(built('kestrel', 'circuito', { set: { burner: 2 } })) - podRating(built('kestrel', 'circuito'));
+  check(step >= 1 && step <= 4, `two steps on the burner are worth ${step} points`);
+  check(sanitizeSpec({ ...near, build: { ...near.build, set: { burner: 99, turbine: 1.5 } } }).build.set.burner === 3, 'settings are not kept within reach');
+  // The build goes when another engine is fitted, or with nonsense in it, and the look follows the pieces.
+  check(!sanitizeSpec({ ...near, parts: { ...near.parts, engines: 'strada' } }).build && !sanitizeSpec({ ...near, build: { burner: { part: 'x' } } }).build, 'a build outlives its engine');
+  check(near.engine.bodyRadius === PARTS.engines.warden.look.bodyRadius && near.engine.length === PARTS.engines.circuito.look.length, 'a built engine does not look like its pieces');
+  // Rules look inside: a barred maker's turbine is still barred.
+  check(entryFaults(near, { limit: null, rule: { text: 'No Vellani.', bar: 'vellani' } })[0]?.text.includes('Circuito'), 'a barred turbine gets past the rules');
+  check(ratingAsNew(built('warden', 'circuito', { cond: { engines: 0.5, burner: 0.2, turbine: 0.8 } })) === podRating(near), 'wear in the pieces counts against a limit');
+
+  // The junk yard's wrecks: one good piece each, cheap, never worth buying just to sell in halves.
+  for (let seed = 1; seed <= 60; seed++) {
+    const wrecks = Garage.stockShop(seed).filter((l) => l.build);
+    check(wrecks.length === Garage.SHOP_WRECKS && wrecks.every((l) => l.build[l.wreck].cond >= 0.7 && Math.min(l.build.burner.cond, l.build.turbine.cond) < 0.25), `the wrecks of yard ${seed} are wrong`);
+    for (const w of wrecks) check(w.price > ['burner', 'turbine'].reduce((sum, kind) => sum + Garage.sellPrice({ kind, ...w.build[kind] }), 0) && w.price < Garage.priceAt('engines', w.part, w.build[w.wreck].cond, true, w.roll), `a wreck is priced at ${w.price}`);
+  }
+  const g = Career.newCareer(42), wreck = g.shop.stock.find((l) => l.build);
+  g.credits = 20000;
+  const w = Shops.orderParts(g, [wreck.id]).items[0], own = Garage.fittedItem(g, 'engines'), before = own.part;
+  check(w?.build && Garage.itemPrice(w) > 0, 'a wreck did not arrive in two pieces');
+  // Its good piece goes into the engine on the pod, which stays on the pod. The leftovers go on the shelf.
+  const good = wreck.wreck, plan = { into: own.id, burner: own.id, turbine: own.id, [good]: w.id, set: { ...none, burner: -1 }, name: '  <b>Old "Smokey"  ' };
+  const wanted = Garage.draftEngine(g, plan), rating = podRating(Garage.specWith(g, 'engines', wanted));
+  check(Career.buildEngineFor(g, plan).ok && g.fitted.engines === own.id && own.build[good].part === wreck.part && own.name === 'bOld Smokey', `the bench did not build the plan (${own.name})`);
+  check(podRating(Garage.garageSpec(g)) === rating && !g.items.includes(w) && g.pieces.length === 2, 'the engine is not what the bench said, or the leftovers are gone');
+  check(g.pieces.some((p) => p.kind === good && p.part === before) && g.pieces.some((p) => p.kind !== good && p.part === wreck.part), 'the wrong pieces are on the shelf');
+  check(JSON.stringify(Career.sanitizeCareer(JSON.parse(JSON.stringify(g)))) === JSON.stringify(g), 'a career with a built engine does not load the same');
+  // The leftovers make an engine as well, and repairs, wear and sales all know the pieces.
+  const [burner, turbine] = ['burner', 'turbine'].map((kind) => g.pieces.find((p) => p.kind === kind));
+  const spare = Garage.buildEngine(g, { into: null, burner: burner.id, turbine: turbine.id, set: none }).item;
+  check(spare && g.pieces.length === 0 && Garage.spareItems(g, 'engines').includes(spare), 'two loose pieces do not make an engine');
+  check(Garage.repairItem(g, spare.id).ok && spare.cond === 1 && spare.build.burner.cond === 1 && Garage.repairCost(spare) === 0, 'a built engine is not repaired whole');
+  Garage.repairItem(g, own.id);
+  Career.applyDamage(g, { end: { engineL: 0.7, engineR: 0.7, cockpit: 1 } }, () => 0.5);
+  check(own.build.turbine.cond < own.build.burner.cond && Math.abs(own.cond - (own.build.turbine.cond + own.build.burner.cond) / 2) < 0.002, 'the pieces do not wear on their own');
+  Garage.setCond(own, 0.5);
+  const engines = g.items.length, value = Garage.sellPrice(spare);
+  check(Garage.sellItem(g, spare.id).ok && value > 0 && g.items.length === engines - 1, 'a built engine does not sell');
+  check(!Garage.buildEngine(g, { into: own.id, burner: 'q999', turbine: own.id, set: none }).ok && !Garage.draftEngine(g, { into: null, burner: own.id, turbine: own.id, set: none }), 'the bench used a piece that is not there, or on the pod');
+  // Putting an engine back as it was sold leaves a plain engine.
+  const h = Garage.newGarage(3), e = Garage.fittedItem(h, 'engines');
+  Garage.buildEngine(h, { into: e.id, burner: e.id, turbine: e.id, set: { ...none, turbine: 2 } });
+  check(!!e.build, 'a setting did not take');
+  Garage.buildEngine(h, { into: e.id, burner: e.id, turbine: e.id, set: none });
+  check(!e.build && h.pieces.length === 0 && JSON.stringify(Garage.garageSpec(h)) === JSON.stringify(Garage.garageSpec(Garage.newGarage(3))), 'an engine put back as sold is not the one that was sold');
+  // In a championship the engine on the pod stays as it is, apart from its name. A spare is fair game.
+  h.season = { ...Career.newCareer(3).season };
+  h.season.at = h.season.calendar.findIndex((ev) => ev.cup);
+  h.season.run = { own: true, t: { round: 1 } };
+  const locked = { into: e.id, burner: e.id, turbine: e.id, set: { ...none, turbine: 1 } };
+  check(Career.buildLocked(h) && !Career.buildEngineFor(h, locked).ok && Career.buildEngineFor(h, { ...locked, set: none, name: 'Mags' }).ok && e.name === 'Mags', 'the build lock does not hold the engine');
+  // A save from before the wrecks gets them once; after that a bought one stays gone.
+  const old = JSON.parse(JSON.stringify(Garage.newGarage(42)));
+  old.shop.stock = old.shop.stock.filter((l) => !l.build); delete old.shop.wrecks; delete old.pieces;
+  const upgraded = Garage.sanitizeGarage(old);
+  check(upgraded.shop.stock.length === YARD_ADS && upgraded.pieces.length === 0, 'an old save does not get the wrecks');
+  upgraded.shop.stock = upgraded.shop.stock.filter((l) => !l.build);
+  check(Garage.sanitizeGarage(upgraded).shop.stock.length === Garage.SHOP_SIZE, 'a wreck that was bought came back');
+  return errors.map((error) => `engine building: ${error}`);
+}
+const YARD_ADS = Garage.SHOP_SIZE + Garage.SHOP_WRECKS;
+
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
 function garageChecks() {
   const errors = [];
@@ -1244,7 +1385,7 @@ function garageChecks() {
   if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
   // The junk yard: a full page of ads with something for every slot, the same from the same seed, all used, from every maker.
   const stock = g.shop.stock;
-  if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== SLOT_KEYS.length) errors.push('the junk yard does not have something for every slot');
+  if (stock.length !== YARD_ADS || new Set(stock.map((l) => l.slot)).size !== SLOT_KEYS.length) errors.push('the junk yard does not have something for every slot');
   if (JSON.stringify(Garage.stockShop(42)) !== JSON.stringify(stock)) errors.push('the shop stock does not follow from its seed');
   const makers = new Set();
   for (let seed = 1; seed <= 50; seed++) for (const l of Garage.stockShop(seed)) { if (!(l.cond >= 0.35 && l.cond <= 0.9)) errors.push(`the junk yard sells a part at ${l.cond}`); makers.add(PARTS[l.slot][l.part].maker); }
@@ -1278,7 +1419,7 @@ function garageChecks() {
   const seedBefore = g.shop.seed;
   let restocks = 0;
   for (let i = 0; i < Garage.SHOP_RESTOCK_RACES; i++) if (Garage.awardRace(g, { place: 1, out: false, difficulty: 'normal' }, 999).restocked) restocks++;
-  if (restocks !== 1 || g.shop.seed === seedBefore || g.shop.stock.length !== Garage.SHOP_SIZE) errors.push('the shop did not restock after its races');
+  if (restocks !== 1 || g.shop.seed === seedBefore || g.shop.stock.length !== YARD_ADS) errors.push('the shop did not restock after its races');
   // Saving and loading changes nothing; junk is made safe, and every slot keeps a part.
   if (JSON.stringify(Garage.sanitizeGarage(JSON.parse(JSON.stringify(g)))) !== JSON.stringify(g)) errors.push('a saved garage does not load the same');
   const hacked = JSON.parse(JSON.stringify(g));
@@ -1321,7 +1462,7 @@ function shopChecks() {
   // A career from the junk shop days gets the yard's ads; one that bought everything does not get them back.
   const old = JSON.parse(JSON.stringify(g));
   old.shop.stock = [{ id: `s${old.shop.seed}-0` }, { id: `s${old.shop.seed}-3` }];
-  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE, 'an old junk shop did not become a full junk yard');
+  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS, 'an old junk shop did not become a full junk yard');
   old.shop.stock = [];
   check(Garage.sanitizeGarage(old).shop.stock.length === 0, 'a sold out junk yard restocks on a reload');
   // Ads: always the same words for the same ad.
@@ -1664,25 +1805,24 @@ function contactChecks() {
 }
 
 /**
- * The left hand's systems: fuel map and the auto flaps' live target heat. Rich must be a little faster,
+ * The left hand's systems: fuel map and the cooler's live target heat. Rich must be a little faster,
  * hotter and thirstier than normal, lean the reverse, the effect must stay modest, and it must never turn
  * the pod. The settings arrive in a human's input (also over the LAN) and the AI picks maps itself.
  */
 function systemsChecks() {
   const errors = [];
-  // Flaps held open (no heat, so no heat bonus) for the map's own push; shut for its heat.
-  const run = (map, system = 'normally open') => {
-    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-    pod.spec = { ...pod.spec, flaps: { system, target: 0.6 } };
+  // Vents jammed open (little heat, so little heat bonus) for the map's own push; shut for its heat.
+  const run = (map, vents = 1) => withVentsJammed(vents, (jam) => {
+    const pod = jam(new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} }));
     pod.fuelMap = map;
     const fuel0 = pod.fuel;
     for (let t = 0; t < 20; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false }, FIXED_DT);
     return { speed: pod.speed, heat: pod.components.engineL.heat, burn: fuel0 - pod.fuel, spin: Math.abs(pod.angVel) };
-  };
-  const r = Object.fromEntries(FUEL_MAPS.map((m) => [m, { ...run(m), heat: run(m, 'normally closed').heat }]));
+  });
+  const r = Object.fromEntries(FUEL_MAPS.map((m) => [m, { ...run(m), heat: run(m, 0).heat }]));
   console.log(`
 === Fuel map ===
-${FUEL_MAPS.map((m) => `  ${m}: 20 s full dry speed ${r[m].speed.toFixed(1)} (flaps open), heat ${r[m].heat.toFixed(3)} (flaps shut), burn ${r[m].burn.toFixed(2)}`).join('\n')}`);
+${FUEL_MAPS.map((m) => `  ${m}: 20 s full dry speed ${r[m].speed.toFixed(1)} (vents open), heat ${r[m].heat.toFixed(3)} (vents shut), burn ${r[m].burn.toFixed(2)}`).join('\n')}`);
   if (!(r.rich.speed > r.normal.speed && r.normal.speed > r.lean.speed)) errors.push('fuel map: rich should be fastest, lean slowest');
   if (!(r.rich.heat > r.normal.heat && r.normal.heat > r.lean.heat)) errors.push('fuel map: rich should run hottest, lean coolest');
   if (!(r.rich.burn > r.normal.burn && r.normal.burn > r.lean.burn)) errors.push('fuel map: rich should burn most, lean least');
@@ -1691,16 +1831,16 @@ ${FUEL_MAPS.map((m) => `  ${m}: 20 s full dry speed ${r[m].speed.toFixed(1)} (fl
 
   // Input: settings are applied as sent, kept when not sent, and cleaned up from the network.
   const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
-  const built = flapSystem(pod).target;
-  applySystemsInput(pod, sanitizeInput({ fuelMap: 'rich', heatTarget: 0.72 }));
-  if (pod.fuelMap !== 'rich' || flapSystem(pod).target !== 0.72) errors.push('systems input not applied');
+  const built = heatTargetOf(pod);
+  applySystemsInput(pod, sanitizeInput({ fuelMap: 'rich', heatTarget: 0.45 }));
+  if (pod.fuelMap !== 'rich' || heatTargetOf(pod) !== 0.45) errors.push('systems input not applied');
   applySystemsInput(pod, IDLE_INPUT);
-  if (pod.fuelMap !== 'rich' || flapSystem(pod).target !== 0.72) errors.push('idle input reset the systems');
+  if (pod.fuelMap !== 'rich' || heatTargetOf(pod) !== 0.45) errors.push('idle input reset the systems');
   const lan = sanitizeInput({ fuelMap: 'nitro', heatTarget: 5 });
-  if (lan.fuelMap !== null || lan.heatTarget !== 0.8) errors.push('LAN input does not clean the fuel map / heat target');
+  if (lan.fuelMap !== null || lan.heatTarget !== 0.85) errors.push('LAN input does not clean the fuel map / heat target');
   if (sanitizeInput({ heatTarget: 'x' }).heatTarget !== null) errors.push('LAN input accepts a non-number heat target');
   pod.reset(0, 0);
-  if (pod.fuelMap !== 'normal' || flapSystem(pod).target !== built) errors.push('a new race does not reset the systems');
+  if (pod.fuelMap !== 'normal' || heatTargetOf(pod) !== built) errors.push('a new race does not reset the systems');
   return errors;
 }
 
@@ -1737,7 +1877,7 @@ const failures = !general ? [] : [
   ...systemsChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),
-  ...garageChecks(),
+  ...garageChecks(), ...engineChecks(),
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),
@@ -1745,12 +1885,13 @@ const failures = !general ? [] : [
   ...entryRuleChecks(),
   ...buildChecks(),
   ...partEffectChecks(),
+  ...waterChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),
   ...aeroChecks(),
   ...hotZoneChecks(),
-  ...flapChecks(),
+  ...coolerChecks(),
   ...steeringChecks(),
 ];
 /**

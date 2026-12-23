@@ -67,6 +67,29 @@
 .bench-row input[type=color] { height: 24px; padding: 0; }
 .bench-row .val { text-align: right; color: #fff2dc; }
 
+/* The engine bench: where each piece comes from, the air it gets and the settings. */
+#hangar .bench-list { gap: 4px; }
+#hangar .bench-list button { padding: 6px 10px; font-size: 13px; letter-spacing: 0.04em; text-transform: none; }
+#hangar .bench-list button.on { border-color: var(--hud-fg); background: rgba(255, 207, 138, 0.16); }
+#hangar .bench-list button .tags { display: block; margin-top: 2px; font-size: 11px; }
+#hangar .bench-list .worn { color: #ffb347; }
+#hangar .bench-list .bad { color: #ff7a55; }
+.air { display: grid; grid-template-columns: 1fr 120px 28px; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
+.air .bar { height: 10px; background: #2a1d12; border: 1px solid var(--hud-line); }
+.air .bar i { display: block; height: 100%; background: #b98a4e; }
+.air span { text-align: right; color: #fff2dc; }
+.gain-air .bar i { background: var(--hud-ok); }
+.cost-air .bar i { background: #ff7a55; }
+.tune-row { display: grid; grid-template-columns: 78px 1fr 28px 24px 28px 1fr; gap: 5px; align-items: center; margin: 5px 0; font-size: 12px; }
+#hangar .tune-row button { padding: 3px 0; font-size: 14px; }
+.tune-row b { text-align: center; color: #fff2dc; font-weight: normal; }
+.tune-row .tags { font-size: 11px; }
+.tune-row label + .tags { text-align: right; }
+#hangar .limit { color: var(--hud-dim); line-height: 1.4; }
+#hangar .limit b { color: #fff2dc; }
+#hangar .name-row { grid-template-columns: 70px 1fr; margin: 12px 0; }
+#hangar .name-row input { width: 100%; padding: 5px 7px; }
+
 /* Stats: a bar from the middle (stock parts), and the change a part would make on top of it. */
 #hangar-stats h2 { margin: 10px 0 4px; }
 .top-speed { margin-top: 8px; color: var(--hud-dim); }

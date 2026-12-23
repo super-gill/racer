@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, water injection, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -143,6 +143,38 @@ const parts = {
     check('Q leaves for the main menu', true);
   },
 
+  async water(browser, errors) {
+    const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
+    await click('[data-go="practice"]');
+    await click('[data-mode="practice"]');
+    await menuPage('setup');
+    await click('[data-track="flats"]');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    check('no water bar without a kit', !await page.locator('#water-row').isVisible());
+    await page.evaluate(() => {
+      const me = __dev.pods.find((p) => p.human);
+      me.spec = { ...me.spec, parts: { ...me.spec.parts, compressor: 'methanol' } };
+      me.water = 3;
+    });
+    await page.locator('#water-row').waitFor();
+    check('the water bar shows the kit full', (await text('#water-left')) === '3.0 s', await text('#water-left'));
+    // On the grid, engines up: Shift alone leaves the water be, F spends it.
+    const water = () => page.evaluate(() => __dev.pods.find((p) => p.human).water);
+    for (const key of ['Space', 'Shift']) await page.keyboard.down(key);
+    await page.evaluate(() => __dev.fastForward(3));
+    check('the afterburner alone spends no water', await water() === 3);
+    await page.keyboard.down('f');
+    await page.evaluate(() => __dev.fastForward(0.5));
+    const left = await water();
+    check('F spends it', left < 2.6 && left > 0, left.toFixed(2));
+    await page.evaluate(() => { __dev.pods.find((p) => p.human).water = 0.05; __dev.fastForward(0.2); });
+    await toast('Water tank empty');
+    // The message comes with the event, the bar a frame later.
+    await page.waitForFunction(() => document.getElementById('water-left').textContent === 'empty');
+    check('and says when it is gone', true);
+  },
+
   async cup(browser, errors) {
     const { page, text, shown, hidden, click, finish } = await open(browser, '?autodrive', errors);
     await click('[data-go="practice"]');
@@ -164,7 +196,7 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
@@ -184,6 +216,19 @@ const parts = {
     await click('[data-do="orderfit"]');
     const shopped = await career();
     check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
+    await click('#hangar-panel [data-do="close"]');
+
+    // The engine bench: a setting and a name, tried on the stand, then built into the engine on the pod.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
+    check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
+    await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
+    await click('#hangar-panel [data-do="fire"]');
+    check('it shows the airflow, the limit and how it runs', await text('#hangar-panel').then((page) => ['Burner wants', 'under', 'It runs clean'].every((said) => page.includes(said))));
+    check('and builds nothing until told to', !(await career()).items.some((it) => it.build));
+    await page.fill('#engine-name', 'Old Smokey');
+    await click('#hangar-panel [data-do="buildit"]');
+    const engine = await career().then((c) => c.items.find((it) => it.id === c.fitted.engines));
+    check('a built engine is saved, on the pod', engine.name === 'Old Smokey' && engine.build.set.turbine === 1, JSON.stringify(engine));
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');
