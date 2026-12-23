@@ -157,7 +157,6 @@ export function sanitizeInput(input) {
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
     slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true,
     recover: input?.recover === true,
-    flapL: input?.flapL === true, flapR: input?.flapR === true,
     fuelMap: FUEL_MAPS.includes(input?.fuelMap) ? input.fuelMap : null,
     heatTarget: sanitizeHeatTarget(input?.heatTarget),
   };

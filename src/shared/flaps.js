@@ -1,106 +1,87 @@
 /**
- * Cooling flaps. A hot engine makes more power, so the flaps trade cooling against thrust and drag:
- * closed, the heat is trapped and keeps climbing (more push, a touch less drag, but on towards the red
- * line, where the engines wear and then flame out); open, they settle at a low heat (safe, a little more
- * drag). A running engine always makes heat (physics.js), so even wide open it never goes cold.
+ * Coolers. A hot engine makes more power, so how hot the engines may run is a trade: near the red line
+ * they push harder, but there is less room to use the afterburner before they overheat.
  *
- * How the flaps are worked comes with the cooling flap part fitted in the workshop (parts.js), which
- * sets spec.flaps.system. The part also sets how fast they move and how well they cool and drag open:
+ * Every cooler is automatic. A thermostat on each engine works that engine's vents (called flaps in the
+ * code) to hold it near the cooler's working heat: shut they trap the heat, open they let it out for a
+ * little more drag. Its sensor lags, so the engines overshoot when the afterburner lights. What differs
+ * is the cooler fitted (parts.js, slot 'flaps'), through these build stats (podBuild.js):
  *
- *   auto             a thermostat holds the engines near a target heat (spec.flaps.target). Easy, but
- *                    its sensor lags, so it overshoots when you light the afterburner, and it aims
- *                    a little under the target, so it leaves some speed on the table.
- *   normally open    open unless you hold the key: hold to close for a heat-up burst, let go to cool.
- *                    The safe pick.
- *   normally closed  closed unless you hold the key: hold to open and dump heat. The expert pick:
- *                    fastest, but watch the gauge.
+ *   flapTop        the working heat: how hot it lets the engines run (tuning.flapTopHeat on the stock one)
+ *   flapOpen       how much the vents cool wide open      flapDrag   the drag they add open
+ *   flapSpeed      how fast they sense and move
+ *   reheatCooling  a reheat mode: extra cooling for as long as the afterburner is lit, paid for in fuel
+ *                  (reheatFuel) or in engine wear (reheatWear)
  *
- * Each engine has its own flaps (most tracks turn one way more than the other, so one engine runs
- * hotter). Keys: with mouse steering A works the left engine's flaps and D the right's; in every
- * scheme Left arrow works the left engine's, Right arrow the right's, F both (and Down both, except
- * in manual levers mode, where Down is the right lever). On auto, Q / E nudge the target heat down
- * and up during a race. See client/input.js.
+ * The driver can run cooler than the part allows, never hotter: set in the workshop (spec.flaps.ease) and
+ * moved during a race with Q / E (pod.heatTarget). See client/controls.js.
  *
- * The flaps take a moment to move. The heat bonus is the same extra push on both engines, so it
- * never turns the pod. Every number is in tuning.js (group Cooling flaps).
+ * The heat bonus is the same extra push on both engines, so it never turns the pod. Every number is in
+ * tuning.js (group Cooling).
  */
 import { tuning } from './tuning.js';
 import { clamp } from './utils.js';
 import { buildOf, redLineOf } from './podBuild.js';
 
-export const FLAP_SYSTEMS = ['auto', 'normally open', 'normally closed'];
-export const FLAP_SYSTEM_NAMES = { auto: 'Auto', 'normally open': 'Normally open', 'normally closed': 'Normally closed' };
-
-export const HEAT_TARGET_MIN = 0.3, HEAT_TARGET_MAX = 0.8;
+/** The lowest and highest heat any target can be set to; a pod's own cooler sets a lower top (topHeat). */
+export const HEAT_TARGET_MIN = 0.3, HEAT_TARGET_MAX = 0.85;
 const validTarget = (t) => typeof t === 'number' && Number.isFinite(t);
 
-/**
- * The pod's flap system and auto target heat. The target starts where the build set it (workshop) and
- * can be nudged during a race with Q / E (pod.heatTarget). Anything unknown means auto at 0.6.
- */
-export function flapSystem(pod) {
-  const f = pod.spec?.flaps;
-  const live = pod.heatTarget, built = f?.target;
-  return {
-    system: FLAP_SYSTEMS.includes(f?.system) ? f.system : 'auto',
-    target: clamp(validTarget(live) ? live : validTarget(built) ? built : 0.6, HEAT_TARGET_MIN, HEAT_TARGET_MAX),
-  };
+/** The working heat of a pod's cooler: the hottest it will run the engines. Never above just under their red line. */
+export const topHeat = (pod) => clamp(tuning.flapTopHeat + buildOf(pod).flapTop - 1, HEAT_TARGET_MIN, Math.min(HEAT_TARGET_MAX, redLineOf(pod) - 0.05));
+
+/** The heat the thermostats hold now: the cooler's working heat, less what the build eases off, or where Q / E put it. */
+export function heatTargetOf(pod) {
+  const top = topHeat(pod);
+  return clamp(validTarget(pod.heatTarget) ? pod.heatTarget : top - (pod.spec?.flaps?.ease ?? 0), HEAT_TARGET_MIN, top);
 }
 
 /** A live heat target from the network or the keys, kept in range. Returns null for anything that isn't a number. */
 export const sanitizeHeatTarget = (t) => (validTarget(t) ? clamp(t, HEAT_TARGET_MIN, HEAT_TARGET_MAX) : null);
 
 /**
- * Each engine has its own flaps, kept on the engine's state (pod.js): flapPos 0 closed to 1 open,
- * flapSensed the thermostat's (lagging) reading of that engine's heat, flapAiHold the AI's key.
+ * Moves a pod's vents for one step. Each engine has its own, kept on the engine's state (pod.js): flapPos 0
+ * shut to 1 open, flapSensed the thermostat's (lagging) reading of that engine's heat. So a cool engine is
+ * never chilled because the other is hot. Shut while under the aim, opening further the hotter it reads.
  */
-const ENGINES = ['engineL', 'engineR'];
-
-/**
- * Where the thermostat wants an engine's flaps: shut while under its aim, opening further the hotter it reads.
- * It never aims above the engine's red line (a sprint engine's red line is low), though it can still overshoot.
- */
-function thermostat(engine, target, redLine) {
-  const aim = Math.min(target, redLine - 0.05) - tuning.flapAutoMargin;
-  return clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
-}
-
-/**
- * Moves a pod's flaps for one step, each engine on its own. heldL, heldR: that engine's flap key
- * is held, which closes normally open flaps or opens normally closed ones; auto ignores the keys
- * and runs a thermostat per engine, so a cool engine is never chilled because the other is hot.
- */
-export function updateFlaps(pod, heldL, heldR, dt) {
-  const { system, target } = flapSystem(pod);
-  const step = dt * buildOf(pod).flapSpeed / Math.max(0.01, tuning.flapMoveTime);
-  const redLine = redLineOf(pod);
-  const sense = 1 - Math.exp(-dt / Math.max(0.01, tuning.flapAutoLag));
-  ENGINES.forEach((key, i) => {
-    const engine = pod.components[key];
-    const held = i === 0 ? heldL : heldR;
+export function updateFlaps(pod, dt) {
+  const speed = buildOf(pod).flapSpeed;
+  const step = dt * speed / Math.max(0.01, tuning.flapMoveTime);
+  const sense = 1 - Math.exp(-dt * speed / Math.max(0.01, tuning.flapAutoLag));
+  const aim = heatTargetOf(pod) - tuning.flapAutoMargin;
+  for (const engine of [pod.components.engineL, pod.components.engineR]) {
     engine.flapSensed += (engine.heat - engine.flapSensed) * sense;
-    const want = system === 'auto' ? thermostat(engine, target, redLine)
-      : system === 'normally open' ? (held ? 0 : 1)
-        : (held ? 1 : 0);
+    const want = clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
     engine.flapPos += clamp(want - engine.flapPos, -step, step);
-  });
+  }
 }
 
 /**
- * How well an engine sheds heat at its flap position: 1 at half open, more open, none closed (flapCoolClosed).
- * build: the pod's build, whose flapOpen scales the extra cooling when open (big louvres cool more).
+ * How well an engine sheds heat now: 1 with the vents half open, more open, none shut (flapCoolClosed),
+ * plus the cooler's reheat mode while the afterburner is lit.
  */
-export function flapCooling(engine, build = null) {
+export function flapCooling(engine, build) {
   const p = engine.flapPos;
-  return p < 0.5 ? tuning.flapCoolClosed + (1 - tuning.flapCoolClosed) * (p / 0.5)
-    : 1 + (tuning.flapCoolOpen - 1) * (build?.flapOpen ?? 1) * ((p - 0.5) / 0.5);
+  const vents = p < 0.5 ? tuning.flapCoolClosed + (1 - tuning.flapCoolClosed) * (p / 0.5)
+    : 1 + (openCooling(build) - 1) * ((p - 0.5) / 0.5);
+  return vents + reheatCooling(build) * engine.afterburner;
 }
+/** Cooling with the vents wide open, as a multiple of half open. */
+export const openCooling = (build, T = tuning) => 1 + (T.flapCoolOpen - 1) * build.flapOpen;
+/** Extra cooling with the afterburner fully lit, on the same scale. */
+export const reheatCooling = (build) => Math.max(0, build.reheatCooling - 1);
 
-/** Drag multiplier from both engines' flaps: 1 at half open, a little less closed, a little more open. */
+/** True for a cooler with a reheat mode. */
+export const hasReheatMode = (pod) => reheatCooling(buildOf(pod)) > 0.01;
+
+/** Engine wear per second from a reheat mode that is paid for in wear (reheatWear is per 10 s of full afterburner). */
+export const reheatWear = (engine, build) => Math.max(0, build.reheatWear - 1) / 10 * engine.afterburner;
+
+/** Drag multiplier from both engines' vents: 1 at half open, a little less shut, a little more open. */
 export function flapDrag(pod) {
   const { engineL, engineR } = pod.components;
-  const open = ((engineL.flapPos + engineR.flapPos) / 2 - 0.5) * 2;     // -1 closed to 1 open
-  return 1 + tuning.flapDrag * open * (open > 0 ? buildOf(pod).flapDrag : 1);   // big louvres drag more open
+  const open = ((engineL.flapPos + engineR.flapPos) / 2 - 0.5) * 2;     // -1 shut to 1 open
+  return 1 + tuning.flapDrag * open * (open > 0 ? buildOf(pod).flapDrag : 1);   // big radiators drag more open
 }
 
 /**
@@ -112,31 +93,4 @@ export function heatPush(pod) {
   const { engineL, engineR } = pod.components;
   const dry = Math.max(0, Math.min(engineL.dryThrust ?? 0, engineR.dryThrust ?? 0));
   return tuning.heatPowerBonus * ((engineL.heat + engineR.heat) / 2) * dry;
-}
-
-/**
- * The flap keys for an AI driver (or a human's pod while the AI drives it), one per engine, with some
- * overlap so it doesn't flick a key every step. Normally closed: hold to open an engine's flaps once
- * it is hot, until it has cooled off. Normally open: hold to close them while it is cool and the
- * afterburner is off, until it is warm. hot, cool: those heats (the AI's difficulty sets them).
- * Returns { left, right }.
- */
-export function aiFlapKeys(pod, hot = tuning.flapAiHot, cool = tuning.flapAiCool) {
-  const { system } = flapSystem(pod);
-  // Those heats are for the standard red line: move them with this pod's (parts.js).
-  const shift = redLineOf(pod) - tuning.overstressHeat;
-  hot += shift; cool += shift;
-  const { engineL, engineR } = pod.components;
-  const lit = Math.max(engineL.afterburner, engineR.afterburner) > 0.5;
-  for (const engine of [engineL, engineR]) {
-    const heat = engine.heat;
-    if (system === 'normally closed') {
-      if (heat > hot) engine.flapAiHold = true;
-      else if (heat < cool) engine.flapAiHold = false;
-    } else if (system === 'normally open') {
-      if (lit || heat > hot - 0.05) engine.flapAiHold = false;
-      else if (heat < cool) engine.flapAiHold = true;
-    } else engine.flapAiHold = false;
-  }
-  return { left: engineL.flapAiHold, right: engineR.flapAiHold };
 }

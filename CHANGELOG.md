@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.47.0] - 2026-12-23
+
+### Changed
+- **Cooling is automatic on every pod**: no more vents to work by hand (the F, A / D and arrow cooling keys are gone). Q and E still run the engines cooler during a race, or back up to the cooler's own limit
+- **The cooler you fit now matters**: each one runs the engines at its own heat, so they differ in push, in how long you can hold the afterburner and in how they cope with slag. Quick shutters run hot and fast, Big louvres run cool with long reheats, Fixed gills are slippery but cool poorly, Rattle vents are a gamble
+- Pods and parts you already own keep the same cooler part, now automatic. Four stock pods and the works pods carry different coolers
+
+### Added
+- **Fuel-spray cooler** (Deepcut): a reheat mode that cools the engines while the afterburner is lit, and burns more fuel doing it
+- **Bleed-air cooler** (Vellani): runs hot, with a reheat mode that costs engine wear instead
+
 ## [0.46.0] - 2026-12-23
 
 ### Added

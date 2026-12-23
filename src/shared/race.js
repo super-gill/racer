@@ -223,7 +223,7 @@ export function simStep(dt, inputs = new Map()) {
 
 /**
  * The left hand's live engine settings from a human's input: the fuel map (fuelMap.js) and the auto
- * flaps' target heat (flaps.js). Both are sent as the setting itself, not as key presses, so a lost or
+ * coolers' target heat (flaps.js). Both are sent as the setting itself, not as key presses, so a lost or
  * repeated input can't knock them out of step. null (or anything unknown) leaves the setting as it is.
  */
 export function applySystemsInput(pod, input) {
@@ -234,7 +234,7 @@ export function applySystemsInput(pod, input) {
 
 /** Input for a human who is not pressing anything. */
 export const IDLE_INPUT = Object.freeze({
-  mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, slideCatch: false, airBrake: false, recover: false, flapL: false, flapR: false,
+  mode: 'linked', throttle: 0, steer: 0, balance: 0, left: 0, right: 0, full: false, cut: false, boost: false, slideCatch: false, airBrake: false, recover: false,
   fuelMap: null, heatTarget: null,
 });
 

@@ -502,7 +502,6 @@ function benchPanel() {
   const spec = garageSpec(career);
   let group = '', html = '<div class="sub">Trims and paint are free. Trims show on the stats as you move them.</div>';
   for (const [g, path, label, type, opts] of SPEC_SCHEMA) {
-    if (path === 'flaps.target' && spec.flaps.system !== 'auto') continue;    // only the thermostat has a target
     if (g !== group) { group = g; html += `<h2>${g}</h2>`; }
     const [part, field] = path.split('.'), value = spec[part][field], id = `bench-${path.replace('.', '-')}`;
     const input = type === 'select' ? `<select id="${id}" data-look="${path}">${opts.map((o) => `<option${o === value ? ' selected' : ''}>${o}</option>`).join('')}</select>`
@@ -609,7 +608,7 @@ function renderTags() {
   $('hangar-tags').innerHTML = SLOTS.map(([slot, label]) => {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
-    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Cooling f', 'F').replace('Fuel t', 'T'))} ${cond}</button>`;
+    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T'))} ${cond}</button>`;
   }).join('') + Object.entries(PLACES).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b>${key}</b></button>`).join('');
   if (at) $('hangar-tags').querySelector(`[data-tag="${at}"]`)?.focus();
 }

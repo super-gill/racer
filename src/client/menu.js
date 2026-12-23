@@ -133,7 +133,7 @@ function renderSetup() {
   $('setup-note').textContent = cup
     ? `${series.blurb} ${series.tracks.length} races in this order. Points for 1st to 6th (${POINTS.join(', ')}), none if you are out. No restarts.`
     : sprint
-      ? 'One flat-out run, point to point, on a part-full tank. Manage heat, flaps, fuel map and afterburner for the best time and trap speed. R restarts.'
+      ? 'One flat-out run, point to point, on a part-full tank. Manage heat, fuel map and afterburner for the best time and trap speed. R restarts.'
       : 'Pick a track. R restarts the race any time.';
   const list = cup ? series.tracks.map((id) => TRACKS.find((t) => t.id === id)) : TRACKS.filter((t) => isSprint(t) === sprint);
   $('setup-tracks').innerHTML = list.map((t, i) => cup

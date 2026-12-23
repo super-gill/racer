@@ -11,7 +11,7 @@
  *             the part was scrapped and nothing has replaced it)
  *   shop      the junk yard's small ads: used parts from every maker, and all the Backyard scrap there is.
  *             New ads come every SHOP_RESTOCK_RACES paid races. New parts are sold by mail order (shops.js).
- *   look      the garage pod's trims, auto-flap target and livery (free to change)
+ *   look      the garage pod's trims, cooler setting and livery (free to change)
  *
  * A used part is cheaper because it is already worn (parts.js WEAR). Racing damages and wears the fitted
  * parts (career.js); repairs here put them right for credits. The career save (career.js) is this garage
@@ -137,7 +137,7 @@ export function newGarage(shopSeed = newShopSeed()) {
 
 function defaultLook() {
   const ref = PRESETS['Redline Special'];
-  return { trim: clone(ref.trim), flaps: { target: ref.flaps.target }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
+  return { trim: clone(ref.trim), flaps: { ease: 0 }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
 }
 
 /** Puts a part on the rack.
@@ -339,7 +339,7 @@ export function sanitizeGarage(raw) {
     stock: stockShop(seed).filter((l) => !keep || keep.has(l.id)) };
   // The look goes through the spec sanitizer, which knows every livery field's range.
   const look = sanitizeSpec({ ...defaultLook(), ...(raw.look && typeof raw.look === 'object' ? raw.look : {}) });
-  g.look = { trim: look.trim, flaps: { target: look.flaps.target }, livery: look.livery };
+  g.look = { trim: look.trim, flaps: { ease: look.flaps.ease }, livery: look.livery };
   return g;
 }
 

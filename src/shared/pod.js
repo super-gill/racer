@@ -21,9 +21,8 @@ export function newEngineState() {
     power: 0,            // revs above idle, 0 to 1
     reverser: 0,         // reverser buckets, 0 stowed to 1 deployed
     afterburner: 0,      // 0 unlit to 1 fully lit
-    flapPos: 0.5,        // cooling flaps, 0 closed to 1 open (flaps.js)
-    flapSensed: 0,       // auto flaps: the thermostat's lagging reading of this engine's heat
-    flapAiHold: false,   // AI: holding this engine's flap key
+    flapPos: 0.5,        // the cooler's vents, 0 shut to 1 open (flaps.js)
+    flapSensed: 0,       // the thermostat's lagging reading of this engine's heat
     wash: 0,             // hot jet wash going into the intake from a pod just ahead, 0 to 1 (aero.js)
     smoke: 0,            // smoke from a damaged pod ahead going into the intake, 0 to 1
     stallRisk: 0,        // how much of that is close enough to stall the engine (over tuning.stallThreshold it can)
@@ -98,8 +97,8 @@ export class Pod {
     this.levers = new Levers();
     this.draft = 0;                 // how deep in another pod's slipstream, 0 to 1 (aero.js)
     this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out
-    // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and, on auto flaps,
-    // the target heat (flaps.js; null means the one set in the workshop).
+    // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and the
+    // coolers' target heat (flaps.js; null means the one the pod was built with).
     this.fuelMap = 'normal';
     this.heatTarget = null;
     // Open courses: how far onto the rough it is (0 to 1, physics.js), seconds its engines are still held

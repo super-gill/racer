@@ -54,7 +54,6 @@ export const LOANER_SPEC = sanitizeSpec({
   parts: { engines: 'frankenjet', compressor: 'low', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'thermostat', airBrakes: 'doors',
     fins: 'scrap', rigging: 'bungee', cockpit: 'bucket', plating: 'scrap', tank: 'standard' },
   rolls: { engines: 4127, nozzle: 3306, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
-  flaps: { target: 0.55 },
   livery: { base: '#7a6a55', accent: '#b8a47e', trim: '#3a2a1e', pattern: 'split', number: 13, font: 'stencil', metal: 0.2, wear: 1 },
   cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, LOANER_COND])),
 });

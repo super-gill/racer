@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems } from './input.js';
-import { flapSystem, sanitizeHeatTarget } from '../shared/flaps.js';
+import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
@@ -23,7 +23,7 @@ const FUEL_MAP_KEYS = { Digit1: 'lean', Digit2: 'normal', Digit3: 'rich', Numpad
 
 /**
  * The left hand's live engine settings, in every control scheme: 1 / 2 / 3 pick the fuel map (Lean / Normal / Rich),
- * Q / E nudge the auto flaps' target heat down / up. Kept in input.js and sent with every input.
+ * Q / E nudge the heat the cooler holds down / up, as far as the cooler allows. Kept in input.js and sent with every input.
  */
 export function systemsKeys(pressed) {
   if (!client.localPod || !client.localPod.active) return;
@@ -34,13 +34,12 @@ export function systemsKeys(pressed) {
   }
   const nudge = (pressed.has('KeyE') ? 1 : 0) - (pressed.has('KeyQ') ? 1 : 0);
   if (!nudge) return;
-  const flaps = flapSystem(client.localPod);
-  if (flaps.system !== 'auto') { toast('Heat target [Q E] is for auto flaps: this pod has manual flaps'); return; }
-  const from = systems.heatTarget ?? flaps.target;
+  const top = topHeat(client.localPod), from = systems.heatTarget ?? heatTargetOf(client.localPod);
   // Rounded to the step, so a few presses land back on tidy numbers.
   const step = tuning.heatTargetStep;
-  systems.heatTarget = sanitizeHeatTarget(Math.round((from + nudge * step) / step) * step);
-  toast(`Heat target: ${Math.round(systems.heatTarget * 100)}%`);
+  const to = Math.min(top, Math.max(HEAT_TARGET_MIN, Math.round((from + nudge * step) / step) * step));
+  systems.heatTarget = to;
+  toast(`Heat target: ${Math.round(to * 100)}%${nudge > 0 && to >= top ? ', as hot as this cooler runs' : ''}`);
 }
 
 export function setPaused(paused) {

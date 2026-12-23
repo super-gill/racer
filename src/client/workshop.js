@@ -101,14 +101,6 @@ let afterburner = false;
 let airBrakes = 0, airBrakesWanted = false;      // air brake petals shown open (Air brakes button), eased in and out
 const HOVER = 1.6;
 
-/** What each cooling flap system means for the driver (shared/flaps.js). */
-const FLAP_SYSTEM_HELP = {
-  auto: (t) => `Cooling flaps: Auto. A thermostat holds the engines near ${Math.round(t * 100)}% heat for you. Easy, but it reacts late, `
-    + 'so it overshoots on afterburner, and it runs a little under its target. Higher target: faster, closer to the red line.',
-  'normally open': () => 'Cooling flaps: Normally open. Safe: the engines settle at a low heat. Hold F to close them and heat up, let go to cool off.',
-  'normally closed': () => 'Cooling flaps: Normally closed. Hot and fast, but the heat keeps climbing while they are shut: hold F to open them and dump it before the red line.',
-};
-
 /** Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */
 function showStats() {
   const st = podStats(spec, 1);
@@ -139,11 +131,6 @@ function showStats() {
     + 'Hard wearing: how slowly the engines wear once past the red line.';
   host.appendChild(note);
   showPartTradeOffs(host);
-  // The flap system changes how you drive the pod rather than its numbers, so it gets words, not a bar.
-  const flaps = document.createElement('div');
-  flaps.className = 'note';
-  flaps.textContent = FLAP_SYSTEM_HELP[spec.flaps.system]?.(spec.flaps.target) ?? '';
-  host.appendChild(flaps);
 }
 
 
@@ -154,7 +141,7 @@ function showPartTradeOffs(host) {
   host.appendChild(h);
   for (const [slot, label] of SLOTS) {
     const part = partIn(spec, slot), seed = spec.rolls?.[slot];
-    const { gains, costs } = describeStats(partStats(slot, part, seed), TUNING_DEFAULTS.overstressHeat);
+    const { gains, costs } = describeStats(partStats(slot, part, seed), TUNING_DEFAULTS.overstressHeat, TUNING_DEFAULTS.flapTopHeat);
     const roll = rollQuality(part, seed);
     const row = document.createElement('div');
     row.className = 'part-stat';
@@ -328,7 +315,6 @@ function buildControls() {
 
   let group = '';
   for (const [g, path, label, type, opts] of CONTROLS) {
-    if (path === 'flaps.target' && spec.flaps.system !== 'auto') continue;   // only the thermostat has a target
     if (g !== group) { group = g; heading(g); }
     const row = document.createElement('div');
     row.className = 'row';
@@ -389,7 +375,6 @@ function randomSpec() {
   return sanitizeSpec({
     parts, rolls,
     trim: Object.fromEntries(TRIMS.map(([key]) => [key, r(-TRIM_RANGE, TRIM_RANGE)])),
-    flaps: { target: pick([0.5, 0.55, 0.6, 0.65, 0.7]) },
     livery: { base: hue(), accent: pick(['#f2e6d0', '#151210', '#e8c27a', '#f4f1ea']), trim: pick(['#1a1410', '#2a2a20', '#e8c27a']),
               pattern: pick(['plain', 'flames', 'stripes', 'checker', 'split']), number: Math.floor(Math.random() * 99) + 1,
               font: pick(['race', 'stencil']), metal: r(0.1, 0.85), wear: r(0, 0.8) },

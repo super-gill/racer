@@ -20,7 +20,7 @@ import { podCondition } from './damage.js';
 import { clamp, wrapAngle } from './utils.js';
 import { dryLapFuel } from './physics.js';
 import { fuelCapacity, buildOf, redLineOf } from './podBuild.js';
-import { aiFlapKeys } from './flaps.js';
+import { topHeat } from './flaps.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { tuning } from './tuning.js';
 import { lineOf, speedPlan, shortcutGain, PIT_ENTRY_SPEED } from './aiLine.js';
@@ -37,7 +37,6 @@ import { ventAt } from './hazards.js';
  *   wander      how far its lane drifts about (units, on a standard-width road)
  *   boostHeat   hottest engine at which it will light the afterburner
  *   fuelSpare   fuel it keeps back at the finish, as a fraction of its tank
- *   flapHot / flapCool   manual flaps: opens them above flapHot, closes them again below flapCool
  *   richMaps    runs the rich fuel map when it has the fuel and heat for it (every level goes lean when short)
  *   shortcuts   'smart' takes a shortcut when it is quicker; otherwise each driver's own chance
  *   pass        pulls out to pass slower pods (Easy only goes round one that is much slower)
@@ -49,9 +48,9 @@ import { ventAt } from './hazards.js';
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, flapHot: 0.62, flapCool: 0.42, richMaps: false, shortcuts: 'chance', pass: false, shove: 0, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, flapHot: 0.72, flapCool: 0.55, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, flapHot: 0.82, flapCool: 0.70, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, richMaps: false, shortcuts: 'chance', pass: false, shove: 0, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
 };
 /** A level part way between two others (0 to 1); what isn't a number comes from the better one. */
 const between = (a, b, f) => Object.fromEntries(Object.keys(a).map((k) => [k, typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : b[k]]));
@@ -91,8 +90,7 @@ export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
   levers.base += clamp(target.throttle - levers.base, -step, step);
   levers.moveSplit(dt, assistedSplit(levers, pod, target.steer, dt, true));
   levers.applySplit();
-  const flaps = aiFlapKeys(pod, skill.flapHot, skill.flapCool);   // each engine on its own (flaps.js)
-  return { left: levers.left, right: levers.right, boost: target.boost, flapL: flaps.left, flapR: flaps.right };
+  return { left: levers.left, right: levers.right, boost: target.boost };
 }
 
 /** A fixed pseudo-random number (0 to 1) for this pod, shortcut and lap, so a choice holds for the whole lap. */
@@ -331,8 +329,12 @@ function rampForFault(pod, from, path) {
   return ai.faultRamp;
 }
 
-/** The heat up to which the AI lights the afterburner, moved with the pod's own red line (parts.js). */
-const boostHeat = (pod, skill) => skill.boostHeat + redLineOf(pod) - tuning.overstressHeat;
+/**
+ * The heat up to which the AI lights the afterburner, moved with the pod's own red line (parts.js). A cooler
+ * that runs the engines hot raises it too, or it would never light it, but always short of the red line.
+ */
+const boostHeat = (pod, skill) => Math.min(redLineOf(pod) - 0.04,
+  Math.max(skill.boostHeat + redLineOf(pod) - tuning.overstressHeat, topHeat(pod) + (skill.boostHeat - 0.6) / 2));
 
 /**
  * Fuel the AI needs to finish without the afterburner, at its own pace: the time it has left at a

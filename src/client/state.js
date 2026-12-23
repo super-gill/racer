@@ -6,7 +6,7 @@ import { lobbyChoice } from './lobby.js';
 import { YOU } from '../shared/season.js';
 import { storage } from './storage.js';
 
-// Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, flaps, heat target).
+// Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, heat target).
 // Linked levers is the keyboard way to play. Keyboard assisted steering was dropped from the choices (December 2026);
 // its code stays in levers.js because mouse steering and the AI drive through the same assist.
 export const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', linked: 'Linked levers', manual: 'Manual levers' };

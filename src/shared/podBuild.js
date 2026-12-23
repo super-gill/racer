@@ -22,7 +22,8 @@ import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS } from './parts.j
 /** Every build multiplier, each 1 on the reference pod. */
 const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
   'grip', 'turn', 'damping', 'toughness', 'cooling', 'reheat', 'reheatFuel', 'reheatHeat', 'tank',
-  'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapOpen', 'flapDrag', 'flapSpeed',
+  'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapTop', 'flapOpen', 'flapDrag', 'flapSpeed',
+  'reheatCooling', 'reheatWear',
   'ram', 'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
 
 /**
@@ -37,7 +38,8 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
  *   cooling     how fast the engines shed heat    reheat / reheatFuel / reheatHeat  the afterburner's push, fuel, heat
  *   tank        fuel tank size                    engineDamage / cockpitDamage  damage taken by a part that is hit
  *   heat        how fast the engines make heat    redLine     1 + how far the red line moves (0.9 = 0.1 lower)
- *   wear        wear past the red line            flapOpen / flapDrag / flapSpeed  open-flap cooling, open-flap drag, flap speed
+ *   wear        wear past the red line            flapOpen / flapDrag / flapSpeed  the cooler's vents: cooling and drag open, speed
+ *   flapTop     1 + how far the cooler's working heat moves    reheatCooling / reheatWear  1 + extra cooling, engine wear on reheat (flaps.js)
  *   ram         push at top speed, given back from a standstill (ramPush)
  *   limp        push lost to engine damage        relight     how long a flameout lasts
  *   rough       what rough ground and stones do   wake        heat of the jet wash it leaves behind
@@ -144,6 +146,9 @@ export function speedRatio(pod) {
   return Math.sqrt(b.thrust * b.ram / b.drag);
 }
 
+/** The heat a build's engines cruise at: its cooler's working heat, kept under the red line, less the thermostat's margin (flaps.js). */
+const cruiseHeat = (b, T) => Math.min(T.flapTopHeat + b.flapTop - 1, T.overstressHeat + b.redLine - 1 - 0.05) - T.flapAutoMargin;
+
 /**
  * The workshop's stat bars, each relative to the Redline Special (1 = the same). Handling: speed (top
  * speed), acceleration and turning (both with a full tank on board), stability (how fast a spin
@@ -155,8 +160,12 @@ export function speedRatio(pod) {
 export function podStats(spec, effect = tuning.buildEffect) {
   const b = podBuild(spec, effect);
   const ref = podBuild(null, effect);
-  const top = topSpeed(b), refTop = topSpeed(ref);
   const T = TUNING_DEFAULTS;
+  // Hotter engines push harder, so the cooler's working heat counts towards top speed.
+  const warm = (x) => (1 + T.heatPowerBonus * cruiseHeat(x, T)) / (1 + T.heatPowerBonus * cruiseHeat(ref, T));
+  const top = topSpeed({ ...b, thrust: b.thrust * warm(b) }), refTop = topSpeed(ref);
+  // Cooling with the vents wide open and the afterburner lit, reheat mode included.
+  const vents = (x) => 1 + (T.flapCoolOpen - 1) * x.flapOpen + (x.reheatCooling - 1);
   const loaded = (x) => x.mass + T.fuelWeight * x.tank;            // weight with a full tank
   const mass = loaded(b) / loaded(ref);
   const reheatBurn = (x) => x.fuel * (T.fuelBurnIdle + T.fuelBurnDry + T.fuelBurnAfterburner * x.reheatFuel);
@@ -171,7 +180,7 @@ export function podStats(spec, effect = tuning.buildEffect) {
     armour: 2 / (b.engineDamage + b.cockpitDamage),
     response: b.spool,
     // On afterburner: how fast it sheds heat against how fast it makes it.
-    cooling: b.cooling * T.afterburnerHeatMult / (b.heat * (1 + (T.afterburnerHeatMult - 1) * b.reheatHeat)),
+    cooling: b.cooling * (vents(b) / vents(ref)) * T.afterburnerHeatMult / (b.heat * (1 + (T.afterburnerHeatMult - 1) * b.reheatHeat)),
     reheat: b.thrust * b.reheat,
     range: (b.tank / reheatBurn(b)) / (ref.tank / reheatBurn(ref)),
     redLine: (T.overstressHeat + b.redLine - 1) / T.overstressHeat,   // heat where wear starts
@@ -193,8 +202,11 @@ export const STAT_GROUPS = [
 export const STAT_RANGE = 0.3;
 
 /** Build multipliers the bars don't show, listed in words when a change of part moves them. */
-const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapOpen', 'flapDrag', 'flapSpeed',
+const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
   'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag'];
+
+/** The cooler's working heat in percent, from its build stat. */
+const workingHeat = (flapTop) => Math.round((TUNING_DEFAULTS.flapTopHeat + flapTop - 1) * 100);
 
 /** What a lap time is made of, so these lead the list however small the change. */
 const PACE_STATS = ['speed', 'accel', 'turning'];
@@ -226,7 +238,7 @@ export function compareBuilds(before, after) {
     const change = y[key] - x[key];                     // amounts of the stock pod's: air brakes can be 0
     if (Math.abs(change) < 0.005) continue;
     const [words, good] = STAT_WORDS[key];
-    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
+    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : key === 'flapTop' ? `runs at ${workingHeat(x[key])}% to ${workingHeat(y[key])}% heat` : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
   }
   const rank = (r) => { const k = PACE_STATS.indexOf(r.key); return k < 0 ? PACE_STATS.length : k; };
   rows.sort((p, q) => rank(p) - rank(q) || Math.abs(q.change) - Math.abs(p.change));

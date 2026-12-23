@@ -46,7 +46,7 @@ export const SLOTS = [
   ['compressor', 'Compressor'],
   ['intakes', 'Intakes'],
   ['nozzle', 'Nozzle and reheat'],
-  ['flaps', 'Cooling flaps'],
+  ['flaps', 'Cooler'],
   ['airBrakes', 'Air brakes'],
   ['fins', 'Fins'],
   ['rigging', 'Rigging'],
@@ -142,17 +142,21 @@ export const PARTS = {
       roll: { wake: [0.4, 1.2], reheat: [-0.12, 0.04], reheatFuel: [0, 0.15] } },
   },
   flaps: {
-    thermostat: { name: 'Thermostat', maker: 'stock', blurb: 'Auto: holds the engines near a target heat for you.',
-      look: { system: 'auto' }, stats: {} },
-    gills: { name: 'Manual gills', maker: 'garrison', blurb: 'Normally open, light and simple: hold F to close them for a heat-up burst.',
-      look: { system: 'normally open' }, stats: { mass: -0.01 } },
-    shutters: { name: 'Quick shutters', maker: 'vellani', blurb: 'Normally closed and fast-moving: hold F to dump heat. The expert pick.',
-      look: { system: 'normally closed' }, stats: { flapSpeed: 0.8, mass: -0.01 } },
-    louvres: { name: 'Big louvres', maker: 'deepcut', blurb: 'Normally open. Strong cooling when open, but more drag.',
-      look: { system: 'normally open' }, stats: { flapOpen: 0.25, flapDrag: 1, mass: 0.01 } },
-    rattle: { name: 'Rattle flaps', maker: 'backyard', blurb: 'Normally closed, cut from a drum. Cooling varies.',
-      look: { system: 'normally closed' }, stats: {},
-      roll: { flapOpen: [-0.3, 0.2], flapSpeed: [-0.4, 0.2] } },
+    thermostat: { name: 'Thermostat', maker: 'stock', blurb: 'Holds the engines at a middling heat. Does nothing badly.',
+      look: { cooler: 'vents' }, stats: {} },
+    gills: { name: 'Fixed gills', maker: 'garrison', blurb: 'Small, slippery slots. Quick through the air, but the heat has nowhere to go on a long reheat.',
+      look: { cooler: 'gills' }, stats: { flapOpen: -0.6, drag: -0.012, mass: -0.01 } },
+    louvres: { name: 'Big louvres', maker: 'deepcut', blurb: 'Mining-rig radiators. Long reheats and no fear of slag, but they run cool and catch the air.',
+      look: { cooler: 'louvres' }, stats: { flapTop: -0.05, flapOpen: 1, flapDrag: 0.5, mass: 0.01 } },
+    spray: { name: 'Fuel-spray cooler', maker: 'deepcut', blurb: 'Reheat mode: sprays fuel over the hot section while the afterburner is lit, and it burns too. Longer, stronger, thirstier reheats.',
+      look: { cooler: 'spray' }, stats: { reheatCooling: 0.8, reheat: 0.08, reheatFuel: 0.06, mass: 0.01 } },
+    shutters: { name: 'Quick shutters', maker: 'vellani', blurb: 'Runs the engines hot, right up near the red line, and reacts fast. Strong push, short reheats.',
+      look: { cooler: 'shutters' }, stats: { flapTop: 0.15, flapSpeed: 0.8, drag: -0.01, reheatHeat: 0.2, mass: -0.01 } },
+    bleed: { name: 'Bleed-air cooler', maker: 'vellani', blurb: 'Reheat mode: blasts air bled off the compressor through the engine. Hot running and long burns, and it eats the engine.',
+      look: { cooler: 'bleed' }, stats: { flapTop: 0.15, flapSpeed: 0.8, drag: -0.01, reheatCooling: 0.8, reheatWear: 0.04 } },
+    rattle: { name: 'Rattle vents', maker: 'backyard', blurb: 'Cut from a drum, with a thermostat off something else. Could run hot, could run cold.',
+      look: { cooler: 'rattle' }, stats: {},
+      roll: { flapTop: [-0.1, 0.1], flapOpen: [-0.5, 0.5], flapSpeed: [-0.5, 0.3] } },
   },
   airBrakes: {
     petals: { name: 'Petal brakes', maker: 'vellani', blurb: 'Six short petals round each engine. Quick to open, light, medium drag.',
@@ -354,7 +358,8 @@ export const STAT_WORDS = {
   ram: ['push at speed', 1], limp: ['push lost to damage', -1], relight: ['relight time', -1], rough: ['rough ground effect', -1],
   wake: ['heat in your wash', 1], light: ['reheat light-up speed', 1], reverse: ['reverser push', 1], turnDrag: ['speed lost turning', -1],
   air: ['grip in the air', 1], shove: ['shove in a bump', 1], dropDrag: ['drag until half empty', -1],
-  flapOpen: ['open-flap cooling', 1], flapDrag: ['open-flap drag', -1], flapSpeed: ['flap speed', 1],
+  flapTop: ['working heat', 1], flapOpen: ['vent cooling', 1], flapDrag: ['drag with the vents open', -1], flapSpeed: ['vent speed', 1],
+  reheatCooling: ['cooling on reheat', 1], reheatWear: ['engine wear per 10 s of reheat', -1],
 };
 export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
 
@@ -369,9 +374,9 @@ export function ramWords(d) {
 
 /**
  * A part's trade-offs in words: { gains: ['+16% push', ...], costs: ['red line 75%', ...] }.
- * redLineAt: the red line heat with no parts (tuning.overstressHeat).
+ * redLineAt: the red line heat with no parts (tuning.overstressHeat). coolerAt: the stock cooler's working heat (tuning.flapTopHeat).
  */
-export function describeStats(stats, redLineAt = 0.85) {
+export function describeStats(stats, redLineAt = 0.85, coolerAt = 0.6) {
   const gains = [], costs = [];
   for (const [key, v] of Object.entries(stats)) {
     const words = STAT_WORDS[key];
@@ -379,6 +384,7 @@ export function describeStats(stats, redLineAt = 0.85) {
     if (!words || Math.abs(d) < 0.005) continue;
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
+    else if (key === 'flapTop') text = `runs at ${Math.round((coolerAt + d) * 100)}% heat`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
     else if (key === 'ram') {
       const [flatOut, slow] = ramWords(d);
@@ -408,8 +414,8 @@ export function rollQuality(part, seed) {
 }
 
 /**
- * Writes the look of a spec's parts and trims onto its model fields (engine, fins, cockpit, links,
- * flaps.system), so the Pod Factory draws what the parts are. Changes spec in place and returns it.
+ * Writes the look of a spec's parts and trims onto its model fields (engine, fins, cockpit, links), so
+ * the Pod Factory draws what the parts are. Changes spec in place and returns it.
  */
 export function applyParts(spec) {
   const look = (slot) => partIn(spec, slot).look;
@@ -426,7 +432,6 @@ export function applyParts(spec) {
   spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),
     armour: look('plating').armour, tank: look('tank').tank };
   spec.links = { tether: rig.tether, coupling: rig.coupling };
-  spec.flaps = { system: look('flaps').system, target: spec.flaps?.target ?? 0.6 };
   return spec;
 }
 const round2 = (v) => Math.round(v * 100) / 100;
