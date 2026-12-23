@@ -17,7 +17,7 @@
 import { tuning, TUNING_DEFAULTS } from './tuning.js';
 import { clamp } from './utils.js';
 import { FUEL_CAPACITY, SPEED_DISPLAY } from './config.js';
-import { specStats, MULTIPLY_STATS, STAT_WORDS } from './parts.js';
+import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS } from './parts.js';
 
 /** Every build multiplier, each 1 on the reference pod. */
 const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
@@ -80,18 +80,27 @@ export const redLineOf = (pod) => clamp(tuning.overstressHeat + buildOf(pod).red
 export const fuelCapacity = (pod) => FUEL_CAPACITY * buildOf(pod).tank * (pod.tankScale ?? 1);
 
 /**
- * How much each stat (podStats) is worth in race pace. Fitted to about 150 pods, mixed builds and worn ones,
- * raced alone by the Hard AI on six tracks: it gets a pod's race time right to about 2%.
+ * How much each stat (podStats) is worth in race pace. Fitted to 329 pods, mixed builds and worn ones, raced
+ * alone by the Hard AI on fourteen tracks, and checked on 157 more: a pod's average race time comes out right
+ * to about 0.5%, or 1% if it is badly and unevenly worn.
  */
-const RATING_WEIGHTS = { speed: 0.7, accel: 0.07, turning: 0.07, stability: 0.14, grip: 0.02, response: 0.14, cooling: 0.025, reheat: 0.19, range: 0.14, redLine: 0.15 };
+const RATING_WEIGHTS = { speed: 0.65, accel: 0.05, turning: 0.03, grip: 0.03, response: 0.05, reheat: 0.06, range: 0.07, redLine: 0.06 };
+/** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
+const RATING_ENGINE_WEAR = 0.22;
+/** Rating points for each 1% of pace, times 100. */
+const RATING_SCALE = 800;
 /** The rating of the Redline Special on new stock parts. */
 export const STOCK_RATING = 500;
 
 /** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
 export function podRating(spec) {
   const st = podStats(spec, 1);
-  return Math.max(1, Math.round(STOCK_RATING + 800 * Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)));
+  const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0);
+  return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * (1 - startCondition(spec).engine))));
 }
+
+/** A pod's rating with every part as new: what entry limits go by (entry.js), so a repair never puts a pod over one. */
+export const ratingAsNew = (spec) => podRating({ ...spec, cond: {} });
 
 /** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
 export function topSpeed(build, T = TUNING_DEFAULTS) {
