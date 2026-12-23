@@ -42,10 +42,10 @@ function engineLayout(pod) {
   return { nozzle: centre - half, intake: centre + half, spacing: e.spacing ?? 1.9 };
 }
 
-/** How hot and strong an engine's exhaust is: a little at idle, more with revs, much more lit. 0 when it isn't running. */
+/** How hot and strong an engine's exhaust is: a little at idle, more with revs, much more lit, and dirtier from some nozzles (build.wake). 0 when it isn't running. */
 function jetPower(pod, engine) {
   if (pod.fuel <= 0 || engine.flameout > 0 || pod.dnf || engine.reverser > 0.5) return 0;
-  return 0.3 + 0.7 * engine.power + tuning.washAfterburner * engine.afterburner;
+  return (0.3 + 0.7 * engine.power + tuning.washAfterburner * engine.afterburner) * buildOf(pod).wake;
 }
 
 /** Smoke pouring out of a damaged engine (and its side of the cockpit), 0 to 1. Starts below 75% condition, as on screen. */

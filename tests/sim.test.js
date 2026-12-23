@@ -14,7 +14,7 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles } from '../src/shared/physics.js';
+import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
@@ -22,7 +22,7 @@ import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
-import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING } from '../src/shared/podBuild.js';
+import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -35,7 +35,7 @@ import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
-import { updateAero } from '../src/shared/aero.js';
+import { updateAero, washHeat, draftDrag } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import { CREWS } from '../src/shared/crew.js';
 import { serviceTime } from '../src/shared/pits.js';
@@ -1073,7 +1073,7 @@ function buildChecks() {
   if (!allOne) errors.push('build effect 0 still changes handling');
   // Every part names a known maker and stat, and every slot has a stock (neutral) part on the reference pod.
   for (const [slot, table] of Object.entries(PARTS)) {
-    if (Object.keys(table).length < 3 || Object.keys(table).length > 6) errors.push(`${slot} has ${Object.keys(table).length} parts, not 3 to 6`);
+    if (Object.keys(table).length < 3 || Object.keys(table).length > 9) errors.push(`${slot} has ${Object.keys(table).length} parts, not 3 to 9`);
     for (const [id, part] of Object.entries(table)) {
       if (!MAKERS[part.maker]) errors.push(`${slot} ${id}: unknown maker ${part.maker}`);
       for (const key of [...Object.keys(part.stats), ...Object.keys(part.roll ?? {})]) if (!STAT_WORDS[key]) errors.push(`${slot} ${id}: unknown stat ${key}`);
@@ -1163,6 +1163,75 @@ function buildChecks() {
   console.log(`  engine wear, 40 s flat out on closed flaps: Strada ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Warden ${cookedGarrison.toFixed(3)}`);
   for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join(' ')}`);
   return errors.map((e) => `pod build: ${e}`);
+}
+
+/** Parts that change how a pod drives rather than how much it has of something: each does what its blurb says, and only that. */
+function partEffectChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const fit = (parts, rolls = {}) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, ...parts }, rolls });
+  const make = (parts, rolls) => { const pod = new Pod({ id: 0, name: 'test', spec: fit(parts, rolls), color: 0, ai: {} }); pod.state = 'racing'; return pod; };
+  const drive = (pod, seconds, controls = {}) => { for (let t = 0; t < seconds; t += FIXED_DT) stepPodPhysics(pod, { left: 1, right: 1, boost: false, ...controls }, FIXED_DT); return pod; };
+  const atSpeed = (parts, speed, rolls) => { const pod = make(parts, rolls); pod.vx = Math.cos(pod.heading) * speed; pod.vy = Math.sin(pod.heading) * speed; pod.components.engineL.spool = pod.components.engineR.spool = 1; return pod; };
+  // Ram: a Pit Pony is ahead at first, a Mistral on top; at a standstill neither goes backwards.
+  const early = (engines) => drive(make({ engines }), 2.5).speed, late = (engines) => drive(make({ engines }), 25).speed;
+  check(early('pitpony') > early('kestrel') && early('kestrel') > early('mistral'), 'the Pit Pony is not the quickest away, or the Mistral not the slowest');
+  check(late('mistral') > late('kestrel') && late('kestrel') > late('pitpony'), 'the Mistral is not the fastest flat out, or the Pit Pony not the slowest');
+  // Damage and flameouts.
+  const hurt = (engines) => { const pod = make({ engines }); pod.components.engineL.integrity = 0.3; return drive(pod, 15).speed / late(engines); };
+  check(hurt('veteran') > hurt('kestrel') + 0.02, 'a damaged Veteran slows as much as a damaged stock engine');
+  const out = (compressor) => {
+    const pod = make({ compressor });
+    Object.assign(pod.components.engineL, { heat: 1, flapPos: 0, spool: 1 });
+    drive(pod, FIXED_DT);
+    let t = 0;
+    for (; pod.components.engineL.flameout > 0 && t < 5; t += FIXED_DT) drive(pod, FIXED_DT);
+    return { t, heat: pod.components.engineL.heat };
+  };
+  const shell = out('cartridge'), stock = out('stock');
+  check(stock.t > 1 && shell.t < stock.t * 0.4 && Math.abs(shell.heat - stock.heat) < 0.05, `a cartridge starter relights in ${shell.t.toFixed(2)} s at ${shell.heat.toFixed(2)} heat, stock ${stock.t.toFixed(2)} s at ${stock.heat.toFixed(2)}`);
+  // Reheat and brakes.
+  const lit = (nozzle) => drive(atSpeed({ nozzle }, 60), 0.1, { boost: true }).components.engineL.afterburner;
+  check(lit('snap') > 0.95 && lit('standard') < 0.6, 'snap-light reheat does not light at once');
+  const braked = (nozzle) => drive(atSpeed({ nozzle }, 80), 1, { left: -1, right: -1 }).speed;
+  check(braked('buckets') < braked('standard') - 2, 'heavy reversers do not brake harder');
+  // Turning, the air and bumps.
+  const turned = (fins) => { const pod = atSpeed({ fins }, 80); for (let t = 0; t < 2; t += FIXED_DT) { pod.angVel = 1.4; drive(pod, FIXED_DT); } return pod.speed; };
+  check(turned('blades') > turned('swept') + 0.5, 'canted blades do not carry speed through a turn');
+  const flying = (fins) => { const pod = atSpeed({ fins }, 60); pod.z = 50; pod.heading += 0.4; drive(pod, 1); return Math.abs(wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading)); };
+  check(flying('planes') < flying('swept') * 0.8, 'jump planes do not grip in the air');
+  const bump = (parts) => {
+    const a = make(parts), b = make({});
+    b.id = 1; a.x = 0; a.y = 0; b.x = 0; b.y = 2.5; a.heading = b.heading = 0; a.vx = b.vx = 50; a.vy = 8; b.vy = -8;
+    collidePods(a, b);
+    return { mine: Math.abs(a.vy - 8), theirs: Math.abs(b.vy + 8) };
+  };
+  const bars = bump({ plating: 'rambars' }), even = bump({});
+  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-6 && bars.theirs > bars.mine * 1.5, 'ram bars do not shove the other pod harder');
+  // The wash: a dirty flare leaves more of it, a snorkel swallows less heat from it, a Remora gets a bigger tow.
+  const follow = (lead, mine, rolls) => {
+    const a = atSpeed(lead, 80, rolls), b = atSpeed(mine, 80);
+    b.id = 1; a.x = a.y = b.y = 0; b.x = -14; a.heading = b.heading = 0;
+    for (const e of [a.components.engineL, a.components.engineR]) e.power = 1;
+    updateAero([a, b], FIXED_DT, false);
+    return { wash: b.components.engineL.wash, heat: washHeat(b, b.components.engineL), drag: draftDrag(b) };
+  };
+  const clean = follow({}, {});
+  check(clean.wash > 0 && follow({ nozzle: 'flare' }, {}, { nozzle: 5 }).wash > clean.wash * 1.2, 'a dirty flare leaves no more wash than stock');
+  check(follow({}, { intakes: 'snorkel' }).heat < clean.heat * 0.6, 'a snorkel swallows as much hot wash as stock');
+  check(follow({}, { cockpit: 'remora' }).drag < clean.drag - 0.02, 'a Remora gets no more of a tow');
+  // Drop tanks: more fuel, drag until half of it is gone, then away, once.
+  const tanks = make({ tank: 'drop' }), full = tanks.fuel;
+  drainEvents();
+  check(full > make({}).fuel * 1.25 && tanksOn(tanks), 'drop tanks do not hold more, or are not on at the start');
+  tanks.fuel = fuelCapacity(tanks) * 0.5 + 0.05;
+  drive(tanks, 3);
+  check(!tanksOn(tanks) && drainEvents().filter((e) => e.type === 'tanksAway').length === 1, 'drop tanks do not fall away once at half fuel');
+  // All the skids there are still leave some of the rough.
+  check(roughFelt(podBuild(fit({ plating: 'skids', rigging: 'sprung', compressor: 'bleed' }))) >= 0.3, 'rough ground can be bought off entirely');
+  // Ratings: the engines a stock pod could swap for are worth about what they do on the track.
+  check(podRating(fit({ engines: 'mistral' })) > STOCK_RATING + 15 && podRating(fit({ engines: 'pitpony' })) < STOCK_RATING, 'ram is not in the pod rating');
+  return errors.map((e) => `part effects: ${e}`);
 }
 
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
@@ -1675,6 +1744,7 @@ const failures = !general ? [] : [
   ...seasonChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),
+  ...partEffectChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),

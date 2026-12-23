@@ -409,9 +409,22 @@ Parts come from four makers (working names): **Garrison Works** (Old Empire surp
 
 Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the auto thermostat never aims above it, and the AI's heat limits move with it.
 
+Some parts change **how the pod drives**, not just how much it has of something:
+
+| Effect | Parts | What it does |
+|---|---|---|
+| Push that depends on speed | Mistral R, Ram duct, Pit Pony, Trumpet stacks | More push flat out and less out of slow corners, or the other way round. Even at about 70% of top speed |
+| Staying in it when hurt | Veteran V2, Cartridge starter | Loses far less push when damaged, or relights quickly after a flameout |
+| Rough ground | Bleed-air stage, Sprung outriggers, Skid plates | Rough ground and rock gardens slow and batter the pod less (never less than 30% of it) |
+| Jumps | Jump planes, Sprung outriggers | Grip in the air, and softer crooked landings |
+| Fighting other pods | Ram bars, Gunship cab, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
+| Following other pods | Remora, Snorkel | A stronger tow, or far less heat and stalling in the wash |
+| Corners | Canted blades, Heavy reversers, Snap-light reheat | Loses less speed turning, brakes harder, or lights the reheat at once |
+| Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
+
 Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
 
-Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
+Every pod is measured against the **Redline Special**, which handles exactly as the tuning panel says. The Pod Workshop shows each fitted part's gains and costs, and the totals as bars (section 10.3). The full list of parts and numbers is in `src/shared/parts.js`; the multipliers they feed (thrust, drag, weight, grip, turning, stability, toughness, cooling, reheat, tank, damage taken, slipstream, wash heat, stalls, air brakes, flaps, heat, red line, wear and the effects above) are in `podBuild.js`. Specs saved before the catalogue load with the nearest parts.
 
 ### 5.8.1 Credits, the hangar and the parts shops
 Two ways to build:
@@ -866,6 +879,7 @@ GitHub runs all of them on every pull request.
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player) |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
+| 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
 
