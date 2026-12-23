@@ -12,7 +12,7 @@ import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost, garageSpec } from '../shared/garage.js';
 import { entryProblems } from '../shared/entry.js';
 import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { YOU, lineUp, racedIn, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { drawField, lineUp, racedIn, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { podSummary } from './hangar.js';
 import { $, showLines, ordinal } from './dom.js';
@@ -170,6 +170,5 @@ export function showCupRepairs(note = '') {
 export function leagueRivals() {
   const { season } = loadCareer();
   client.league = LEAGUES[leagueOf(season)];
-  const pool = season.leagues[leagueOf(season)].filter((id) => id !== YOU);
-  return Array.from({ length: 5 }, () => lineUp(season, pool.splice(Math.floor(Math.random() * pool.length), 1)[0]));
+  return drawField(season).map((id) => lineUp(season, id));
 }

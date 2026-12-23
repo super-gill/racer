@@ -19,8 +19,8 @@ import { canRace, missingSlots, skipLeagueEvent, cupPod, fitPart, canFit, buildL
 import { CREWS, crewDef } from '../shared/crew.js';
 import { cupDef } from '../shared/cups.js';
 import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, CUP_POINTS, EVENT_POINTS, leagueTable, leagueOf, ranking, standingOf, eventInfo, eventEntry, leagueEntry, entryFee, rivals,
-  titleOf, wonTitles, wearTitle } from '../shared/season.js';
-import { racerDef, racerPod } from '../shared/racers.js';
+  lineUp, titleOf, wonTitles, wearTitle } from '../shared/season.js';
+import { racerDef } from '../shared/racers.js';
 import { entryChecks, entryFaults } from '../shared/entry.js';
 import { podStats, podRating, ratingAsNew, compareBuilds, topSpeedKmh, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
 import { TRACKS, trackDef, trackTags, isSprint, isTrackId } from '../shared/tracks.js';
@@ -414,7 +414,7 @@ function showSeasonSign() {
 /** Who you race for money: your league's racers, how good they and their pods are, and what a win pays. */
 function rivalsNote() {
   const league = leagueOf(career.season), { name, says, win } = LEAGUES[league];
-  const ratings = career.season.leagues[league].filter((id) => id !== YOU).map((id) => podRating(racerPod(racerDef(id), league).spec));
+  const ratings = career.season.leagues[league].filter((id) => id !== YOU).map((id) => podRating(lineUp(career.season, id).spec));
   return `<div class="sub">Five from the ${escapeHtml(name)}. ${escapeHtml(says)} Their pods rate <b>${Math.min(...ratings)} to ${Math.max(...ratings)}</b>. A win pays <b>${credits(win)}</b>.</div>`;
 }
 

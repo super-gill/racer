@@ -26,7 +26,7 @@
 import { TRACKS, isTrackId, trackDef } from './tracks.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
-import { RACERS, racerDef, racerPod } from './racers.js';
+import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
 import { CREWS } from './crew.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
@@ -42,30 +42,29 @@ export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
 
 /**
  * The leagues, bottom first. tracks: where its ranked events are (you can race on any track in any league). bonus: credits for winning it. win: what winning
- * a race pays there. level: how well its racers drive (ai.js), which says puts in words; their pods are in
- * racers.js. makers: whose used parts a ranked event's winner may be given. limit: the highest rating a pod may
+ * a race pays there. says: its racers in words; how well they drive and what they fly is in racers.js. makers: whose used parts a ranked event's winner may be given. limit: the highest rating a pod may
  * have there with its parts as new (entry.js), or null for none.
  * What racing costs there: fees are the entry fees for a ranked event and a championship. base is what having one
  * of its tracks as your home costs after each career race, and visit what one practice visit to one costs (career.js).
  */
 export const LEAGUES = [
-  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, level: 'club', limit: 515, says: 'Learners in worn scrapyard pods.',
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn pods, but the front runners are flat out in pods close to the limit.',
     makers: ['garrison', 'backyard'], cups: ['scrap-derby', 'surplus-series'],
     fees: [0, 0], base: 10, visit: 10,
     tracks: ['desert', 'salt-mile', 'crossroads'] },
-  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, level: 'normal', limit: 535, says: 'Tidy drivers in working pods, a little worn.',
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy drivers in working pods. The front runners are flat out in quicker ones.',
     makers: ['garrison', 'deepcut'], cups: ['canyon-cup', 'dash-trophy'],
     fees: [50, 175], base: 20, visit: 20,
     tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
-  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, level: 'pro', limit: 555, says: 'Sharp drivers in good pods, as new.',
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp drivers in good pods, the best of them flat out.',
     makers: ['deepcut', 'vellani'], cups: ['salt-week', 'stadium-series'],
     fees: [70, 270], base: 30, visit: 30,
     tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
-  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, level: 'hard', limit: 580, says: 'Flat out, in the quicker pods.',
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker pods.',
     makers: ['deepcut', 'vellani'], cups: ['iron-cup', 'basin-endurance'],
     fees: [100, 400], base: 45, visit: 40,
     tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
-  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, level: 'hard', limit: null, says: 'Flat out, in works pods built for nothing but speed.',
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works pods built for nothing but speed.',
     makers: ['vellani'], cups: ['long-road', 'grand-championship'],
     fees: [140, 540], base: 0, visit: 0,
     tracks: [] },
@@ -134,7 +133,21 @@ function drawCalendar(league, rand) {
   return [{ track: tracks[0] }, { cup: a }, { track: tracks[1] }, { cup: b }, { track: tracks[2] }];
 }
 
-const drawField = (s, rand) => shuffle(s.leagues[leagueOf(s)].filter((id) => id !== YOU), rand).slice(0, GRID_SIZE - 1);
+const FRONT_RUNNERS = 2, BACK_MARKERS = 3;            // of the eleven or twelve racers in a league
+/** A league's racers apart from you, best first. */
+const bySkill = (s, league) => s.leagues[league].filter((id) => id !== YOU).sort((a, b) => racerDef(b).skill - racerDef(a).skill);
+
+/** Which part of their league's field a racer is in: FRONT, MIDDLE or BACK (racers.js). It holds all season. */
+export function fieldPart(s, id) {
+  const ids = bySkill(s, leagueOf(s, id)), at = ids.indexOf(id);
+  return at < FRONT_RUNNERS ? FRONT : at >= ids.length - BACK_MARKERS ? BACK : MIDDLE;
+}
+
+/** Five racers from your league for a grid with you, in any order. There is always a front runner to beat. */
+export function drawField(s, rand = Math.random) {
+  const ids = bySkill(s, leagueOf(s)), [first] = shuffle(ids.slice(0, FRONT_RUNNERS), rand);
+  return shuffle([first, ...shuffle(ids.filter((id) => id !== first), rand).slice(0, GRID_SIZE - 2)], rand);
+}
 
 /** Draws up a season for these leagues. keep: the last season's object, for its titles. */
 function drawSeason(leagues, n, rand, keep) {
@@ -162,10 +175,10 @@ export function eventInfo(event) {
   return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
-/** A racer as they line up now: their racers.js entry with their league's crew and the pod it flies, changed to meet a championship's rule. */
+/** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. */
 export function lineUp(s, id, rule = null) {
-  const league = leagueOf(s, id), { name: pod, spec } = racerPod(racerDef(id), league);
-  return { ...racerDef(id), pod, spec: meetRule(spec, rule), crew: CREWS[league].id };
+  const league = leagueOf(s, id), { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id));
+  return { ...racerDef(id), pod, level, spec: meetRule(spec, rule), crew: CREWS[league].id };
 }
 
 /** The racers on your grid for the event that is next or under way. */

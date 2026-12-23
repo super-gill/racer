@@ -501,13 +501,15 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
-| League | Drivers | Pods | A race win pays |
-|---|---|---|---|
-| Yard League | Halfway from Easy to Normal | Scrapyard pods, 75 to 90% condition | 180 cr |
-| Territory Series | Normal | Working pods, 85 to 95% condition | 300 cr |
-| Homeworld Championship | Halfway from Normal to Hard | Good pods, as new | 450 cr |
-| Sector Tour | Hard | The quicker pods, as new | 650 cr |
-| Grand Circuit | Hard | Works pods, the quickest builds there are | 900 cr |
+| League | Two front runners | Middle of the field | Three back markers | A race win pays |
+|---|---|---|---|---|
+| Yard League | Hard, pods near the limit, 90 to 95% condition | Normal, scrapyard pods, 77 to 86% | Halfway from Easy to Normal, the poorest pods, 72 to 84% | 180 cr |
+| Territory Series | Hard, pods near the limit, 95 to 99% | Halfway from Normal to Hard, good pods, 92 to 97% | Normal, working pods, 88 to 95% | 300 cr |
+| Homeworld Championship | Hard, pods near the limit, as new | Hard, good pods, 95 to 100% | Halfway from Normal to Hard, as new | 450 cr |
+| Sector Tour | Hard, the quicker pods, as new | The same | Hard, good pods, as new | 650 cr |
+| Grand Circuit | Hard, works pods, the quickest builds there are | The same | The same | 900 cr |
+
+  A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
 
 - **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole pod in parts for your racks. The season board shows it. Later wins pay the money only. One ranked event win in three brings a used part.
 - **The loaner** earns full ranking points, but still half the prize money.
