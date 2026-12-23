@@ -24,7 +24,7 @@
  * cockpit's distance behind the engines: steadier against nimbler). They fine-tune a build without
  * undoing its parts.
  *
- * Condition (spec.cond, by slot): a used part from the junk shop (garage.js) is already worn, 0 to 1,
+ * Condition (spec.cond, by slot): a used part from the junk yard (garage.js) is already worn, 0 to 1,
  * and wear takes a little off what the part is for (WEAR below). Free play parts are always new.
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */

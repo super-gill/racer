@@ -37,6 +37,7 @@ import { flapSystem } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
+import * as Shops from '../src/shared/shops.js';
 import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
@@ -1114,15 +1115,13 @@ function garageChecks() {
   if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== 11) errors.push('a new garage is not the starting credits and the stock parts');
   const starter = podStats(Garage.garageSpec(g));
   if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
-  // The shop: a full stock in different slots, the same from the same seed, mostly used, from more than one maker.
+  // The junk yard: a full page of ads with something for every slot, the same from the same seed, all used, from every maker.
   const stock = g.shop.stock;
-  if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== stock.length) errors.push('the shop stock is not one part in each of 8 slots');
+  if (stock.length !== Garage.SHOP_SIZE || new Set(stock.map((l) => l.slot)).size !== SLOT_KEYS.length) errors.push('the junk yard does not have something for every slot');
   if (JSON.stringify(Garage.stockShop(42)) !== JSON.stringify(stock)) errors.push('the shop stock does not follow from its seed');
-  let used = 0, all = 0;
   const makers = new Set();
-  for (let seed = 1; seed <= 50; seed++) for (const l of Garage.stockShop(seed)) { all++; if (l.cond < 1) used++; makers.add(PARTS[l.slot][l.part].maker); }
-  if (!(used / all > 0.6 && used / all < 0.9)) errors.push(`the shop is ${Math.round(100 * used / all)}% used parts, not mostly used with some new`);
-  for (const m of ['garrison', 'vellani', 'deepcut', 'backyard']) if (!makers.has(m)) errors.push(`the shop never stocks ${m}`);
+  for (let seed = 1; seed <= 50; seed++) for (const l of Garage.stockShop(seed)) { if (!(l.cond >= 0.35 && l.cond <= 0.9)) errors.push(`the junk yard sells a part at ${l.cond}`); makers.add(PARTS[l.slot][l.part].maker); }
+  for (const m of ['stock', 'garrison', 'vellani', 'deepcut', 'backyard']) if (!makers.has(m)) errors.push(`the junk yard never stocks ${m}`);
   // Prices: used is cheaper than new, Vellani dearer than Garrison, Backyard cheapest.
   if (!(Garage.priceAt('engines', 'warden', 0.6) < Garage.newPrice('engines', 'warden'))) errors.push('a used part is not cheaper than new');
   if (!(Garage.newPrice('engines', 'strada') > Garage.newPrice('engines', 'warden') && Garage.newPrice('engines', 'warden') > Garage.newPrice('engines', 'frankenjet'))) errors.push('engine prices do not follow the makers');
@@ -1167,6 +1166,40 @@ function garageChecks() {
   console.log(`
 Garage: shop ${stock.map((l) => `${l.part} ${l.cond < 1 ? Math.round(l.cond * 100) + '%' : 'new'} ${l.price}`).join(', ')}; worn 50% engine push ${bw.thrust.toFixed(3)}`);
   return errors.map((e) => `garage: ${e}`);
+}
+
+/** The mail order shops, orders and the junk yard's ads (shared/shops.js). */
+function shopChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  // Every part there is can be bought new from its maker, at the list price, except Backyard scrap and the free "None"s.
+  const range = Object.keys(Shops.SHOPS).flatMap(Shops.catalogue);
+  const all = SLOT_KEYS.flatMap((slot) => Object.keys(PARTS[slot]).filter((id) => id !== 'none' && PARTS[slot][id].maker !== 'backyard').map((id) => `new:${slot}:${id}`));
+  check(JSON.stringify(range.map((o) => o.id).sort()) === JSON.stringify(all.sort()), 'the makers do not sell every new part once');
+  check(range.every((o) => o.price > 0 && o.price === Garage.newPrice(o.slot, o.part)), 'a catalogue price is not the list price');
+  const g = Garage.newGarage(42), ad = g.shop.stock[0];
+  check(Shops.findOffer(g, ad.id) === ad && ['new:engines:frankenjet', 'new:fins:none', 'new:engines:toString', 'new:nope:x', 'y1-1', ''].every((id) => Shops.findOffer(g, id) === null), 'something is for sale that should not be');
+  check(SLOT_KEYS.every((slot) => { const found = Shops.offersFor(g, slot); return found.length > 1 && found.every((o, i) => o.slot === slot && (!i || o.price >= found[i - 1].price)); }), 'the parts index is not by slot and price');
+  // An order: all or nothing, new parts and ads together, paid once.
+  g.credits = 5000;
+  const ids = ['new:engines:warden', ad.id, 'new:tank:long', ad.id], cost = Shops.totalPrice(ids.slice(0, 3).map((id) => Shops.findOffer(g, id)));
+  const owned = g.items.length, preview = JSON.stringify(Garage.specWithAll(g, ids.slice(0, 3).map((id) => Shops.findOffer(g, id))));
+  const order = Shops.orderParts(g, ids);
+  check(order.ok && order.items.length === 3 && g.credits === 5000 - cost && g.items.length === owned + 3 && !g.shop.stock.includes(ad), 'an order was not paid or delivered once');
+  for (const it of order.items) Garage.fitItem(g, it.slot, it.id);
+  check(JSON.stringify(Garage.garageSpec(g)) === preview, 'the pod with the order on is not the one the basket showed');
+  g.credits = 1000;
+  const before = JSON.stringify(g);
+  check(![['new:fins:quad', 'new:engines:strada'], ['new:fins:quad', ad.id], []].some((list) => Shops.orderParts(g, list).ok) && JSON.stringify(g) === before, 'an order that cannot be met took something');
+  // A career from the junk shop days gets the yard's ads; one that bought everything does not get them back.
+  const old = JSON.parse(JSON.stringify(g));
+  old.shop.stock = [{ id: `s${old.shop.seed}-0` }, { id: `s${old.shop.seed}-3` }];
+  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE, 'an old junk shop did not become a full junk yard');
+  old.shop.stock = [];
+  check(Garage.sanitizeGarage(old).shop.stock.length === 0, 'a sold out junk yard restocks on a reload');
+  // Ads: always the same words for the same ad.
+  check(JSON.stringify(Shops.adText(ad)) === JSON.stringify(Shops.adText({ ...ad })) && new Set(Garage.stockShop(9).map((l) => Shops.adText(l).text)).size > 5, 'the ads do not read right');
+  return errors.map((e) => `shops: ${e}`);
 }
 
 /** The career save, damage that stays, repairs, towing and the loaner (shared/career.js), and the cup and track data. */
@@ -1492,6 +1525,7 @@ const failures = !general ? [] : [
   ...aiFuelMapChecks(),
   ...presetChecks(),
   ...garageChecks(),
+  ...shopChecks(),
   ...careerChecks(),
   ...seasonChecks(),
   ...entryChecks(),

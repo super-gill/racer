@@ -1,10 +1,11 @@
 /**
  * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
- * you own (one bay per slot), the season's table, the race board, the workbench, your home track's map and the junk shop door.
+ * you own (one bay per slot), the season's table, the race board, the workbench, your home track's map,
+ * the mail order terminal and the junk yard door.
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
  * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
- * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'bench' | 'home' }.
+ * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' }.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -33,6 +34,7 @@ const VIEWS = {
   pod: [[0, 7.4, 19.5], [0, 3.1, -2]],
   board: [[5.2, 4.6, 1.8], [12.2, 3.7, -5.6]],
   shop: [[-5.4, 4.4, 3.6], [-12.2, 3.1, -5.8]],
+  mail: [[-4.6, 5, 10], [-9.8, 2.6, 1]],
   bench: [[2.5, 5.4, 14], [6.5, 2, 2]],
   home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
   season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
@@ -213,7 +215,7 @@ function buildPlaces(steel, darkSteel) {
   board.mesh.position.set(0, 3.9, 0);
   b.add(board.mesh);
 
-  // Junk shop: a way out into the glare on the left.
+  // Junk yard: a way out into the glare on the left.
   const d = place('shop', -12.4, -5.6, 0.8);
   box(5.4, 5.6, 0.3, steel, 0, 2.8, -0.3, d);
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.5), new THREE.MeshBasicMaterial({ color: 0xffdca0 }));
@@ -227,11 +229,29 @@ function buildPlaces(steel, darkSteel) {
   d.add(piles);
   const shopSign = sign(4.4, 0.8);
   shopSign.mesh.position.set(0, 5.1, -0.1);
-  shopSign.paint((g, w, h) => plate(g, w, h, 'JUNK SHOP', '#3a2413', '#ffcf8a'));
+  shopSign.paint((g, w, h) => plate(g, w, h, 'JUNK YARD', '#3a2413', '#ffcf8a'));
   d.add(shopSign.mesh);
   const glow = new THREE.PointLight(0xffc880, 60, 13, 2);
   glow.position.set(0, 2.6, 2);
   d.add(glow);
+
+  // Mail order terminal, front left: a fat old screen on a steel desk.
+  const t = place('mail', -9.8, 1.2, 0.6);
+  box(3, 0.16, 1.6, steel, 0, 1.75, 0, t);
+  for (const x of [-1.3, 1.3]) box(0.16, 1.7, 1.3, steel, x, 0.85, 0, t);
+  box(2, 1.5, 1.1, std(0xb8ab8c, 0.7, 0), 0, 2.75, -0.15, t);
+  box(1.5, 0.1, 0.5, std(0x9d9176, 0.8, 0), 0, 1.88, 0.55, t);
+  const screen = sign(1.6, 1.1, 160);
+  screen.mesh.position.set(0, 2.78, 0.42);
+  screen.paint((g, w, h) => {
+    g.fillStyle = '#0d1f16'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8df0a8'; g.textAlign = 'center';
+    g.font = `700 34px ${STENCIL}`; g.fillText('PARTS INDEX', w / 2, 58);
+    g.fillRect(24, 76, w - 48, 3);
+    g.font = `400 22px ${STENCIL}`; g.fillText('mail order', w / 2, 112);
+    g.fillText('5 shops online_', w / 2, 144);
+  });
+  t.add(screen.mesh);
 
   // Workbench, front right: trims and paint.
   const w = place('bench', 10.4, 3.4, -0.5);
@@ -507,7 +527,7 @@ function anchors() {
 }
 /** Where each place's name tag hangs, in the hangar. */
 /** @type {Record<string, [number, number, number]>} */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);
