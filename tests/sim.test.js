@@ -53,6 +53,7 @@ import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
 import * as Season from '../src/shared/season.js';
 import { RACERS, WORKS_PODS, racerDef, racerPod, legendDriver, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
 import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
+import { dropLoose } from '../src/client/looseGlass.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
@@ -1370,6 +1371,25 @@ function partEffectChecks() {
 }
 
 /** Water injection (shared/water.js): only with the afterburner lit, more push and less heat, once, and never a turn. */
+/** A broken window keeps only the glass the frame holds: nothing afloat, and no shard fatter than its root. */
+function looseGlassChecks() {
+  const errors = [], w = 60, h = 40;
+  /** The glass left of a shape, given by its width at each row down from the frame: row 0 is against it. */
+  const left = (widths, from = 0) => {
+    const glass = new Uint8Array(w * h);
+    widths.forEach((wide, k) => { for (let x = 0; x < wide; x++) glass[(from + k) * w + Math.round(30 - wide / 2) + x] = 1; });
+    dropLoose(glass, w, h);
+    return widths.map((_, k) => glass.subarray((from + k) * w, (from + k + 1) * w).reduce((a, b) => a + b, 0));
+  };
+  const rows = (n, wide) => Array.from({ length: n }, (_, k) => wide(k)), sum = (list) => list.reduce((a, b) => a + b, 0);
+  const sharp = rows(24, (k) => 24 - k), square = rows(20, () => 14), fat = rows(24, (k) => (k < 8 ? 5 : 20));
+  if (sum(left(sharp)) !== sum(sharp)) errors.push('a sharp shard should stand');
+  if (sum(left(square)) !== sum(square)) errors.push('a square one should stand');
+  if (sum(left(square, 10)) !== 0) errors.push('floating glass should fall');
+  if (left(fat).slice(8).some((n) => n > 0)) errors.push('a shard with a thin root should snap off there');
+  return errors;
+}
+
 function waterChecks() {
   const errors = [];
   const check = (ok, what) => { if (!ok) errors.push(what); };
@@ -2368,6 +2388,7 @@ const failures = !general ? [] : [
   ...buildChecks(),
   ...partEffectChecks(),
   ...waterChecks(),
+  ...looseGlassChecks(),
   ...afterburnerChecks(),
   ...fuelChecks(),
   ...damageChecks(),

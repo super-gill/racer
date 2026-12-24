@@ -4,7 +4,7 @@
  * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, engines spluttering on the last of the fuel, the crash landing when it is gone, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
-import { scene } from './scene.js';
+import { scene, camera } from './scene.js';
 import { particles, COLORS, effects } from './effects.js';
 import { grit } from './grit.js';
 import { PodFactory } from './podFactory.js';
@@ -35,6 +35,7 @@ const SOAK = { up: 3, downShut: 0.25, downOpen: 0.8 };
 const VENTS_LOOK_SHUT = 0.38, VENTS_LOOK_OPEN = 0.74;
 const VENT_SPRING = { k: 160, c: 14 };       // quick, with a small bounce at the end
 const GLOW_FROM = 0.25, GLOW_FULL = 0.85;     // engine heat where the inside starts to glow, and where it is nearly white
+const FINE_FROM = 70;                // units from the camera past which the small detail on the engines is not drawn
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -53,7 +54,7 @@ export class PodView {
     this.brakeOpen = [0, 0];         // air brake petals as drawn, left and right engine (0 shut to 1 open)
     this.streakCarry = 0;
     this.waterCarry = 0;
-    this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE });
+    this.model = PodFactory.buildPod(pod.spec, { textureSize: RACE_TEXTURE_SIZE, race: true });
     this.root = this.model.root;
     this.body = this.model.body;
     this.pieces = [
@@ -181,6 +182,8 @@ export class PodView {
     this.updateAirBrakes(dt, time, speed);
     this.updateDropTanks(dt);
 
+    const near = camera.position.distanceToSquared(this.root.position) < FINE_FROM * FINE_FROM;
+    for (const { fine } of this.model.engines) if (fine) fine.visible = near;
     this.root.updateMatrixWorld(true);
     this.updateVents(dt, time, speed);
     this.spawnTrailEffects(dt, speed);

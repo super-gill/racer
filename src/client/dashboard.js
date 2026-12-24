@@ -23,7 +23,8 @@ import { waterCapacity } from '../shared/water.js';
 import { clamp } from '../shared/utils.js';
 import { drawEngine, engineReading, readingKey } from './engineGauge.js';
 import { controls, moveHands } from './cockpitHands.js';
-import { windowPane, crackWindow } from './windowCracks.js';
+import { audio } from './audio.js';
+import { windowPane, crackWindow, isOpen } from './windowCracks.js';
 
 const PANEL_Z = -0.9;
 const FACE = '#14100c', INK = '#ffcf8a', DIM = '#9c8060', HOT = '#ff5a36', OK = '#9fdc6a', BLUE = '#5aa8ff';
@@ -274,7 +275,8 @@ export function updateDash(pod, dt) {
   water.visible = tank > 0;
   if (tank > 0) waterFill.scale.x = Math.max(0.001, clamp(pod.water / tank, 0, 1));
 
-  crackWindow(cockpit.integrity);
+  crackWindow(cockpit.integrity, dt);
+  audio.openAir = isOpen();
   moveHands(pod, dt);
   const wheel = hudState.mouse;
   steer.visible = wheel != null && wheel.locked;

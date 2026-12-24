@@ -228,6 +228,11 @@ const parts = {
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
     await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
     check('the window cracks with the cockpit, not the engines', true);
+    const opened = (is, cockpit) => cracked(true, 1, cockpit).then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isOpen() === want, is));
+    await opened(false, 0.2); await opened(true, 0.05);
+    check('and breaks out when it is almost gone', true);
+    await cracked(false, 1, 1);
+    check('mended, it is whole again', true);
     await page.evaluate(() => __dev.fastForward(5));
     await page.waitForFunction(async () => (await import(new URL('client/cockpitHead.js', document.baseURI).href)).head.z !== 0);
     check('your head moves with the pod', true);
@@ -383,11 +388,12 @@ const parts = {
     // pod is held still, cool and whole, and each driving check starts from the middle of the track, up to speed. It
     // returns how the pod was at the end of its own few seconds.
     const hold = () => page.evaluate(() => {
-      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components;
+      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components, full = p.fuel;
       const still = () => {
         p.vx = p.vy = p.angVel = 0;
         engineL.heat = engineR.heat = 0.2;
         engineL.integrity = engineR.integrity = cockpit.integrity = 1;
+        p.fuel = full;                       // lit afterburners would empty the tank in half a minute, and end the race
         requestAnimationFrame(still);
       };
       still();
@@ -901,6 +907,30 @@ const parts = {
       return wrong;
     });
     check('every cooler has working vents on every engine', !bad.length, bad.join(', '));
+    // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
+    const odd = await page.evaluate(async () => {
+      const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js')]);
+      const wrong = [], base = structuredClone(PRESETS['Redline Special']);
+      const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
+      const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
+      const tryPod = (name, parts, options = {}) => {
+        const spec = applyParts({ ...base, livery: { ...base.livery, brand: 'garrison', banner: true, ads: ['cola', 'pies', 'grit', 'soap', 'loans', 'sauce'] }, parts: { ...base.parts, ...parts } });
+        const pod = PodFactory.buildPod(spec, { textureSize: 64, ...options }), looks = looksOf(spec, options.look);
+        if (!sound(pod.root) || (looks.intake && !options.race && tagged(pod.root, 'intakes') !== 2)) wrong.push(name);
+        pod.dispose();
+      };
+      for (const slot of ['intakes', 'cockpit', 'tank', 'airBrakes']) for (const id in PARTS[slot]) {
+        const loose = PodFactory.buildPart(slot, id);
+        if (!sound(loose.root)) wrong.push(`${id} on the rack`);
+        loose.dispose();
+        for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) tryPod(`${id} on ${engines}`, { [slot]: id, engines });
+      }
+      for (const look of ['lab', 'coach']) tryPod(look, {}, { look });
+      for (const plating in PARTS.plating) tryPod(`${plating} in a race`, { plating, engines: 'haulmaster' }, { race: true });
+      return wrong;
+    });
+    check("every maker's pieces fit every engine", !odd.length, odd.join(', '));
     await page.click('#btn-vents');
     check('and a button opens them', await page.locator('#btn-vents.on').count() === 1);
     await page.click('#btn-back');

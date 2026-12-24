@@ -3,13 +3,32 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.75.1] - 2026-12-24
+## [0.77.1] - 2026-12-24
 
 ### Changed
 - In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
 
 ### Fixed
 - After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
+
+## [0.77.0] - 2026-12-24
+
+### Added
+- **You can tell who built a pod from its outline.** Each maker has its own cockpit, intakes, fuel tanks and pipework: Garrison Works an armoured gun turret and dust separators, Vellani Corsa a polished teardrop and rings that take the air in stages, Deepcut a digger cab and drum filters, and Backyard a tractor seat under a roll cage with a radiator shell on each engine. Looks only: no part does anything different
+- **Intakes are structures built onto the engine**, so the snorkel no longer looks stuck on. The debris screen bolts over whichever one you have, and the trumpets poke out of a tractor's grille
+- **Fuel tanks on the engines**, one on the inner side of each, bigger with a bigger tank. Vellani's are hidden inside the cowl
+- **Pipes, boxes, bands and bolts** all over the engines, in the maker's style
+- **Each engine rolls a little on its own** as it flies, and twists as it winds up and down. Looks only: handling is the same. **Engine roll** in the tuning panel turns it down or off
+
+### Changed
+- The standard parts (bellmouth, scoop, debris screen, teardrop cockpit, most tanks) take after the maker of the engine they are on. The stock engine keeps the plain painted look
+- A long-range tank shows as bigger tanks on the engines, not panniers on the cockpit
+- Sponsors' stickers and the maker's badge moved to where they can be seen on the new shapes
+
+## [0.76.0] - 2026-12-24
+
+### Added
+- **The cockpit's window breaks out** when the cockpit is almost gone (at 10% or less). It goes along the cracks it already has, so it is different every time: a crash of glass, pieces flying past you, jagged ones left standing round the edge (never one hanging in the air, or thinner at its root than further out), and the wind in your ears, louder the faster you go. Looks and sound only
 
 ## [0.75.0] - 2026-12-24
 

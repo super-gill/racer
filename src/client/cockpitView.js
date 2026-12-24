@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { camera } from './scene.js';
 import { particles } from './effects.js';
 import { tuning } from '../shared/tuning.js';
+import { audio } from './audio.js';
 import { head, moveHead, resetHead } from './cockpitHead.js';
 import { dash, paintDash, updateDash } from './dashboard.js';
 
@@ -43,6 +44,7 @@ function sitIn(podView) {
     resetHead();
   }
   dash.visible = !!inside;
+  audio.openAir = false;                   // the dashboard says so while you are in it, if the window is out
   document.body.classList.toggle('in-cockpit', !!inside);   // game.css: the race display on the page makes way
   camera.near = inside ? NEAR : OUTSIDE_NEAR;
   camera.updateProjectionMatrix();
