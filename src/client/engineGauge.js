@@ -33,9 +33,10 @@ const SECTIONS = [[0, 0.32], [0.32, 0.55], [0.55, 0.84], [0.84, 1]];
 /** What the display shows, rounded to what can be seen, so it is only drawn again when it would change. side: -1 left, 1 right. */
 export function engineReading(engine, side, redLine, target, fuel, spec) {
   const pct = (v) => Math.round(clamp(v, 0, 1) * 50) / 50, health = Math.ceil(engine.integrity * 50) / 50;
-  const [word, color] = engine.flameout > 0 ? ['OUT', BAD] : engine.stall > 0 ? ['STALL', BAD] : engine.heat > redLine ? ['HOT', BAD]
+  const out = engine.flameout > 0 || fuel <= 0;           // an engine with no fuel never relights
+  const [word, color] = out ? ['OUT', BAD] : engine.stall > 0 ? ['STALL', BAD] : engine.heat > redLine ? ['HOT', BAD]
     : engine.integrity < 0.35 ? ['DAMAGE', BAD] : engine.integrity < 0.75 ? ['WORN', WORN] : ['OK', GOOD];
-  return { side, spec, redLine, target, health, word, color, heat: engine.flameout > 0 ? 0 : pct(engine.heat), column: pct(engine.heat),
+  return { side, spec, redLine, target, health, word, color, heat: out ? 0 : pct(engine.heat), column: pct(engine.heat),
     fuel: pct(fuel), vent: engine.flapPos > 0.15, burn: Math.round(engine.afterburner * 3) / 3 };
 }
 const peaks = [{ heat: 0, age: 0 }, { heat: 0, age: 0 }];

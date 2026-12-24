@@ -8,6 +8,14 @@ Versions stay below 1.0 until the first full release.
 ### Added
 - **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
 
+## [0.77.1] - 2026-12-24
+
+### Changed
+- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
+
+### Fixed
+- After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
+
 ## [0.77.0] - 2026-12-24
 
 ### Added

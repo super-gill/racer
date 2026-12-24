@@ -305,7 +305,8 @@ const parts = {
   async dry(browser, errors) {
     // The last of the fuel: the engines cut out and catch, then die, and the pod comes down and skids to a stop.
     const { page } = await open(browser, '?solo&autodrive', errors);
-    const got = await page.evaluate(() => {
+    const got = await page.evaluate(async () => {
+      const { engineReading } = await import('./client/engineGauge.js'), { tankLevel } = await import('./shared/fuelTanks.js');
       const { pods, views, tuning, fastForward } = /** @type {any} */ (window).__dev;
       fastForward(12);
       const pod = pods.find((p) => p.human), view = views.get(pod.id);
@@ -322,10 +323,11 @@ const parts = {
       pod.fuel = 1e-6; run(0.1);
       let drop = 0, last = heights();
       run(12, () => { const now = heights(); drop = Math.max(drop, ...now.map((y, i) => last[i] - y)); last = now; });
-      return { plenty, nearly, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
+      return { plenty, nearly, gauge: engineReading(pod.components.engineL, -1, 0.85, null, tankLevel(pod, 'engineL'), pod.spec).word, flameout: pod.components.engineL.flameout, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
     });
     check('no splutter with fuel to spare', got.plenty === 0, got.plenty);
-    check('the engines splutter on the last of it', got.nearly > 5, `${got.nearly} frames`);
+    if (got.state === 'dead') check('a dry engine stays out on its display', got.flameout === 0 && got.gauge === 'OUT', got.gauge);
+    check('the engines splutter on the last of it', got.nearly > 20, `${got.nearly} frames`);
     if (got.state === 'dead') {
       check('it ends lying on the ground, stopped', got.speed === 0 && got.down.every((y) => y > 0.2 && y < got.hover * 0.55), JSON.stringify(got.down));
       check('without dropping there in one jump', got.drop < 0.5, got.drop.toFixed(2));
