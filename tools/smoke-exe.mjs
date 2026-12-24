@@ -41,7 +41,7 @@ try {
     ['/', 200], ['/workshop.html', 200], ['/css/game.css', 200], ['/client/main.js', 200], ['/shared/config.js', 200],
     ['/vendor/three/build/three.module.js', 200], ['/vendor/three/examples/jsm/controls/OrbitControls.js', 200],
     ['/vendor/three/examples/jsm/utils/BufferGeometryUtils.js', 200], ['/vendor/three/examples/jsm/environments/RoomEnvironment.js', 200],
-    ['/music/playlist.json', 200], ['/music/menu/sun-drenched-hangar-1.ogg', 200],
+    ['/notices.txt', 200], ['/music/playlist.json', 200], ['/music/menu/sun-drenched-hangar-1.ogg', 200],
     ['/vendor/three/package.json', 404], ['/client/..%5C..%5Cpackage.json', 403], ['/nothing-here.js', 404],
   ]) {
     const res = await fetch(base + url);

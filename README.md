@@ -884,6 +884,7 @@ pod-racer/
   .github/workflows/      builds and checks the app, the .exe and the website for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
   public/                 pages and styles
+    notices.txt           credits, and the licences of the software inside the game
     index.html            the game
     workshop.html         the Pod Workshop
     css/game.css, css/hangar.css, css/workshop.css, favicon.svg
@@ -1130,4 +1131,8 @@ See `CHANGELOG.md`.
 
 ## 12. Licence
 
-MIT. See `LICENSE`. Anyone may use, copy, modify and share the code, provided the copyright and licence notice are kept.
+The code is MIT. See `LICENSE`. Anyone may use, copy, modify and share it, provided the copyright and licence notice are kept.
+
+The music, the icon and logo, and the game's name are not covered. See `LICENSE-ASSETS.md`.
+
+Licences of the software inside the game are in `public/notices.txt`, which every build carries and the Credits tab (How to play) links to. Update it when a dependency or the music changes.
