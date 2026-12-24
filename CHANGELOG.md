@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.53.0] - 2026-12-24
+
+### Added
+- **An air brake for each engine** on the controller's stick layouts: L2 opens the left engine's, R2 the right's, as far as you pull. One on its own swings the pod round that side with both engines and the afterburner still at full, for power turns. Both together slow you down
+- Tuning (Aero) for how hard one air brake turns the pod, and at what speed
+- The race display says which side's air brake is open
+
+### Changed
+- On the stick layouts the **afterburner is now R1** (hold), and water is the right stick pressed in
+
 ## [0.51.0] - 2026-12-24
 
 ### Added

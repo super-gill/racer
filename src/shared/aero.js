@@ -13,8 +13,10 @@
  *   flame. Smoke from a damaged pod ahead is worse: it stalls engines more often, and from further back.
  *   Each engine stalls on its own, so a stall twitches the pod a little.
  * - Air brakes: big flaps on the engines that fan out when you brake (a lever in reverse). They add
- *   some drag on top of the reversers, the same on both engines, so they never turn the pod. They also
- *   flick open on the inside engine in a hard turn, but that is only for show (client/podView.js).
+ *   some drag on top of the reversers, the same on both engines, so that never turns the pod. A controller's
+ *   triggers open one engine's on their own: that side drags, and the pod swings round it (physics.js, brakeSpin)
+ *   with both engines, and the afterburner, still at full. They also flick open on the inside engine in a hard
+ *   turn, but that is only for show (client/podView.js).
  *
  * updateAero runs once a step for the whole field, before the physics: it sets each pod's pod.draft and
  * each engine's wash, smoke and stall. physics.js reads them. Every number is in tuning.js (group Aero).
@@ -154,13 +156,19 @@ export const stallThrust = (engine) => ((engine.stall ?? 0) > 0 ? 1 - tuning.sta
 /**
  * Moves the air brakes for one step. They open with the levers in reverse (either lever: braking
  * on one engine is still braking) or while the air brake button or the slide catch is held, quicker to open than to close.
- * controls: { left, right, airBrake, slideCatch }.
+ * Each engine has its own, and brakeL / brakeR (0 to 1) open that one as far as asked.
+ * controls: { left, right, airBrake, slideCatch, brakeL, brakeR }.
  */
 export function updateAirBrakes(pod, controls, dt) {
-  const want = controls.airBrake || controls.slideCatch ? 1 : clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
+  const both = controls.airBrake || controls.slideCatch ? 1 : clamp(-Math.min(controls.left, controls.right) * 3, 0, 1);
   // Heavy slab or clamshell brakes swing slower than light petals (build.airBrakeRate, parts.js).
-  const rate = (want > (pod.airBrake ?? 0) ? tuning.airBrakeOpen : tuning.airBrakeClose) * buildOf(pod).airBrakeRate;
-  pod.airBrake = clamp((pod.airBrake ?? 0) + clamp(want - (pod.airBrake ?? 0), -rate * dt, rate * dt), 0, 1);
+  const swing = (engine, own = 0) => {
+    const want = Math.max(both, own);
+    const rate = (want > engine.airBrake ? tuning.airBrakeOpen : tuning.airBrakeClose) * buildOf(pod).airBrakeRate;
+    engine.airBrake = clamp(engine.airBrake + clamp(want - engine.airBrake, -rate * dt, rate * dt), 0, 1);
+  };
+  swing(pod.components.engineL, controls.brakeL);
+  swing(pod.components.engineR, controls.brakeR);
 }
 
 /** Can this pod's air brakes straighten it? Not without any fitted: then the button only centres the controls. */
@@ -174,11 +182,11 @@ export const canCatch = (pod) => buildOf(pod).airBrake > 0;
  */
 export function slideCatchTurn(pod, controls) {
   if (!controls.slideCatch) return 0;
-  const bite = (pod.airBrake ?? 0) * buildOf(pod).airBrake * clamp(pod.speed / tuning.catchFullSpeed, 0, 1);
+  const bite = pod.airBrake * buildOf(pod).airBrake * clamp(pod.speed / tuning.catchFullSpeed, 0, 1);
   if (bite <= 0) return 0;
   const slip = wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading);
   return bite * (tuning.catchStraighten * Math.sin(slip) - tuning.catchDamping * pod.angVel);
 }
 
-/** Drag multiplier from open air brakes (1 when shut). */
-export const airBrakeDrag = (pod) => 1 + tuning.airBrakeDrag * (pod.airBrake ?? 0) * buildOf(pod).airBrake;
+/** Drag multiplier from open air brakes (1 when shut). One engine's alone are half of it. */
+export const airBrakeDrag = (pod) => 1 + tuning.airBrakeDrag * pod.airBrake * buildOf(pod).airBrake;

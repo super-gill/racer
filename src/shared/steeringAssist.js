@@ -24,18 +24,18 @@
  */
 import { tuning } from './tuning.js';
 import { buildOf } from './podBuild.js';
-import { podMass } from './physics.js';
+import { podMass, brakeSpin } from './physics.js';
 import { clamp, wrapAngle } from './utils.js';
 
 /**
- * The spin rate the engines' current thrust is pushing towards (rad/s): where angVel settles if
- * the thrust stays as it is. Same formula as stepPodPhysics.
+ * The spin rate the engines' current thrust (and an air brake open on one side) is pushing towards (rad/s): where
+ * angVel settles if they stay as they are. Same formula as stepPodPhysics.
  */
 export function settlingSpin(pod) {
   const build = buildOf(pod);
   const { engineL, engineR } = pod.components;
   const torque = (engineL.thrust - engineR.thrust) * build.thrust * tuning.turnGain * build.turn / podMass(pod);
-  return torque / (tuning.angularDamping * build.damping);
+  return torque / (tuning.angularDamping * build.damping) + brakeSpin(pod);
 }
 
 /**
@@ -56,16 +56,20 @@ export function assistedSplit(levers, pod, steer, dt, analogue = false) {
 
   // Spin rate asked for. With no key held, line the nose up with the travel direction
   // (in the air too, so the pod lands straight instead of digging in sideways).
+  const brakes = brakeSpin(pod);
   let want = levers.steerDemand * T.assistTurnRate;
   const speed = Math.hypot(pod.vx, pod.vy);
   if (levers.steerDemand === 0 && speed > 8) {
     const slip = wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading);
-    if (Math.abs(slip) < 1.4) want = clamp(slip * T.assistStraighten, -T.assistTurnRate, T.assistTurnRate);
+    // An air brake on one side is a turn asked for: a pod in a turn always slides a little, so don't straighten that out.
+    const turning = clamp(Math.abs(brakes) / 0.3, 0, 1);
+    if (Math.abs(slip) < 1.4) want = clamp(slip * T.assistStraighten, -T.assistTurnRate, T.assistTurnRate) * (1 - turning);
   }
 
   // Where the spin is heading: part way from the current spin to what the engines are pushing for.
   const spinAhead = pod.angVel + T.assistLookahead * (settlingSpin(pod) - pod.angVel);
   const feedForward = want / Math.max(0.1, T.assistTurnRate);
+  want += brakes;   // the brakes' turn comes on top of the engines', and the engines don't have to make it
   // Never pull a lever back as far as classic full lock: an engine kept higher in its revs answers
   // faster (spool-up is slow near idle, physics.js), so the assist can stop a spin in time.
   // Stopping a spin may use the full lever range: that is when the help matters most.

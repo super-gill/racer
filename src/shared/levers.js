@@ -136,7 +136,8 @@ export class Levers {
  *          leverL, leverR (controller: where each engine's stick or trigger is, -1 to 1),
  *          full, cut, boost (true / false), slideCatch (true while the slide catch key is held),
  *          water (true while the water injection key is held),
- *          airBrake (true while the air brake button is held: opens the brakes, leaves the levers alone) }
+ *          airBrake (true while the air brake button is held: opens the brakes, leaves the levers alone),
+ *          brakeL, brakeR (controller: how far to open that engine's own air brakes, 0 to 1) }
  * Returns this step's engine commands.
  */
 export function applyHumanInput(levers, input, dt, pod) {
@@ -155,5 +156,5 @@ export function applyHumanInput(levers, input, dt, pod) {
   else if (input.mode === 'mouse' && pod) levers.mouse(dt, input.throttle, balance, input.full, input.cut, pod);
   else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, steer, input.full, input.cut, pod);
   else levers.linked(dt, input.throttle, steer, input.full, input.cut);
-  return { left: levers.left, right: levers.right, boost: input.boost, slideCatch, airBrake: input.airBrake === true, water: input.water === true };
+  return { left: levers.left, right: levers.right, boost: input.boost, slideCatch, airBrake: input.airBrake === true, brakeL: clamp(input.brakeL || 0, 0, 1), brakeR: clamp(input.brakeR || 0, 0, 1), water: input.water === true };
 }
