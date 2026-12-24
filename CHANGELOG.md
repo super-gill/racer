@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.86.0] - 2026-12-24
+
+### Added
+- **The cockpit's inside matches whoever built the pod.** Each of the eight makers has its own panel, dials, engine displays, window frame and gloves, and its own clutter on the dashboard: a riveted armour slit for Garrison, stitched black suede and white dials for Vellani, a digger cab with a hard hat and a flask for Deepcut, planks, furry dice and a hen for Backyard, a brass bell and a teak panel for the shipyard, an airliner's grab handles and overhead panel for the boneyard, bare carbon and wiring for the test lab, turned metal and leather for the coachbuilder. Standard cockpits stay as they were
+- It goes by the pod you are sitting in, so you see each racer's own from their seat in a replay. The instruments are all in the same places and read the same
+
 ## [0.84.0] - 2026-12-24
 
 ### Added

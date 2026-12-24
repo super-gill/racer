@@ -334,6 +334,23 @@ const parts = {
       return [at(0.5, 1, 60), at(0.97, 0.501, 1), at(0.6, 0.5, 8), at(0.6, 0, 3)];
     });
     check('an engine display holds the peak heat for a while, and shows the fuel left', String(numbers) === '50 50 100,97 97 51,60 97 50,60 60 0', String(numbers));
+    // Whoever built the pod built the inside too. Every racer's pod and every legendary one belongs to a maker, and wearing one then your own leaves nothing behind.
+    const insides = await page.evaluate(async () => {
+      const load = (path) => import(new URL(path, document.baseURI).href);
+      const [{ trimOf, buildTrim, TRIM_NAMES }, { dash, dressDash }, { RACERS, racerPod }, { LEGENDS }, { KITS, PROTOTYPES }] = await Promise.all(['client/cockpitTrim.js', 'client/dashboard.js', 'shared/racers.js', 'shared/legends.js', 'shared/kitbash.js'].map(load));
+      const wrong = [], own = __dev.pods.find((p) => p.human).spec;
+      for (const name of TRIM_NAMES) for (const group of buildTrim(name, own.livery)) group.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) wrong.push(name); });
+      const plain = (name, spec) => { if (trimOf(spec) === 'stock') wrong.push(`${name} has no maker's inside`); };
+      for (const racer of RACERS) plain(racer.name, racerPod(racer, 0, 0).spec);
+      for (const body in LEGENDS) plain(body, { ...own, body });
+      for (const kit of Object.keys(KITS)) plain(kit, { ...own, kit });
+      const count = () => { let n = 0; dash.traverse(() => n++); return n; }, before = count();
+      for (const kit in PROTOTYPES) dressDash({ ...own, kit });
+      dressDash(own);
+      if (count() !== before) wrong.push(`${count() - before} pieces left behind`);
+      return wrong;
+    });
+    check('every maker\'s pods have that maker\'s inside', !insides.length, insides.join(', '));
     // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
     const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
