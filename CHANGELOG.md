@@ -3,13 +3,23 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.50.0] - 2026-12-23
+## [0.52.0] - 2026-12-24
 
 ### Changed
 - **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
 - What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
 - Loose pieces are behind a button at the top, to repair or sell
 - **Fire it up** spins the turbine and lights the burner
+
+## [0.51.0] - 2026-12-24
+
+### Added
+- **Controller support, on trial** (PS5 DualSense, or any standard pad): one hand per engine, no steering stick. Press the touchpad in a race to start and to change layout:
+  - **Twin sticks**: each stick is an engine, and the steering assist catches the spin
+  - **Twin sticks, raw**: the same with no help
+  - **Twin triggers**: L2 and R2 are the engines, L1 and R1 their reversers
+- The menus, hangar, pause and results screens work with a controller too
+- Tuning for the stick dead zone, the straight-on band and the steering curve
 
 ## [0.49.0] - 2026-12-23
 

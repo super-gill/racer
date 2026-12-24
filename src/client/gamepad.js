@@ -1,0 +1,135 @@
+/**
+ * Controller (PS5 DualSense or any pad the browser knows as "standard"): one hand per engine, no steering stick.
+ *
+ * Three layouts to try, on the touchpad during a race or on the Settings page:
+ *   sticks    each stick is an engine's lever. The assist works the engines to turn as hard as the sticks are apart
+ *   raw       the same sticks straight onto the levers, with no help at all
+ *   triggers  L2 and R2 are the engines, L1 and R1 throw one into reverse. Steadied, like sticks
+ *
+ * Unlike the keys, a stick or trigger IS the lever: let go and it goes back to idle. The input it makes is
+ * read in shared/levers.js ('sticks' and 'sticksRaw'), so it works the same solo and in a LAN race.
+ *
+ * Browsers only let a page read a pad, once a frame (pollPad); there are no button events.
+ */
+import { tuning } from '../shared/tuning.js';
+import { clamp } from '../shared/utils.js';
+import { storage } from './storage.js';
+import { steerLimit, steerTravel } from './steerRate.js';
+
+/** Where each button is in the browser's "standard" layout. */
+const BUTTONS = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, up: 12, down: 13, left: 14, right: 15, touchpad: 17 };
+const LEFT_Y = 1, RIGHT_Y = 3;
+const HELD = 0.35;            // how far a trigger has to go to count as a held button
+const STICK_EDGE = 0.08;      // full lever this far short of the end: a thumb rarely pushes dead straight
+const TRIGGER_DEAD = 0.04;
+
+export const PAD_LAYOUTS = ['sticks', 'raw', 'triggers'];
+export const PAD_LAYOUT_NAMES = { sticks: 'Twin sticks', raw: 'Twin sticks, raw', triggers: 'Twin triggers' };
+const STICK_BUTTONS = 'R2 afterburner, L2 air brakes, L1 slide catch, R1 water.';
+export const PAD_LAYOUT_NOTES = {
+  sticks: `Each stick is one engine: forward is thrust, back is reverse. Ease one back to turn that way, and the assist catches the spin. ${STICK_BUTTONS}`,
+  raw: `Each stick is one engine with nothing in between: you catch every spin yourself. Hardest to drive. ${STICK_BUTTONS}`,
+  triggers: 'L2 and R2 are the engines: ease one off to turn that way, and the assist catches the spin. L1 and R1 put that engine in reverse, both to brake. Cross afterburner, Square air brakes, Circle slide catch, Triangle water.',
+};
+/** The button that does each job, by layout. The thumbs stay on the sticks, so there it is all triggers and bumpers. */
+const JOBS = {
+  sticks: { boost: 'r2', airBrake: 'l2', slideCatch: 'l1', water: 'r1', view: 'triangle' },
+  raw: { boost: 'r2', airBrake: 'l2', slideCatch: 'l1', water: 'r1', view: 'triangle' },
+  triggers: { boost: 'cross', airBrake: 'square', slideCatch: 'circle', water: 'triangle', view: 'l3' },
+};
+
+const LAYOUT_KEY = 'pod-proto.pad-layout';
+let layout = PAD_LAYOUTS[0];
+try { const saved = storage.getItem(LAYOUT_KEY); if (PAD_LAYOUTS.includes(saved)) layout = saved; } catch { /* storage blocked: the first */ }
+export const padLayout = () => layout;
+export function setPadLayout(name) {
+  if (!PAD_LAYOUTS.includes(name)) return;
+  layout = name;
+  try { storage.setItem(LAYOUT_KEY, name); } catch { /* not saved, still applied */ }
+}
+export function nextPadLayout() { setPadLayout(PAD_LAYOUTS[(PAD_LAYOUTS.indexOf(layout) + 1) % PAD_LAYOUTS.length]); }
+
+/** @type {Gamepad | null} */
+let pad = null;
+let held = new Set();
+export const padConnected = () => pad != null;
+
+const value = (name) => pad?.buttons[BUTTONS[name]]?.value ?? 0;
+const isHeld = (name) => value(name) > HELD || (pad?.buttons[BUTTONS[name]]?.pressed && !['l2', 'r2'].includes(name)) === true;
+
+/** Reads the pad, once a frame. Returns the buttons pressed since the last call. */
+export function pollPad() {
+  const pads = (navigator.getGamepads?.() ?? []).filter((p) => p?.connected && p.mapping === 'standard');
+  // Windows can list one pad twice (Steam adds a copy): the one with a button down is the one in your hands.
+  const before = pad?.index;
+  pad = pads.find((p) => p.buttons.some((b) => b.pressed)) ?? pads.find((p) => p.index === before) ?? pads[0] ?? null;
+  const now = new Set(Object.keys(BUTTONS).filter(isHeld));
+  const pressed = new Set([...now].filter((name) => !held.has(name)));
+  held = now;
+  return pressed;
+}
+
+/** A stick's up and down (-1 is up) as a lever: nothing near the middle, full a little before the end. */
+export function stickLever(y) {
+  const dead = clamp(tuning.padDeadZone, 0, 0.8), far = Math.abs(y);
+  return far <= dead ? 0 : -Math.sign(y) * Math.min(1, (far - dead) / (1 - dead - STICK_EDGE));
+}
+
+/**
+ * How hard to turn, -1 to 1, for two levers this far apart: right if the left one is ahead. Two thumbs never match
+ * exactly, so a small difference (padMatchBand) counts as straight on; from there a lever at full and the other at idle
+ * is full steering. rate: the steering amount (steerRate.js).
+ */
+export function padSteer(left, right, rate = 1) {
+  const band = clamp(tuning.padMatchBand, 0, 0.9), apart = left - right;
+  const amount = clamp((Math.abs(apart) - band) / (1 - band), 0, 1);
+  return Math.sign(apart) * steerLimit(rate) * Math.min(1, amount ** tuning.padCurve * steerTravel(rate));
+}
+
+function levers() {
+  if (layout !== 'triggers') return [stickLever(pad?.axes[LEFT_Y] ?? 0), stickLever(pad?.axes[RIGHT_Y] ?? 0)];
+  const lever = (trigger, reverse) => (isHeld(reverse) ? -1 : clamp((value(trigger) - TRIGGER_DEAD) / (1 - 2 * TRIGGER_DEAD), 0, 1));
+  return [lever('l2', 'l1'), lever('r2', 'r1')];
+}
+
+// Rounded, so a thumb at rest doesn't make every LAN input look new.
+const tidy = (v) => Math.round(v * 100) / 100;
+
+/** The driving part of the raw input (input.js), all idle with no pad connected. */
+export function readPad(rate) {
+  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw';
+  return {
+    mode: raw ? 'sticksRaw' : 'sticks',
+    leverL: tidy(left), leverR: tidy(right),
+    balance: raw ? 0 : tidy(padSteer(left, right, rate)),
+    boost: isHeld(jobs.boost), airBrake: isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: isHeld(jobs.water),
+  };
+}
+
+/** For the steering panel over the speed: how far apart the levers are, and the turn that asks for. null: raw has none. */
+export function padWheel(rate) {
+  if (layout === 'raw') return null;
+  const [left, right] = levers();
+  return { wheel: clamp(left - right, -1, 1), balance: padSteer(left, right, rate) };
+}
+
+/** The keys a pad's buttons stand for in a race. Fuel map (Left / Right) is worked out from the one in use. */
+export function raceKeys(pressed, fuelMap) {
+  const keys = [];
+  if (pressed.has('options')) keys.push('KeyP');
+  if (pressed.has('create')) keys.push('Backspace');
+  if (pressed.has('up')) keys.push('KeyE');
+  if (pressed.has('down')) keys.push('KeyQ');
+  if (pressed.has(JOBS[layout].view)) keys.push('KeyV');
+  const step = (pressed.has('right') ? 1 : 0) - (pressed.has('left') ? 1 : 0);
+  if (step) keys.push(`Digit${clamp(['lean', 'normal', 'rich'].indexOf(fuelMap) + step, 0, 2) + 1}`);
+  return keys;
+}
+
+const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape', triangle: 'KeyR' };
+/** And on every other screen: the d-pad moves, Cross picks, Circle goes back, Triangle is R (repairs between cup races). */
+export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MENU_KEYS).map((name) => MENU_KEYS[name]);
+
+const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
+/** Paused: Cross or Options carry on, Square leaves the race, Triangle starts it again. */
+export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);

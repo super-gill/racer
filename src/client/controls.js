@@ -4,20 +4,25 @@
 import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
-import { systems } from './input.js';
+import { systems, pressKey } from './input.js';
+import { pollPad, padConnected, padLayout, nextPadLayout, raceKeys, menuKeysOf, pauseKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
-import { $ } from './dom.js';
-import { CONTROL_MODE_KEY, client } from './state.js';
+import { $, focused } from './dom.js';
+import { CONTROL_MODE_KEY, CONTROL_MODE_NAMES, client } from './state.js';
 import { storage } from './storage.js';
 
 export const CONTROL_MODE_NOTES = {
   mouse: 'Right hand steers with the mouse like a wheel, left hand runs the engines on the keys.',
   linked: 'Keyboard only: W S move both levers, A D pull the inside lever back. You catch the spin yourself.',
   manual: 'Keyboard only: W S left lever, Up Down right lever. Full control, hardest to drive.',
+  pad: 'One hand per engine on a PS5 or other controller. Press the touchpad during a race to change layout.',
 };
+
+/** The scheme in use as the race display names it: a controller by its layout. */
+export const controlName = () => (client.controlMode === 'pad' ? PAD_LAYOUT_NAMES[padLayout()] : CONTROL_MODE_NAMES[client.controlMode]);
 
 const FUEL_MAP_KEYS = { Digit1: 'lean', Digit2: 'normal', Digit3: 'rich', Numpad1: 'lean', Numpad2: 'normal', Numpad3: 'rich' };
 
@@ -45,7 +50,7 @@ export function systemsKeys(pressed) {
 export function setPaused(paused) {
   client.paused = paused;
   $('pause-screen').classList.toggle('show', paused);
-  $('pause-resume').textContent = client.controlMode === 'mouse' ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';
+  $('pause-resume').textContent = client.controlMode === 'pad' ? 'Cross: resume   Square: leave the race   Triangle: restart' : client.controlMode === 'mouse' ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';
 }
 
 /** Capturing the mouse is allowed while driving with nothing on top of the race. */
@@ -90,4 +95,45 @@ export function setControlMode(mode) {
   client.controlMode = mode;
   try { storage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
   if (mode === 'mouse') centreWheel();
+}
+
+let hadPad = false;
+
+/**
+ * Every frame, before the keys are looked at: the controller's buttons, as the keys they stand for on this screen.
+ * The menus and results work with a controller whatever the control scheme is; driving needs the Controller scheme,
+ * which the touchpad (or Options) switches to.
+ */
+export function padButtons() {
+  const pressed = pollPad();
+  if (padConnected() !== hadPad) {
+    hadPad = padConnected();
+    if (hadPad && client.controlMode !== 'pad') toast('Controller found: press its touchpad in a race to drive with it');
+    else if (!hadPad && client.controlMode === 'pad') {
+      toast('Controller disconnected');
+      if (client.mode === 'solo' && client.screen === 'race' && !client.paused) setPaused(true);
+    }
+  }
+  if (!pressed.size) return;
+  const driving = client.screen === 'race' && !['results-screen', 'help-screen'].some((id) => $(id).classList.contains('show'));
+  if (!driving) {
+    for (const key of menuKeysOf(pressed)) {
+      if (key === 'Enter' && ['title', 'hangar'].includes(client.screen)) pickFocused();
+      else pressKey(key);
+    }
+  } else if (client.paused) for (const key of pauseKeysOf(pressed)) pressKey(key);
+  else if (pressed.has('touchpad') || (client.controlMode !== 'pad' && pressed.has('options'))) {
+    if (client.controlMode === 'pad') nextPadLayout();
+    else setControlMode('pad');
+    toast(`Controller: ${controlName()}`);
+  } else if (client.controlMode === 'pad') for (const key of raceKeys(pressed, systems.fuelMap)) pressKey(key);
+}
+
+/** Cross on a menu: what Enter does there. A list goes to its next choice, as the browser won't open one for a pad. */
+function pickFocused() {
+  const at = focused();
+  if (at?.matches('select')) {
+    at.selectedIndex = (at.selectedIndex + 1) % at.options.length;
+    at.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (at?.matches('button, a')) at.click();
 }

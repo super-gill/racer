@@ -5,6 +5,7 @@
  */
 
 import { mouse, wheelBalance, centreWheel } from './mouse.js';
+import { readPad } from './gamepad.js';
 
 const keysDown = new Set();
 const keysPressed = new Set();
@@ -34,6 +35,12 @@ addEventListener('blur', () => keysDown.clear());
 export const isDown = (...codes) => codes.some((c) => keysDown.has(c));
 export const anyKeyDown = () => keysDown.size > 0;
 
+/** A controller button that does what a key does: counts as that key pressed, not held. */
+export function pressKey(code) {
+  keysPressed.add(code);
+  for (const fn of firstKeyHandlers) fn();
+}
+
 /** -1, 0 or 1 from two groups of keys. */
 const axis = (positive, negative) => (isDown(...positive) ? 1 : 0) - (isDown(...negative) ? 1 : 0);
 
@@ -57,7 +64,8 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  * The local player's raw input for this frame.
  * mode: 'assisted' (default: like linked, with the split set by the steering assist, shared/steeringAssist.js),
  *       'linked' (W/S both levers, A/D split), 'manual' (W/S left lever, Up/Down right lever)
- *       or 'mouse' (W/S both levers, the captured mouse sets the split, left button afterburner: client/mouse.js).
+ *       'mouse' (W/S both levers, the captured mouse sets the split, left button afterburner: client/mouse.js)
+ *       or 'pad' (a controller, one hand per engine: client/gamepad.js).
  *
  * The arrows only drive in manual mode (Up and Down, the right lever).
  *
@@ -67,22 +75,24 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
  */
 export function readLocalInput(mode, recover = false) {
   const mouseMode = mode === 'mouse';
-  const slideCatch = isDown('KeyG');
+  const pad = mode === 'pad' ? readPad(mouse.rate) : null;
+  const slideCatch = isDown('KeyG') || pad?.slideCatch === true;
   if (slideCatch && mouseMode) centreWheel();
   return {
-    mode,
+    mode: pad ? pad.mode : mode,
     throttle: axis(['KeyW'], ['KeyS']),
-    steer: mode === 'mouse' ? 0 : axis(['KeyD'], ['KeyA']),
+    steer: mouseMode ? 0 : axis(['KeyD'], ['KeyA']),
     // Rounded so an idle mouse doesn't make every LAN input look new.
-    balance: mode === 'mouse' ? Math.round(wheelBalance() * 1000) / 1000 : 0,
+    balance: pad ? pad.balance : mouseMode ? Math.round(wheelBalance() * 1000) / 1000 : 0,
+    leverL: pad?.leverL ?? 0, leverR: pad?.leverR ?? 0,
     left: axis(['KeyW'], ['KeyS']),
     right: axis(['ArrowUp'], ['ArrowDown']),
     full: isDown('Space'),
     cut: isDown('KeyX'),
-    boost: isDown('ShiftLeft', 'ShiftRight') || (mode === 'mouse' && mouse.boost),
+    boost: isDown('ShiftLeft', 'ShiftRight') || (mouseMode && mouse.boost) || pad?.boost === true,
     slideCatch,
-    water: isDown('KeyF'),
-    airBrake: mouseMode && mouse.airBrake,
+    water: isDown('KeyF') || pad?.water === true,
+    airBrake: (mouseMode && mouse.airBrake) || pad?.airBrake === true,
     recover,
     fuelMap: systems.fuelMap,
     heatTarget: systems.heatTarget,

@@ -34,17 +34,18 @@ import { alarms } from './alarms.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, readLocalInput } from './input.js';
 import { mouse, updateMouse, wheelBalance } from './mouse.js';
+import { padWheel } from './gamepad.js';
 import { steerRateName, steerLimit } from './steerRate.js';
 import { savedPod, savedTrack, savedDifficulty } from './lobby.js';
 import { openPage } from './menu.js';
 import { initHangar, drawHangarFrame } from './hangar.js';
 import { $ } from './dom.js';
-import { CONTROL_MODE_NAMES, client } from './state.js';
+import { client } from './state.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
 import { startRace, startSeasonEvent, goHangar, raceFromHangar, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
-import { mouseWanted, updateSteerRate } from './controls.js';
+import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
 import { initMainMenu } from './menuPages.js';
 import { handleCommands } from './commands.js';
 
@@ -103,11 +104,18 @@ function stepSimulation(dt) {
   }
 }
 
+/** The steering panel for a controller: the same one as the mouse's, showing how far apart the engines' levers are. */
+function padPanel() {
+  const wheel = padWheel(mouse.rate);
+  return wheel && { ...wheel, rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.padMatchBand, locked: true, paused: client.paused };
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   // Never below 0: the first frame's time can be from before the page finished loading.
   const dt = clamp((now - lastTime) / 1000, 0, 0.1);
   lastTime = now;
+  padButtons();
   handleCommands();
   updateMouse(dt, mouseWanted());
   updateSteerRate();
@@ -132,8 +140,9 @@ function frame(now) {
     updateCamera(client.screen === 'race' ? dt : 0.016);
   }
   updateHud(dt, {
-    control: CONTROL_MODE_NAMES[client.controlMode],
-    mouse: client.controlMode === 'mouse' && client.screen === 'race' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
+    control: controlName(),
+    pad: client.controlMode === 'pad',
+    mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : client.controlMode === 'mouse' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',
   });

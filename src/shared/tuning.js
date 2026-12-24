@@ -134,6 +134,10 @@ export const TUNING_DEFAULTS = {
   mouseSensitivity: 1,     // 1 = 400 pixels of mouse travel from centre to full lock; 2 = half that
   mouseDeadZone: 0.15,     // the middle of the wheel that gives no turn, as a fraction of each side (0.15 = 60 px each way at sensitivity 1)
   mouseSelfCentre: 0,      // how fast the wheel drifts back to centre on its own (1 / seconds); 0 = off, it stays where you leave it
+  // Controller (client/gamepad.js): this player's own as well
+  padDeadZone: 0.1,        // the middle of a stick that counts as idle, as a fraction of its travel
+  padMatchBand: 0.15,      // how far apart the two levers can be and still mean straight on
+  padCurve: 1.3,           // above 1, small differences turn more gently and big ones the same
   // Camera
   // Fuel mapping (fuelMap.js), 1 / 2 / 3 in a race: dry engine only, the afterburner is the same on every map
   fuelMapRichPower: 0.04,  // rich: extra dry thrust (0.04 = 4%)
@@ -266,6 +270,9 @@ export const TUNING_META = [
   ['Mouse steering', 'mouseSensitivity', 'Sensitivity', 0.25, 4, 0.05],
   ['Mouse steering', 'mouseDeadZone', 'Dead zone', 0, 0.5, 0.01],
   ['Mouse steering', 'mouseSelfCentre', 'Self-centre (0 = off)', 0, 3, 0.05],
+  ['Controller', 'padDeadZone', 'Stick dead zone', 0, 0.4, 0.01],
+  ['Controller', 'padMatchBand', 'Straight-on band', 0, 0.5, 0.01],
+  ['Controller', 'padCurve', 'Steering curve', 1, 3, 0.05],
   ['Camera', 'cameraHeight', 'Camera height', 30, 200, 1],
   ['Camera', 'cameraZoomWithSpeed', 'Zoom out with speed', 0, 1, 0.01],
 ];

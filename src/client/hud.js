@@ -262,9 +262,9 @@ function updateBalance(m) {
 }
 
 /**
- * Updates everything on screen. modes: { control, camera, onGrid, mouse } names for the mode panel;
+ * Updates everything on screen. modes: { control, camera, onGrid, mouse, pad } names for the mode panel;
  * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
- * racing on mouse steering, otherwise null.
+ * racing on mouse steering (or a steadied controller layout), otherwise null. pad is true with a controller.
  */
 export function updateHud(dt, modes) {
   const me = localPod;
@@ -292,7 +292,8 @@ export function updateHud(dt, modes) {
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
   updateBalance(modes.mouse ?? null);
-  $('mode-steer-row').style.display = $('mode-buttons-row').style.display = modes.mouse ? '' : 'none';
+  $('mode-steer-row').style.display = $('mode-buttons-row').style.display = modes.mouse && !modes.pad ? '' : 'none';
+  $('mode-pad-row').style.display = modes.pad ? '' : 'none';
   if (modes.mouse) setText('mode-steer', modes.mouse.rateName);
   // The cooler: the heat it holds (Q / E move it during a race), and where each engine's vents are now.
   const { engineL, engineR } = me.components;
