@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
- * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -420,7 +420,7 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'sponsors', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'sponsors', 'pods', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
@@ -575,6 +575,75 @@ const parts = {
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
   },
 
+  async pods(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const openPods = async (tab) => {
+      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="pods"]').click());
+      await click(`#hangar-panel [data-do="podtab"][data-id="${tab}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    };
+    await shown('#hangar');
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+      c.credits = 30000;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await openPods('sale');
+    check('with no bay free nothing can be bought', await page.locator('[data-do="buypod"]:not([disabled]), [data-do="buywreck"]:not([disabled])').count() === 0);
+    await click('#hangar-panel [data-do="podtab"][data-id="yours"]');
+    await click('[data-do="buybay"]');
+    await click('[data-do="buybay"]');
+    await openPods('sale');
+    await click('[data-do="buypod"][data-id="sharktooth"]');
+    await click('[data-do="buywreck"]');
+    const bought = await career();
+    check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
+    await openPods('yours');
+    const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
+    await card('Sharktooth').locator('[data-do="usepod"]').click();
+    check('and one click puts it on the stands', (await career()).pod.name === 'Sharktooth' && (await page.locator('#hangar').textContent()).includes('Sharktooth'));
+    await card('Old Faithful').locator('[data-do="asksell"]').click();
+    await click('[data-do="podno"]');
+    check('selling asks first', (await career()).parked.length === 2);
+    await card('Old Faithful').locator('[data-do="askstrip"]').click();
+    await click('[data-do="strippod"]');
+    const stripped = await career();
+    check('a stripped pod goes on the rack', stripped.parked.length === 1 && stripped.items.length === bought.items.length);
+
+    // A legendary pod, raced for twice: given up the first time, won the second.
+    const race = async (id) => {
+      await openPods('legends');
+      await click(`[data-do="challenge"][data-id="${id}"]`);
+      await hidden('#hangar');
+    };
+    check('there are six legendary pods', await openPods('legends').then(() => page.locator('.goods .card-part').count()) === 6);
+    await race('bathtub');
+    check('it races you alone', await page.evaluate(() => __dev.pods.length === 2 && __dev.pods.some((p) => p.name === 'Bath Night')));
+    await page.evaluate(() => __dev.fastForward(8));
+    await page.keyboard.press('r');
+    check('with no restart', await page.evaluate(() => __dev.race.phase !== 'countdown'));
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    await page.keyboard.press('q'); await shown('#hangar');
+    const gaveUp = await career();
+    check('giving up costs the fee and brings nothing', gaveUp.credits === stripped.credits - 400 && !gaveUp.parked.some((p) => p.body), `${stripped.credits} cr to ${gaveUp.credits} cr`);
+    await race('bathtub');
+    // Out of the way of the race: the other pod stops, and the player drives round.
+    await page.evaluate(() => { __dev.fastForward(5); const it = __dev.pods.find((p) => !p.human); it.fuel = 0; it.vx = it.vy = 0; });
+    await finish();
+    check('beating it wins it', (await text('#results-pay')).includes('Bath Night is yours'), await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+    const won = await career();
+    check('and it is parked with the others, with no prize money', won.parked.some((p) => p.body === 'bathtub') && won.credits === gaveUp.credits - 400);
+    await openPods('yours');
+    await card('Bath Night').locator('[data-do="usepod"]').click();
+    await click('#hangar-panel [data-do="close"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="bench"]').click());
+    check('its paint cannot be changed', (await text('#hangar-panel')).includes('keeps its own paint') && await page.locator('#hangar-panel input[type="color"]').count() === 0);
+  },
+
   async coast(browser, errors) {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
     const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
@@ -666,7 +735,7 @@ try {
   // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
   // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
   const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
-    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career'));
+    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career') || Number(b === 'pods') - Number(a === 'pods'));
   const runNext = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;

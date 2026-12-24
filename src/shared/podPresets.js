@@ -8,6 +8,7 @@
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
+import { legendDef, isBodySlot } from './legends.js';
 
 /** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
@@ -114,13 +115,13 @@ function sanitizeBuild(raw, engine, roll) {
  * Returns a safe, complete spec: known parts (anything else falls back to the stock part), a roll
  * seed for every Backyard part, the condition of any used part (0.1 to 1), a built engine's pieces, numbers clamped to their
  * range, colours in #rrggbb form, and the model fields worked out from the parts. A spec saved before the parts catalogue (shape fields,
- * no parts) gets the nearest parts. Used for saved pods and pods sent over the network.
+ * no parts) gets the nearest parts. A legendary pod (body, legends.js) keeps its own parts and paint. Used for saved pods and pods sent over the network.
  */
 export function sanitizeSpec(input) {
   const picked = input?.parts && typeof input.parts === 'object' ? input.parts : legacyParts(input);
-  const parts = {}, rolls = {}, cond = {};
+  const parts = {}, rolls = {}, cond = {}, legend = legendDef(input?.body);
   for (const slot of SLOT_KEYS) {
-    parts[slot] = Object.hasOwn(PARTS[slot], picked[slot]) ? picked[slot] : BASE_PARTS[slot];
+    parts[slot] = isBodySlot(input?.body, slot) ? legend.parts[slot] : Object.hasOwn(PARTS[slot], picked[slot]) ? picked[slot] : BASE_PARTS[slot];
     if (PARTS[slot][parts[slot]].roll) {
       const seed = input?.rolls?.[slot];
       rolls[slot] = Number.isInteger(seed) ? Math.min(ROLL_MAX, Math.max(1, seed)) : 1;
@@ -135,7 +136,7 @@ export function sanitizeSpec(input) {
     if (typeof c === 'number' && Number.isFinite(c) && c < 1) cond[kind] = Math.round(Math.max(COND_MIN, c) * 1000) / 1000;
   }
   /** @type {any} */
-  const out = { parts, rolls, cond, ...(build ? { build } : {}), trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
+  const out = { parts, rolls, cond, ...(legend ? { body: input.body } : {}), ...(build ? { build } : {}), trim: {}, engine: {}, fins: {}, cockpit: {}, links: {},
     flaps: { ease: 0 }, livery: { ...DEFAULT_LIVERY } };
   for (const [key] of TRIMS) out.trim[key] = 0;
   for (const [, path, , type, opts] of SPEC_SCHEMA) {
@@ -151,6 +152,7 @@ export function sanitizeSpec(input) {
       out[group][field] = value.toLowerCase();
     }
   }
+  if (legend) { for (const [key] of TRIMS) out.trim[key] = 0; Object.assign(out.livery, legend.livery); }
   // Whose names are on it (brands.js): there only if there are any.
   const { brand, banner, ads } = input?.livery ?? {}, stickers = cleanAds(ads);
   if (typeof brand === 'string' && Object.hasOwn(BRANDS, brand)) Object.assign(out.livery, { brand }, banner === true ? { banner } : {});

@@ -16,6 +16,8 @@ import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace, cupPod, enterEvent, payVisit } from '../shared/career.js';
 import { YOU, rivals, leagueOf, leagueEntry, LEAGUES } from '../shared/season.js';
+import { LEGENDS } from '../shared/legends.js';
+import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
 import { enterHangar, leaveHangar } from './hangar.js';
 import { $, showLines } from './dom.js';
@@ -33,6 +35,7 @@ import {
  */
 export function raceAgain() {
   settleAbandoned();
+  if (client.challenge) { goHangar(); return; }    // another try is another fee
   const c = loadCareer();
   if (client.myPod.garage && !(client.test ? canRace(c) : cupPod(c, { entry: leagueEntry(c.season) }) === 'garage')) { goHangar(); return; }
   if (careerPod()) { refreshCareerPod(); rebuildSoloRace(); }
@@ -64,9 +67,9 @@ export function startRace() {
   client.screen = 'race';
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
-  $('results-prompt').textContent = client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
-  $('mode-keys').innerHTML = client.tournament ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
+  $('results-prompt').textContent = client.challenge ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
+  $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
+  $('pause-quit').textContent = client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
   restart();
 }
 
@@ -135,6 +138,7 @@ function closeRace() {
   settleSeasonRace();
   client.tournament = null;
   client.season = false;
+  client.challenge = null;
   client.test = false;
   client.paused = false;
   client.resultsTimer = 0;
@@ -146,7 +150,7 @@ export function leaveRace() { if (careerPod()) goHangar(); else backToMenu(); }
 
 /** To the hangar, from the main menu or a career race. */
 export function goHangar() {
-  const from = client.season ? 'season' : null;   // back to the season board after one of its races
+  const from = client.season ? 'season' : client.challenge ? 'pods' : null;   // back to where the race was picked
   closeRace();
   client.screen = 'hangar';
   $('title-screen').classList.remove('show');
@@ -164,9 +168,23 @@ export function raceFromHangar({ track: id, pod }, test = false) {
   client.careerPod = pod;
   client.test = test;
   leaveHangar();
-  client.drivers = test ? null : leagueRivals();
+  client.drivers = test ? null : leagueRivals(id);
   refreshCareerPod();
   loadTrack(id);
+  rebuildSoloRace();
+  startRace();
+}
+
+/** You against a legendary pod, on its own track. The fee is paid already (shared/career.js enterChallenge). */
+export function startChallenge(legend) {
+  takePressed();                                   // the Enter that pressed the button
+  client.careerPod = 'garage';
+  client.test = false;
+  client.challenge = legend;
+  leaveHangar();
+  client.drivers = [legendDriver(legend)];
+  refreshCareerPod();
+  loadTrack(LEGENDS[legend].challenge.track);
   rebuildSoloRace();
   startRace();
 }
@@ -189,7 +207,7 @@ export function rebuildSoloRace() {
   const autodrive = client.localPod.autodrive;
   [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
   const title = seasonTitles();
-  for (const pod of pods) pod.title = title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
+  for (const pod of pods) pod.title = pod.ai.title ?? title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
   client.localPod.autodrive = autodrive;
   showWorld();
   buildViews();

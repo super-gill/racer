@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.68.0] - 2026-12-24
+
+### Added
+- **Own more than one pod.** The new roller door in the hangar (7) has your pods, each with its own parts and paint. Clear out up to four more bays, swap which pod is on the stands, sell one whole or strip it for the rack
+- **Factory pods**: nine complete new pods from the makers, a tenth cheaper than their parts
+- **Wrecks**: the junk yard has one battered pod at a time, three parts short, to rescue
+- **Six legendary pods**, one of each in the world, never for sale. Three are great at one thing and hopeless at the rest: The Long Candle is a rocket that hates bends, The Kettle is a steam engine, and Bath Night is a bath. Three are thoroughbreds: White Heron, Nightglass and The Meridian
+- **Legendary races**: pay a fee, race one on its own track, just the two of you, and beat it to keep it
+- Legendary pods you haven't won turn up as a guest in about one ordinary career race in five. They take no prize money from anyone
+- **Works drives**: from the Sector Tour up, a top three season brings the offer of a maker's own works pod for the next one, with every repair paid
+
+### Changed
+- A championship prize that is a whole pod now comes whole, with a bay to stand in, instead of in parts
+- The Grand Championship's prize is The Meridian. A career that has won it already gets it when it loads
+
 ## [0.67.0] - 2026-12-24
 
 ### Added
