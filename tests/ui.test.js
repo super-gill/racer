@@ -19,6 +19,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
+const AT_ONCE = 5;                                  // parts running side by side
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -574,13 +575,20 @@ const parts = {
 const server = await startServer();
 const browser = await launch();
 try {
-  // Parts don't share anything saved, so they run side by side.
-  await Promise.all(Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan')).map(async ([name, run]) => {
-    const errors = [], began = Date.now();
-    try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
-    check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
-    console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
-  }));
+  // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
+  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
+  const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
+    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career'));
+  const runNext = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, run] = next;
+      const errors = [], began = Date.now();
+      try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
+      console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, runNext));
 } finally {
   await browser.close();
   server.kill();
