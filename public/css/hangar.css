@@ -179,8 +179,8 @@
 #hangar .rating { font-size: 13px; }
 
 /* The parts shops (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
-#hangar:is([data-panel="shop"], [data-panel="mail"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
-#hangar:is([data-panel="shop"], [data-panel="mail"]) #hangar-bar { display: none; }
+#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
+#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-bar { display: none; }
 #hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
 #hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hangar .address b { white-space: nowrap; }
@@ -233,6 +233,24 @@
 .site-yard .masthead { background: none; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); margin: 0 0 12px; }
 .site-yard .masthead .name { font-size: 34px; }
 .site-yard .photo { filter: grayscale(1) sepia(0.35); }
+
+/* The sponsors board (client/sponsorPage.js): the makers' letters in their own colours, then the small sponsors' stickers. */
+.site-board { --page: #cdb48c; --paper: #f7f0e0; --rule: #9c8358; --soft: #5c4a2e; --brand: #3a2413; --on-brand: #ffcf8a; padding-top: 4px; }
+.letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; align-items: start; }
+.letter { --hud-dim: var(--soft); --hud-line: var(--rule); background: var(--page); padding: 0 14px 14px; box-shadow: 0 2px 6px rgba(40, 25, 8, 0.45); }
+.letter > .masthead { margin: 0 -14px 10px; padding: 10px 14px; text-align: left; }
+.shop-page .letter > .masthead .name { font-size: 21px; }
+.letter .card-part { margin-bottom: 10px; }
+#hangar .site-board .card-part button { align-self: flex-start; }
+.site-board .against { color: var(--ink) !important; }
+.specials { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; font-size: 11px; max-width: 460px; }
+.specials .photo { margin-bottom: 4px; }
+.site-board .sticker { width: 150px; transform: rotate(-1.5deg); margin: 2px 0 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.site-board .goods .card-part:nth-child(even) .sticker { transform: rotate(2deg); }
+.site-board .pays { margin-top: 6px; }
+.site-board .goods + .about { margin-top: 12px; }
+#hangar .site-board .buttons { margin-top: auto; padding-top: 6px; }
+#hangar .site-board .card-part.picked { outline: 3px solid var(--brand); }
 
 /* To enter: a yes or no for your pod, and a tick or a cross for each rule. */
 #hangar .event-name { color: #fff2dc; font-size: 20px; margin: 2px 0 6px; }

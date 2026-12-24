@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
 import { ventLayout, cutVents, buildVents } from './vents.js';
+import { paintAdverts } from './adverts.js';
+import { dressLegend } from './legendBodies.js';
 
 /* ===========================================================================
    2. POD FACTORY
@@ -193,6 +195,8 @@ export const PodFactory = (() => {
       g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
       for (let x = 6; x < W; x += 0.12 * ax) { g.beginPath(); g.arc(x, y + 5, 1.6, 0, Math.PI * 2); g.fill(); }
     }
+
+    paintAdverts(g, livery, kind, { W, H, ax, ay });
 
     // Racing number in a roundel on top.
     const number = String(livery.number);
@@ -980,6 +984,8 @@ export const PodFactory = (() => {
     body.add(cockpit.group);
     const links = buildLinks(spec, engines, cockpit.group);
     body.add(links.group);
+    // A legendary pod: whatever makes it look like nothing else.
+    if (spec.body) dressLegend(spec, engines.map((e) => e.group), cockpit.group);
 
     root.traverse((/** @type {any} */ o) => {
       if (o.isMesh && !o.userData.noShadow && o.material.blending !== THREE.AdditiveBlending) { o.castShadow = true; o.receiveShadow = true; }

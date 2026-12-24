@@ -2,7 +2,7 @@
  * What a race means for the career: prize money, damage, season points, and what the results and
  * standings say about them. The rules themselves are in shared/career.js and shared/season.js.
  */
-import { race, standings } from '../shared/race.js';
+import { race, pods, standings } from '../shared/race.js';
 import { track, trackInfo } from '../shared/track.js';
 import { formatTime } from '../shared/utils.js';
 import { toast } from './hud.js';
@@ -11,8 +11,10 @@ import { savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost, garageSpec } from '../shared/garage.js';
 import { entryProblems } from '../shared/entry.js';
-import { settleRace, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
+import { settleRace, settleChallenge, legendGuest, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
 import { drawField, lineUp, racedIn, leagueOf, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { LEGENDS } from '../shared/legends.js';
+import { cupDef, isCupId } from '../shared/cups.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { podSummary } from './hangar.js';
 import { $, showLines, ordinal } from './dom.js';
@@ -27,7 +29,7 @@ const raceOutcome = () => ({
   season: client.season,
   track: trackInfo.id,
   difficulty: client.mode === 'lan' ? net.lobby?.difficulty : savedDifficulty(),
-  win: client.mode === 'solo' && client.drivers ? client.league.win : null,
+  win: client.mode === 'solo' && client.league ? client.league.win : null,
   end: Object.fromEntries(['engineL', 'engineR', 'cockpit'].map((k) => [k, client.localPod.components[k].integrity])),
   wrecked: client.wrecked,
 });
@@ -42,15 +44,20 @@ export function payRace(out) {
   const el = $('results-pay');
   if (client.test) { showLines(el, testLines(out)); return; }
   if (!careerPod()) { el.textContent = 'Free play: career races earn credits.'; return; }
-  const place = standings().indexOf(client.localPod) + 1;
+  if (client.challenge) { showLines(el, challengeLines(out)); return; }
+  // A legendary guest takes no prize, so it doesn't count.
+  const place = standings().filter((pod) => !pod.ai.guest).indexOf(client.localPod) + 1;
+  const guest = pods.find((pod) => pod.ai.guest);
   const outcome = raceOutcome();
   const c = loadCareer();
-  const { prize, restocked, damage, costs, fee } = settleRace(c, { ...outcome, place, out });
+  const { prize, restocked, damage, costs, fee, sponsors } = settleRace(c, { ...outcome, place, out });
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
   const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the pods page.`);
+  if (sponsors) lines.push(...sponsorLines(sponsors));
   lines.push(...costLines(costs, fee));
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
@@ -60,6 +67,22 @@ export function payRace(out) {
   showLines(el, lines);
   if (client.mode === 'solo' && !client.tournament && !outcome.loaner && !canRace(c)) $('results-prompt').textContent = 'Press Enter for the hangar';
   toast(`+${prize} cr`);
+}
+
+/** The race against a legendary pod is over: whether it is yours now, and what state your own is in. */
+function challengeLines(out) {
+  const { name } = LEGENDS[client.challenge], c = loadCareer(), { end, wrecked } = raceOutcome();
+  const { damage, won } = settleChallenge(c, client.challenge, { won: !out && standings()[0] === client.localPod, end, wrecked });
+  saveCareer(c);
+  toast(won ? `${name} is yours!` : `${name} stays where it is`);
+  return [won ? `You beat it. ${name} is yours, and waits for you with your other pods.` : `${name} wins, and leaves. It will race you again for another fee.`, wrecked ? 'Your pod was towed home.' : '', ...damageLines(damage),
+    fixCost(c) ? `Fixing everything costs ${fixCost(c)} cr.` : ''].filter(Boolean);
+}
+
+/** What your sponsors paid for the race, and whose contract is over. */
+function sponsorLines({ paid, done }) {
+  return [paid.length ? `Sponsors: ${paid.map(({ name, cr }) => `+${cr} cr from ${name}`).join(', ')}.` : '',
+    done.length ? `Contract over: ${done.join(', ')}.` : ''].filter(Boolean);
 }
 
 /** What the race cost you: the crew, your home track and any entry fee still owed. */
@@ -126,12 +149,15 @@ export const tableRows = (order) => order.map((pod) => ({
 }));
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
-export function eventLines({ place, points, prize, loaner, fee, title, season, gift }) {
+export function eventLines({ place, points, prize, loaner, fee, title, season, gift, deal }) {
   const c = loadCareer(), now = standingOf(c.season), lines = [];
   const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
   lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}${fee ? ` ${fee} cr of it went on the entry fee you owed.` : ''}`);
   if (title) lines.push(`You are the ${named(title)}!`);
-  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : 'It is on the rack.'}`);
+  const first = title && isCupId(title) ? cupDef(title).first : null;
+  const whole = first && c.parked.some((p) => (first.legend ? p.body === first.legend : p.name === first.pod?.name));
+  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : whole ? 'It waits with your other pods.' : 'It is on the rack.'}`);
+  lines.push(...deal);
   if (!season) {
     lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);
     return lines;
@@ -166,9 +192,10 @@ export function showCupRepairs(note = '') {
     cost ? `R: ${c.credits >= cost ? 'fix everything' : 'fix what you can afford'}. All of it costs ${cost} cr, you have ${c.credits} cr.` : ''].filter(Boolean));
 }
 
-/** Five racers from your league, for an ordinary career race. */
-export function leagueRivals() {
-  const { season } = loadCareer();
+/** Five racers from your league, for an ordinary career race. Now and then a legendary pod takes the last one's place. */
+export function leagueRivals(track) {
+  const c = loadCareer(), { season } = c, guest = legendGuest(c, track);
   client.league = LEAGUES[leagueOf(season)];
-  return drawField(season).map((id) => lineUp(season, id));
+  const field = drawField(season).map((id) => lineUp(season, id));
+  return guest ? [...field.slice(0, -1), guest] : field;
 }

@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
- * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -415,34 +415,16 @@ const parts = {
     check('which starts', await page.evaluate(() => __dev.race.phase === 'countdown'));
   },
 
-  async career(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+  /** The engine bench, mothballed for now: opened here, so that it still works when it comes back. */
+  async bench(browser, errors) {
+    const { page, go, text, shown, click, career } = await open(browser, '', errors);
+    await page.route('**/engineBuild.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace('ENGINE_BENCH = { open: false }', 'ENGINE_BENCH = { open: true }') });
+    });
+    await go('?autodrive&menu=hangar');
     await shown('#hangar');
-    const start = await career();
-    check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'board']) {
-      await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
-      await shown('#hangar-panel');
-      await click('#hangar-panel [data-do="close"]');
-      await hidden('#hangar-panel');
-    }
-    check('every place in it opens', true);
-
-    // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
-    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
-      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
-      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
-    }
-    check('every shop shows its parts', true);
-    await click('[data-do="add"][data-id="new:compressor:stock"]');
-    await click('[data-do="site"][data-id="basket"]');
-    await click('[data-do="orderfit"]');
-    const shopped = await career();
-    check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
-    await click('#hangar-panel [data-do="close"]');
-
-    // The engine bench: a setting and a name, tried on the stand, then built into the engine on the pod.
+    // A setting and a name, tried on the stand, then built into the engine on the pod.
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
     await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
@@ -474,12 +456,59 @@ const parts = {
     await click('#hangar-panel [data-do="shelf"]');
     await click('#hangar-panel [data-do="piecesell"]');
     check('and a loose piece can be sold', (await career()).pieces.length === 1);
-    // Back to the same career as before for what follows.
-    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), built);
+  },
+
+  async career(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    await shown('#hangar');
+    const start = await career();
+    check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'sponsors', 'pods', 'board']) {
+      await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
+      await shown('#hangar-panel');
+      await click('#hangar-panel [data-do="close"]');
+      await hidden('#hangar-panel');
+    }
+    check('every place in it opens', true);
+
+    // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
+    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
+      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    }
+    check('every shop shows its parts', true);
+    await click('[data-do="add"][data-id="new:compressor:stock"]');
+    await click('[data-do="site"][data-id="basket"]');
+    await click('[data-do="orderfit"]');
+    const shopped = await career();
+    check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
+    await click('#hangar-panel [data-do="close"]');
+
+    // The engine bench is shut (ENGINE_BENCH): no way to it, but what it made still races and sells.
+    check('there is no engine bench', await page.locator('[data-tag="build"]').count() === 0);
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="engines"]').click());
+    check('nor a button to it', await page.locator('[data-do="openup"]').count() === 0);
+    await page.evaluate(async () => {
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), piece = (part) => ({ part, cond: 0.8, used: true });
+      const engine = saved.items.find((it) => it.id === saved.fitted.engines);
+      Object.assign(engine, { name: 'Old Smokey', build: { burner: piece('warden'), turbine: piece('strada'), set: { burner: -1, turbine: 0, compressor: 0 } } });
+      saved.pieces = [{ id: 'q900', kind: 'burner', ...piece('strada') }];
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
     await go('?autodrive&menu=hangar');
     await shown('#hangar');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
-    await click('#hangar-panel [data-do="close"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="engines"]').click());
+    check('an engine built before is still on the pod', (await text('#hangar-panel')).includes('Old Smokey'));
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="shop"]').click());
+    const loose = await career();
+    await click('#hangar-panel [data-do="piecesell"]');
+    const sold = await career();
+    check('and a loose piece sells at the junk yard', loose.pieces.length === 1 && sold.pieces.length === 0 && sold.credits > loose.credits);
+    // Back to the same career as before for what follows.
+    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), shopped);
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');
     await click('#hangar-panel [data-do="visit"][data-id="salt-mile"]');
@@ -491,6 +520,12 @@ const parts = {
     await page.keyboard.press('Enter');
     await shown('#hangar');
 
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="sponsors"]').click());
+    await click('#hangar-panel [data-do="stick"]');
+    const [sticker] = (await career()).sponsors;
+    check('a small sponsor is stuck on the pod', !!sticker && (await text('#hangar-panel')).includes('6 races left'));
+    await click('#hangar-panel [data-do="close"]');
+
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
@@ -500,6 +535,7 @@ const parts = {
     await finish();
     const paid = await career();
     check('a career race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
+    check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
     await page.keyboard.press('Enter');
     await shown('#hangar');
     check('and goes back to the hangar', true);
@@ -566,6 +602,75 @@ const parts = {
     await shown('#hangar');
     const fresh = await career();
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
+  },
+
+  async pods(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const openPods = async (tab) => {
+      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="pods"]').click());
+      await click(`#hangar-panel [data-do="podtab"][data-id="${tab}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    };
+    await shown('#hangar');
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+      c.credits = 30000;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await openPods('sale');
+    check('with no bay free nothing can be bought', await page.locator('[data-do="buypod"]:not([disabled]), [data-do="buywreck"]:not([disabled])').count() === 0);
+    await click('#hangar-panel [data-do="podtab"][data-id="yours"]');
+    await click('[data-do="buybay"]');
+    await click('[data-do="buybay"]');
+    await openPods('sale');
+    await click('[data-do="buypod"][data-id="sharktooth"]');
+    await click('[data-do="buywreck"]');
+    const bought = await career();
+    check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
+    await openPods('yours');
+    const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
+    await card('Sharktooth').locator('[data-do="usepod"]').click();
+    check('and one click puts it on the stands', (await career()).pod.name === 'Sharktooth' && (await page.locator('#hangar').textContent()).includes('Sharktooth'));
+    await card('Old Faithful').locator('[data-do="asksell"]').click();
+    await click('[data-do="podno"]');
+    check('selling asks first', (await career()).parked.length === 2);
+    await card('Old Faithful').locator('[data-do="askstrip"]').click();
+    await click('[data-do="strippod"]');
+    const stripped = await career();
+    check('a stripped pod goes on the rack', stripped.parked.length === 1 && stripped.items.length === bought.items.length);
+
+    // A legendary pod, raced for twice: given up the first time, won the second.
+    const race = async (id) => {
+      await openPods('legends');
+      await click(`[data-do="challenge"][data-id="${id}"]`);
+      await hidden('#hangar');
+    };
+    check('there are six legendary pods', await openPods('legends').then(() => page.locator('.goods .card-part').count()) === 6);
+    await race('bathtub');
+    check('it races you alone', await page.evaluate(() => __dev.pods.length === 2 && __dev.pods.some((p) => p.name === 'Bath Night')));
+    await page.evaluate(() => __dev.fastForward(8));
+    await page.keyboard.press('r');
+    check('with no restart', await page.evaluate(() => __dev.race.phase !== 'countdown'));
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    await page.keyboard.press('q'); await shown('#hangar');
+    const gaveUp = await career();
+    check('giving up costs the fee and brings nothing', gaveUp.credits === stripped.credits - 400 && !gaveUp.parked.some((p) => p.body), `${stripped.credits} cr to ${gaveUp.credits} cr`);
+    await race('bathtub');
+    // Out of the way of the race: the other pod stops, and the player drives round.
+    await page.evaluate(() => { __dev.fastForward(5); const it = __dev.pods.find((p) => !p.human); it.fuel = 0; it.vx = it.vy = 0; });
+    await finish();
+    check('beating it wins it', (await text('#results-pay')).includes('Bath Night is yours'), await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+    const won = await career();
+    check('and it is parked with the others, with no prize money', won.parked.some((p) => p.body === 'bathtub') && won.credits === gaveUp.credits - 400);
+    await openPods('yours');
+    await card('Bath Night').locator('[data-do="usepod"]').click();
+    await click('#hangar-panel [data-do="close"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="bench"]').click());
+    check('its paint cannot be changed', (await text('#hangar-panel')).includes('keeps its own paint') && await page.locator('#hangar-panel input[type="color"]').count() === 0);
   },
 
   async coast(browser, errors) {
@@ -660,7 +765,7 @@ try {
   // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
   // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
   const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
-    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career'));
+    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career') || Number(b === 'pods') - Number(a === 'pods'));
   const runNext = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;

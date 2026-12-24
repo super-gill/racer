@@ -3,11 +3,43 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.68.0] - 2026-12-24
+## [0.70.0] - 2026-12-24
 
 ### Changed
 - **Multiplayer is out for v1.** The main menu is Career and Practice, in the desktop app and from `npm start` as on the website. LAN races are still in the code and still tested: `npm start -- --lan` runs them, and `MULTIPLAYER` in `src/shared/config.js` brings them back for everyone
 - The game now only answers the computer it runs on, so Windows Firewall has no reason to ask about it. Other machines can't open it unless it is started with `--lan`
+
+## [0.69.0] - 2026-12-24
+
+### Removed
+- **The engine bench is out of the game for now**, to be looked at again for a later expansion. The junk yard no longer has wrecked engines. Nothing in a career is lost: an engine you built still races, wears, repairs and sells, under the name you gave it, and loose burners and turbines can be sold at the junk yard
+
+### Changed
+- The sponsors board is now on 5 in the hangar, and your pods are on 6
+
+## [0.68.0] - 2026-12-24
+
+### Added
+- **Own more than one pod.** The new roller door in the hangar (7) has your pods, each with its own parts and paint. Clear out up to four more bays, swap which pod is on the stands, sell one whole or strip it for the rack
+- **Factory pods**: nine complete new pods from the makers, a tenth cheaper than their parts
+- **Wrecks**: the junk yard has one battered pod at a time, three parts short, to rescue
+- **Six legendary pods**, one of each in the world, never for sale. Three are great at one thing and hopeless at the rest: The Long Candle is a rocket that hates bends, The Kettle is a steam engine, and Bath Night is a bath. Three are thoroughbreds: White Heron, Nightglass and The Meridian
+- **Legendary races**: pay a fee, race one on its own track, just the two of you, and beat it to keep it
+- Legendary pods you haven't won turn up as a guest in about one ordinary career race in five. They take no prize money from anyone
+- **Works drives**: from the Sector Tour up, a top three season brings the offer of a maker's own works pod for the next one, with every repair paid
+
+### Changed
+- A championship prize that is a whole pod now comes whole, with a bay to stand in, instead of in parts
+- The Grand Championship's prize is The Meridian. A career that has won it already gets it when it loads
+
+## [0.67.0] - 2026-12-24
+
+### Added
+- **Fly for a maker.** From the Territory Series up, Garrison and Deepcut will sign you for a season, and Vellani from the Homeworld Championship. Take cash (entry fees, or your crew and home track) or two special parts on loan, and carry the maker's name on your pod. A podium brings the offer of parts, or you can buy in. Win the championship the maker names and one of the parts is yours
+- **Six special parts** no shop sells: a tuned engine from each maker, and a compressor stage, a nozzle and an intake to go with them. The engines are sealed
+- **Small sponsors**: fifteen of them, from Magma Hot Sauce to Dozewell Mattresses, pay for a sticker on your pod, in every league. Each pays for something different: finishing, winning, podiums, coming fourth or lower, or being destroyed
+- **Adverts on every pod**: rivals carry stickers too, more of them the higher the league, and some fly in a maker's colours
+- A sponsors board on the hangar wall (6)
 
 ## [0.66.0] - 2026-12-24
 

@@ -5,13 +5,15 @@
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
  * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
- * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' | 'crew' }.
+ * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' | 'crew' | 'build' | 'sponsors' | 'pods' }.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { renderer } from './scene.js';
 import { PodFactory } from './podFactory.js';
 import { SLOTS } from '../shared/parts.js';
+import { sponsorDef } from '../shared/brands.js';
+import { drawSticker } from './adverts.js';
 
 const HOVER = 1.75;                      // how high the pod sits on its stands
 const BACK = -12;                        // the back wall
@@ -40,6 +42,8 @@ const VIEWS = {
   season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
   crew: [[-2.4, 4.2, 14.5], [-6.6, 1.5, 6]],
   build: [[5, 3.9, 15.6], [7.9, 1.5, 8]],
+  sponsors: [[-10, 8.2, -1.6], [-13.2, 8.6, -12]],
+  pods: [[10, 8.2, -1.6], [13.2, 8.6, -12]],
 };
 
 const scene = new THREE.Scene();
@@ -80,6 +84,7 @@ function sign(w, h, pixels = 96, lit = true) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
   return { mesh, paint(draw) { const g = canvas.getContext('2d'); g.save(); draw(g, canvas.width, canvas.height); g.restore(); texture.needsUpdate = true; } };
 }
+const PI2 = Math.PI * 2;
 const STENCIL = '"Courier New", "Consolas", monospace';
 
 /** A tiling texture of stains and scuffs over a base colour, with optional ribs or slab joints.
@@ -281,6 +286,49 @@ function buildPlaces(steel, darkSteel) {
   box(0.8, 0.5, 0.2, darkSteel, 1.75, 1.3, 0.8, testStand);
   box(0.1, 1.1, 0.1, darkSteel, 1.75, 0.55, 0.8, testStand);
 
+  // Sponsors: a cork board on the wall, with letters and stickers pinned to it.
+  const n = place('sponsors', -13.2, BACK + 0.2, 0);
+  box(4, 2.8, 0.14, wood, 0, 8.6, -0.1, n);
+  const cork = sign(3.7, 2.5, 120, false);
+  cork.mesh.position.set(0, 8.6, 0);
+  cork.paint((g, w, h) => {
+    g.fillStyle = '#a87b4a'; g.fillRect(0, 0, w, h);
+    [['#4a5230', 0.18, 0.3, -0.05], ['#ffc928', 0.5, 0.27, 0.03], ['#a01420', 0.82, 0.31, -0.02]].forEach(([color, x, y, turn]) => {
+      g.save(); g.translate(Number(x) * w, Number(y) * h); g.rotate(Number(turn));
+      g.fillStyle = '#f7f3ea'; g.fillRect(-58, -62, 116, 124);
+      g.fillStyle = String(color); g.fillRect(-58, -62, 116, 30);
+      g.fillStyle = '#8b8272'; for (let i = 0; i < 5; i++) g.fillRect(-46, -20 + i * 15, i === 4 ? 50 : 92, 4);
+      g.restore();
+    });
+    ['sauce', 'splint', 'sump', 'soap'].forEach((id, i) => {
+      g.save(); g.translate((0.15 + i * 0.235) * w, 0.77 * h); g.rotate((i % 2 ? 1 : -1) * 0.06);
+      drawSticker(g, sponsorDef(id), 96);
+      g.restore();
+    });
+  });
+  n.add(cork.mesh);
+
+  // Pods: a roller door to the other bays, with a pod seen from above painted on it.
+  const p = place('pods', 13.2, BACK + 0.2, 0);
+  box(4, 2.8, 0.14, darkSteel, 0, 8.6, -0.1, p);
+  const door = sign(3.7, 2.5, 120, false);
+  door.mesh.position.set(0, 8.6, 0);
+  door.paint((g, w, h) => {
+    g.fillStyle = '#4d5a5e'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 20) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, y + 5, w, 3); }
+    g.fillStyle = g.strokeStyle = '#ffcf8a';
+    g.lineWidth = 6;
+    for (const y of [-1, 1]) {
+      g.beginPath(); g.ellipse(w * 0.64, h * 0.4 + y * 46, 84, 21, 0, 0, PI2); g.fill();
+      g.beginPath(); g.moveTo(w * 0.47, h * 0.4 + y * 46); g.lineTo(w * 0.33, h * 0.4 + y * 8); g.stroke();
+    }
+    g.beginPath(); g.ellipse(w * 0.27, h * 0.4, 58, 24, 0, 0, PI2); g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 44px ${STENCIL}`;
+    g.fillText('BAYS', w / 2, h * 0.86);
+  });
+  p.add(door.mesh);
+
   // Pit crew: two droids waiting for work, front left.
   const k = place('crew', -6.6, 6, 0.35);
   const shell = std(0xc9b48a, 0.5, 0.3), band = std(0xd8572a, 0.6, 0.2), eye = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
@@ -448,7 +496,7 @@ export function showEngine(item) {
   testStand.add(model.root);
   testEngine = { key, model };
 }
-/** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js). */
+/** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js), or the bench is shut. */
 export function showStand(there) { if (testStand) testStand.visible = there; }
 
 /** Fills the racks: items is every spare, each { id, slot, part }. */
@@ -520,7 +568,7 @@ export function spotAt(x, y) {
   if (!built || !pod) return null;
   pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(pointer, camera);
-  for (const hit of ray.intersectObjects(scene.children, true)) {
+  for (const hit of ray.intersectObjects(scene.children.filter((o) => o.visible), true)) {
     if (hit.object === outline) continue;
     let slot = null;
     for (let o = hit.object; o; o = o.parent) {
@@ -585,7 +633,7 @@ function anchors() {
 }
 /** Where each place's name tag hangs, in the hangar. */
 /** @type {Record<string, [number, number, number]>} */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], build: [7.9, 2.9, 8], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4] };
+const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], build: [7.9, 2.9, 8], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4], sponsors: [-13.2, 10.7, BACK + 0.4], pods: [13.2, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);

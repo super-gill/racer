@@ -1,0 +1,137 @@
+/**
+ * The pods page in the hangar: the pods you own and the bays they stand in, whole pods for sale, and the legendary ones
+ * to race for. The rules are in shared/podBays.js, legends.js and career.js. hangar.js shows the page in its panel and
+ * passes on the clicks (podActions), like the parts shops.
+ */
+import { allPods, viewOf, canSwitch, switchPod, freeBays, bayPrice, buyBay, sellPod, stripPod, podSellPrice, FACTORY, factoryPrice, buyFactory, wreckAd, buyWreck, hasLegend } from '../shared/podBays.js';
+import { LEGENDS, LEGEND_SLOTS, legendDef } from '../shared/legends.js';
+import { SLOTS, PARTS } from '../shared/parts.js';
+import { SHOPS } from '../shared/shops.js';
+import { garageSpec, fixCost } from '../shared/garage.js';
+import { missingSlots, openChallenges, canRace, enterChallenge } from '../shared/career.js';
+import { podRating, ratingAsNew, podStats, topSpeedKmh } from '../shared/podBuild.js';
+import { PRESETS, sanitizeSpec } from '../shared/podPresets.js';
+import { leagueEntry } from '../shared/season.js';
+import { trackDef, trackTags } from '../shared/tracks.js';
+import { cupDef } from '../shared/cups.js';
+import { BRANDS } from '../shared/brands.js';
+import { podPicture } from './partPictures.js';
+import { credits, row, slotName } from './partCards.js';
+import { escapeHtml } from './dom.js';
+
+const page = {
+  tab: 'yours',                          // 'yours' | 'sale' | 'legends'
+  /** @type {string | null} */
+  sure: null,                            // 'sell:<id>' or 'strip:<id>': asked for, not yet confirmed
+};
+
+/** Opened again: your own pods, nothing half decided. */
+export function openPods(tab = 'yours') { Object.assign(page, { tab, sure: null }); }
+
+const GRAND = 'grand-championship';
+const legendSpec = (id) => sanitizeSpec({ parts: LEGENDS[id].parts, body: id });
+
+/** A pod to look at before you have it, as a spec, for the before and after bars: 'factory:<id>', 'wreck', 'legend:<id>' or 'yours:<id>'. */
+export function podSpec(career, what) {
+  const [kind, id] = what.split(':');
+  if (kind === 'yours') return garageSpec(viewOf(career, id));
+  if (kind === 'legend') return legendSpec(id);
+  if (kind === 'wreck') { const ad = wreckAd(career); return ad && wreckSpec(ad); }
+  return PRESETS[FACTORY.find((f) => f.id === id).pod];
+}
+const wreckSpec = ({ spec, conds }) => sanitizeSpec({ ...spec, livery: { ...spec.livery, wear: 1 }, cond: Object.fromEntries(Object.entries(conds).map(([slot, c]) => [slot, c ?? 0.1])) });
+
+export function podPage(career) {
+  const body = { yours: yourPods, sale: podsForSale, legends: legendary }[page.tab](career);
+  return `${row('podtab', [['yours', `Your pods (${allPods(career).length})`], ['sale', 'Pods for sale'], ['legends', 'Legendary pods']], page.tab)}
+    <div class="address"><span>${freeBays(career) ? `${freeBays(career)} bay${freeBays(career) > 1 ? 's' : ''} free` : 'Every bay is full'}</span><b>${credits(career.credits)}</b></div>
+    <div class="shop-page site-board">${body}</div>`;
+}
+
+/** A pod's rating as new, its top speed, and whether your league lets it in. */
+function figures(career, spec) {
+  const rating = ratingAsNew(spec), { limit } = leagueEntry(career.season);
+  return `<div class="pays">Rates <b>${rating}</b> as new, <b>${topSpeedKmh(podStats(spec, 1))}</b> km/h flat out</div>${limit && rating > limit ? `<div class="cost">Over your league's limit of ${limit}: for test runs and legendary races until you move up.</div>` : ''}`;
+}
+
+/* ---------- Your pods ---------- */
+
+function yourPods(career) {
+  const why = canSwitch(career), price = bayPrice(career);
+  const cards = allPods(career).map((pod) => {
+    const view = viewOf(career, pod.id), spec = garageSpec(view), missing = missingSlots(view), cost = fixCost(view), legend = legendDef(pod.body);
+    const kind = legend ? 'Legendary, never for sale' : pod.works ? `On loan from ${BRANDS[pod.works].name}` : '';
+    const buttons = pod.active ? '<div class="gain">On the stands: this is the one you race and work on</div>'
+      : page.sure?.endsWith(`:${pod.id}`) ? confirm(career, pod)
+        : `<div class="buttons"><button class="buy" data-do="usepod" data-id="${pod.id}"${why ? ' disabled' : ''}>Put it on the stands</button>
+          ${legend || pod.works ? '' : `<button data-do="asksell" data-id="${pod.id}">Sell</button><button data-do="askstrip" data-id="${pod.id}">Strip for parts</button>`}</div>`;
+    return `<div class="card-part${pod.active ? ' picked' : ''}"${pod.active ? '' : ` data-preview="pod:yours:${pod.id}"`}>${podPicture(spec)}<div class="part-name">${escapeHtml(pod.name)}</div>${kind ? `<div class="have">${escapeHtml(kind)}</div>` : ''}
+      ${figures(career, spec)}<div>${missing.length ? `<span class="cost">Can't race: no ${escapeHtml(missing.map((slot) => slotName(slot).toLowerCase()).join(', '))}</span>` : `Rates ${podRating(spec)} as it stands.${cost ? ` Fixing everything: ${credits(cost)}.` : ''}`}</div>
+      ${buttons}</div>`;
+  });
+  return `<p class="about">You race one pod at a time. The rest wait here with their own parts and paint, and any of them can use what is on the rack. A championship is raced in one pod from start to finish.</p>
+    ${why && career.parked.length ? `<div class="notice">${escapeHtml(why)}</div>` : ''}<div class="goods">${cards.join('')}</div>
+    <h2>Bays: ${career.bays}</h2><p class="about">Every pod you buy needs one. Pods you win bring their own, and so do pods on loan.</p>
+    ${price === null ? '<p class="about">There is no room for more.</p>' : `<button data-do="buybay"${price > career.credits ? ' disabled' : ''}>Clear out another bay · ${credits(price)}</button>`}`;
+}
+
+function confirm(career, { id, name }) {
+  const sell = page.sure.startsWith('sell');
+  return `<div class="notice">${sell ? `Sell the ${escapeHtml(name)} and everything on it for ${credits(podSellPrice(career, id))}?` : `Take the ${escapeHtml(name)} apart? Its parts go on the rack and its bay is free. The pod is gone.`}</div>
+    <div class="buttons"><button data-do="${sell ? 'sellpod' : 'strippod'}" data-id="${id}">${sell ? 'Yes, sell it' : 'Yes, strip it'}</button><button data-do="podno">Keep it</button></div>`;
+}
+
+/* ---------- For sale ---------- */
+
+function podsForSale(career) {
+  const free = freeBays(career), ad = wreckAd(career), n = career.shop.racesLeft;
+  const buy = (action, id, price) => `<div class="buttons"><button class="buy" data-do="${action}" data-id="${id}"${!free || price > career.credits ? ' disabled' : ''}>Buy it</button>${price > career.credits ? `<span class="sub"> ${credits(price - career.credits)} short</span>` : ''}</div>`;
+  const wreck = !ad ? '<p class="about">You have had this one. There is another when the yard has new ads.</p>'
+    : `<div class="goods"><div class="card-part" data-preview="pod:wreck">${podPicture(wreckSpec(ad))}<div class="price">${credits(ad.price)}</div><div class="part-name">What is left of a ${escapeHtml(ad.pod)}</div>
+      <div class="cost">Missing: ${escapeHtml(ad.missing.map((slot) => slotName(slot).toLowerCase()).join(', '))}</div>
+      <div>${SLOTS.filter(([slot]) => ad.conds[slot]).map(([slot]) => `${escapeHtml(PARTS[slot][ad.spec.parts[slot]].name)} ${Math.round(ad.conds[slot] * 100)}%`).join(', ')}</div>${buy('buywreck', 'wreck', ad.price)}</div></div>`;
+  return `${free ? '' : '<div class="notice">You have no bay free. Clear one out, or sell a pod, on the page with your pods.</div>'}
+    <h2>In the junk yard</h2><p class="about">One wreck at a time, sold as it lies. A new one comes with the yard's new ads, in ${n} race${n === 1 ? '' : 's'}.</p>${wreck}
+    <h2>From the makers</h2><p class="about">Whole pods, new, for a little less than their parts. Once it is yours you can change anything on it.</p>
+    <div class="goods">${FACTORY.map((f) => { const price = factoryPrice(f);
+    return `<div class="card-part" data-preview="pod:factory:${f.id}">${podPicture(PRESETS[f.pod])}<div class="price">${credits(price)}</div><div class="part-name">${escapeHtml(f.pod)}</div><div class="have">${escapeHtml(SHOPS[f.maker].name)}</div>
+      <div class="blurb">"${escapeHtml(f.says)}"</div>${figures(career, PRESETS[f.pod])}${buy('buypod', f.id, price)}</div>`; }).join('')}</div>`;
+}
+
+/* ---------- Legendary ---------- */
+
+function legendary(career) {
+  const open = openChallenges(career), ready = canRace(career);
+  const card = (id) => {
+    const { name, pilot, says, challenge, sort } = LEGENDS[id], mine = hasLegend(career, id), t = challenge && trackDef(challenge.track);
+    const how = mine ? `<div class="gain">Yours.</div>`
+      : !challenge ? `<div class="against">Goes to whoever wins the ${escapeHtml(cupDef(GRAND).name)}.</div>`
+        : `<div class="against">Races you at <b>${escapeHtml(t.name)}</b> (${escapeHtml(trackTags(t))}), just the two of you.</div>
+          <div class="buttons"><button class="buy" data-do="challenge" data-id="${id}"${!ready || challenge.fee > career.credits ? ' disabled' : ''}>Race for it · ${credits(challenge.fee)}</button>${challenge.fee > career.credits ? `<span class="sub"> ${credits(challenge.fee - career.credits)} short</span>` : ''}</div>`;
+    return `<div class="card-part" data-preview="pod:legend:${id}">${podPicture(legendSpec(id))}<div class="part-name">${escapeHtml(name)}</div><div class="have">${sort === 'extreme' ? 'One trick' : 'Thoroughbred'}. Flown by ${escapeHtml(pilot)}</div>
+      <div class="blurb">${escapeHtml(says)}</div>${figures(career, legendSpec(id))}${how}</div>`;
+  };
+  return `<p class="about">There is one of each, and no money buys them. Finish ahead of one in its own race and it is yours for good. Any league, any pod of yours on the stands, no limits and no prize money, and the damage is real. The fee is for one try.</p>
+    ${ready ? '' : '<div class="notice">Your pod has empty slots. Fill them first.</div>'}
+    <div class="goods">${[...open, ...Object.keys(LEGENDS).filter((id) => !open.includes(id))].map(card).join('')}</div>
+    <p class="about">On a legendary pod you can change the ${escapeHtml(LEGEND_SLOTS.map((slot) => slotName(slot).toLowerCase()).join(', '))}. The rest is part of the pod, and so is the paint. Until you win them they turn up in ordinary races now and then, for the show: they take no prize money.</p>`;
+}
+
+/**
+ * What each button does. Returns a result to save and announce ({ ok, text }), with challenge set when a race is on, 'page' if
+ * another page is open now, or nothing if the page only needs drawing again.
+ * @type {Record<string, (career: any, id: string) => any>}
+ */
+export const podActions = {
+  podtab: (_, id) => { openPods(id); return 'page'; },
+  usepod: (career, id) => switchPod(career, id),
+  buybay: (career) => buyBay(career),
+  asksell: (_, id) => { page.sure = `sell:${id}`; },
+  askstrip: (_, id) => { page.sure = `strip:${id}`; },
+  podno: () => { page.sure = null; },
+  sellpod: (career, id) => { page.sure = null; return sellPod(career, id); },
+  strippod: (career, id) => { page.sure = null; return stripPod(career, id); },
+  buypod: (career, id) => buyFactory(career, id),
+  buywreck: (career) => buyWreck(career),
+  challenge: (career, id) => { const result = enterChallenge(career, id); return result.ok ? { ...result, challenge: id } : result; },
+};

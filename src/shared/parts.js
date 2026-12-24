@@ -25,6 +25,8 @@
  *   flow   engines and compressors only: the air it wants or gives, which matters once an engine has been
  *          built from two (spec.build, engineBuild.js).
  *
+ *   special  true for a maker's special parts: lent to the pilots it signs (deals.js), and sold nowhere.
+ *
  * Two trims sit on top, plus or minus 10%: fin size (grip against drag) and rigging length (the
  * cockpit's distance behind the engines: steadier against nimbler). They fine-tune a build without
  * undoing its parts.
@@ -34,6 +36,7 @@
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
 
+import { legendDef } from './legends.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
@@ -93,6 +96,15 @@ export const PARTS = {
     veteran: { name: 'Veteran V2', maker: 'garrison', blurb: 'Shot down four times, flew home five. Hardly slows when damaged and relights almost at once.',
       flow: 98, look: { length: 5.3, bodyRadius: 0.64 },
       stats: { limp: -0.7, relight: -0.5, engineDamage: 0.85, thrust: -0.01, mass: 0.03 } },
+    guards: { name: 'Warden J4 Guards', maker: 'garrison', special: true, blurb: 'From the crates marked for the parade squadron. Every Warden was meant to be like this. Hardly wears at all.',
+      flow: 108, look: { length: 5.6, bodyRadius: 0.66 },
+      stats: { thrust: 0.06, fuel: -0.02, mass: 0.02, toughness: 0.06, heat: -0.15, redLine: 0.07, wear: -0.75, limp: -0.4 } },
+    foreman: { name: 'Haulmaster Foreman', maker: 'deepcut', special: true, blurb: 'The company\'s own, with the good bearings. Runs so cool that you can forget the heat gauge.',
+      flow: 104, look: { length: 5.4, bodyRadius: 0.74 },
+      stats: { thrust: 0.05, spool: -0.04, drag: 0.02, mass: 0.03, heat: -0.35, cooling: 0.15, engineDamage: 0.75, toughness: 0.06, wear: -0.4 } },
+    corsa: { name: 'Strada 9 Corsa', maker: 'vellani', special: true, blurb: 'The one they kept back. All of a Strada\'s push, without the bonfire.',
+      flow: 118, look: { length: 6.2, bodyRadius: 0.55 },
+      stats: { thrust: 0.08, spool: 0.05, fuel: 0.06, mass: -0.04, heat: 0.08, redLine: -0.03, wear: 0.2 } },
   },
   compressor: {
     stock: { name: 'Stock stage', maker: 'stock', blurb: 'The baseline.', flow: 100, look: { bulge: 0.12 }, stats: {} },
@@ -111,6 +123,8 @@ export const PARTS = {
       flow: 102, look: { bulge: 0.2 }, stats: { water: 7, waterPush: 0.3, mass: 0.02 } },
     methanol: { name: 'Water-methanol shot', maker: 'vellani', blurb: 'A small, fierce dose. Hold F with the reheat lit for a huge shove, and count to three.',
       flow: 108, look: { bulge: 0.15 }, stats: { water: 3, waterPush: 0.6, mass: 0.01 } },
+    depot: { name: 'Depot-tuned stage', maker: 'garrison', special: true, blurb: 'Balanced by hand by somebody with a pension to protect. All but refuses to stall.',
+      flow: 100, look: { bulge: 0.1 }, stats: { stall: -0.6, heat: -0.12, fuel: -0.03, relight: -0.3 } },
   },
   intakes: {
     bellmouth: { name: 'Bellmouth', maker: 'garrison', blurb: 'Steady airflow. The baseline.',
@@ -123,6 +137,8 @@ export const PARTS = {
       look: { intake: 'open', intakeScale: 1.5 }, stats: { cooling: 0.15, drag: 0.02, washHeat: 0.3, mass: 0.01 } },
     ram: { name: 'Ram duct', maker: 'vellani', blurb: 'Swallows its own bow wave: more push the faster you go, less when you are slow.',
       look: { intake: 'shock cone', intakeScale: 1.05 }, stats: { ram: 0.08, stall: 0.15 } },
+    aria: { name: 'Aria intake', maker: 'vellani', special: true, blurb: 'Drawn in one line by a very old man. More push, and none of a shock cone\'s bad habits.',
+      look: { intake: 'shock cone', intakeScale: 1.12 }, stats: { thrust: 0.03, spool: 0.02, stall: -0.2 } },
     snorkel: { name: 'Snorkel', maker: 'deepcut', blurb: 'Breathes from above the dirt. Sit right on a rival\'s tail without choking on the wash.',
       look: { intake: 'snorkel', intakeScale: 1.15 }, stats: { washHeat: -0.6, stall: -0.6, drag: 0.015 } },
     trumpets: { name: 'Trumpet stacks', maker: 'backyard', blurb: 'Brass, off a dance band. Great lungs at low speed, all noise at high speed.',
@@ -145,6 +161,8 @@ export const PARTS = {
       look: { nozzle: 'afterburner', nozzleLength: 0.75 }, stats: { light: 3, reheatFuel: 0.05 } },
     buckets: { name: 'Heavy reversers', maker: 'garrison', blurb: 'Landing gear for bombers. Brakes far later into a corner; a little less reheat.',
       look: { nozzle: 'plain', nozzleLength: 1.1 }, stats: { reverse: 0.7, reheat: -0.05, mass: 0.02 } },
+    cryo: { name: 'Deep-freeze nozzle', maker: 'deepcut', special: true, blurb: 'Plumbed for a mine that was on fire. Full reheat for next to no heat, and it sips.',
+      look: { nozzle: 'afterburner', nozzleLength: 1.15 }, stats: { reheatHeat: -0.5, reheatFuel: -0.1, mass: 0.01 } },
     flare: { name: 'Dirty flare', maker: 'backyard', blurb: 'Blows a wide, filthy, scorching wash. Following you becomes somebody else\'s problem.',
       look: { nozzle: 'afterburner', nozzleLength: 0.9 }, stats: {},
       roll: { wake: [0.4, 1.2], reheat: [-0.12, 0.04], reheatFuel: [0, 0.15] } },
@@ -460,6 +478,8 @@ export function applyParts(spec) {
   spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),
     armour: look('plating').armour, tank: look('tank').tank };
   spec.links = { tether: rig.tether, coupling: rig.coupling };
+  // A legendary pod looks like itself, whatever is inside it.
+  for (const [group, fields] of Object.entries(legendDef(spec.body)?.look ?? {})) Object.assign(spec[group], fields);
   return spec;
 }
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -467,6 +487,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /**
  * Every stat change on a spec: one entry per part (rolled where it is a Backyard part, worn where it
  * is used, two pieces and their airflow for a built engine), then the trims.
+ * A legendary pod (spec.body, legends.js) adds its own.
  * podBuild.js adds these up into the build multipliers.
  */
 export function specStats(spec) {
@@ -474,6 +495,8 @@ export function specStats(spec) {
     : partStats(slot, partIn(spec, slot), spec?.rolls?.[slot], spec?.cond?.[slot] ?? 1)));
   const air = engineAir(spec);
   if (air) list.push(air.stats);
+  const legend = legendDef(spec?.body);
+  if (legend) list.push(legend.stats);
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
   // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;
@@ -510,3 +533,6 @@ export function legacyParts(spec) {
     tank: { small: 'small', 'long range': 'long' }[c.tank] ?? 'standard',
   };
 }
+
+/** Can this part be had from a shop, an ad or a prize? Not the free "None"s, nor a maker's special parts. */
+export const isSold = (slot, id) => id !== 'none' && !PARTS[slot][id].special;

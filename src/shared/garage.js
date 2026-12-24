@@ -10,12 +10,19 @@
  *             An engine that has been built (engineBuild.js) also has build, its two pieces and their settings:
  *             { burner, turbine, set }, each piece { part, cond, used, roll? }. Its own part and roll are its
  *             burner's, its cond the average of the two. An engine can have a name of yours too.
+ *             loan marks a part lent by the maker you fly for (deals.js): always as new, never sold or opened up.
+ *             bound marks one that is part of a legendary pod itself: it never comes off, and no crash scraps it.
  *   pieces    burners and turbines on the shelf, out of any engine: { id, kind, part, cond, used, roll? }
  *   fitted    which owned part is in each slot ('none' for the free "None" fins or air brakes, null if
  *             the part was scrapped and nothing has replaced it)
  *   shop      the junk yard's small ads: used parts from every maker, and all the Backyard scrap there is.
  *             New ads come every SHOP_RESTOCK_RACES paid races. New parts are sold by mail order (shops.js).
  *   look      the garage pod's trims, cooler setting and livery (free to change)
+ *   pod       which pod that is: { id, name, body, works }. body is a legendary pod's id (legends.js), works the maker
+ *             whose works pod it is (deals.js), both null for any other
+ *   parked    your other pods, each { id, name, body, works, fitted, look }. Everything here is about the garage pod, the
+ *             one you race: podBays.js buys, sells and swaps them. The rack is shared, but not what is on a parked pod
+ *   bays      how many ordinary pods there is room for
  *
  * A used part is cheaper because it is already worn (parts.js WEAR). Racing damages and wears the fitted
  * parts (career.js); repairs here put them right for credits. The career save (career.js) is this garage
@@ -23,16 +30,17 @@
  *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
-import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, COND_MIN, MULTIPLY_STATS, partStats, engineStats } from './parts.js';
-import { PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, isSold, COND_MIN, MULTIPLY_STATS, partStats, engineStats } from './parts.js';
+import { ENGINE_BENCH, PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
 import { podRating, STOCK_RATING } from './podBuild.js';
 import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
+import { legendDef, isBodySlot } from './legends.js';
 
 export const STARTING_CREDITS = 600;
 export const SHOP_SIZE = 12;
 export const SHOP_RESTOCK_RACES = 3;
-/** Wrecked engines in the junk yard's ads, on top of SHOP_SIZE: one good piece in each. */
+/** Wrecked engines in the junk yard's ads while the engine bench is open, on top of SHOP_SIZE: one good piece in each. */
 export const SHOP_WRECKS = 2;
 
 /** What a new part costs, before its maker: the engines are the big buy. */
@@ -90,7 +98,7 @@ export const itemPrice = (item) => (item.build ? round10(PIECE_KINDS.reduce((sum
 export const sellPrice = (item) => round10(itemPrice(item) * 0.5);
 
 /** Words for a part's condition: 'New', 'Used, 72%' or 'Repaired, 100%'. */
-export const condWords = ({ cond, used }) => (cond < 1 ? `Used, ${Math.round(cond * 100)}%` : used ? 'Repaired, 100%' : 'New');
+export const condWords = ({ cond, used, loan }) => (loan ? 'On loan, kept as new' : cond < 1 ? `Used, ${Math.round(cond * 100)}%` : used ? 'Repaired, 100%' : 'New');
 
 /** An owned part's or a listing's stats: rolled (Backyard) and worn to its condition. */
 export function itemStats(item) {
@@ -126,7 +134,7 @@ export function setCond(item, cond) {
 const meanCond = (build) => round3((build.burner.cond + build.turbine.cond) / 2);
 
 /** A repeatable random number source (mulberry32), so a shop's stock follows from its seed. */
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -141,8 +149,8 @@ const YARD_MIX = { backyard: 4, stock: 2.5, garrison: 2.5, deepcut: 2.5, vellani
 
 /**
  * A fresh page of ads for the junk yard: SHOP_SIZE used parts, at least one for every slot, from any maker, at
- * 35% to 90%. A Backyard part's roll is fixed in the ad, so what you see is what you get. Then SHOP_WRECKS
- * wrecked engines, with one good piece each.
+ * 35% to 90%. A Backyard part's roll is fixed in the ad, so what you see is what you get. Then, if the
+ * engine bench is open, SHOP_WRECKS wrecked engines with one good piece each.
  */
 export function stockShop(seed) {
   const r = rng(seed);
@@ -154,14 +162,15 @@ export function stockShop(seed) {
     return ids.find((id) => (at -= YARD_MIX[PARTS[slot][id].maker]) < 0) ?? ids[0];
   };
   const ads = slots.map((slot, i) => {
-    const part = pick(slot, Object.keys(PARTS[slot]).filter((id) => !isFreePart(slot, id)));
+    const part = pick(slot, Object.keys(PARTS[slot]).filter((id) => isSold(slot, id)));
     const cond = round2(0.35 + r() * 0.55);
     const roll = PARTS[slot][part].roll ? 1 + Math.floor(r() * ROLL_MAX) : undefined;
     const listing = { id: `${AD_ID}${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond, true, roll) };
     return roll ? { ...listing, roll } : listing;
   });
+  if (!ENGINE_BENCH.open) return ads;
   // Every engine but the stock one turns up wrecked as often as any other: the racing ones break the most.
-  const kinds = Object.keys(PARTS.engines).filter((id) => PARTS.engines[id].maker !== 'stock');
+  const kinds = Object.keys(PARTS.engines).filter((id) => isSold('engines', id) && PARTS.engines[id].maker !== 'stock');
   for (let i = 0; i < SHOP_WRECKS; i++) {
     const [part] = kinds.splice(Math.floor(r() * kinds.length), 1), good = PIECE_KINDS[Math.floor(r() * 2)];
     const roll = PARTS.engines[part].roll ? 1 + Math.floor(r() * ROLL_MAX) : undefined, conds = [0.7 + r() * 0.22, 0.12 + r() * 0.1].map(round2);
@@ -186,29 +195,36 @@ const newShopSeed = () => 1 + Math.floor(Math.random() * 0x7fffffff);
 const STARTER_PARTS = { engines: 'haulmaster', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'tub' };
 export const STARTER_COND = 0.85;
 
+/** What the pod you start with is called. */
+export const FIRST_POD = 'Old Faithful';
+/** The most pods of your own there can ever be room for, legendary ones aside. */
+export const BAYS_MAX = 5;
+
 /** A new garage: some credits, a worn and heavy pod (STARTER_PARTS), and a stocked shop. */
 export function newGarage(shopSeed = newShopSeed()) {
   const g = { credits: STARTING_CREDITS, nextId: 1, items: [], pieces: [], fitted: {},
-    shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: true },
-    look: defaultLook(), races: 0, earned: 0 };
+    shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: ENGINE_BENCH.open, podGone: false },
+    look: defaultLook(), races: 0, earned: 0, pod: { id: 'k0', name: FIRST_POD, body: null, works: null }, parked: [], bays: 1 };
   for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: STARTER_PARTS[slot] ?? BASE_PARTS[slot], cond: STARTER_COND }).id;
   return g;
 }
 
-function defaultLook() {
+export function defaultLook() {
   const ref = PRESETS['Redline Special'];
   return { trim: clone(ref.trim), flaps: { ease: 0 }, livery: { ...clone(ref.livery), number: 1, wear: 0.5 } };
 }
 
 /** Puts a part on the rack.
  * @param {any} g the garage or career
- * @param {{ slot: string, part: string, cond: number, used?: boolean, roll?: number, build?: any, name?: string }} item */
-export function addItem(g, { slot, part, cond, used = cond < 1, roll, build, name }) {
+ * @param {{ slot: string, part: string, cond: number, used?: boolean, roll?: number, build?: any, name?: string, loan?: boolean, bound?: boolean }} item */
+export function addItem(g, { slot, part, cond, used = cond < 1, roll, build, name, loan, bound }) {
   /** @type {any} */
   const item = { id: `p${g.nextId++}`, slot, part, cond, used };
   if (PARTS[slot][part].roll) item.roll = roll ?? 1;
   if (build) item.build = clone(build);
   if (name) item.name = name;
+  if (loan) item.loan = true;
+  if (bound) item.bound = true;
   g.items.push(item);
   return item;
 }
@@ -223,11 +239,14 @@ export function fittedItem(g, slot) {
  * An empty slot shows as a worn-out stock part: the pod can be looked at but not raced (canRace, career.js).
  */
 export function garageSpec(g) {
-  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {} };
+  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body };
   for (const slot of SLOT_KEYS) {
     const item = fittedItem(g, slot);
     putOn(spec, item ?? { slot, part: g.fitted[slot] === 'none' ? 'none' : BASE_PARTS[slot], cond: g.fitted[slot] === 'none' ? 1 : COND_MIN });
   }
+  // The career's part of the paint (deals.js): the maker you fly for and your small sponsors.
+  const { brand, banner, ads, ...paint } = spec.livery;
+  spec.livery = { ...paint, brand: g.deal?.maker, banner: !!g.deal && g.deal.kind !== 'cash', ads: g.sponsors?.map((s) => s.id) };
   return sanitizeSpec(spec);
 }
 
@@ -260,12 +279,15 @@ export function specWithAll(g, items) {
   return sanitizeSpec(spec);
 }
 
-/** The parts you own that aren't fitted: what is on the racks. */
-export const spareItems = (g, slot = null) => g.items.filter((it) => g.fitted[it.slot] !== it.id && (!slot || it.slot === slot));
+/** Is a part on one of your other pods? */
+export const onParked = (g, item) => (g.parked ?? []).some((p) => p.fitted[item.slot] === item.id);
+/** The parts you own that aren't on any pod: what is on the racks. */
+export const spareItems = (g, slot = null) => g.items.filter((it) => g.fitted[it.slot] !== it.id && (!slot || it.slot === slot) && !onParked(g, it));
 
 /** Fits an owned part (by item id) or a free "None" in a slot. Returns false if you can't. */
 export function fitItem(g, slot, id) {
-  if (id === 'none' ? !isFreePart(slot, 'none') : !g.items.some((it) => it.id === id && it.slot === slot)) return false;
+  if (isBodySlot(g.pod?.body, slot)) return g.fitted[slot] === id;
+  if (id === 'none' ? !isFreePart(slot, 'none') : !g.items.some((it) => it.id === id && it.slot === slot && !onParked(g, it) && !it.bound)) return false;
   g.fitted[slot] = id;
   return true;
 }
@@ -285,7 +307,9 @@ export function buyListing(g, listingId) {
 export function sellItem(g, itemId) {
   const item = g.items.find((it) => it.id === itemId);
   if (!item) return { ok: false, text: 'You don\'t own that part' };
+  if (item.loan) return { ok: false, text: 'That part is on loan. It isn\'t yours to sell' };
   if (g.fitted[item.slot] === item.id) return { ok: false, text: 'Fit something else in that slot first' };
+  if (onParked(g, item)) return { ok: false, text: 'That part is on another of your pods' };
   const price = sellPrice(item);
   g.credits += price;
   g.items = g.items.filter((it) => it !== item);
@@ -328,8 +352,8 @@ export const pieceOf = (item, kind) => copyPiece(item.build ? item.build[kind] :
 
 /** Everything a kind of piece can come from for work on an engine (its id, or null for a new one): [{ id, item, piece }]. The engine's own first, then the shelf, then spare engines. */
 export function pieceSources(g, kind, into = null) {
-  const own = g.items.find((it) => it.id === into);
-  return [...(own ? [own] : []), ...g.pieces.filter((p) => p.kind === kind), ...spareItems(g, 'engines').filter((it) => it !== own)]
+  const own = g.items.find((it) => it.id === into && !it.loan);
+  return [...(own ? [own] : []), ...g.pieces.filter((p) => p.kind === kind), ...spareItems(g, 'engines').filter((it) => it !== own && !it.loan)]
     .map((item) => ({ id: item.id, item, piece: item.kind ? copyPiece(item) : pieceOf(item, kind) }));
 }
 
@@ -339,7 +363,7 @@ export function pieceSources(g, kind, into = null) {
  * turbine say where each piece comes from, by id (pieceSources).
  */
 export function draftEngine(g, { into = null, burner, turbine, set, name }) {
-  const own = g.items.find((it) => it.id === into && it.slot === 'engines');
+  const own = g.items.find((it) => it.id === into && it.slot === 'engines' && !it.loan);
   if (into && !own) return null;
   const from = (kind, id) => pieceSources(g, kind, into).find((s) => s.id === id)?.piece;
   const b = from('burner', burner), t = from('turbine', turbine), build = b && t && { burner: b, turbine: t, set: cleanTuning(set) };
@@ -438,7 +462,7 @@ export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, 
   g.races += 1;
   g.shop.racesLeft -= 1;
   const restocked = g.shop.racesLeft <= 0;
-  if (restocked) g.shop = { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: true };
+  if (restocked) g.shop = { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: ENGINE_BENCH.open, podGone: false };
   return { prize, restocked };
 }
 
@@ -477,6 +501,8 @@ export function sanitizeGarage(raw) {
     if (build) Object.assign(item, { part: build.burner.part, cond: meanCond(build), used: build.burner.used || build.turbine.used, build });
     if (build) { delete item.roll; if (build.burner.roll) item.roll = build.burner.roll; }
     if (name) item.name = name;
+    if (it.loan === true) Object.assign(item, { cond: 1, used: false, loan: true });
+    if (it.bound === true) item.bound = true;
     g.items.push(item);
   }
   for (const p of Array.isArray(raw.pieces) ? raw.pieces : []) {
@@ -485,29 +511,55 @@ export function sanitizeGarage(raw) {
     ids.add(p.id);
     g.pieces.push({ id: p.id.slice(0, 16), kind: p.kind, ...piece });
   }
-  const maxId = Math.max(0, ...[...g.items, ...g.pieces].map((it) => parseInt(it.id.slice(1), 10) || 0));
+  g.pod = validPod(raw.pod) ?? { id: 'k0', name: FIRST_POD, body: null, works: null };
+  const parked = (Array.isArray(raw.parked) ? raw.parked : []).map((p) => ({ raw: p, pod: validPod(p) }))
+    .filter(({ pod }, i, all) => pod && pod.id !== g.pod.id && all.findIndex((o) => o.pod?.id === pod.id) === i);
+  const maxId = Math.max(0, ...[...g.items, ...g.pieces, g.pod, ...parked.map(({ pod }) => pod)].map((it) => parseInt(it.id.slice(1), 10) || 0));
   g.nextId = Math.max(isCount(raw.nextId) ? raw.nextId : 1, maxId + 1);
-  for (const slot of SLOT_KEYS) {
-    const want = raw.fitted?.[slot];
-    if (want === null) { g.fitted[slot] = null; continue; }
-    if (!fitItem(g, slot, want)) {
-      const owned = g.items.find((it) => it.slot === slot);
-      g.fitted[slot] = (owned ?? addItem(g, { slot, part: BASE_PARTS[slot], cond: 1 })).id;
-    }
-  }
+  // The other pods first, so that no part ends up on two. A slot of theirs with nothing valid in it is empty.
+  g.parked = [];
+  for (const { raw: p, pod } of parked) g.parked.push({ ...pod, fitted: savedFit(g, pod, p.fitted, () => null), look: validLook(p.look) });
+  g.fitted = savedFit(g, g.pod, raw.fitted, (slot) => (spareItems(g, slot).find((it) => !it.bound) ?? addItem(g, { slot, part: BASE_PARTS[slot], cond: 1 })).id);
+  // What is part of a legendary pod is nowhere else.
+  g.items = g.items.filter((it) => !it.bound || g.fitted[it.slot] === it.id || onParked(g, it));
+  g.bays = Math.min(BAYS_MAX, Math.max(1, isCount(raw.bays) ? raw.bays : 1));
   const shop = raw.shop;
   const seed = Number.isInteger(shop?.seed) && shop.seed > 0 ? shop.seed : newShopSeed();
   // The stock is rebuilt from its seed (so prices can't be edited), less what was already bought.
-  // A yard from before the wrecked engines (v0.49) gets its two.
+  // A yard from before the wrecked engines (v0.49), or from while the engine bench was shut, gets its two once it is open.
   // A junk shop from before the yard (v0.41) has other parts under other ids: it gets the yard's ads in full.
   const saved = Array.isArray(shop?.stock) ? shop.stock.map((l) => String(l?.id)) : null;
   const keep = saved && !saved.some((id) => !id.startsWith(AD_ID)) ? new Set(saved) : null;
   g.shop = { seed, racesLeft: Number.isInteger(shop?.racesLeft) ? Math.min(SHOP_RESTOCK_RACES, Math.max(1, shop.racesLeft)) : SHOP_RESTOCK_RACES,
-    stock: stockShop(seed).filter((l) => !keep || keep.has(l.id) || (l.build && !shop.wrecks)), wrecks: true };
+    stock: stockShop(seed).filter((l) => !keep || keep.has(l.id) || (l.build && !shop.wrecks)), wrecks: ENGINE_BENCH.open, podGone: false };
   // The look goes through the spec sanitizer, which knows every livery field's range.
-  const look = sanitizeSpec({ ...defaultLook(), ...(raw.look && typeof raw.look === 'object' ? raw.look : {}) });
-  g.look = { trim: look.trim, flaps: { ease: look.flaps.ease }, livery: look.livery };
+  g.look = validLook(raw.look);
+  g.shop.podGone = shop?.podGone === true;
   return g;
+}
+
+function validLook(raw) {
+  const look = sanitizeSpec({ ...defaultLook(), ...(raw && typeof raw === 'object' ? raw : {}) });
+  return { trim: look.trim, flaps: { ease: look.flaps.ease }, livery: look.livery };
+}
+
+/** Who a saved pod is, made safe, or null. */
+function validPod(p) {
+  if (!p || typeof p.id !== 'string' || !/^k\d{1,12}$/.test(p.id)) return null;
+  const body = legendDef(p.body) ? p.body : null;
+  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Pod', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null };
+}
+
+/** What is in each slot of a saved pod. other(slot): what goes in one whose part isn't there. A legendary pod always gets its own parts back. */
+function savedFit(g, { body }, raw, other) {
+  const fitted = {};
+  for (const slot of SLOT_KEYS) {
+    const want = raw?.[slot], own = isBodySlot(body, slot) ? legendDef(body).parts[slot] : null;
+    const item = g.items.find((it) => it.id === want && it.slot === slot && !onParked(g, it) && !!it.bound === !!own);
+    if (own) fitted[slot] = isFreePart(slot, own) ? 'none' : (item?.part === own ? item : addItem(g, { slot, part: own, cond: 1, bound: true })).id;
+    else fitted[slot] = item ? item.id : want === null || (want === 'none' && isFreePart(slot, 'none')) ? want : other(slot);
+  }
+  return fitted;
 }
 
 /** For lists: the maker's short name and the part, e.g. 'Warden J4 · Garrison'. */

@@ -57,7 +57,7 @@ export function handleCommands() {
   } else if (client.mode === 'solo') {
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { if (careerPod()) goHangar(); else raceAgain(); return; }
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
-    if (pressed.has('KeyR')) { setPaused(false); raceAgain(); return; }
+    if (pressed.has('KeyR') && !(client.challenge && !client.paid)) { setPaused(false); raceAgain(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
     toast('No pausing or restarting in a LAN race');

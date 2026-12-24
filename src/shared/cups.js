@@ -7,7 +7,8 @@
  *   first             what the first win also brings (career.js grantPrizes): text says it, and one of
  *                       part  { slot, part, roll } for the rack
  *                       pick  a maker whose new parts you choose one from, or 'any'
- *                       pod   { name, cond }: a whole preset pod's parts, for the rack
+ *                       pod   { name, cond }: a whole preset pod
+ *                       legend  a legendary pod's id (legends.js)
  *   rule              what a pod must have to enter, besides its league's rating limit (entry.js), or left out: text says it,
  *                     and one of
  *                       slot, part    this part in this slot
@@ -40,17 +41,17 @@ const CHAMPIONSHIPS = [
   { id: 'iron-cup', name: 'Iron Cup', blurb: 'Rocks, jumps and rough ground. Bring a tough pod home four times.', title: 'Iron Champion',
     tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375],
     rule: { text: 'Deepcut mine plating.', slot: 'plating', part: 'mine' },
-    first: { text: 'a whole used pod, the Cone Ranger, in parts', pod: { name: 'Cone Ranger', cond: 0.8 } } },
+    first: { text: 'a whole used pod, the Cone Ranger', pod: { name: 'Cone Ranger', cond: 0.8 } } },
   { id: 'basin-endurance', name: 'Basin Endurance', blurb: 'Two long races at Wreckers Basin, won and lost in the pit lane.', title: 'Basin Champion',
     tracks: ['basin', 'basin'], prize: [1500, 750, 375],
     rule: { text: 'The standard fuel tank, so the pit lane decides it.', slot: 'tank', part: 'standard' },
     first: { text: 'any new part of your choice', pick: 'any' } },
   { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion',
     tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625],
-    first: { text: 'a whole new pod, the Grey Ghost, in parts', pod: { name: 'Grey Ghost', cond: 1 } } },
+    first: { text: 'a whole new pod, the Grey Ghost', pod: { name: 'Grey Ghost', cond: 1 } } },
   { id: 'grand-championship', name: 'Grand Championship', blurb: 'One track of every kind, eight races, the best twelve pilots there are.', title: 'Grand Champion',
     tracks: ['desert', 'crossroads', 'salt-dash', 'smelter', 'mirror', 'rockfall', 'mesa', 'basin'], prize: [4000, 2000, 1000],
-    first: { text: 'a whole new works pod, in parts', pod: { name: 'Works Strada', cond: 1 } } },
+    first: { text: 'the Meridian, a legendary pod', legend: 'meridian' } },
 ];
 
 /** The ones you can also race on their own, in Practice and on a LAN. */

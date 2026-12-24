@@ -43,7 +43,7 @@ import { initHangar, drawHangarFrame } from './hangar.js';
 import { $ } from './dom.js';
 import { client } from './state.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
-import { startRace, startSeasonEvent, goHangar, raceFromHangar, backToMenu } from './soloRace.js';
+import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
 import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
@@ -75,6 +75,7 @@ initHangar({
   race: (pick) => raceFromHangar(pick),
   testRun: (id, pod) => raceFromHangar({ track: id, pod }, true),
   seasonRace: (pod) => startSeasonEvent(pod),
+  challenge: (id) => startChallenge(id),
   leave: () => backToMenu(),
 });
 
