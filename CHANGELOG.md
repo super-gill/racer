@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.55.0] - 2026-12-24
+
+### Added
+- **An afterburner for each engine** on the controller's stick layouts: press a stick in to light that engine's. It stays lit until you press again or ease the stick back. One alone turns the pod without slowing it
+- **Cooling vents by hand**, as a test: hold L1 or R1 to open that engine's. Shut, it only gets hotter. Square or the Settings page switches to automatic
+- Tuning (Afterburner) for how hard one afterburner turns the pod
+
+### Changed
+- On the stick layouts **slide catch is now Circle** and **water is Cross**, which switches it on ready for when both afterburners are lit
+- An overheating engine puts both afterburners out in the same instant
+
 ## [0.53.0] - 2026-12-24
 
 ### Added

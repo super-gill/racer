@@ -192,15 +192,20 @@ A trial. No stick steers: each hand runs one engine, and the pod turns by the di
 
 | Job | Both stick layouts | Twin triggers |
 |---|---|---|
-| Afterburner (hold) | R1 | Cross |
+| Afterburner | Press a stick in for that engine's. It stays lit until you press again, ease that stick back, or an engine flames out | Cross (hold), both |
+| Cooling vents | Hold L1 for the left engine's, R1 for the right's. Square switches between by hand and automatic | Automatic |
 | Air brakes | L2 the left engine's, R2 the right's, as far as you pull | Square, both |
-| Slide catch | L1 | Circle |
-| Water injection (hold) | R3 (press the right stick in) | Triangle |
+| Slide catch (hold) | Circle | Circle |
+| Water injection | Cross switches it on or off; it flows while both afterburners are lit | Triangle (hold) |
 | Camera height | Triangle | L3 |
 
 **Power turns:** on the stick layouts one trigger opens one engine's air brake, and the pod swings round that side with both engines and the afterburner still at full. In a test on the afterburner, a 90 degree turn on the right brake alone took about 1.6 s and the pod was back to 118 of its 124 two seconds later. Easing the stick back turned as fast but left an engine to spool up again, so it came out slower. Stick and brake together turn tighter than either, at a price in speed. Both triggers just slow you down. A pod with no air brakes gets none of it.
 
-In every layout: d-pad up / down is the heat target, left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad moves, Cross picks and Circle goes back; in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+**One afterburner:** lit alone it turns the pod away from its side, about 45 degrees in 1.5 s, while holding full dry speed. Only half of its uneven push turns the pod (tuning "One afterburner: turn"): all of it would swing the pod as hard as full steering, which is what made the first version's separate afterburners so hard to drive (section 5.3). Steadied, it doesn't add to the stick either: the sharper of the two is the turn you get. The opposite engine's air brake does add to it.
+
+**Vents by hand** are a test. Shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. The choice is on the Settings page too, and is saved.
+
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad moves, Cross picks and Circle goes back; in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
 The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.15: how far apart two thumbs can be and still go straight) and **Steering curve** (1.3: above 1, small differences turn more gently). They are this player's own in a LAN race.
 
@@ -358,6 +363,7 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - Hold **Shift**. The afterburner is shared: it lights on both engines together, once your leading lever is at full with its engine at the top of its revs (95%+), both engines are running and neither reverser is deployed. It takes 0.3 s to light fully.
 - It adds the same push to both engines, so it never turns the pod. Steering while boosting turns at the same rate as without it, and the inside engine keeps its afterburner when you steer.
 - Pulling a lever into reverse, or a flameout on either engine, puts it out on both.
+- The controller's stick layouts are the exception: each engine's lights on its own, and one alone turns the pod (section 4.2.3).
 - Fully lit, it adds 45% of full dry thrust to each engine (1.45x on a straight), makes 5x the heat, and fuel burn is about 6x full dry revs.
 - **Shock diamonds**, the bright beads of a real reheat flame, stand in each jet while it is lit.
 
@@ -664,6 +670,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Aero | Stall: seconds / thrust lost | 0.25 / 0.7 | How long an engine coughs, and how much push it loses |
 | Aero | Smoke: stall multiple / reach multiple | 1.5 / 1.6 | Smoke from a damaged pod stalls engines this much more readily, from this much further back |
 | Aero | Air brakes: drag / open speed / close speed | 0.2 / 5 / 2.5 | Extra drag fully open, and how fast they fan out and fold away |
+| Afterburner | One afterburner: turn | 0.5 | How much of one engine's afterburner turns the pod when the other isn't lit (section 4.2.3) |
 | Aero | One air brake: turn / full at speed | 1.2 / 50 | Turn rate (rad/s) from one engine's brakes fully open, and the speed that takes |
 | Slide catch | Stops the spin / straightens the nose / full bite at speed | 10 / 45 / 50 | How hard the air brakes stop a spin and line the nose up with the travel, and the speed they reach full strength |
 | Levers | Lever speed | 8 | How fast keys move a lever. Kept fast so the spool provides the lag |

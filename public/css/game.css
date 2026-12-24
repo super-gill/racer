@@ -79,6 +79,7 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 #hud-heat .heat { padding-top: 8px; }
 .heat-bar .sweet { position: absolute; left: 0; right: 0; background: rgba(110, 200, 90, 0.28); }
 .heat-bar .target { position: absolute; left: -5px; right: -5px; border-top: 2px solid #9fe07a; display: none; }
+#hud-heat.by-hand .target { visibility: hidden; }
 #heat-bonus { color: #9fe07a; }
 .heat-bar .redline { position: absolute; left: -3px; right: -3px; top: 15%; border-top: 1px dashed var(--hud-hot); }
 #hud-damage { bottom: 18px; left: 14px; width: 130px; }

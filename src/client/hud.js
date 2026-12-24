@@ -262,7 +262,7 @@ function updateBalance(m) {
 }
 
 /**
- * Updates everything on screen. modes: { control, camera, onGrid, mouse, pad } names for the mode panel;
+ * Updates everything on screen. modes: { control, camera, onGrid, mouse, pad, handVents } names for the mode panel;
  * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
  * racing on mouse steering (or a steadied controller layout), otherwise null. pad is true with a controller.
  */
@@ -299,14 +299,15 @@ export function updateHud(dt, modes) {
   const { engineL, engineR } = me.components;
   const heatTarget = heatTargetOf(me);
   const flapWord = (e) => (e.flapPos < 0.2 ? 'shut' : e.flapPos > 0.8 ? 'open' : 'part');
-  setText('mode-flaps', `${Math.round(heatTarget * 100)}%`);
+  setText('mode-flaps', modes.handVents ? 'By hand' : `${Math.round(heatTarget * 100)}%`);
+  $('hud-heat').classList.toggle('by-hand', modes.handVents === true);   // no thermostat, so no target marker
   // Fuel map (fuelMap.js): picked with 1 / 2 / 3.
   const fuelMap = sanitizeFuelMap(me.fuelMap);
   setText('fuel-map', FUEL_MAP_NAMES[fuelMap]);
   setText('mode-fuel-map', FUEL_MAP_NAMES[fuelMap]);
   if (hudCache.fuelMapClass !== fuelMap) { hudCache.fuelMapClass = fuelMap; $('fuel-map').className = fuelMap; }
   // A cooler with a reheat mode says so while it is working (flaps.js).
-  setText('heat-flaps', engineL.afterburner > 0.5 && hasReheatMode(me) ? 'Reheat cooling on' : `Vents L ${flapWord(engineL)} R ${flapWord(engineR)}`);
+  setText('heat-flaps', Math.max(engineL.afterburner, engineR.afterburner) > 0.5 && hasReheatMode(me) ? 'Reheat cooling on' : `Vents L ${flapWord(engineL)} R ${flapWord(engineR)}`);
 
   const redLine = redLineOf(me);                     // this pod's own red line (its engine parts, parts.js)
   for (const [id, engine] of [['heat-l', engineL], ['heat-r', engineR]]) {
@@ -356,7 +357,9 @@ export function updateHud(dt, modes) {
   }
   setText('dmg-wreck', String(Math.round(wreckSpeed(me) * SPEED_DISPLAY)));
   updateAeroRow(me, dt);
-  $('boost-tag').style.visibility = engineL.afterburner > 0.5 ? 'visible' : 'hidden';
+  const litL = engineL.afterburner > 0.5, litR = engineR.afterburner > 0.5;
+  $('boost-tag').style.visibility = litL || litR ? 'visible' : 'hidden';
+  if (litL || litR) setText('boost-tag', litL && litR ? 'Afterburner' : litL ? 'Left burner' : 'Right burner');
   const vent = me.state === 'racing' && inVent(me, race.time);
   $('heat-tag').style.visibility = vent || (me.state === 'racing' && heatAt[me.trackIndex] > 1) ? 'visible' : 'hidden';
   setText('heat-tag', vent ? 'Vent blast' : 'Slag heat');

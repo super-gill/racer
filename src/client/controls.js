@@ -5,8 +5,9 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey } from './input.js';
-import { pollPad, padConnected, padLayout, nextPadLayout, raceKeys, menuKeysOf, pauseKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, pauseKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
+import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
@@ -114,6 +115,9 @@ export function padButtons() {
       if (client.mode === 'solo' && client.screen === 'race' && !client.paused) setPaused(true);
     }
   }
+  // An afterburner doesn't come back by itself after a flameout or a wreck.
+  const me = client.localPod;
+  if (me && (me.state !== 'racing' || me.components.engineL.flameout > 0 || me.components.engineR.flameout > 0)) dropBurners();
   if (!pressed.size) return;
   const driving = client.screen === 'race' && !['results-screen', 'help-screen'].some((id) => $(id).classList.contains('show'));
   if (!driving) {
@@ -126,7 +130,11 @@ export function padButtons() {
     if (client.controlMode === 'pad') nextPadLayout();
     else setControlMode('pad');
     toast(`Controller: ${controlName()}`);
-  } else if (client.controlMode === 'pad') for (const key of raceKeys(pressed, systems.fuelMap)) pressKey(key);
+  } else if (client.controlMode === 'pad') {
+    for (const key of raceKeys(pressed, systems.fuelMap)) pressKey(key);
+    const says = padSwitches(pressed, me != null && waterCapacity(me) > 0);
+    if (says) toast(says);
+  }
 }
 
 /** Cross on a menu: what Enter does there. A list goes to its next choice, as the browser won't open one for a pad. */

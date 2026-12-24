@@ -1,6 +1,6 @@
 {
   "name": "pod-racer-prototype",
-  "version": "0.53.0",
+  "version": "0.55.0",
   "description": "Top-down twin-engine pod racer prototype (working title). Served by a small Node host for LAN play.",
   "license": "MIT",
   "private": true,

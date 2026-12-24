@@ -185,7 +185,7 @@ const parts = {
     });
     const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
     const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
-    const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
     await press(DOWN); await press(CROSS); await menuPage('practice');
     await press(CIRCLE); await menuPage('home');
@@ -196,30 +196,57 @@ const parts = {
     await hidden('#title-screen');
     await press(TOUCHPAD); await toast('Controller: Twin sticks');
     const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { l: p.levers.left, r: p.levers.right, base: p.levers.base, map: p.fuelMap, turn: p.angVel, speed: p.speed }; });
-    // Race time runs on between steps, longer on a slow machine, and nobody is watching the road: each driving check
-    // starts again from the middle of the track, up to speed and with cool engines.
+    // Race time runs on between steps, longer on a slow machine, and nobody is watching the road. So between checks the
+    // pod is held still, cool and whole, and each driving check starts from the middle of the track, up to speed. It
+    // returns how the pod was at the end of its own few seconds.
+    const hold = () => page.evaluate(() => {
+      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components;
+      const still = () => {
+        p.vx = p.vy = p.angVel = 0;
+        engineL.heat = engineR.heat = 0.2;
+        engineL.integrity = engineR.integrity = cockpit.integrity = 1;
+        requestAnimationFrame(still);
+      };
+      still();
+    });
     const cruise = (seconds) => page.evaluate((s) => {
-      const p = __dev.pods.find((q) => q.human);
+      const p = __dev.pods.find((q) => q.human), { engineL, engineR } = p.components;
       p.respawn();
       p.vx = Math.cos(p.heading) * 60; p.vy = Math.sin(p.heading) * 60;
-      p.components.engineL.spool = p.components.engineR.spool = 1;
+      engineL.spool = engineR.spool = 1;
       __dev.fastForward(s);
+      return { l: p.levers.left, r: p.levers.right, base: p.levers.base, turn: p.angVel, speed: p.speed, burnL: engineL.afterburner, burnR: engineR.afterburner, ventL: engineL.flapPos, ventR: engineR.flapPos };
     }, seconds);
     await page.evaluate(() => { __pad.axes[1] = __pad.axes[3] = -1; }); await frames();
     await page.evaluate(() => __dev.fastForward(7));
     const flat = await me();
     check('both sticks forward is both engines flat out', flat.base === 1 && flat.speed > 20, JSON.stringify(flat));
+    await hold();
     await page.evaluate(([l, r]) => { __pad.set(l, 0); __pad.set(r, 1); }, [L2, R2]); await frames();
-    await cruise(0.4);
+    const swung = await cruise(0.4);
     await page.waitForFunction(() => document.getElementById('brake-tag').textContent === 'Right air brake');
-    const swung = await me();
     check('R2 opens the right air brake, which turns right with both levers at full', swung.l > 0.9 && swung.r > 0.9 && swung.turn > 0.1, JSON.stringify(swung));
-    await page.evaluate(([r, burn]) => { __pad.set(r, 0); __pad.set(burn, 1); }, [R2, R1]); await frames();
-    await cruise(1);
-    check('R1 lights the afterburner', await page.evaluate(() => __dev.pods.find((q) => q.human).components.engineL.afterburner > 0.9));
-    await page.evaluate((burn) => { __pad.set(burn, 0); __pad.axes[3] = 0; }, R1); await frames();
-    await cruise(0.3);
-    const turning = await me();
+    await page.evaluate((r) => __pad.set(r, 0), R2); await frames();
+    // Each stick press switches its own afterburner on, and it stays on.
+    await press(L3);
+    const left = await cruise(0.8);
+    check('pressing the left stick in lights the left afterburner', left.burnL > 0.9 && left.burnR === 0, JSON.stringify(left));
+    await press(R3);
+    const pair = await cruise(0.8);
+    check('and the right one lights the right', pair.burnL > 0.9 && pair.burnR > 0.9, JSON.stringify(pair));
+    await page.evaluate((r) => __pad.set(r, 1), R1); await frames();
+    const vents = await cruise(1);
+    check('R1 opens the right vents, and the left stay shut', vents.ventR > 0.9 && vents.ventL < 0.1, JSON.stringify(vents));
+    check('the race display says the vents are by hand', (await text('#mode-flaps')) === 'By hand');
+    await page.evaluate((r) => __pad.set(r, 0), R1);
+    await press(CROSS); await toast('No water injection');
+    await press(SQUARE); await toast('Vents automatic');
+    await press(SQUARE); await toast('Vents by hand');
+    await page.evaluate(() => { __pad.axes[1] = __pad.axes[3] = 0; }); await frames();
+    await page.evaluate(() => { __pad.axes[1] = -1; }); await frames();
+    const eased = await cruise(0.8);
+    check('easing the sticks back puts both out', eased.burnL === 0 && eased.burnR === 0, JSON.stringify(eased));
+    const turning = await cruise(0.3);
     check('the right one back turns right', turning.r < turning.l && turning.turn > 0.1, JSON.stringify(turning));
     await press(RIGHT); await toast('Fuel map: Rich');
     await press(UP); await toast('Heat target');
