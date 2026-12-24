@@ -20,7 +20,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
-const AT_ONCE = 5;                                  // parts running side by side
+const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -649,7 +649,8 @@ const parts = {
     check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
     await openPods('yours');
     const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
-    await card('Sharktooth').locator('[data-do="usepod"]').click();
+    // By its id: the wreck can be another Sharktooth.
+    await click(`[data-do="usepod"][data-id="${bought.parked[0].id}"]`);
     check('and one click puts it on the stands', (await career()).pod.name === 'Sharktooth' && (await page.locator('#hangar').textContent()).includes('Sharktooth'));
     await card('Old Faithful').locator('[data-do="asksell"]').click();
     await click('[data-do="podno"]');
@@ -781,8 +782,8 @@ const server = await startServer();
 const browser = await launch();
 await drawLast(browser);
 try {
-  // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
-  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
+  // Parts don't share anything saved, so they run side by side: a few at a time, as many pages at once
+  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE; five still did, now and then). The longest goes first.
   const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
     .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career') || Number(b === 'pods') - Number(a === 'pods'));
   const runNext = async () => {
