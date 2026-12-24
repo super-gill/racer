@@ -134,7 +134,7 @@ function frame(now) {
   updateLesson(running ? dt : 0);
   if (client.screen === 'title' && menuPage() === 'lesson') showLessonPad();
 
-  if (client.resultsTimer > 0) {
+  if (client.resultsTimer > 0 && !client.paused) {
     client.resultsTimer -= dt;
     if (client.resultsTimer <= 0) $('results-screen').classList.add('show');
   }

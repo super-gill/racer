@@ -18,6 +18,18 @@ Versions stay below 1.0 until the first full release.
 - The Copperhead has a glass bubble and simpler engines, to stay inside the Territory Series limit. The other factory pods are within a few rating points of what they were, and so are your rivals
 - Stripping a pod for parts sells its hull
 
+## [0.86.2] - 2026-12-24
+
+### Changed
+- **The engines sit level.** They used to point up by about 3 degrees all the time, and by 7 or 8 on the afterburner. Now the nose lifts by 2 or 3 degrees for a moment as the throttle opens or the afterburner lights, and settles again. The nose still dips under braking and follows the climb on ramps and jumps. Looks only: pods fly as they did
+- **A clearer view from the cockpit.** Speeding up and climbing no longer lift the engines in front of you: on a ramp or a jump your view tips back with the pod
+
+## [0.86.1] - 2026-12-24
+
+### Fixed
+- **"Paused" no longer sits over a replay.** Circle, Esc or P on the results switched on the race's pause, and so did a controller dropping out while you watched. With the results up or a replay on, nothing can pause the race now
+- Pausing in the moment between crossing the line and the results holds the results back until you carry on, instead of putting them under the message
+
 ## [0.86.0] - 2026-12-24
 
 ### Added
