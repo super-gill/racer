@@ -133,7 +133,7 @@ export function updateCamera(dt, seat = null) {
   camera.lookAt(camLook);
   if (inside) {
     setFov(COCKPIT_FOV);
-    sitInCockpit(seat);
+    sitInCockpit(seat, dt);
     // Centre the shadows on the road ahead.
     camLook.set(target.x + Math.cos(target.heading) * 90, 0, target.y + Math.sin(target.heading) * 90);
   }

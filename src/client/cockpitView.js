@@ -12,7 +12,6 @@ import * as THREE from 'three';
 import { camera } from './scene.js';
 import { particles } from './effects.js';
 import { tuning } from '../shared/tuning.js';
-import { hudState } from './hud.js';
 import { dash, paintDash, updateDash } from './dashboard.js';
 
 export const COCKPIT_FOV = 70;
@@ -42,7 +41,6 @@ function sitIn(podView) {
     paintDash(inside.pod.spec.livery.base);
   }
   dash.visible = !!inside;
-  hudState.mapDot = inside ? 1.6 : 1;      // the map is smaller on the dashboard, so the pods on it are bigger
   document.body.classList.toggle('in-cockpit', !!inside);   // game.css: the race display on the page makes way
   camera.near = inside ? NEAR : OUTSIDE_NEAR;
   camera.updateProjectionMatrix();
@@ -56,7 +54,7 @@ const _level = new THREE.Quaternion(), _strapped = new THREE.Quaternion(), _view
 const _turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0));   // models face +X, cameras -Z
 
 /** Puts the camera in the pod's seat, after the pod's model has been moved for this frame. */
-export function sitInCockpit(podView) {
+export function sitInCockpit(podView, dt) {
   sitIn(podView);
   const { pod, model, root } = podView;
   // A pod just back on the track blinks. From inside, that would be the engines flashing in your face.
@@ -76,5 +74,5 @@ export function sitInCockpit(podView) {
   dash.position.copy(camera.position);
   const lean = Math.min(DASH_SWAY, DASH_LEAN_MAX / Math.max(_view.angleTo(_strapped), 1e-6));
   dash.quaternion.copy(_view).slerp(_strapped, lean).multiply(_nod);
-  updateDash(pod);
+  updateDash(pod, dt);
 }

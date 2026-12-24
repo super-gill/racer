@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.73.0] - 2026-12-24
+
+### Added
+- **Thrust levers with gloved hands on them** in the cockpit view, in place of the ones drawn on the panel. They move with each engine's lever, pull back past the middle for reverse, and the thumbs press for the afterburner
+- **The cockpit's window cracks** as the cockpit gets damaged, from one star at the edge to one in the middle when the next knock could finish you. A pit crew mends it
+
+### Changed
+- **A picture of each engine** on the dashboard, to the shape and paint of the ones fitted, in place of the condition diagram and the heat dials. It fills with glow as it heats up, its vents open, its outline goes from green to red and it cracks as it wears, it shows reverse, the afterburner and a flameout, and it has a fuel level beside it (both show the one tank for now)
+- In the cockpit view the map, the lap, the place and the times are back on the screen, as in the other views
+
 ## [0.70.0] - 2026-12-24
 
 ### Added

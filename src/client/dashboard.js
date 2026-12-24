@@ -1,29 +1,33 @@
 /**
- * The cockpit's dashboard: real instruments that show, in the cockpit view, everything the race display on
- * the page shows in the other views. Left to right:
+ * The cockpit's dashboard: real instruments that show, in the cockpit view, what the race display on the page
+ * shows of the pod in the other views. The map, the lap, the places and the times stay on the page. Left to right:
  *
- *   race screen, condition of each part, left lever, left engine heat, speed, right engine heat, right lever, fuel, map
+ *   lit tiles, left engine, speed, right engine, fuel
  *
- * with a rev counter for each engine up on the cowl, warnings in a strip over the speedometer, and lit tiles
- * under the heat gauges. What it shows comes from the pod and from what hud.js has already worked out.
+ * with a rev counter for each engine up on the cowl and warnings in a strip over the speedometer. The thrust
+ * levers stand in the cockpit at either end, with your hands on them (cockpitHands.js). The cockpit's own
+ * damage is in the window: it cracks (windowCracks.js). What it all shows comes from the pod and from what
+ * hud.js has already worked out.
  *
  * It is built around the driver's eye: x is right, y up, -z ahead. The panel stands PANEL_Z ahead. Dials have
- * a drawn face and a needle that turns. Faces and screens are only drawn again when what is on them changes.
+ * a drawn face and a needle that turns. Faces are only drawn again when what is on them changes.
  */
 import * as THREE from 'three';
 import { scene, camera } from './scene.js';
 import { hudState, hudText } from './hud.js';
-import { $ } from './dom.js';
 import { SPEED_DISPLAY } from '../shared/config.js';
 import { redLineOf } from '../shared/podBuild.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { waterCapacity } from '../shared/water.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
+import { drawEngine, engineReading, readingKey } from './engineGauge.js';
+import { controls, moveHands } from './cockpitHands.js';
+import { windowPane, crackWindow } from './windowCracks.js';
 
 const PANEL_Z = -0.9;
 const FACE = '#14100c', INK = '#ffcf8a', DIM = '#9c8060', HOT = '#ff5a36', OK = '#9fdc6a', BLUE = '#5aa8ff';
-const FULL_ASPECT = 1.68;        // windows narrower than this get a smaller dashboard, so both ends stay in view
+const FULL_ASPECT = 1.6;        // windows narrower than this get a smaller dashboard, so both hands stay in view
 const PANEL_FOOT = -0.63;        // the bottom of the window at the panel, which shrinking keeps in place
 const SWEEP = 2.3;               // a dial's needle turns this far (radians) either side of straight up
 const TOP_SPEED = 1200;          // km/h at the end of the speedometer
@@ -34,7 +38,7 @@ export const dash = new THREE.Group();
 dash.visible = false;
 scene.add(dash);
 const body = new THREE.Group();
-dash.add(body);
+dash.add(body, windowPane);
 
 const paint = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.55, side: THREE.DoubleSide });
 const panelMetal = new THREE.MeshStandardMaterial({ color: 0x3a3129, emissive: 0x2a2119, metalness: 0.3, roughness: 0.75 });
@@ -71,7 +75,7 @@ function cowlPoint(across, along, out) {
 /** Everything on the panel is placed from here: z 0 is its surface. */
 const panel = new THREE.Group();
 panel.position.z = PANEL_Z;
-body.add(panel);
+body.add(panel, controls);
 
 /* ---------- Instruments ---------- */
 
@@ -181,44 +185,21 @@ const speedo = dial(panel, 0, -0.432, 0.125, (g, size, speed, bonus) => {
 });
 const wreckMark = marker(speedo, 0xff5a36);
 
-// Engine heat, each with its vents under it: the slot fills green from the middle as they open.
-const heats = [-1, 1].map((side) => {
-  const d = dial(panel, side * 0.235, -0.387, 0.08, (g, size, sweet, redLine) => {
-    drawScale(g, size, 10, 5, [[sweet, redLine, OK], [redLine, 1, HOT]]);
-    write(g, side < 0 ? 'L' : 'R', size / 2, size * 0.72, size * 0.17);
-    write(g, 'HEAT', size / 2, size * 0.87, size * 0.1, DIM);
-  });
-  put(panel, new THREE.PlaneGeometry(0.13, 0.016), padding, side * 0.235, -0.484, 0.003);
-  const vent = put(panel, new THREE.PlaneGeometry(0.126, 0.011), glow(0x9fdc6a), side * 0.235, -0.484, 0.005);
-  return { ...d, target: marker(d, 0xffffff), vent };
-});
+// The engines: a picture of each, with its heat, vents and health (engineGauge.js).
+const engineGauges = [-1, 1].map((side) => surface(panel, 0.22, 0.29, drawEngine, { x: side * 0.255, y: -0.45 }));
 
 // Tiles that light up: what the air, the road and the brakes are doing.
-const tiles = [-1, 1].map((side) => surface(panel, 0.19, 0.095, (g, w, h, lit) => {
+const tiles = [-1, 1].map((side) => surface(panel, 0.18, 0.1, (g, w, h, lit) => {
   lit.forEach(([text, on, color], i) => {
     const x = (i % 2) * w / 2, y = Math.floor(i / 2) * h / 2;
     g.fillStyle = on ? color : '#241c15';
     g.fillRect(x + 3, y + 3, w / 2 - 6, h / 2 - 6);
-    write(g, text, x + w / 4, y + h / 4 + 1, h * 0.25, on ? '#1a0f08' : '#6b5844');
+    write(g, text, x + w / 4, y + h / 4 + 1, h * (text.length > 5 ? 0.21 : 0.25), on ? '#1a0f08' : '#6b5844');
   });
-}, { x: side * 0.235, y: -0.553 }));
-
-// Levers: a slot for each with the handle where the lever is, and a red pointer at what the engine is giving.
-const LEVER_TRAVEL = 0.085;
-const levers = [-1, 1].map((side) => {
-  const at = new THREE.Group();
-  at.position.set(side * 0.385, -0.45, 0);
-  panel.add(at);
-  put(at, new THREE.PlaneGeometry(0.05, 0.225), padding, 0, 0, 0.002);
-  put(at, new THREE.PlaneGeometry(0.008, 0.2), glow(0x050403), 0, 0, 0.003);
-  put(at, new THREE.PlaneGeometry(0.044, 0.003), glow(0x9c8060), 0, 0, 0.004);
-  const output = put(at, new THREE.PlaneGeometry(0.05, 0.006), glow(0xff5a36), 0, 0, 0.005);
-  const handle = put(at, new THREE.CapsuleGeometry(0.011, 0.026, 4, 10).rotateZ(Math.PI / 2), bezel, 0, 0, 0.018);
-  return { output, handle };
-});
+}, { x: -0.475, y: -0.45 - side * 0.056 }));
 
 // Fuel, with a marker at what it takes to finish. Under it, water on a pod with a kit.
-const fuel = dial(panel, 0.52, -0.445, 0.085, (g, size, pct, spare, map, low) => {
+const fuel = dial(panel, 0.475, -0.44, 0.09, (g, size, pct, spare, map, low) => {
   drawScale(g, size, 8, 4, [[0, 0.15, HOT]]);
   write(g, 'E', size * 0.27, size * 0.6, size * 0.1, DIM);
   write(g, 'F', size * 0.73, size * 0.6, size * 0.1, DIM);
@@ -229,52 +210,10 @@ const fuel = dial(panel, 0.52, -0.445, 0.085, (g, size, pct, spare, map, low) =>
 });
 const fuelNeed = marker(fuel, 0xffffff);
 const water = new THREE.Group();
-water.position.set(0.52, -0.562, 0);
+water.position.set(0.475, -0.565, 0);
 panel.add(water);
 put(water, new THREE.PlaneGeometry(0.15, 0.02), padding, 0, 0, 0.003);
 const waterFill = put(water, new THREE.PlaneGeometry(0.146, 0.014).translate(0.073, 0, 0), glow(0x5aa8ff), -0.073, 0, 0.005);
-
-/** Condition: the pod from above, each part green, amber or red, as on the race display. */
-const conditionColor = (integrity) => (integrity < 0.35 ? HOT : integrity < 0.75 ? '#ffb347' : OK);
-const condition = surface(panel, 0.15, 0.19, (g, w, h, parts) => {
-  const part = (x, y, pw, ph, percent) => {
-    g.fillStyle = conditionColor(percent / 100);
-    g.beginPath();
-    g.roundRect(x - pw / 2, y, pw, ph, pw * 0.45);
-    g.fill();
-    write(g, String(percent), x, y + ph / 2, w * 0.13, '#1a0f08');
-  };
-  g.strokeStyle = DIM;
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(w * 0.27, h * 0.45); g.lineTo(w / 2, h * 0.66); g.lineTo(w * 0.73, h * 0.45);
-  g.moveTo(w * 0.27, h * 0.2); g.lineTo(w * 0.73, h * 0.2);
-  g.stroke();
-  part(w * 0.24, h * 0.06, w * 0.3, h * 0.44, parts[0]);
-  part(w * 0.76, h * 0.06, w * 0.3, h * 0.44, parts[1]);
-  part(w * 0.5, h * 0.58, w * 0.32, h * 0.34, parts[2]);
-}, { x: -0.52, y: -0.465 });
-
-// The race: lap, place and times (on a sprint the distance to go, top speed and the speed trap).
-const raceScreen = surface(panel, 0.27, 0.215, (g, w, h, t) => {
-  write(g, t.lapLabel, w * 0.06, h * 0.1, h * 0.1, DIM, 'left');
-  write(g, 'POS', w * 0.94, h * 0.1, h * 0.1, DIM, 'right');
-  write(g, t.lap, w * 0.06, h * 0.28, h * (t.lap.length > 4 ? 0.15 : 0.2), INK, 'left');
-  write(g, t.pos, w * 0.94, h * 0.28, h * 0.2, INK, 'right');
-  t.rows.forEach(([label, value], i) => {
-    const y = h * (0.52 + i * 0.18);
-    write(g, label, w * 0.06, y, h * 0.1, DIM, 'left');
-    write(g, value, w * 0.94, y, h * 0.135, INK, 'right');
-  });
-}, { x: -0.765, y: -0.498 });
-put(panel, new THREE.PlaneGeometry(0.29, 0.235), padding, -0.765, -0.498, 0.002);
-
-// The map is the race display's own, on a screen.
-const mapTexture = new THREE.CanvasTexture(/** @type {any} */ ($('minimap')));
-mapTexture.colorSpace = THREE.SRGBColorSpace;
-put(panel, new THREE.PlaneGeometry(0.245, 0.235), padding, 0.76, -0.488, 0.002);
-put(panel, new THREE.PlaneGeometry(0.225, 0.215), glow(FACE), 0.76, -0.488, 0.003);
-put(panel, new THREE.PlaneGeometry(0.215, 0.215), new THREE.MeshBasicMaterial({ map: mapTexture, transparent: true, fog: false, toneMapped: false }), 0.76, -0.488, 0.005);
 
 // Mouse steering (and the steadied controller layouts): where the wheel is, along the foot of the panel.
 const steer = new THREE.Group();
@@ -291,10 +230,7 @@ const STEER_HALF = 0.115;
 /** The dashboard wears the pod's paint. */
 export function paintDash(color) { paint.color.set(color); }
 
-/** Tenths are as fine as you can read on the move, and the screen then needs drawing ten times a second, not sixty. */
-const tenths = (time) => time.replace(/(\.\d)\d+$/, '$1');
-
-export function updateDash(pod) {
+export function updateDash(pod, dt) {
   const fit = Math.min(1, camera.aspect / FULL_ASPECT);
   body.scale.set(fit, fit, 1);
   body.position.y = PANEL_FOOT * (1 - fit);
@@ -307,12 +243,8 @@ export function updateDash(pod) {
     const out = engine.flameout > 0;
     revs[i].turn(engine.power);
     revs[i].lamp.color.set(racing && (out || engine.heat > redLine) ? 0xff3010 : 0x3a1a12);
-    heats[i].face(`${sweet}|${redLine}`, sweet, redLine);
-    heats[i].turn(engine.heat);
-    heats[i].target(hudState.handVents ? null : hudState.heatTarget);
-    heats[i].vent.scale.x = Math.max(0.02, engine.flapPos);
-    levers[i].handle.position.y = (i ? pod.levers.right : pod.levers.left) * LEVER_TRAVEL;
-    levers[i].output.position.y = engine.power * (engine.reverser > 0.5 ? -1 : 1) * LEVER_TRAVEL;
+    const reading = engineReading(engine, i ? 1 : -1, redLine, sweet, hudState.handVents ? null : hudState.heatTarget, hudState.fuelPct / 100, pod.spec);
+    engineGauges[i](readingKey(reading), reading);
   });
 
   warnings(hudState.warning, hudState.warning);
@@ -342,15 +274,8 @@ export function updateDash(pod) {
   water.visible = tank > 0;
   if (tank > 0) waterFill.scale.x = Math.max(0.001, clamp(pod.water / tank, 0, 1));
 
-  const parts = [engineL, engineR, cockpit].map((part) => Math.ceil(part.integrity * 100));
-  condition(String(parts), parts);
-  const race = {
-    lapLabel: hudText('hud-lap-label').toUpperCase(), lap: hudText('hud-lap'), pos: hudText('hud-pos'),
-    rows: [['RACE', tenths(hudText('hud-time'))], ...['laptime', 'best'].map((id) => [hudText(`hud-${id}-label`).toUpperCase(), id === 'laptime' ? tenths(hudText('hud-laptime')) : hudText('hud-best')])],
-  };
-  raceScreen(JSON.stringify(race), race);
-  mapTexture.needsUpdate = true;
-
+  crackWindow(cockpit.integrity);
+  moveHands(pod, dt);
   const wheel = hudState.mouse;
   steer.visible = wheel != null && wheel.locked;
   if (steer.visible) {
