@@ -12,6 +12,7 @@
  *   rule              what a pod must have to enter, besides its league's rating limit (entry.js), or left out: text says it,
  *                     and one of
  *                       slot, part    this part in this slot
+ *                       slot, parts   one of these parts in this slot
  *                       bar           no parts from this maker, except the ones every stock pod comes with
  *   title             what its champion is called until somebody else wins it (season.js)
  *   quick             also offered as a cup in Practice and the LAN lobby
@@ -40,7 +41,7 @@ const CHAMPIONSHIPS = [
     first: { text: 'a new Vellani part of your choice', pick: 'vellani' } },
   { id: 'iron-cup', name: 'Iron Cup', blurb: 'Rocks, jumps and rough ground. Bring a tough pod home four times.', title: 'Iron Champion',
     tracks: ['rockfall', 'leapfrog', 'basin', 'badlands'], prize: [1500, 750, 375],
-    rule: { text: 'Deepcut mine plating.', slot: 'plating', part: 'mine' },
+    rule: { text: 'A tough hull: Deepcut, Garrison or Shipyard.', slot: 'hull', parts: ['digger', 'turret', 'tug', 'mole', 'citadel'] },
     first: { text: 'a whole used pod, the Cone Ranger', pod: { name: 'Cone Ranger', cond: 0.8 } } },
   { id: 'basin-endurance', name: 'Basin Endurance', blurb: 'Two long races at Wreckers Basin, won and lost in the pit lane.', title: 'Basin Champion',
     tracks: ['basin', 'basin'], prize: [1500, 750, 375],

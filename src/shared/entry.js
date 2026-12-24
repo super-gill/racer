@@ -8,6 +8,7 @@
 import { PARTS, SLOT_KEYS, BASE_PARTS, MAKERS } from './parts.js';
 import { ratingAsNew } from './podBuild.js';
 import { sanitizeSpec } from './podPresets.js';
+import { legendDef } from './legends.js';
 
 const barred = (rule, slot, id) => !!rule?.bar && PARTS[slot][id].maker === rule.bar && id !== BASE_PARTS[slot];
 /** The parts in a slot: one, or both engines a built engine's pieces came from. */
@@ -30,7 +31,10 @@ export function entryChecks(spec, { limit, rule }) {
     out.push({ ok: rating <= limit, rule: `Rating ${limit} or less`, yours: `yours is ${rating}`, slots: [],
       text: `It rates ${rating} with its parts as new, and the limit is ${limit}.` });
   }
-  if (rule?.slot) {
+  if (rule?.parts) {
+    const { slot, parts } = rule;
+    out.push({ ok: parts.includes(legendDef(spec.body)?.countsAs?.[slot] ?? spec.parts[slot]), rule: said, yours: `yours has the ${name(slot)}`, slots: [slot], text: `The ${name(slot)} is not allowed. ${rule.text}` });
+  } else if (rule?.slot) {
     const { slot, part } = rule, none = part === 'none', on = spec.parts[slot] === 'none' ? 'none' : name(slot);
     out.push({ ok: spec.parts[slot] === part, rule: said, yours: `yours has ${on === 'none' ? on : `the ${on}`}`, slots: [slot], part,
       text: none ? `The ${on} must come off.` : `It needs the ${name(slot, part)}, not ${on === 'none' ? 'nothing' : `the ${on}`}.` });
@@ -52,7 +56,8 @@ export const entryProblems = (spec, entry) => entryFaults(spec, entry).map((f) =
 /** A rival's pod made to meet a championship's rule: whatever it doesn't allow is swapped for what it does. */
 export function meetRule(spec, rule) {
   if (!rule) return spec;
+  const asked = (slot) => (!rule.parts ? rule.part : rule.parts.includes(spec.parts[slot]) ? spec.parts[slot] : rule.parts[0]);
   const parts = Object.fromEntries(SLOT_KEYS.map((slot) => [slot,
-    slot === rule.slot ? rule.part : barred(rule, slot, spec.parts[slot]) ? BASE_PARTS[slot] : spec.parts[slot]]));
+    slot === rule.slot ? asked(slot) : barred(rule, slot, spec.parts[slot]) ? BASE_PARTS[slot] : spec.parts[slot]]));
   return sanitizeSpec({ ...spec, parts });
 }

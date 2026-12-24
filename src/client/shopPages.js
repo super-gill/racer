@@ -10,7 +10,7 @@ import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS, catalogue, findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
 import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
-import { buildLocked, canFit, fitPart } from '../shared/career.js';
+import { buildLocked, canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
@@ -73,7 +73,7 @@ function indexPage(career) {
 function makerPage(career, maker) {
   const { name, slogan, about } = SHOPS[maker], offers = inSlot(catalogue(maker));
   return `<div class="masthead"><div class="name">${escapeHtml(name)}</div><div class="slogan">${escapeHtml(slogan)}</div></div>
-    <p class="about">${escapeHtml(about)} All parts new. Delivered while you wait.</p>${lockedNote(career)}${slotRow()}
+    <p class="about">${escapeHtml(about)} ${catalogue(maker).every((o) => o.slot === 'hull') ? '' : 'All parts new. '}Delivered while you wait.</p>${lockedNote(career)}${slotRow()}
     <div class="goods">${offers.map((o) => goods(career, o)).join('') || '<p class="about">Nothing in our range for that. Try the parts index.</p>'}</div>`;
 }
 
@@ -114,14 +114,16 @@ export function entryWarnings(career, spec, slots) {
 /** One thing for sale: a catalogue entry, or an ad with what its seller says. */
 function goods(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
-  const short = o.price > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
+  const hull = o.slot === 'hull', net = hull ? tradePrice(career, o) : o.price;                        // a hull is traded in, never put on the rack
+  const short = net > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
   const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your pod, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
   const ad = used ? adText(o) : null, wreck = o.wreck ? `<div class="have">Its ${o.wreck} is good, the rest is scrap. For the engine bench</div>` : '';
   return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
     <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
     <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
-    <div class="buttons"><button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
-    <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>${short ? `<span class="sub"> ${credits(o.price - career.credits)} short</span>` : ''}</div></div>`;
+    <div class="buttons">${hull ? `<button class="buy" data-do="trade" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}</button>`
+      : `<button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
+    <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>`}${short ? `<span class="sub"> ${credits(net - career.credits)} short</span>` : ''}</div></div>`;
 }
 
 /* ---------- Clicks ---------- */
@@ -147,6 +149,7 @@ export const shopActions = {
   add: (_, id) => { if (!shop.basket.includes(id)) shop.basket.push(id); },
   drop: (_, id) => { shop.basket = shop.basket.filter((other) => other !== id); },
   buyfit: (career, id) => order(career, [id], true),
+  trade: (career, id) => tradeHull(career, id),
   order: (career) => order(career, shop.basket, false),
   orderfit: (career) => order(career, shop.basket, true),
   sell: (career, id) => sellItem(career, id),

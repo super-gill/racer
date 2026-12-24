@@ -337,36 +337,6 @@ export const PodFactory = (() => {
     return merged;
   }
 
-  /** Bent tube bumpers for a cockpit of length L and half width W: a hoop round the nose and a rail down each side. */
-  function barsGeometry(L, W) {
-    const at = (x, y, z) => new THREE.Vector3(x, y, z);
-    /** @type {any[]} */
-    const pieces = [-0.18, 0.18].map((y) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-      at(-L * 0.36, y, -W * 1.12), at(L * 0.2, y, -W * 1.2), at(L * 0.5, y, -W * 0.65), at(L * 0.6, y, 0),
-      at(L * 0.5, y, W * 0.65), at(L * 0.2, y, W * 1.2), at(-L * 0.36, y, W * 1.12)]), 36, 0.06, 7));
-    for (const [x, z] of [[-L * 0.36, 1.12], [L * 0.2, 1.2], [L * 0.5, 0.65]]) for (const side of [-1, 1]) {
-      pieces.push(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6).translate(x, 0, side * z * W));
-    }
-    // Tubes and cylinders are both indexed with the same attributes, so they merge.
-    const merged = mergeGeometries(pieces);
-    pieces.forEach((g) => g.dispose());
-    return merged;
-  }
-
-  /** A pair of runners turned up at the front, under a cockpit of length L and half width W. */
-  function skidsGeometry(L, W, drop) {
-    const pieces = [];
-    for (const side of [-1, 1]) {
-      const z = side * W * 0.7;
-      pieces.push(new THREE.BoxGeometry(L * 0.85, 0.07, 0.3).translate(-L * 0.05, -drop, z));
-      pieces.push(new THREE.BoxGeometry(L * 0.22, 0.07, 0.3).rotateZ(0.6).translate(L * 0.46, -drop + L * 0.06, z));
-      for (const x of [-L * 0.3, L * 0.2]) pieces.push(new THREE.BoxGeometry(0.08, drop, 0.08).translate(x, -drop / 2, z));
-    }
-    const merged = mergeGeometries(pieces);
-    pieces.forEach((g) => g.dispose());
-    return merged;
-  }
-
   /* ---------- Engine ---------- */
 
   function engineProfile(e) {
@@ -613,7 +583,7 @@ export const PodFactory = (() => {
     const fit = look ? fittingsOf(look) : null, c = fit ? { ...spec.cockpit, length: fit.long * 0.85, width: fit.half } : spec.cockpit;
     const group = new THREE.Group();
     if (look) {
-      group.add(makerBody(look, spec.livery, { armour: c.armour, paintwork: looks.paint, bits: looks.bits }));
+      group.add(makerBody(look, spec.livery, { paintwork: looks.paint, bits: looks.bits }));
       if (fit.tow !== undefined) group.userData.tow = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });
@@ -627,24 +597,19 @@ export const PodFactory = (() => {
       tail.position.set(-c.length * 0.3, c.width * 0.5, 0);
       group.add(hull, canopy, tail);
     }
-    // Heavy armour: bolted-on side slabs and a nose plate. Light and standard show none.
-    if (c.armour === 'heavy') {
+    // Armour: bolted-on side slabs and a nose plate. Only a legendary pod has any (the Kettle).
+    if (c.slabs) {
       for (const side of [-1, 1]) {
         const slab = new THREE.Mesh(new THREE.BoxGeometry(c.length * 0.55, c.width * 0.42, 0.08), darkMetal);
-        slab.position.set(-c.length * 0.02, fit?.plates ?? c.width * 0.02, side * c.width * 0.97);
+        slab.position.set(-c.length * 0.02, c.width * 0.02, side * c.width * 0.97);
         slab.rotation.x = side * 0.12;
-        slab.userData.slot = 'plating';
+        slab.userData.slot = 'hull';
         group.add(slab);
       }
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, c.width * 0.36, c.width * 0.9), darkMetal);
-      nose.position.set(c.length * (fit ? 0.5 : 0.38), fit?.plates ?? c.width * 0.1, 0);
-      nose.userData.slot = 'plating';
+      nose.position.set(c.length * 0.38, c.width * 0.1, 0);
+      nose.userData.slot = 'hull';
       group.add(nose);
-    }
-    if (c.armour === 'bars' || c.armour === 'skids') {
-      const extra = new THREE.Mesh(c.armour === 'bars' ? barsGeometry(c.length, c.width) : skidsGeometry(c.length, c.width, 0.75), c.armour === 'bars' ? chrome : darkMetal);
-      extra.userData.slot = 'plating';
-      group.add(extra);
     }
     // Drop tanks: a big pod on a pylon each side. The game hides them once they have fallen away (podView.js).
     const dropTanks = [];
@@ -680,7 +645,7 @@ export const PodFactory = (() => {
   const CABLE_SEGMENTS = 8;     // a cable is drawn as a chain of short pieces so it can droop and whip
   /**
    * What a maker ties its pods together with: a material for rods and fittings, and whether it would rather have a rod
-   * than a cable between the engines where the rigging doesn't say. By the look of the engine's detail.
+   * than a cable between the engines where the hull doesn't say. By the look of the engine's detail.
    */
   const RIGGING = { stock: [darkMetal, false], garrison: [coneMetal, true], vellani: [chrome, true], deepcut: [hazardYellow, true], backyard: [rust, false],
     shipyard: [rust, false], boneyard: [coneMetal, false], lab: [coneMetal, true], coach: [brass, true] };
@@ -708,7 +673,7 @@ export const PodFactory = (() => {
    */
   function buildLinks(spec, engines, cockpit, looks) {
     const group = new THREE.Group();
-    group.userData.slot = 'rigging';
+    group.userData.slot = 'hull';
     const links = [];
     const e = spec.engine, c = spec.cockpit;
     const [fitting, rods] = RIGGING[engineLooks(looks, -1)?.detail] ?? RIGGING.stock;
@@ -738,7 +703,7 @@ export const PodFactory = (() => {
         cockpit, new THREE.Vector3(tx, ty, side * tz), true, !strut);
     });
     // Between the engines, under the tanks and low enough to see the road over from the cockpit. Every pod has one, or it
-    // looks as if it is coming apart: rigging with no coupling ('none', which handles differently) gets whatever its maker would use.
+    // looks as if it is coming apart: a hull with no coupling ('none', which handles differently) gets whatever its maker would use.
     const bar = spec.links.coupling === 'bar' || (spec.links.coupling === 'none' && rods), r = e.bodyRadius, x = e.length * 0.2;
     addLink('coupling', new THREE.CylinderGeometry(bar ? 0.09 : 0.07, bar ? 0.09 : 0.07, 1, 8), bar ? fitting : cable,
       engines[0].group, new THREE.Vector3(x, r * -0.55, r * 0.82),
@@ -789,7 +754,8 @@ export const PodFactory = (() => {
 
   /** Unpainted parts come in their maker's colour. */
   const MAKER_FINISH = Object.fromEntries(Object.entries({ stock: [0x9aa0a4, 0.7, 0.4], garrison: [0x5d6244, 0.35, 0.6],
-    vellani: [0xa8231b, 0.4, 0.3], deepcut: [0xd9a21b, 0.3, 0.5], backyard: [0x8a4b2a, 0.4, 0.8] })
+    vellani: [0xa8231b, 0.4, 0.3], deepcut: [0xd9a21b, 0.3, 0.5], backyard: [0x8a4b2a, 0.4, 0.8],
+    shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], lab: [0xe9ebe6, 0.2, 0.4] })
     .map(([maker, [color, metalness, roughness]]) => [maker, new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide })]));
 
   /**
@@ -875,30 +841,14 @@ export const PodFactory = (() => {
     } else if (slot === 'fins') {
       const count = look.layout === 'both' ? 4 : 2;
       for (let i = 0; i < count; i++) mesh(finGeometry(look.shape, look.size), finish, 0, -0.5, (i - (count - 1) / 2) * 0.35);
-    } else if (slot === 'rigging') {
-      if (look.tether === 'struts') for (let i = 0; i < 4; i++) {
-        mesh(new THREE.CylinderGeometry(0.09, 0.09, look.distance * 0.32, 8).rotateZ(Math.PI / 2), finish, 0, i < 2 ? -0.15 : 0.08, (i % 2) * 0.3);
-      } else {
-        for (let i = 0; i < 4; i++) mesh(new THREE.TorusGeometry(0.62 - (i % 2) * 0.05, 0.07, 6, 28), i % 2 ? cable : finish, 0, 0, i * 0.12);   // a coil of cable
-      }
-    } else if (slot === 'cockpit' && looksOf(spec).body) {
+    } else if (slot === 'hull' && looksOf(spec).body) {
       root.add(makerBody(looksOf(spec).body, null, { paintwork: finish.color }));
-    } else if (slot === 'cockpit') {
+    } else if (slot === 'hull') {
       const hull = mesh(latheAlongX(cockpitProfile(spec.cockpit), 24));
       hull.scale.y = 0.62;
       const c = spec.cockpit;
       const canopy = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, c.length * 0.1, c.width * 0.45);
       canopy.scale.set(c.length * 0.22, c.width * 0.5, c.width * 0.55);
-    } else if (slot === 'plating' && look.armour === 'bars') {
-      mesh(barsGeometry(3, 0.9), finish);
-    } else if (slot === 'plating' && look.armour === 'skids') {
-      mesh(skidsGeometry(3, 0.9, 0.6), finish);
-    } else if (slot === 'plating') {
-      const thick = { light: 0.03, standard: 0.07, heavy: 0.15 }[look.armour], sheets = { light: 1, standard: 2, heavy: 3 }[look.armour];
-      for (let i = 0; i < sheets; i++) {
-        const sheet = mesh(new THREE.BoxGeometry(1.6, 1.3, thick), finish, i * 0.14, -i * 0.05, i * 0.28);
-        sheet.rotation.set(-0.18, 0, i * 0.04);
-      }
     } else if (slot === 'tank') {
       const len = { small: 0.8, standard: 1.3, 'long range': 2.1, drop: 1.6 }[look.tank];
       if (look.tank === 'drop') mesh(new THREE.BoxGeometry(0.7, 0.4, 0.08), darkMetal, 0, 0.55);   // the pylon it hangs from

@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.87.0] - 2026-12-24
+
+### Added
+- **Your pod is now a hull with eight parts in it.** The hull takes the place of the cockpit, plating and rigging. It sets how heavy, tough and slippery the pod is, and each has one thing it does that no other does. Every hull takes the same eight parts, so whatever you buy or win always fits
+- **One hull from each of eight makers.** Garrison's gun turret shoves rivals about, Deepcut's digger cab shrugs off hits, the Shipyard's tug wheelhouse rides over rough ground, the Airfield's helicopter cabin steers in the air, the Coachbuilder's grand tourer gets a far stronger tow, the Lab's glass bubble turns on a coin and shatters, and Vellani's teardrop slips through the air. No two of Backyard's tractor seats are alike. Each looks the part, inside and out
+- **Trading in.** Pick a hull in the shops or the junk yard and yours goes in part exchange: your parts, paint and name move across. To keep both you need another pod, and a bay for it
+- Four new shops, for the Shipyard, the Airfield, the Coachbuilder and the Lab. They only build hulls so far
+
+### Changed
+- **Saved careers move over by themselves.** Each pod gets the hull nearest what it had, as worn as it was, and Old Faithful flies just as before. If your old cockpit, plating and rigging were worth more, the difference is paid out in credits, and so are any spare ones. The old save is kept beside the new one
+- A crash can batter a hull but never scraps it. Parts still can be
+- The Iron Cup now asks for a tough hull: Deepcut, Garrison or Shipyard. The Kettle gets in too
+- The Copperhead has a glass bubble and simpler engines, to stay inside the Territory Series limit. The other factory pods are within a few rating points of what they were, and so are your rivals
+- Stripping a pod for parts sells its hull
+
 ## [0.86.2] - 2026-12-24
 
 ### Changed

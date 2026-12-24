@@ -304,6 +304,7 @@ function buildControls() {
     const select = document.createElement('select');
     select.dataset.slot = slot;
     for (const [id, part] of Object.entries(PARTS[slot])) {
+      if (id === 'legend') continue;                  // a legendary pod's own, and nothing without one
       select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
     }
     select.value = spec.parts[slot];
@@ -373,7 +374,7 @@ function randomSpec() {
   const hue = () => `#${new THREE.Color().setHSL(Math.random(), r(0.35, 0.8), r(0.3, 0.55)).getHexString()}`;
   const parts = {}, rolls = {};
   for (const [slot] of SLOTS) {
-    parts[slot] = pick(Object.keys(PARTS[slot]));
+    parts[slot] = pick(Object.keys(PARTS[slot]).filter((id) => id !== 'legend'));
     if (PARTS[slot][parts[slot]].roll) rolls[slot] = newRollSeed();
   }
   return sanitizeSpec({

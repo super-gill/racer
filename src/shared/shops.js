@@ -19,6 +19,14 @@ export const SHOPS = {
     about: 'Genuine Old Empire surplus, unpacked and stamped. Every item has survived worse than you.', sells: 'Tough and forgiving, but heavy' },
   deepcut: { name: 'Deepcut Mining Co.', address: 'deepcut-mining', slogan: 'If it works two miles down, it works.',
     about: 'Trade counter. Hard hats must be worn while reading this page.', sells: 'Runs cool, shrugs off hits, slow on top' },
+  shipyard: { name: 'The Shipyard', address: 'the-shipyard', slogan: 'The sea went. We did not.',
+    about: 'Hulls only. Launched sideways, with a bottle.', sells: 'One hull, for rough ground' },
+  boneyard: { name: 'The Airfield', address: 'the-airfield', slogan: 'Everything here has landed at least once.',
+    about: 'Hulls only, cut from retired aircraft. Please do not sit in the ones with wings.', sells: 'One hull, for jumps' },
+  coach: { name: 'The Coachbuilder', address: 'the-coachbuilder', slogan: 'By appointment. Do wipe your feet.',
+    about: 'Hulls only. One man, one hammer, four months.', sells: 'One hull, for sitting in a slipstream' },
+  lab: { name: 'The Lab', address: 'the-lab', slogan: 'Results may vary. That is what makes them results.',
+    about: 'Hulls only. Sign the form before you touch the glass.', sells: 'One hull, quick, nimble and made of glass' },
   vellani: { name: 'Vellani Corsa', address: 'vellani-corsa', slogan: 'Second place also buys Vellani. Eventually.',
     about: 'Hand finished in small numbers. Should you need to ask the price, it is printed on each part.', sells: 'Fast, light and fragile, at a price' },
 };
@@ -46,10 +54,11 @@ export const totalPrice = (offers) => offers.reduce((sum, o) => sum + o.price, 0
 
 /**
  * Buys everything in a list of offer ids, or nothing if you can't pay for it all or something has gone. The parts
- * join yours, not fitted. { ok, text, items }.
+ * join yours, not fitted. Not hulls: those are traded in (career.js tradeHull). { ok, text, items }.
  */
 export function orderParts(g, ids) {
   const offers = [...new Set(ids)].map((id) => findOffer(g, id));
+  if (offers.some((o) => o?.slot === 'hull')) return { ok: false, text: 'A hull is traded in, not ordered', items: [] };
   if (!offers.length) return { ok: false, text: 'Nothing to order', items: [] };
   if (offers.includes(null)) return { ok: false, text: 'One of those parts has gone', items: [] };
   const total = totalPrice(offers);

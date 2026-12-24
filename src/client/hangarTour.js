@@ -15,7 +15,7 @@ import { hadLesson, markLesson, isNewPilot } from './lessons.js';
  */
 const STOPS = [
   { title: 'Your hangar', says: (c) => `Career races start and end here. The pod is old and worn, but it is yours, and you have ${c.credits} cr to make it better.`, el: '#hangar-bar .purse' },
-  { title: 'Parts', says: () => 'Each label is a part of your pod and the condition it is in. Pick one to repair it, or to swap it for a spare. Worn parts make a pod slower, and easier to destroy.', tags: SLOT_KEYS },
+  { title: 'Parts', says: () => 'Your pod is a hull with eight parts in it. Each label shows one and the condition it is in. Pick one to repair it, or to swap it for a spare. Worn parts make a pod slower, and easier to destroy.', tags: SLOT_KEYS },
   { title: 'Pod rating', says: () => 'These bars compare your pod with one on new stock parts, and the rating sums them up. Each league has a limit on it, so there is such a thing as too good a pod.', el: '#hangar-stats' },
   { title: 'Shops', says: () => 'Mail order sells new parts from the makers. The junk yard sells used ones: cheaper, worn, and now and then a bargain.', view: 'shop', tags: ['shop', 'mail'] },
   { title: 'Race for money', says: () => 'The race board has every track, as often as you like. Every race pays something, even last place. To practise for nothing, take a test run at your home track.', view: 'board', tags: ['board', 'home'] },

@@ -928,6 +928,27 @@ const parts = {
     await click('#hangar-panel [data-do="piecesell"]');
     const sold = await career();
     check('and a loose piece sells at the junk yard', loose.pieces.length === 1 && sold.pieces.length === 0 && sold.credits > loose.credits);
+    // Hulls: a career from before them moves over, keeping the old save. Then one is traded in for another at the Shipyard.
+    const old = await page.evaluate(() => {
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), old = (id, slot, part) => ({ id, slot, part, cond: 0.85, used: true });
+      saved.items = saved.items.filter((it) => it.slot !== 'hull').concat(old('p901', 'cockpit', 'tub'), old('p902', 'plating', 'service'), old('p903', 'rigging', 'struts'));
+      delete saved.fitted.hull;
+      Object.assign(saved, { v: 2, credits: 5000, fitted: { ...saved.fitted, cockpit: 'p901', plating: 'p902', rigging: 'p903' } });
+      localStorage.setItem(key, JSON.stringify(saved));
+      return localStorage.getItem(key);
+    });
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
+    const moved = await career(), hullOf = (c) => c.items.find((it) => it.id === c.fitted.hull);
+    check('a career from before hulls gets one, and its old save is kept', hullOf(moved)?.part === 'faithful' && moved.credits >= 5000 && await page.evaluate(() => localStorage.getItem('pod-proto.career.v2.before-hulls')) === old);
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="hull"]').click());
+    check('the hull has a page of its own', (await text('#hangar-panel')).includes('Old Faithful') && (await text('#hangar-panel')).includes('Trade it in'));
+    if (process.env.HULL_SHOT) await page.screenshot({ path: `${process.env.HULL_SHOT}-panel.png` });
+    await click('#hangar-panel [data-do="shopfor"]');
+    if (process.env.HULL_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.HULL_SHOT}-shop.png` }); }
+    await click('#hangar-panel [data-do="trade"][data-id="new:hull:tug"]');
+    const traded = await career();
+    check('a hull is traded in for another', hullOf(traded).part === 'tug' && traded.items.length === moved.items.length && traded.credits < moved.credits && traded.pod.name === moved.pod.name, `${moved.credits} to ${traded.credits} cr`);
     // Back to the same career as before for what follows.
     await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), shopped);
     await go('?autodrive&menu=hangar');
@@ -1063,7 +1084,7 @@ const parts = {
     await card('Old Faithful').locator('[data-do="askstrip"]').click();
     await click('[data-do="strippod"]');
     const stripped = await career();
-    check('a stripped pod goes on the rack', stripped.parked.length === 1 && stripped.items.length === bought.items.length);
+    check('a stripped pod goes on the rack', stripped.parked.length === 1 && stripped.items.length === bought.items.length - 1 && stripped.credits > bought.credits);
 
     // A legendary pod, raced for twice: given up the first time, won the second.
     const race = async (id) => {
@@ -1188,14 +1209,14 @@ const parts = {
         if (!sound(pod.root) || (looks.intake && !options.race && tagged(pod.root, 'intakes') !== 2)) wrong.push(name);
         pod.dispose();
       };
-      for (const slot of ['intakes', 'cockpit', 'tank', 'airBrakes']) for (const id in PARTS[slot]) {
+      for (const slot of ['intakes', 'hull', 'tank', 'airBrakes']) for (const id in PARTS[slot]) {
         const loose = PodFactory.buildPart(slot, id);
         if (!sound(loose.root)) wrong.push(`${id} on the rack`);
         loose.dispose();
         for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) tryPod(`${id} on ${engines}`, { [slot]: id, engines });
       }
       for (const look of ['lab', 'coach']) tryPod(look, {}, { look });
-      for (const plating in PARTS.plating) tryPod(`${plating} in a race`, { plating, engines: 'haulmaster' }, { race: true });
+      for (const hull in PARTS.hull) tryPod(`${hull} in a race`, { hull, engines: 'haulmaster' }, { race: true });
       // Every racer's own pod, on everything they fly in any league: none like another, and none wider than a pod can be without them.
       const reach = (root) => {
         let far = 0;
@@ -1215,10 +1236,10 @@ const parts = {
         if (far > widest) wrong.push(`${which} is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
         pod.dispose();
       }
-      // Whatever the rigging and whoever built it, both engines are tied to the cockpit and to each other.
-      for (const parts of [...Object.keys(PARTS.rigging).map((rigging) => ({ ...base.parts, rigging }))]) for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) {
+      // Whatever the hull and whoever built its engines, both engines are tied to the cockpit and to each other.
+      for (const parts of Object.keys(PARTS.hull).map((hull) => ({ ...base.parts, hull }))) for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) {
         const pod = PodFactory.buildPod(sanitizeSpec({ ...base, parts: { ...parts, engines } }), { textureSize: 64 });
-        if (pod.linkList.map((l) => l.kind).join() !== 'tether,tether,coupling') wrong.push(`${parts.rigging} on ${engines} is not tied together`);
+        if (pod.linkList.map((l) => l.kind).join() !== 'tether,tether,coupling') wrong.push(`${parts.hull} on ${engines} is not tied together`);
         pod.dispose();
       }
       for (const body in LEGENDS) {

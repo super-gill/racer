@@ -1,6 +1,6 @@
 /**
  * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
- * you own (one bay per slot), the season's table, the race board, the workbench, your home track's map,
+ * you own (one bay per slot, but none for hulls: those are pods, not spares), the season's table, the race board, the workbench, your home track's map,
  * the mail order terminal and the junk yard door.
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
@@ -21,12 +21,12 @@ const POD_AT = new THREE.Vector3(-0.4, 0, 2), POD_TURN = -0.42;
 
 /**
  * The rack: lower row, then upper, each bay [slot, width, columns, shelves of its own]. Bays in a row run left
- * to right. Long parts (engines, cockpits, tanks) lie lengthways, stacked; the rest stand side by side.
+ * to right. Long parts (engines, tanks) lie lengthways, stacked; the rest stand side by side.
  */
 /** @type {{ y: number, height: number, bays: [slot: string, width: number, columns: number, rows: number][] }[]} */
 const RACK = [
-  { y: 0.35, height: 3.05, bays: [['engines', 7.6, 2, 2], ['cockpit', 4.6, 1, 2], ['plating', 3.3, 2, 1], ['tank', 3.4, 1, 3], ['rigging', 3.3, 2, 1]] },
-  { y: 4.05, height: 2.35, bays: [['intakes', 3.7, 2, 1], ['compressor', 3.7, 2, 1], ['nozzle', 3.7, 2, 1], ['flaps', 3.7, 2, 1], ['airBrakes', 3.7, 2, 1], ['fins', 3.7, 2, 1]] },
+  { y: 0.35, height: 3.05, bays: [['engines', 11.4, 3, 2], ['tank', 3.6, 1, 3], ['airBrakes', 3.6, 2, 1], ['fins', 3.6, 2, 1]] },
+  { y: 4.05, height: 2.35, bays: [['intakes', 5.55, 3, 1], ['compressor', 5.55, 3, 1], ['nozzle', 5.55, 3, 1], ['flaps', 5.55, 3, 1]] },
 ];
 const RACK_WIDTH = 22.2, RACK_DEPTH = 2.2;
 
@@ -507,7 +507,9 @@ export function showSpares(items) {
   for (const m of spareModels) { spares.remove(m.root); m.dispose(); }
   spareModels = [];
   for (const [slot, name] of SLOTS) {
-    const bay = bays[slot], mine = items.filter((it) => it.slot === slot);
+    const bay = bays[slot];
+    if (!bay) continue;
+    const mine = items.filter((it) => it.slot === slot);
     bay.count = mine.length;
     bay.name = name;
     paintLabel(bay, false);
@@ -515,7 +517,7 @@ export function showSpares(items) {
     const room = { x: (bay.width - 0.3) / bay.cols, y: bay.height / bay.rows };
     mine.slice(0, bay.cols * bay.rows).forEach((item, i) => {
       const model = PodFactory.buildPart(slot, item.part, item.build);
-      model.root.rotation.y = long ? -0.12 : slot === 'airBrakes' ? 0.9 : ['plating', 'flaps', 'fins'].includes(slot) ? 0.25 : -0.8;
+      model.root.rotation.y = long ? -0.12 : slot === 'airBrakes' ? 0.9 : ['flaps', 'fins'].includes(slot) ? 0.25 : -0.8;
       // Scaled to fit its place on the shelf, standing on it.
       const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
       model.root.scale.setScalar(Math.min(1.25, room.x * 0.92 / size.x, room.y * 0.84 / size.y, RACK_DEPTH / size.z));
@@ -545,9 +547,9 @@ export function lightBay(slot) {
   }
 }
 
-/** Where the camera goes: 'pod', a place, or a slot's bay on the rack. */
+/** Where the camera goes: 'pod', a place, or a slot's bay on the rack (the pod, for the hull). */
 export function lookAt(view, slot = null) {
-  if (slot) {
+  if (bays[slot]) {
     const x = bays[slot].centre.x;
     wantPos.set(x * 0.3, 7.6, 18.2);
     wantLook.set(x * 0.22, 3.3, -3);
@@ -599,7 +601,7 @@ function podSlot(hit) {
       return x > e.length * 0.1 ? 'compressor' : 'engines';
     }
   }
-  return 'cockpit';
+  return 'hull';
 }
 
 /** Draws a frame round whatever the mouse is over (from spotAt), or takes it away. */
@@ -625,9 +627,7 @@ function anchors() {
     airBrakes: [back + e.nozzleLength + 1.8 * fins.size + 0.4, HOVER + R * 0.8, near.z + R * 0.6],
     fins: [back + e.nozzleLength + 0.6, HOVER, near.z + R + (fins.layout === 'none' ? 0 : 0.7)],
     nozzle: [back + 0.2, HOVER + R * 0.4, near.z],
-    rigging: [(back + cx + c.length * 0.3) / 2, HOVER, near.z * 0.6],
-    cockpit: [cx + c.length * 0.1, HOVER + c.width * 0.7, 0],
-    plating: [cx - c.length * 0.05, HOVER * 0.9, c.width],
+    hull: [cx + c.length * 0.1, HOVER + c.width * 0.7, 0],
     tank: [cx - c.length * 0.35, HOVER * 0.85, c.width * 0.8],
   };
 }

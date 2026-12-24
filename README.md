@@ -293,7 +293,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the free build you saved for the lobby and practice. Each AI driver races one of the original six presets.
-- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Walls and rocks meet every pod with the same collision shape; other pods meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
+- **A pod's parts change how it handles** (see section 5.8): its hull, engines, intake, nozzle, fins and fuel tank among them. Walls and rocks meet every pod with the same collision shape; other pods meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
@@ -533,9 +533,25 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Pod build: parts change handling
-A pod is built from **one part in each of 11 slots**: engines, compressor, intakes, nozzle and reheat, cooler, air brakes, fins, rigging (engine spacing, tethers, coupling, cockpit distance), cockpit, plating and fuel tank. A part fixes both how that bit of the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play every part is unlocked; your **garage pod** can only fit parts you own (section 5.8.1).
+A pod is a **hull** with **one part in each of eight slots**: engines, compressor, intakes, nozzle and reheat, cooler, air brakes, fins and fuel tank. Every hull has the same eight slots, so any part fits any pod. Hull and parts fix both how the pod looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play everything is unlocked; your **garage pod** can only fit parts you own (section 5.8.1).
 
-Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
+The hull is the cockpit and everything that ties it to its engines (engine spacing, tethers, coupling, distance). It sets how heavy, tough and slippery the pod is, and each does one thing no other does:
+
+| Hull | Maker | What it is for | The catch | Price | Pace |
+|---|---|---|---|---|---|
+| Redline | Stock | The baseline | | 770 cr | 0 |
+| Tractor seat | Backyard | Every one is different, some are gems | You get what you get | 440 cr | 0.5% quicker, for a middling one |
+| Gun turret | Garrison | Shoves rivals, and isn't shoved | Heavy | 1,700 cr | 1.1% slower |
+| Tug wheelhouse | Shipyard | Rough ground slows and batters it 60% less | Blunt | 1,500 cr | 0.6% slower |
+| Digger cab | Deepcut | Takes far less damage, engines too | Slowest | 1,900 cr | 1.4% slower |
+| Helicopter cabin | Airfield | Steers in the air, lands straight | A bit fragile | 2,500 cr | 0.5% quicker |
+| Grand tourer | Coachbuilder | A far stronger tow in a slipstream | A bit fragile | 4,500 cr | 0.8% quicker |
+| Glass bubble | Lab | Turns on a coin | Shatters | 6,000 cr | 1.5% quicker |
+| Teardrop | Vellani | Least drag | Fragile | 6,650 cr | 2.1% quicker |
+
+Pace is the average over all 15 tracks for a Hard AI alone on stock parts, against the Redline. Some hulls are never sold: Old Faithful (the pod you start with), the Citadel, Mole and Manta (the pods makers lend) and each legendary pod's own.
+
+Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). Four more only build hulls. A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
 
 Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the cooler never aims above it, and the AI's heat limits move with it.
 
@@ -545,11 +561,11 @@ Some parts change **how the pod drives**, not just how much it has of something:
 |---|---|---|
 | Push that depends on speed | Mistral R, Ram duct, Pit Pony, Trumpet stacks | More push flat out and less out of slow corners, or the other way round. Even at about 70% of top speed |
 | Staying in it when hurt | Veteran V2, Cartridge starter | Loses far less push when damaged, or relights quickly after a flameout |
-| Rough ground | Bleed-air stage, Sprung outriggers, Skid plates | Rough ground and rock gardens slow and batter the pod less (never less than 30% of it) |
-| Jumps | Jump planes, Sprung outriggers | Grip in the air, and softer crooked landings |
-| Fighting other pods | Ram bars, Gunship cab, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
-| Following other pods | Remora, Snorkel | A stronger tow, or far less heat and stalling in the wash |
-| Corners | Canted blades, Heavy reversers, Snap-light reheat | Loses less speed turning, brakes harder, or lights the reheat at once |
+| Rough ground | Tug wheelhouse, Bleed-air stage | Rough ground and rock gardens slow and batter the pod less (never less than 30% of it) |
+| Jumps | Helicopter cabin, Jump planes | Grip in the air, and softer crooked landings |
+| Fighting other pods | Gun turret, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
+| Following other pods | Grand tourer, Snorkel | A stronger tow, or far less heat and stalling in the wash |
+| Corners | Glass bubble, Canted blades, Heavy reversers, Snap-light reheat | Turns harder, loses less speed turning, brakes harder, or lights the reheat at once |
 | One-shot push | Wet take-off kit, Water-methanol shot | Water injection: seconds of extra reheat push and cooling (section 5.4.2) |
 | Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
 
@@ -560,7 +576,7 @@ Every pod is measured against the **Redline Special**, which handles exactly as 
 ### 5.8.1 Credits, the hangar and the parts shops
 Two ways to build:
 
-- **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: mining engines, Garrison air brakes, fins and struts. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
+- **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: an old steel hull, mining engines, Garrison air brakes and fins. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
 In the hangar your pod sits on stands with its spare parts on the racks behind it. Click things, or use the keys (Tab moves between the tags, Esc closes a panel, then goes back to the main menu):
@@ -589,7 +605,8 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 **The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
-- **Four makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa. Each sells its whole range new, always in stock, in any league, delivered at once.
+- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa sell parts and a hull each, the Shipyard, the Airfield, the Coachbuilder and the Lab one hull each. Each sells its whole range new, always in stock, in any league, delivered at once.
+- **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second pod and a bay for it (section 5.8.6).
 - **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
 - **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
@@ -599,11 +616,11 @@ A **used part is a little off its best**: each slot loses some of what it is for
 ### 5.8.2 Career: lasting damage, repairs and the loaner
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, cooler, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
-- **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped, the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
+- **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped (never the hull), the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the season and your titles, your crew, and your results, overall, per track kind and per championship.
 
-The career is kept in the desktop app's save file, or in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
+The career is kept in the desktop app's save file, or in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over, and one from before hulls, v0.87, is converted by `src/shared/oldSaves.js` and kept as it was in `pod-proto.career.v2.before-hulls`). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
 
 ### 5.8.3 Seasons, the ranking and titles
 There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues of twelve. You start 60th, at the bottom of the Yard League.
@@ -620,7 +637,7 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League.
-- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (Deepcut mine plating) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
+- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (a Deepcut, Garrison or Shipyard hull) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
 - **In a championship your build is locked** from the first race in your own pod to the last. Repairs are fine, and so is a part for a slot a crash has emptied, or a change that gets the pod back within the entry rules. While you have only raced the loaner, your pod is still free to change.
 - **If your pod can't enter,** both boards tick or cross each rule and show what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Between a championship's races, Esc on the standings goes back to the hangar.
 - **Every track is open** from the start: on the race board, for test runs and as your home track.
@@ -725,9 +742,9 @@ Rivals carry stickers too, more of them the higher the league, and some fly for 
 You race one pod at a time, the one on the stands. The others wait behind the roller door (6 in the hangar), each with its own parts and paint. The rack is shared. You can change pods at any time except during a championship, which is raced in one pod from start to finish, or while you fly a maker's parts or pod.
 
 - **Bays:** each ordinary pod needs one. You start with one bay, and four more cost 500, 1,500, 3,500 and 7,000 cr. Pods you win bring their own.
-- **Factory pods** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 19,300 cr for the Cone Ranger. Anything on them can be changed.
+- **Factory pods** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 21,020 cr for the Cone Ranger. Anything on them can be changed.
 - **A wreck** is in the junk yard's ads, one at a time, with three parts missing and most of the rest badly worn. One part is always a good find.
-- **Selling** a parked pod pays what its parts would. **Stripping** it puts them on the rack instead.
+- **Selling** a parked pod pays what its parts would. **Stripping** it puts them on the rack instead, and sells the hull.
 
 **Legendary pods** are one of a kind and never for sale. Pay the fee and one will race you on its own track, just the two of you. Finish ahead and it is yours; lose and another try is another fee. Any league, any pod of yours, no limits, no prize money, and the damage is real.
 
@@ -968,6 +985,7 @@ pod-racer/
     podPresets.js         pod presets, the pod spec schema, and checking specs are valid
     garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
     engineBuild.js        what an engine's two pieces do, airflow and settings
+    oldSaves.js           turns saves from before hulls into ones with them
     shops.js              the makers' mail order range, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
@@ -1151,6 +1169,7 @@ GitHub runs all of them on every pull request.
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player). Sponsorships done in 0.67.0, whole pods and legendary pods in 0.68.0 |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
+| 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0. Next: more parts in smaller steps |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
@@ -1169,9 +1188,9 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Control | Action |
 |---|---|
 | Preset | Load one of the 12 presets. The first six (Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead) are the AI drivers' pods. The salvage-yard six (Sharktooth, Cone Ranger, Scrapjack, Hazard Pay, Grey Ghost, Boneyard) show off the scrapped-warplane parts: shock cones, debris screens, shark's mouths, camouflage and hazard stripes |
-| Parts | One picker per slot, with the part's maker and a line on what it is. The stats panel lists every fitted part's gains and costs. A Backyard part rolls its stats when you pick it (shown as a gem, fair or a dud) |
+| Hull and parts | One picker for the hull and one per slot, with the part's maker and a line on what it is. The stats panel lists every fitted part's gains and costs. A Backyard part rolls its stats when you pick it (shown as a gem, fair or a dud) |
 | Trim | Fin size and rigging length, plus or minus 10% |
-| Randomise | Random parts, trims and paint |
+| Randomise | Random hull, parts, trims and paint |
 | Copy JSON / Paste JSON | Export or import a pod spec through the clipboard. Pasted specs are checked, and missing or out-of-range values are replaced with safe ones |
 | Race this pod | Saves the current design as your pod for the game. Saved in this browser, per host address |
 | Load my pod | Brings your saved pod back into the workshop to edit |
@@ -1181,11 +1200,11 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Auto-rotate | Toggle the turntable spin |
 
 ### 10.4 Pod spec
-A pod is described entirely by a spec object: `parts` (one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.ease` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts.
+A pod is described entirely by a spec object: `parts` (the hull's id and one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.ease` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts, and one with a cockpit, plating and rigging (before 0.87.0) the nearest hull.
 
 | Group | Field | Range / options | Meaning |
 |---|---|---|---|
-| parts | engines ... tank | part ids | One per slot. Unknown ids fall back to the stock part |
+| parts | hull, engines ... tank | part ids | One per slot. Unknown ids fall back to the stock part |
 | rolls | slot | 1 to 99999 | Seed for a Backyard part's rolled stats, set when it is fitted |
 | trim | fins, rigging | -0.1 to 0.1 | Fin size and rigging length, plus or minus 10% |
 | body | | A legendary pod's id, or left out | Fixes the paint, the trims and every part but the engines, compressor, cooler and tank (`src/shared/legends.js`) |
@@ -1209,7 +1228,7 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. With six different kitbashed pods at the start of a race on Desert that is about 180,000 triangles a frame (210,000 with the six heaviest) against 80,000 without the makers' looks, in about the same number of draw calls (372 to 399 against 385). Not measured on a real graphics card.
 
 ### 10.6 Known limitations
-- Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside goes by the maker of the pod's cockpit.
+- Every part changes handling (section 5.8). Makers' styles show on the hull, intakes, tanks, engine detail and air brakes; nozzles and fins are still the same shapes for everyone. The cockpit view's inside goes by the maker of the pod's cockpit.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
 - Fins are placed by formula, so some part combinations can look odd.
 
