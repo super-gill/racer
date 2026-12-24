@@ -10,58 +10,17 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { inject } from 'postject';
+import { gameFiles, ROOT, toKey } from './gameFiles.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const WORK = path.join(DIST, 'build');
 const CACHE = path.join(DIST, 'cache');
 const EXE = path.join(DIST, 'PodRacer.exe');
 const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
-
-/** Folders served whole (see ROUTES in server/host.js). */
-const SERVED_FOLDERS = ['public', 'src/client', 'src/shared'];
-const THREE_ENTRY = 'node_modules/three/build/three.module.js';
-
-const toKey = (abs) => path.relative(ROOT, abs).split(path.sep).join('/');
-
-async function filesUnder(dir) {
-  const out = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...await filesUnder(full));
-    else if (entry.isFile()) out.push(full);
-  }
-  return out;
-}
-
-/**
- * Three.js files the game loads: the main module plus each three/addons file the pages and
- * client import, and anything those import by relative path. Not the whole package (about 30 MB).
- */
-async function threeFiles(gameFiles) {
-  const wanted = new Set([path.join(ROOT, THREE_ENTRY)]);
-  for (const file of gameFiles.filter((f) => /\.(js|html)$/.test(f))) {
-    const text = await readFile(file, 'utf8');
-    for (const [, addon] of text.matchAll(/['"]three\/addons\/([\w/.-]+\.js)['"]/g)) {
-      wanted.add(path.join(ROOT, 'node_modules/three/examples/jsm', addon));
-    }
-  }
-  const queue = [...wanted];
-  while (queue.length) {
-    const file = queue.pop();
-    const text = await readFile(file, 'utf8');
-    for (const [, rel] of text.matchAll(/(?:from|import)\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      const dep = path.resolve(path.dirname(file), rel);
-      if (!wanted.has(dep)) { wanted.add(dep); queue.push(dep); }
-    }
-  }
-  return [...wanted];
-}
 
 async function sha256(file) {
   return createHash('sha256').update(await readFile(file)).digest('hex');
@@ -127,8 +86,7 @@ async function main() {
   });
 
   // 2. The game's files, and a manifest listing them.
-  const gameFiles = (await Promise.all(SERVED_FOLDERS.map((d) => filesUnder(path.join(ROOT, d))))).flat();
-  const files = [...gameFiles, ...await threeFiles(gameFiles)];
+  const files = await gameFiles();
   const assets = Object.fromEntries(files.map((f) => [toKey(f), f]));
   const manifest = path.join(WORK, 'manifest.json');
   await writeFile(manifest, JSON.stringify(Object.keys(assets).sort()));

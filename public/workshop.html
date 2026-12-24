@@ -8,19 +8,19 @@
   Pod Workshop: design how pods look, preview them close up and at race camera distance.
   Served by the Node host at /workshop.html. See README.md.
 -->
-<link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/css/workshop.css">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/workshop.css">
 <script type="importmap">
   { "imports": {
-      "three": "/vendor/three/build/three.module.js",
-      "three/addons/": "/vendor/three/examples/jsm/"
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
   } }
 </script>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="panel">
-  <a id="btn-back" class="back-link" href="/">&lt; Main menu</a>
+  <a id="btn-back" class="back-link" href="./">&lt; Main menu</a>
   <h1>Free build workshop</h1>
   <div class="sub">Every part, no money. Free builds earn nothing</div>
   <div class="sub" id="workshop-version">Prototype</div>
@@ -51,6 +51,6 @@
 <div id="toast"></div>
 
 
-<script type="module" src="/client/workshop.js"></script>
+<script type="module" src="client/workshop.js"></script>
 </body>
 </html>

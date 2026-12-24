@@ -27,6 +27,8 @@ import { CONTROL_MODE_NOTES, setControlMode } from './controls.js';
 export function initMainMenu() {
   // The desktop app's own buttons.
   $('menu-quit').hidden = $('menu-transfer').hidden = !desktop;
+  // The website has no host to run a LAN race (tools/build-site.mjs marks its pages).
+  $('menu-multi').hidden = document.documentElement.dataset.site === 'solo';
   fillPodSelect($('title-pod'), false);
   $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
   setMenuTrack(trackInfo.id);

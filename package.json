@@ -1,6 +1,6 @@
 {
   "name": "pod-racer-prototype",
-  "version": "0.57.0",
+  "version": "0.59.0",
   "description": "Top-down twin-engine pod racer prototype (working title). Served by a small Node host for LAN play.",
   "license": "MIT",
   "private": true,
@@ -13,7 +13,8 @@
     "test:app": "node tests/app.test.js",
     "check": "tsc",
     "build:app": "electron-builder --win --publish never",
-    "build:exe": "node tools/build-exe.mjs"
+    "build:exe": "node tools/build-exe.mjs",
+    "build:site": "node tools/build-site.mjs"
   },
   "engines": {
     "node": ">=18"

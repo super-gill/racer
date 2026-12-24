@@ -52,6 +52,14 @@ The game in a window of its own, with the LAN host inside.
 
 The .exe has the code it was built from, so after pulling changes, build it again (or download the new one).
 
+### 3.0.2 The website (nothing to install)
+The game without LAN races, at https://super-gill.github.io/racer/ once GitHub Pages is switched on.
+
+- **Switching it on (once):** on GitHub, the repository's **Settings**, **Pages**, and under **Source** pick **GitHub Actions**. Each merge to `main` then updates the site (the "Website" run in the Actions tab). If a merge ran before Pages was on, open that run and choose **Re-run failed jobs**.
+- **Anyone with the address can play**, and can download the game's files, music included.
+- **Your career and settings** stay in the browser you play in. They are separate from the desktop app's and from `localhost`.
+- **To build it yourself:** `npm run build:site` writes it to `dist/site`. Any web server can serve that folder, from any address. Opening `index.html` by double-clicking it doesn't work: browsers don't load the game's modules that way.
+
 ### 3.1 First time (from source, with Node.js)
 1. Install Node.js LTS from nodejs.org.
 2. Unzip the project folder anywhere.
@@ -786,9 +794,11 @@ pod-racer/
   desktop/saves.js        the save file: safe writes, backup
   desktop/transfer.js     brings a career over from the browser
   tools/build-exe.mjs     npm run build:exe: builds dist/PodRacer.exe
+  tools/build-site.mjs    npm run build:site: builds the website in dist/site
+  tools/gameFiles.mjs     lists the files those two builds carry
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
-  .github/workflows/      builds and checks the .exe on Windows for each push
+  .github/workflows/      builds and checks the app, the .exe and the website for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
   public/                 pages and styles
     index.html            the game
@@ -917,7 +927,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 ### 7.8 Checks
 
 - `npm test`: races every track without graphics, and the LAN race room. A few minutes.
-- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part.
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
 - `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.

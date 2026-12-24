@@ -3,16 +3,22 @@
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
+ *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
  *
  * It clicks and types like a player and reads what the page says. Races are run to the end with
  * __dev.fastForward, with the AI driving (?autodrive). Any error on a page fails the run.
  */
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const PORT = Number(process.env.UI_TEST_PORT) || 8197;
-const HOME = `http://localhost:${PORT}/`;
-const only = process.argv.slice(2);                // names of the parts to run, or all of them
+const SITE = process.argv.includes('--site');       // the built website, instead of the host
+const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
+const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -28,7 +34,27 @@ async function launch() {
   return null;
 }
 
+const SITE_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg' };
+
+/** Serves dist/site under /racer/ and nothing else, so a path that only works on the game's own host fails. */
+async function startSite() {
+  const root = fileURLToPath(new URL('../dist/site/', import.meta.url));
+  await readFile(path.join(root, 'index.html')).catch(() => { throw new Error('No website in dist/site: run npm run build:site first'); });
+  const server = http.createServer(async (req, res) => {
+    const url = decodeURIComponent(new URL(req.url || '/', HOME).pathname);
+    try {
+      if (!url.startsWith('/racer/')) throw new Error('outside the site');
+      const name = url.slice('/racer/'.length) || 'index.html';
+      const body = await readFile(path.join(root, name));
+      res.writeHead(200, { 'Content-Type': SITE_TYPES[path.extname(name)] || 'application/octet-stream' }).end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, () => resolve(null)); });
+  return { kill: () => server.close() };
+}
+
 async function startServer() {
+  if (SITE) return startSite();
   const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(HOME)).ok) return server; } catch { /* not up yet */ }
@@ -76,7 +102,8 @@ const parts = {
     const { page, go, text, click, menuPage } = await open(browser, '', errors);
     await menuPage('home');
     check('the title page opens', (await text('#title-version')).includes('Prototype v'));
-    for (const name of ['practice', 'multi', 'settings', 'howto']) {
+    check(SITE ? 'the website has no Multiplayer button' : 'the Multiplayer button is there', await page.locator('#menu-multi').isVisible() === !SITE);
+    for (const name of ['practice', ...(SITE ? [] : ['multi']), 'settings', 'howto']) {
       await click(`[data-page="home"] [data-go="${name}"]`);
       await menuPage(name);
       await page.keyboard.press('Escape');
@@ -387,7 +414,7 @@ const parts = {
 
     // The Dash Trophy bars air brakes: the season board says so, and one press takes them off and lets the pod in.
     await page.evaluate(async () => {
-      const [C, S, store] = await Promise.all(['/shared/career.js', '/shared/season.js', '/client/careerStore.js'].map((file) => import(file)));
+      const [C, S, store] = await Promise.all(['./shared/career.js', './shared/season.js', './client/careerStore.js'].map((file) => import(file)));
       let c;
       for (let i = 0; i < 100; i++) {
         c = C.newCareer(3);
@@ -435,7 +462,7 @@ const parts = {
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await page.evaluate(async () => {
-      const t = await import('/shared/track.js');
+      const t = await import('./shared/track.js');
       __dev.fastForward(8);
       const me = __dev.pods.find((p) => p.human), short = 10;      // samples before the line
       const at = t.wrapIndex(t.startIndex + t.raceLaps * t.lapSamples - short), p = t.track.pts[at];
@@ -479,6 +506,9 @@ const parts = {
     const { page } = await open(browser, 'workshop.html?mode=free', errors);
     await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
     check('the workshop opens', true);
+    await page.click('#btn-back');
+    await page.waitForFunction(() => window.__dev);
+    check('and its link goes back to the main menu', page.url() === HOME, page.url());
   },
 };
 
@@ -486,7 +516,7 @@ const server = await startServer();
 const browser = await launch();
 try {
   // Parts don't share anything saved, so they run side by side.
-  await Promise.all(Object.entries(parts).filter(([name]) => !only.length || only.includes(name)).map(async ([name, run]) => {
+  await Promise.all(Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan')).map(async ([name, run]) => {
     const errors = [], began = Date.now();
     try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
     check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
