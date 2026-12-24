@@ -980,10 +980,23 @@ const parts = {
       }
       for (const look of ['lab', 'coach']) tryPod(look, {}, { look });
       for (const plating in PARTS.plating) tryPod(`${plating} in a race`, { plating, engines: 'haulmaster' }, { race: true });
-      // The kitbashed racers' pods, in every league they fly them in.
-      for (const racer of RACERS.filter((r) => r.kit)) for (let league = 0; league < 4; league++) for (const part of [0, 1, 2]) {
-        const { spec, name } = racerPod(racer, league, part), pod = PodFactory.buildPod(spec, { textureSize: 64, race: true });
-        if (!spec.kit || !sound(pod.root)) wrong.push(`${racer.name} in ${name}`);
+      // Every racer's own pod, on everything they fly in any league: none like another, and none wider than a pod can be without them.
+      const reach = (root) => {
+        let far = 0;
+        root.updateMatrixWorld(true);
+        root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { const { array } = o.geometry.attributes.position, m = o.matrixWorld.elements; for (let i = 0; i < array.length; i += 3) far = Math.max(far, Math.abs(m[2] * array[i] + m[6] * array[i + 1] + m[10] * array[i + 2] + m[14])); } });
+        return far;
+      };
+      const plain = Object.values(PRESETS).map((spec) => { const pod = PodFactory.buildPod(spec, { textureSize: 16 }), far = reach(pod.root); pod.dispose(); return far; });
+      const widest = Math.max(...plain) + 0.02, seen = new Set();
+      if (new Set(RACERS.map((r) => r.kit)).size !== RACERS.length) wrong.push('two racers share a pod');
+      for (const racer of RACERS) for (let league = 0; league < 5; league++) for (const part of [0, 1, 2]) {
+        const { spec, name } = racerPod(racer, league, part), which = `${racer.name} in ${name}`;
+        if (seen.has(which)) continue;
+        seen.add(which);
+        const pod = PodFactory.buildPod(spec, { textureSize: 16, race: true }), far = reach(pod.root);
+        if (!spec.kit || !sound(pod.root)) wrong.push(which);
+        if (far > widest) wrong.push(`${which} is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
         pod.dispose();
       }
       // Whatever the rigging and whoever built it, both engines are tied to the cockpit and to each other.

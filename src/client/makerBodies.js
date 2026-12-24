@@ -16,6 +16,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sponsorDef, BRANDS } from '../shared/brands.js';
 import { drawSticker, drawBadge } from './adverts.js';
 import { KIT_BODIES, KIT_FITTINGS } from './kitBodies.js';
+import { YARD_BODIES, YARD_FITTINGS } from './yardBodies.js';
+import { FACTORY_BODIES, FACTORY_FITTINGS } from './factoryBodies.js';
 import { PROTO_BODIES, PROTO_FITTINGS } from './protoBodies.js';
 import { placeBits } from './kitBits.js';
 import { Kit, STEEL, DARK, BLACK, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft, pilot, sweep } from './podKit.js';
@@ -24,7 +26,7 @@ const LEATHER = 0x6b3a1e;
 const BOTH = [-1, 1];
 
 const BODIES = {
-  ...KIT_BODIES, ...PROTO_BODIES,
+  ...KIT_BODIES, ...YARD_BODIES, ...FACTORY_BODIES, ...PROTO_BODIES,
   vellani(kit, { base, accent }) {
     kit.add(loft(sweep([[-2.5, 0.02, 0.02, 2, 0.12], [-2.1, 0.17, 0.2, 2, 0.12], [-1.3, 0.38, 0.58, 2.2, 0.06], [-0.3, 0.52, 0.86, 2.4, 0], [0.5, 0.5, 0.84, 2.5, -0.02], [1.3, 0.36, 0.62, 2.4, -0.06], [1.9, 0.2, 0.34, 2.2, -0.1], [2.2, 0.08, 0.12, 2, -0.12], [2.28, 0.01, 0.01, 2, -0.12]]), 48), base, true);
     // The glass runs from the nose to the tail in one curve.
@@ -259,13 +261,13 @@ const BODIES = {
 
 /**
  * What a body needs to know to carry the rest of the pod. half: its half width, for what is bolted to its sides.
- * plates: the height of side armour. tow: the height the tethers pull from, if not the usual.
+ * plates: the height of side armour. tow: the height the tethers pull from, or [x, y, z] on the right side, if not the usual.
  * number: [x, y, z, size, turn, lean, style, tipped back] on the right side; the left mirrors it.
  * ads: places for small sponsors, right side, filled right and left in turn: [x, y, z, width, turn]. badge: the maker it flies for: [x, y, z, width], on
  * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
  */
 const FITTINGS = {
-  ...KIT_FITTINGS, ...PROTO_FITTINGS,
+  ...KIT_FITTINGS, ...YARD_FITTINGS, ...FACTORY_FITTINGS, ...PROTO_FITTINGS,
   vellani: { long: 4.4, half: 0.88, plates: -0.05, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
     ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
   deepcut: { long: 3.3, half: 1.04, plates: -0.43, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],

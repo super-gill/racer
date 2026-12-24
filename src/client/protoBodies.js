@@ -13,13 +13,12 @@
  *   comet      coach      a 1930s streamliner with a roof
  */
 import * as THREE from 'three';
-import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, bolt, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, sweep } from './podKit.js';
+import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, bolt, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, slab, sweep } from './podKit.js';
 
 const { lerp } = THREE.MathUtils;
 const GLASS = 0x9fc3c8, SMOKED = 0x101c26, GOLD = 0xb8862c, CREAM = 0xf0e6cc, LEATHER = 0x8a3a24, CYAN = 0x59f0ff;
 const BOTH = [-1, 1];
 const tube = (kit, points, r, color, painted = false, sides = 7) => kit.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), points.length * 5, r, sides), color, painted);
-const slab = (points, width, z = 0) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: false }).translate(0, 0, z - width / 2);
 
 /** Flat facets: rows of points joined up with hard edges. Each row runs the same way round; rows run from back to front. */
 function facets(rows, closed = true) {
