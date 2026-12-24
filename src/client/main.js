@@ -137,7 +137,7 @@ function frame(now) {
     for (const v of client.views.values()) v.update(visualDt, visualTime);
     updateHazardView(race.time, visualDt, camera, { particles, COLORS });
     particles.update(visualDt);
-    updateCamera(client.screen === 'race' ? dt : 0.016);
+    updateCamera(client.screen === 'race' ? dt : 0.016, client.screen === 'race' && client.followed ? client.views.get(client.followed.id) : null);
   }
   updateHud(dt, {
     control: controlName(),

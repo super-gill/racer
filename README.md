@@ -206,7 +206,7 @@ A trial. No stick steers: each hand runs one engine, and the pod turns by the di
 | Air brakes | L2 the left engine's, R2 the right's, as far as you pull | Square, both | As Twin sticks |
 | Slide catch (hold) | L1 | Circle | Circle |
 | Water injection | R3 (hold: press the right stick in) | Triangle (hold) | Cross switches it on or off; it flows while both afterburners are lit |
-| Camera height | Triangle | L3 | Triangle |
+| Camera view | Triangle | L3 | Triangle |
 
 **Power turns:** on the stick layouts one trigger opens one engine's air brake, and the pod swings round that side with both engines and the afterburner still at full. In a test on the afterburner, a 90 degree turn on the right brake alone took about 1.6 s and the pod was back to 118 of its 124 two seconds later. Easing the stick back turned as fast but left an engine to spool up again, so it came out slower. Stick and brake together turn tighter than either, at a price in speed. Both triggers just slow you down. A pod with no air brakes gets none of it.
 
@@ -234,7 +234,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
-| V | Chase camera height: High, Mid or Low. Lower views sit closer behind the pod and see further up the track |
+| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines (section 7.3, `cockpitView.js`). If the pod crashes you see it from outside |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -856,6 +856,7 @@ pod-racer/
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
+    cockpitView.js        the cockpit camera: seat, share of the sway, dashboard with a rev counter per engine
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts

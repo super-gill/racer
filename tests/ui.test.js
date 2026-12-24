@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, water injection, a controller, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -168,6 +168,41 @@ const parts = {
     await page.keyboard.press('q');
     await menuPage('home');
     check('Q leaves for the main menu', true);
+  },
+
+  async cockpit(browser, errors) {
+    const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
+    await menuPage('settings');
+    await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).click();
+    await go('?autodrive');
+    // Your own cockpit isn't drawn while you are sitting in it.
+    const inside = (is) => page.waitForFunction((want) => {
+      const me = __dev.pods.find((p) => p.human);
+      return __dev.views.get(me.id).model.cockpit.visible !== want;
+    }, is);
+    await inside(false);
+    check('the main menu is seen from outside', true);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    await inside(true);
+    check('a race starts in the cockpit', (await text('#mode-cam')) === 'Cockpit', await text('#mode-cam'));
+    await page.keyboard.press('c'); await toast('North-up'); await inside(false);
+    await page.keyboard.press('c'); await toast('Cockpit'); await inside(true);
+    await page.keyboard.press('v'); await toast('Chase (High)'); await inside(false);
+    for (const name of ['Mid', 'Low', 'Cockpit']) { await page.keyboard.press('v'); await toast(name); }
+    await inside(true);
+    check('C and V go out of it and back', true);
+    await page.evaluate(() => { __dev.fastForward(5); __dev.pods.find((p) => p.human).crash(); });
+    await inside(false);
+    check('a crash is seen from outside', true);
+    await page.keyboard.press('r');
+    await inside(true);
+    check('and a restart is back in the seat', true);
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    await page.keyboard.press('q'); await menuPage('home');
+    await inside(false);
+    check('leaving the race gets out', true);
   },
 
   async water(browser, errors) {

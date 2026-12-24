@@ -21,6 +21,8 @@ export class ParticleSystem {
     this.startAlpha = new Float32Array(max);
     this.gravity = new Float32Array(max);
     this.drag = new Float32Array(max);
+    this.insideFov = null;           // lens angle of the cockpit view while it is in use
+    this.outsideFov = camera.fov;
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.position, 3));
@@ -29,16 +31,17 @@ export class ParticleSystem {
     geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
     this.geometry = geo;
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 1 } },
+      uniforms: { uScale: { value: 1 }, uClear: { value: 0 } },
       transparent: true,
       depthWrite: false,
       vertexShader: `
         attribute vec3 aColor; attribute float aAlpha; attribute float aSize;
-        uniform float uScale;
+        uniform float uScale, uClear;
         varying vec3 vColor; varying float vAlpha;
         void main() {
           vColor = aColor; vAlpha = aAlpha;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          if (uClear > 0.0) vAlpha *= smoothstep(uClear * 0.3, uClear, -mv.z);
           gl_PointSize = aSize * uScale / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
@@ -86,7 +89,19 @@ export class ParticleSystem {
 
   /** Keeps point sizes in world units whatever the window size. */
   resize() {
-    this.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (!this.insideFov) this.outsideFov = camera.fov;
+    this.updateScale();
+  }
+
+  /** The cockpit view's lens angle, and how near (units) particles start to fade out. null and 0: back outside. */
+  setView(insideFov, clear) {
+    this.insideFov = insideFov;
+    this.material.uniforms.uClear.value = clear;
+    this.updateScale();
+  }
+
+  updateScale() {
+    this.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad((this.insideFov ?? this.outsideFov) / 2)));
   }
 }
 
