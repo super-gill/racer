@@ -26,6 +26,18 @@ Versions stay below 1.0 until the first full release.
 ### Changed
 - The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
 
+## [0.79.0] - 2026-12-24
+
+### Added
+- **Twelve racers fly pods bolted together from whatever was in the yard**, no two alike: a diving bell, an ore tub, a tug, a lifeboat, the nose of an airliner, a helicopter on oil drums, a farm truck, a scout car and more, mostly with two engines that don't match. All eleven Yard League rivals and Roscoe Finch have one. Looks only: they are as quick as they were. Anyone who makes the top league gets a works pod like everybody else there
+- **Kit for building more of them:** 8 cockpits, 6 intakes, 5 tanks, 2 kinds of engine detail and 19 things to bolt on, from funnels and jibs to a hen. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
+
+### Changed
+- Small flat pieces on the pods are plain boxes, which nobody can see and which draws faster
+
+### Fixed
+- Heavy armour no longer covers the number on a Garrison cockpit
+
 ## [0.77.0] - 2026-12-24
 
 ### Added

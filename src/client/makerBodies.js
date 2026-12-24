@@ -15,13 +15,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sponsorDef, BRANDS } from '../shared/brands.js';
 import { drawSticker, drawBadge } from './adverts.js';
-import { Kit, STEEL, rounded, bolt, ringX, discX, drumX, lathe, loft } from './engineDress.js';
+import { KIT_BODIES, KIT_FITTINGS } from './kitBodies.js';
+import { placeBits } from './kitBits.js';
+import { Kit, STEEL, DARK, BLACK, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft } from './podKit.js';
 
-const DARK = 0x35322f, BLACK = 0x0b0a0a, CHROME = 0xdfe3e8, BRASS = 0xc9963a, COPPER = 0xb0643a, LAMP = 0xfff2c8, LEATHER = 0x6b3a1e;
+const LEATHER = 0x6b3a1e;
 const BOTH = [-1, 1];
 
 /** Someone in the seat, from the waist up. at: the seat. */
-function pilot(kit, [x, y, z], { suit, helmet, visor = 0x14232c, scarf = null, goggles = false }) {
+export function pilot(kit, [x, y, z], { suit, helmet, visor = 0x14232c, scarf = null, goggles = false }) {
   kit.put([x, y + 0.3, z], new THREE.CapsuleGeometry(0.2, 0.3, 4, 12).scale(0.85, 1, 1.15), suit, true);
   for (const s of BOTH) {
     kit.rod([x + 0.02, y + 0.46, z + s * 0.24], [x + 0.2, y + 0.2, z + s * 0.32], 0.075, suit, true);
@@ -57,6 +59,7 @@ function sweep(sections, steps = 5) {
 }
 
 const BODIES = {
+  ...KIT_BODIES,
   vellani(kit, { base, accent }) {
     kit.add(loft(sweep([[-2.5, 0.02, 0.02, 2, 0.12], [-2.1, 0.17, 0.2, 2, 0.12], [-1.3, 0.38, 0.58, 2.2, 0.06], [-0.3, 0.52, 0.86, 2.4, 0], [0.5, 0.5, 0.84, 2.5, -0.02], [1.3, 0.36, 0.62, 2.4, -0.06], [1.9, 0.2, 0.34, 2.2, -0.1], [2.2, 0.08, 0.12, 2, -0.12], [2.28, 0.01, 0.01, 2, -0.12]]), 48), base, true);
     // The glass runs from the nose to the tail in one curve.
@@ -292,11 +295,12 @@ const BODIES = {
 /**
  * What a body needs to know to carry the rest of the pod. half: its half width, for what is bolted to its sides.
  * plates: the height of side armour. tow: the height the tethers pull from, if not the usual.
- * number: [x, y, z, size, turn, lean, style] on the right side; the left mirrors it.
+ * number: [x, y, z, size, turn, lean, style, tipped back] on the right side; the left mirrors it.
  * ads: places for small sponsors, right side, filled right and left in turn: [x, y, z, width, turn]. badge: the maker it flies for: [x, y, z, width], on
  * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
  */
 const FITTINGS = {
+  ...KIT_FITTINGS,
   vellani: { long: 4.4, half: 0.88, plates: -0.05, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
     ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
   deepcut: { long: 3.3, half: 1.04, plates: -0.43, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],
@@ -314,20 +318,22 @@ export const fittingsOf = (look) => FITTINGS[look];
 
 /** The number, the maker's badge and the small sponsors' stickers, all on one picture, so in one draw call. */
 function plates(look, livery, armour) {
-  const { number: [x, y, z, size, turn, lean, style], ads: spots, badge, plates: slab, half } = FITTINGS[look], cell = 256, cards = [];
+  const { number: [x, y, z, size, turn, lean, style, back = 0], ads: spots, badge, plates: slab, half, long } = FITTINGS[look], cell = 256, cards = [];
   const { brand, ads = [] } = livery;
   const place = (geo, [px, py, pz], side, yaw, tilt = 0, back = 0) => geo.rotateZ(tilt).rotateX(back).rotateY(side > 0 ? yaw : Math.PI - yaw).translate(px, py, side * pz);
-  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, z], side, turn, lean), (g) => {
+  /** How far out something goes: onto the slab of armour, if there is one in the way. */
+  const clear = (px, py, pz, w) => (armour === 'heavy' && Math.abs(py - slab) < half * 0.21 + w * 0.3 && Math.abs(px) < long * 0.234 + w * 0.3 ? Math.max(pz, half * 0.97 + 0.085) : pz);
+  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, clear(x, y, z, size)], side, turn, lean, back), (g) => {
     if (style.paper) { g.fillStyle = style.paper; g.beginPath(); if (style.prefix) g.rect(-120, -98, 240, 196); else g.arc(0, 0, 120, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = style.ink; g.font = style.font; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${style.prefix ?? ''}${livery.number}`, 0, 10, 240);
   }]);
   ads.slice(0, spots.length * 2).forEach((id, i) => {
     const [ax, ay, az, w, yaw, back = 0] = spots[i >> 1];
-    const out = armour === 'heavy' && Math.abs(ay - slab) < 0.15 ? Math.max(az, half * 0.97 + 0.07) : az;      // on the slab, if there is one
+    const out = clear(ax, ay, az, w);
     cards.push([place(new THREE.PlaneGeometry(w, w), [ax, ay, out + 0.012], i % 2 ? -1 : 1, yaw, ((i * 37) % 11 - 5) * 0.018, back), (g) => drawSticker(g, sponsorDef(id), cell * 0.96)]);
   });
-  if (brand && badge[5]) {
+  if (!badge) { /* nowhere to put one */ } else if (brand && badge[5]) {
     const [bx, by, bz, w] = badge;
     for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(w, w), [bx, by, bz], side, 0), (g) => drawBadge(g, BRANDS[brand], cell * 0.96)]);
   } else if (brand && badge[3]) {
@@ -354,10 +360,12 @@ function plates(look, livery, armour) {
   return mesh;
 }
 
-/** A maker's cockpit, as a group. livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
-export function makerBody(look, livery, { paintwork = undefined, armour = 'standard' } = {}) {
+/** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
+export function makerBody(look, livery, { paintwork = undefined, armour = 'standard', bits = undefined } = {}) {
   const kit = new Kit(1, () => 0, livery?.wear ?? 0);
-  BODIES[look](kit, { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 });
+  const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 };
+  BODIES[look](kit, colors);
+  if (bits) placeBits(kit, bits, colors);
   const group = kit.build();
   if (livery) group.add(plates(look, livery, armour));
   return group;

@@ -962,7 +962,7 @@ const parts = {
     // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
     const odd = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
-      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js')]);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js')]);
       const wrong = [], base = structuredClone(PRESETS['Redline Special']);
       const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
       const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
@@ -980,6 +980,12 @@ const parts = {
       }
       for (const look of ['lab', 'coach']) tryPod(look, {}, { look });
       for (const plating in PARTS.plating) tryPod(`${plating} in a race`, { plating, engines: 'haulmaster' }, { race: true });
+      // The kitbashed racers' pods, in every league they fly them in.
+      for (const racer of RACERS.filter((r) => r.kit)) for (let league = 0; league < 4; league++) for (const part of [0, 1, 2]) {
+        const { spec, name } = racerPod(racer, league, part), pod = PodFactory.buildPod(spec, { textureSize: 64, race: true });
+        if (!spec.kit || !sound(pod.root)) wrong.push(`${racer.name} in ${name}`);
+        pod.dispose();
+      }
       return wrong;
     });
     check("every maker's pieces fit every engine", !odd.length, odd.join(', '));
