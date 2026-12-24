@@ -100,6 +100,9 @@ const levers = [-1, 1].map((side) => {
   return { side, at, shaft, cap, thumb, shown: 0, press: 0 };
 });
 
+/** Puts on a maker's gloves and overalls (cockpitTrim.js). */
+export function wearGloves(colors) { leather.color.set(colors.leather); trim.color.set(colors.trim); cloth.color.set(colors.cloth); }
+
 /** Moves the hands. burning: whether each engine's afterburner is lit. */
 export function moveHands(pod, dt) {
   const { left, right } = pod.levers, { engineL, engineR } = pod.components;

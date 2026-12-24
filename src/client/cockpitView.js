@@ -14,7 +14,7 @@ import { particles } from './effects.js';
 import { tuning } from '../shared/tuning.js';
 import { audio } from './audio.js';
 import { head, moveHead, resetHead } from './cockpitHead.js';
-import { dash, paintDash, updateDash } from './dashboard.js';
+import { dash, dressDash, updateDash } from './dashboard.js';
 
 export const COCKPIT_FOV = 70;
 const NEAR = 0.3;                // the lens sits this close to the dashboard; the other cameras use OUTSIDE_NEAR
@@ -40,7 +40,7 @@ function sitIn(podView) {
   inside = podView;
   if (inside) {
     inside.model.cockpit.visible = false;
-    paintDash(inside.pod.spec.livery.base);
+    dressDash(inside.pod.spec);
     resetHead();
   }
   dash.visible = !!inside;

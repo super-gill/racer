@@ -1,6 +1,6 @@
 /**
  * The engine displays on the cockpit's dashboard (dashboard.js): one rugged little colour screen for each
- * engine, in a steel case somebody has painted green and somebody else has knocked about. It shows the engine
+ * engine, in a steel case in its maker's colour (paint) that somebody has knocked about. It shows the engine
  * cut down the middle, nozzle at the foot, in the shape of the one that is fitted:
  *
  *   the engine   its four sections (fan, compressor, burner, turbine) go from green to amber to red as it
@@ -48,7 +48,7 @@ export function engineNumbers(engine, side, fuel, dt) {
   return { now: Math.round(engine.heat * 100), peak: Math.round(top.heat * 100), left: Math.ceil(clamp(fuel, 0, 1) * 100) };
 }
 /** The engine doesn't change in a race, so its size stands for the spec. */
-export const readingKey = (r) => `${r.spec.engine.length}|${r.spec.engine.bodyRadius}|${r.redLine}|${r.target}|${r.health}|${r.word}|${r.heat}|${r.column}|${r.fuel}|${r.vent}|${r.burn}|${r.now}|${r.peak}|${r.left}`;
+export const readingKey = (r) => `${r.paint}|${r.spec.engine.length}|${r.spec.engine.bodyRadius}|${r.redLine}|${r.target}|${r.health}|${r.word}|${r.heat}|${r.column}|${r.fuel}|${r.vent}|${r.burn}|${r.now}|${r.peak}|${r.left}`;
 
 /** A section's colour: they go one after another, amber and then red, the turbine first. */
 function sectionColor(health, section) {
@@ -67,11 +67,11 @@ function write(g, text, x, y, size, color) {
 }
 
 /** Painted steel worn through at the edges, a bolt in each corner, the name stencilled on, and a row of buttons. */
-function drawCase(g, side) {
+function drawCase(g, side, paint) {
   let n = side < 0 ? 77 : 991;                        // the same scratches every time, but not the same on both
   const random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
   g.beginPath(); g.roundRect(2, 2, W - 4, H - 4, 16); g.save(); g.clip();
-  g.fillStyle = '#5d6a3a'; g.fillRect(0, 0, W, H);
+  g.fillStyle = paint; g.fillRect(0, 0, W, H);
   const light = g.createLinearGradient(0, 0, 0, H);
   light.addColorStop(0, 'rgba(255, 255, 220, 0.18)'); light.addColorStop(0.1, 'rgba(0, 0, 0, 0)'); light.addColorStop(1, 'rgba(0, 0, 0, 0.4)');
   g.fillStyle = light; g.fillRect(0, 0, W, H);
@@ -205,7 +205,7 @@ function drawColumn(g, x, value, color, label, unlit = (_at) => UNLIT) {
 }
 
 export function drawEngine(g, width, height, r) {
-  g.drawImage(still(r.side, width, height, (to) => drawCase(to, r.side)), 0, 0);
+  g.drawImage(still(`${r.side}|${r.paint}`, width, height, (to) => drawCase(to, r.side, r.paint)), 0, 0);
   g.save();
   g.scale(width / W, height / H);
   drawCutaway(g, r);
