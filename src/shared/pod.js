@@ -49,6 +49,7 @@ export class Pod {
     this.ai = ai;
     this.crew = crew;
     this.autodrive = false;          // a human pod driven by the AI (testing, or after finishing)
+    this.training = false;           // on the flying lesson: a crash that would destroy it only wrecks it, and it comes back as new
     this.reset(0, 0);
   }
 

@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, the tutorial, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
  * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -67,7 +67,7 @@ async function startServer() {
 }
 
 /** A page of the game in a browser of its own (nothing saved), with the helpers the parts use. */
-async function open(browser, path = '', errors = []) {
+async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
   // Everything runs except the drawing itself, which is what takes the time without a graphics card.
   // The shaders are still built, so a broken one is still reported.
@@ -79,6 +79,8 @@ async function open(browser, path = '', errors = []) {
       for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl.prototype[draw]) gl.prototype[draw] = () => {};
     }
   }, FPS);
+  // The tutorial is for someone new: every part but its own has had it.
+  if (!fresh) await context.addInitScript(() => { try { localStorage.setItem('pod-proto.lessons', '{"flight":true,"tour":true}'); } catch { /* not a page of the game */ } });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   page.on('pageerror', (err) => errors.push(err.message));
@@ -403,6 +405,88 @@ const parts = {
     await click('[data-setting="pad-layout"][data-value="hands"]');
     check('and the choice of vents only where they are by hand', await ventsShown());
     if (process.env.PAD_SHOT) await page.screenshot({ path: process.env.PAD_SHOT });
+  },
+
+  /** The tutorial, as someone new on the keyboard: every step of the lesson, the race after it, and round the hangar. */
+  async lesson(browser, errors) {
+    const { page, go, text, shown, hidden, click, menuPage, career, finish } = await open(browser, '', errors, { fresh: true });
+    check('someone new is offered the lesson first', await page.evaluate(() => document.activeElement.id === 'menu-lesson'));
+    await page.keyboard.press('Enter');
+    await menuPage('lesson');
+    check('a controller has to be there to be picked', await page.locator('#lesson-pad').isDisabled());
+    await click('[data-action="lesson-linked"]');
+    const step = (title) => page.waitForFunction((t) => document.querySelector('#lesson-card h2')?.textContent === t, title);
+    const says = (part) => page.waitForFunction((t) => document.getElementById('lesson-card').textContent.includes(t), part);
+    await step('Two engines, two levers');
+    await page.waitForTimeout(4000);
+    check('the pod waits on the grid for its pilot', await page.evaluate(() => __dev.race.phase === 'countdown' && __dev.pods.length === 1));
+    await page.keyboard.down('w'); await step('Steering'); await page.keyboard.up('w');
+    check('levers at full start the race', true);
+    // From here nobody steers. The pod is put on the road, straight and at the speed each step needs, over and over.
+    await page.evaluate(() => {
+      window.__fly = { speed: 60 };
+      const fly = () => {
+        const p = __dev.pods.find((q) => q.human), at = __dev.track.pts[p.trackIndex];
+        if (window.__fly && __dev.race.phase === 'racing' && p.state === 'racing') {
+          Object.assign(p, { x: at.x, y: at.y, heading: at.angle, vx: at.tx * __fly.speed, vy: at.ty * __fly.speed, angVel: 0 });
+        }
+        requestAnimationFrame(fly);
+      };
+      fly();
+    });
+    await page.waitForFunction(() => __dev.race.phase === 'racing');
+    // A crash that ends a race only puts the pod back here.
+    await page.evaluate(async () => {
+      const { destroyPod } = await import(new URL('shared/damage.js', document.baseURI).href);
+      destroyPod(__dev.pods.find((p) => p.human), 'Hit a wall', 'cockpit');
+    });
+    await says('that would have been the end');
+    await page.waitForFunction(() => { const p = __dev.pods.find((q) => q.human); return p.state === 'racing' && !p.dnf; });
+    check('a crash only puts the pod back', true);
+    await page.evaluate(() => { __fly.speed = 200; });
+    await step('Slowing down');
+    await says('Now slow down');
+    await page.evaluate(() => { __fly.speed = 20; });
+    await step('The afterburner');
+    check('following the road and slowing down count', true);
+    await page.evaluate(() => { __fly.speed = 60; });
+    await page.keyboard.down('Shift');
+    await step('Engine heat');
+    await says('Afterburner off');
+    await page.keyboard.up('Shift');
+    await step('Fuel');
+    check('so do lighting the afterburner, and letting the engines cool', true);
+    await step('Crashing');
+    await shown('#lesson-screen');
+    await page.evaluate(() => { window.__fly = null; });
+    check('then a race is offered', true);
+    await page.keyboard.press('Enter');
+    await hidden('#lesson-screen');
+    check('against five others, in a pod that can be destroyed', await page.evaluate(() => __dev.pods.length === 6 && __dev.pods.every((p) => !p.training && !p.autodrive)));
+    await step('Your first race');
+    await page.evaluate(() => { __dev.pods.find((p) => p.human).autodrive = true; });
+    await finish();
+    check('it earns nothing', (await text('#results-pay')).includes('Your first race is done'), await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#hangar-tour');
+    check('then the hangar, with nothing touched in the career', (await career()).record.races === 0);
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Enter');
+    check('the tour ends on the season board', (await text('#hangar-tour h2')) === 'Your first event' && (await text('#hangar-panel h1')).startsWith('Season'), await text('#hangar-tour h2'));
+    await page.keyboard.press('Enter');
+    await hidden('#hangar-tour');
+    check('with the first race ready to go', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'seasongo'));
+    await go('');
+    check('after that it is one of the small buttons', !await page.locator('#menu-lesson').isVisible() && await page.locator('#menu-lesson-again').isVisible());
+    // Someone who skips it still gets shown round the first time.
+    await page.evaluate(() => localStorage.removeItem('pod-proto.lessons'));
+    await go('');
+    await click('#menu-lesson');
+    await click('#lesson-skip');
+    await click('#menu-career');
+    await shown('#hangar-tour');
+    await page.keyboard.press('Escape');
+    await hidden('#hangar-tour');
+    check('Esc ends the tour and stays in the hangar', await page.locator('#hangar.show').count() === 1);
   },
 
   async cup(browser, errors) {

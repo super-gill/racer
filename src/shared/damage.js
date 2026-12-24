@@ -95,6 +95,11 @@ export function overstressEngine(pod, engine, dt, overheated, extra = 0) {
 /** The pod is destroyed: it hits the ground hard and is out of the race. part: what took the final blow (career.js scraps parts there). */
 export function destroyPod(pod, cause = 'Destroyed', part = null) {
   if (pod.dnf) return;
+  if (pod.training) {                       // the flying lesson: put back on the track, mended (Pod.respawn)
+    for (const k of DAMAGE_PARTS) pod.components[k].integrity = 1;
+    pod.crash();
+    return;
+  }
   pod.dnf = 'Destroyed';
   emit('out', { pod, reason: cause === 'Destroyed' ? 'Destroyed' : `Destroyed: ${cause}`, part });
   pod.crash();

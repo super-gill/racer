@@ -3,6 +3,14 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.71.0] - 2026-12-24
+
+### Added
+- **A flying lesson for new players**, first on the main menu until you have flown it, raced a career race or skipped it, and one of the small buttons after that. Pick how you want to fly (mouse and keyboard, controller or keyboard only), then learn one thing at a time on an empty track: the levers, steering, slowing down, the afterburner, engine heat, fuel and crashing. A card says what to do, in the words of the controls you picked, and the gauge it is talking about lights up. A crash only puts you back
+- **A first race** at the end of it: two laps against five rivals who take it easy, with a tip now and then
+- **A hangar tour** for a new career: the parts, the pod rating, the shops, the race board and the season board, ending with your first event ready to go
+- **Flying School**, a wide, easy track for the lesson. It isn't in any menu, cup or season
+
 ## [0.70.0] - 2026-12-24
 
 ### Added

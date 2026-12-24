@@ -259,6 +259,15 @@ A button for catching a fishtail: hold **G**, in any scheme.
 
 AI drivers don't use it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
 
+### 4.5 The flying lesson and the hangar tour
+**Flying lesson** on the main menu teaches the game to someone new. It is the first button until they have flown it, skipped it or raced a career race, then one of the small ones. It asks how you want to fly (which sets the control scheme), then goes through eight steps (seven without the mouse) alone on the Flying School track:
+
+- The pod is held on the grid until the mouse is captured and both levers are at full, so there is no hurry to read.
+- Each step ends when the pilot has done it: followed the road past a bend each way, slowed down, lit the afterburner for two seconds, run the engines to the red line and let them cool. Fuel and crashing are only told.
+- A crash that would destroy the pod only wrecks it, and it comes back mended. The tank never gets low. A pod that is stuck or facing backwards is told how to recover.
+
+Then two laps against five slow rivals (AI level `school`: below Easy, no afterburner), which earn nothing, and on to the hangar. The **hangar tour** starts there, and also the first time anyone with no career races opens the hangar. Esc ends it. Which of the two a player has had is saved in the browser (`pod-proto.lessons`).
+
 ## 5. Gameplay rules in this build
 
 ### 5.1 Race
@@ -932,6 +941,9 @@ pod-racer/
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
+    lessons.js            which parts of the tutorial this player has had
+    flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
+    hangarTour.js         the tour of the hangar
     lanPlay.js            LAN races, this browser's side
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
@@ -1024,7 +1036,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 ### 7.8 Checks
 
 - `npm test`: races every track without graphics, and the LAN race room. A few minutes.
-- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
 - `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.

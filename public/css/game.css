@@ -184,6 +184,8 @@ body.in-cockpit #hud-middle > #hud-balance:not(:has(.free)) { display: none; }
 .menu-buttons button:focus::before { content: '> '; color: var(--hud-fg); }
 .menu-buttons button.back { font-size: 12px; padding: 6px 14px; color: var(--hud-dim); }
 .menu-buttons button.primary { color: #20140a; background: var(--hud-fg); }
+.menu-buttons button.primary span { color: #5a4226; }
+.menu-buttons button.primary:focus::before { color: inherit; }
 .menu-buttons button.primary:focus { background: #ffe2b0; }
 .track-list { gap: 6px; margin-top: 10px; }
 /* A long list of tracks scrolls by itself, so the pod, the AI and Start stay in view. */
@@ -247,3 +249,21 @@ body:has(#hangar.show) .hud:not(#toast), body:has(#hangar.show) #minimap { displ
 
 /* Results: prize money and damage for a career pod, a line each. */
 #results-pay, #standings-pay { margin-top: 8px; }
+
+/* The tutorial's cards: the flying lesson (flightLesson.js, top left of the race) and the hangar tour (hangarTour.js).
+   Plain sentences to read while flying, so bigger than the race display and not in capitals. */
+.lesson-box { display: none; box-sizing: border-box; background: rgba(24, 16, 10, 0.9); border: 1px solid var(--hud-fg); padding: 14px 18px 16px; font-family: var(--mono); color: #fff2dc; }
+.lesson-box.show { display: block; }
+.lesson-box h2 { margin: 0 0 8px; font-size: 20px; font-weight: normal; color: var(--hud-fg); }
+.lesson-box p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.lesson-box .lesson-goal { color: var(--hud-ok); margin-bottom: 0; }
+.lesson-box .lesson-note { color: #ff9a7a; margin: 10px 0 0; }
+.lesson-count { float: right; color: var(--hud-dim); font-size: 13px; line-height: 24px; }
+.lesson-box kbd { font: inherit; color: #20140a; background: var(--hud-fg); padding: 1px 6px; white-space: nowrap; }
+.lesson-bar { height: 5px; margin-top: 10px; border: 1px solid var(--hud-line); }
+.lesson-bar i { display: block; height: 100%; width: 0; background: var(--hud-ok); }
+#lesson-card { position: fixed; top: 14px; left: 14px; width: min(390px, 31vw); min-width: 270px; pointer-events: none; }
+body:has(:is(#pause-screen, #help-screen, #results-screen, #lesson-screen).show) #lesson-card { visibility: hidden; }
+/* What the card is talking about. */
+.lesson-look { outline: 2px solid var(--hud-ok); outline-offset: 3px; animation: lesson-look 1s ease-in-out infinite alternate; }
+@keyframes lesson-look { to { outline-color: transparent; } }
