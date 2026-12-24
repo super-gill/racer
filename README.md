@@ -971,6 +971,7 @@ pod-racer/
     engineGauge.js        the engine displays on it: health, heat, fuel
     cockpitHands.js       the thrust levers and the gloved hands on them
     windowCracks.js       the cockpit's window: chips, cracks as the cockpit is damaged, and breaking out
+    looseGlass.js         what falls out of a broken window: glass the frame no longer holds
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts

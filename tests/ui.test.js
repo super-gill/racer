@@ -385,11 +385,12 @@ const parts = {
     // pod is held still, cool and whole, and each driving check starts from the middle of the track, up to speed. It
     // returns how the pod was at the end of its own few seconds.
     const hold = () => page.evaluate(() => {
-      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components;
+      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components, full = p.fuel;
       const still = () => {
         p.vx = p.vy = p.angVel = 0;
         engineL.heat = engineR.heat = 0.2;
         engineL.integrity = engineR.integrity = cockpit.integrity = 1;
+        p.fuel = full;                       // lit afterburners would empty the tank in half a minute, and end the race
         requestAnimationFrame(still);
       };
       still();

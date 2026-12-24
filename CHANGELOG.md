@@ -6,7 +6,7 @@ Versions stay below 1.0 until the first full release.
 ## [0.76.0] - 2026-12-24
 
 ### Added
-- **The cockpit's window breaks out** when the cockpit is almost gone (at 10% or less). It goes along the cracks it already has, so it is different every time: a crash of glass, pieces flying past you, jagged ones left standing round the edge, and the wind in your ears, louder the faster you go. Looks and sound only
+- **The cockpit's window breaks out** when the cockpit is almost gone (at 10% or less). It goes along the cracks it already has, so it is different every time: a crash of glass, pieces flying past you, jagged ones left standing round the edge (never one hanging in the air, or thinner at its root than further out), and the wind in your ears, louder the faster you go. Looks and sound only
 
 ## [0.75.0] - 2026-12-24
 

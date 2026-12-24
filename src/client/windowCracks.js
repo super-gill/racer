@@ -13,7 +13,8 @@
  * ones. Every break is worked out afresh, so no two are alike. Mending the cockpit mends the window.
  *
  * At the very end, below OPEN, the middle breaks out along the cracks that are there: the pieces fly past you,
- * jagged ones are left standing round the edge, and the wind comes in.
+ * jagged ones are left standing round the edge, and the wind comes in. Only glass that the frame holds is left
+ * (looseGlass.js).
  *
  * Stones and scraps only chip it (chipWindow), however many there are.
  *
@@ -25,6 +26,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../shared/utils.js';
 import { audio } from './audio.js';
+import { dropLoose } from './looseGlass.js';
 
 const WIDTH = 3.4, HEIGHT = 1.3, FOOT = -0.46, DISTANCE = 0.96;   // the pane, at the eye
 const PX = 800;                  // canvas pixels per unit, for the cracks
@@ -109,10 +111,10 @@ const stepsOf = (ray, reach) => Math.min(ray.points.length - 1, Math.floor(reach
 
 /* ---------- Drawing it ---------- */
 
-function sheet(px) {
+function sheet(px, options) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(WIDTH * px); canvas.height = Math.round(HEIGHT * px);
-  const g = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
+  const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', options)), texture = new THREE.CanvasTexture(canvas);
   return { canvas, g, texture };
 }
 /** @type {{ lines: ReturnType<typeof sheet>, bend: ReturnType<typeof sheet>} | null} */
@@ -233,6 +235,73 @@ function breakOut(hit, spec, which) {
   return out;
 }
 
+const LOOSE_PX = 160;            // grid cells per unit, for working out what is still held
+/** @type {ReturnType<typeof sheet> | null} */
+let standing = null;             // the glass that is left, on that grid: opaque where there is none
+
+/** Lets go of what the holes leave hanging. Returns what says whether a place (in the crack sheet's pixels) is open. */
+function dropHanging(holes) {
+  standing ??= sheet(LOOSE_PX, { willReadFrequently: true });
+  const { canvas: { width: w, height: h }, g: s } = standing, up = PX / LOOSE_PX;
+  s.clearRect(0, 0, w, h);
+  s.save(); s.scale(1 / up, 1 / up); s.lineWidth = 3;
+  for (const hole of holes) { s.fill(hole); s.stroke(hole); }
+  s.restore();
+  // Usually nothing falls the second time, but a snap can cut off a sliver beside it.
+  let left = dropOnce();
+  for (let again = 0; again < 3 && left.fell; again++) left = dropOnce();
+  return (x, y) => !left.isGlass(Math.floor(x / up), Math.floor(y / up));
+}
+
+/** Takes what isn't held out of both sheets and the grid, and draws the edge where a shard snapped. */
+function dropOnce() {
+  const { canvas: { width: w, height: h }, g: s } = standing, { lines: { g }, bend: { g: b } } = drawn, up = PX / LOOSE_PX;
+  const image = s.getImageData(0, 0, w, h), there = new Uint8Array(w * h);
+  for (let i = 0; i < there.length; i++) there[i] = image.data[i * 4 + 3] < 128 ? 1 : 0;
+  const before = there.slice(), snaps = dropLoose(there, w, h);
+  const isGlass = (x, y) => x >= 0 && y >= 0 && x < w && y < h && there[y * w + x] === 1;
+  // Cells a snap runs through are cut along the line itself, below.
+  const snapped = new Set(), cuts = [];
+  for (const [[ax, ay], [bx, by]] of snaps) {
+    const long = Math.hypot(bx - ax, by - ay) || 1, tx = (bx - ax) / long, ty = (by - ay) / long, mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const stands = (way) => { let n = 0; for (let k = 2; k < 5; k++) if (isGlass(Math.round(mx - ty * k * way), Math.round(my + tx * k * way))) n++; return n; };
+    const one = stands(1), other = stands(-1), way = one > other ? -1 : 1;
+    if (!one && !other) continue;              // it all went
+    /** A point by the line: past its end by so much, and out from it on the side that fell. */
+    const at = (x, y, past, out) => /** @type {[number, number]} */ ([(x + 0.5 + tx * past - ty * way * out) * up, (y + 0.5 + ty * past + tx * way * out) * up]);
+    cuts.push({ fell: [at(ax, ay, -1, 0), at(bx, by, 1, 0), at(bx, by, 1, 3), at(ax, ay, -1, 3)], edge: [at(ax, ay, 0, 0), at(bx, by, 0, 0)] });
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay));
+    for (let k = 0; k <= steps; k++) for (let j = 0; j < 9; j++) snapped.add((Math.round(lerp(ay, by, k / steps)) + Math.floor(j / 3) - 1) * w + Math.round(lerp(ax, bx, k / steps)) + (j % 3) - 1);
+  }
+  // Everything goes but the glass left, its ragged edge, and the bright line drawn along that, up to two cells out.
+  const touches = (x, y) => isGlass(x - 1, y) || isGlass(x + 1, y) || isGlass(x, y - 1) || isGlass(x, y + 1);
+  const nearGlass = (x, y) => { for (let k = 0; k < 25; k++) if (isGlass(x + (k % 5) - 2, y + Math.floor(k / 5) - 2)) return true; return false; };
+  const noPiece = new Path2D(), noLine = new Path2D();
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      if (there[i]) continue;
+      const fell = before[i] && !snapped.has(i);
+      if (fell || !touches(x, y)) {
+        noPiece.rect(x * up, y * up, up, up);
+        if (fell || before[i] || !nearGlass(x, y)) noLine.rect(x * up, y * up, up, up);
+      }
+    }
+  }
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  b.save(); b.scale(BEND_PX / PX, BEND_PX / PX); b.fillStyle = `rgb(128, 128, ${AIR})`;
+  s.save(); s.scale(1 / up, 1 / up);
+  g.fill(noLine); b.fill(noPiece); s.fill(noPiece);
+  // Where one snapped: cut clean along the line, on the side that fell.
+  for (const { fell } of cuts) {
+    const cut = new Path2D();
+    for (const [x, y] of fell) cut.lineTo(x, y);
+    g.fill(cut); b.fill(cut); s.fill(cut);
+  }
+  g.restore(); b.restore(); s.restore();
+  for (const { edge } of cuts) drawStretch(g, edge[0], edge[1], 3.4, 3.4, 0.8, 1);
+  return { isGlass, fell: before.some((was, i) => was && !there[i]) };
+}
+
 /* ---------- The pane ---------- */
 
 const view = new THREE.FramebufferTexture(1, 1);     // what has been drawn so far this frame, to bend
@@ -330,11 +399,10 @@ export function chipWindow() {
 }
 
 /** Chips in the glass that has gone go with it. */
-function dropChips(holes) {
-  const { g } = drawn.lines;
+function dropChips(isAir) {
   for (const chip of chips) {
     const x = (chip.position.x + WIDTH / 2) * PX, y = (HEIGHT / 2 - chip.position.y) * PX;
-    if (holes.some((hole) => g.isPointInPath(hole, x, y))) chip.visible = false;
+    if (isAir(x, y)) chip.visible = false;
   }
 }
 
@@ -426,7 +494,7 @@ export function crackWindow(integrity, dt = 0) {
       for (const piece of gone.slice(0, before)) lines.g.fill(piece);
       lines.g.restore();
     });
-    dropChips(gone);
+    dropChips(dropHanging(gone));
     if (!wasOpen && watched) { throwPieces(); audio.shatter(); }
   }
   lines.texture.needsUpdate = bend.texture.needsUpdate = true;
