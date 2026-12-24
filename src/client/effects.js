@@ -198,6 +198,20 @@ export const effects = {
       vx * 0.15 - fx * 6 + randRange(-1.5, 1.5), randRange(0.2, 1.6), vz * 0.15 - fz * 6 + randRange(-1.5, 1.5),
       { size: randRange(2, 3.2), grow: randRange(3.5, 6), life: randRange(1.8, 2.8), color: COLORS.blackSmoke, alpha: randRange(0.45, 0.65) * flow, drag: 1.4 });
   },
+  /** A starved engine catching for a moment: flame spat out of the nozzle and a ball of smoke. fx, fz: the way the pod points. */
+  fuelCough(x, y, z, vx, vz, fx, fz, strength) {
+    for (let n = 0; n < 4 + 4 * strength; n++) {
+      particles.spawn(x, y, z, vx * 0.7 - fx * randRange(6, 18), randRange(-1, 2), vz * 0.7 - fz * randRange(6, 18),
+        { size: randRange(0.6, 1.3), grow: 2, life: randRange(0.12, 0.3), color: COLORS.fire, alpha: 0.95, drag: 3 });
+    }
+    for (let n = 0; n < 3 + 3 * strength; n++) this.fuelSmoke(x - fx, y, z - fz, vx, vz, 1);
+  },
+  /** Smoke off an engine short of fuel: mostly soot, some pale. It is carried along, so it hangs about the pod. amount: 0 to 1. */
+  fuelSmoke(x, y, z, vx, vz, amount) {
+    const soot = Math.random() < 0.65, keep = randRange(0.35, 0.75);
+    particles.spawn(x + randRange(-0.3, 0.3), y + randRange(-0.2, 0.4), z + randRange(-0.3, 0.3), vx * keep + randRange(-1.5, 1.5), randRange(1.5, 4.5), vz * keep + randRange(-1.5, 1.5),
+      { size: randRange(0.9, 1.6), grow: randRange(2.5, 5), life: randRange(0.9, 1.9), color: soot ? COLORS.smoke : COLORS.greySmoke, alpha: randRange(0.4, 0.65) * (0.4 + 0.6 * amount), drag: 1 });
+  },
   explosion(x, y, z) {
     for (let i = 0; i < 40; i++) {
       particles.spawn(x, y, z, randRange(-14, 14), randRange(2, 14), randRange(-14, 14),

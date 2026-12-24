@@ -57,7 +57,7 @@ export function setPaused(paused) {
 /** Capturing the mouse is allowed while driving with nothing on top of the race. */
 export function mouseWanted() {
   return client.controlMode === 'mouse' && client.screen === 'race' && !client.paused && client.localPod != null && client.localPod.active
-    && !['tuning', 'help-screen', 'results-screen'].some((id) => $(id).classList.contains('show'));
+    && !['tuning', 'help-screen', 'results-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
 }
 
 // Esc frees a captured mouse. Solo: that also pauses (like P), so the pod isn't left driving itself into a wall;
@@ -119,7 +119,7 @@ export function padButtons() {
   const me = client.localPod;
   if (me && (me.state !== 'racing' || me.components.engineL.flameout > 0 || me.components.engineR.flameout > 0)) dropBurners();
   if (!pressed.size) return;
-  const driving = client.screen === 'race' && !['results-screen', 'help-screen'].some((id) => $(id).classList.contains('show'));
+  const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
   if (!driving) {
     for (const key of menuKeysOf(pressed)) {
       if (key === 'Enter' && ['title', 'hangar'].includes(client.screen)) pickFocused();

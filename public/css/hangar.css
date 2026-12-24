@@ -262,3 +262,11 @@
 #hangar .check b { width: 1em; }
 #hangar .check span { color: #fff2dc; }
 #hangar .check i { display: block; font-style: normal; color: var(--hud-dim); }
+
+/* The tour (client/hangarTour.js), over the bar at the bottom, clear of an open panel and the stats. */
+#hangar-tour { position: absolute; bottom: 74px; --w: min(460px, 45vw); width: var(--w); left: min(50% - var(--w) / 2, 100% - 316px - var(--w)); pointer-events: auto; z-index: 2; }
+/* While it is about the pod, up over the shelves: the pod's name tags are lower down. */
+#hangar-tour.high { bottom: auto; top: 12%; }
+#hangar:has(#hangar-panel.show) #hangar-tour { left: 386px; right: 320px; width: auto; max-width: 460px; }
+#hangar #hangar-tour h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: 0; color: var(--hud-fg); }
+#hangar #hangar-tour button { margin: 2px 8px 0 0; padding: 8px 18px; font-size: 14px; }

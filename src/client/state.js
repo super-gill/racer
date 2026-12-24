@@ -46,6 +46,7 @@ export const client = {
   wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
   careerPod: 'garage',       // career races and test runs: in the 'garage' pod or the 'loaner'
   challenge: null,           // the legendary pod this race is for (shared/legends.js id): you against it, and it is yours if you win
+  lesson: null,              // the flying lesson (flightLesson.js): 'flight' (alone, learning) or 'race' (the short race after it), or null
   test: false,               // this race is a test run on the home track: alone, no prize, no lasting damage
 };
 

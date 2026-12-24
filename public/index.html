@@ -56,7 +56,7 @@
     <div class="big" id="hud-spd">0</div>
     <div class="label">km/h</div>
     <div id="boost-tag">Afterburner</div> <div id="heat-tag" title="Engines heat up faster here">Slag heat</div> <div id="course-tag" title="Open courses: rough ground, the pit lane limiter, a missed gate"></div>
-    <div class="fuel-bar"><div class="fuel-fill" id="fuel-fill"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
+    <div class="fuel-bar tanks" id="fuel-bar" title="Left engine's tank over the right's"><div class="fuel-fill" id="fuel-fill-l"></div><div class="fuel-fill" id="fuel-fill-r"></div><div class="fuel-need" id="fuel-need" title="Fuel needed to finish without afterburner"></div></div>
     <div class="label">Fuel <span id="fuel-pct">100</span>% <span id="fuel-spare"></span> <span id="fuel-map" class="normal" title="Fuel map [1 2 3]: lean, normal or rich">Normal</span></div>
     <!-- Only on a pod with a water injection kit. -->
     <div id="water-row" style="display:none"><div class="fuel-bar"><div class="fuel-fill" id="water-fill"></div></div>
@@ -86,6 +86,8 @@
   <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
   <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]</span></div>
 </div>
+<!-- The flying lesson (flightLesson.js): what to do next. -->
+<div id="lesson-card" class="lesson-box"></div>
 <div id="center-msg" class="hud"></div>
 <div id="warn-msg" class="hud"></div>
 <div id="toast" class="hud panel"></div>
@@ -99,14 +101,29 @@
 
     <div class="menu-page show" data-page="home">
       <div class="menu-buttons">
+        <button data-go="lesson" id="menu-lesson" class="primary" hidden>Flying lesson<span>New here? Start with this: a few minutes, then your first race</span></button>
         <button data-action="hangar" id="menu-career">Career<span>Into your hangar: race your own pod for credits, fit parts, mend it</span></button>
         <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
         <button id="menu-multi" data-go="multi" hidden>Multiplayer<span>LAN race: up to 4 players on this network</span></button>
       </div>
       <div class="menu-small">
+        <button data-go="lesson" id="menu-lesson-again">Flying lesson</button>
         <button data-go="settings">Settings</button>
         <button data-go="howto">How to play</button>
         <button data-action="quit" id="menu-quit" hidden>Quit</button>
+      </div>
+    </div>
+
+    <div class="menu-page" data-page="lesson">
+      <h2>Flying lesson</h2>
+      <div class="sub">A few minutes on an empty track, then a short race. Nothing you break here counts. How do you want to fly?</div>
+      <div class="menu-buttons">
+        <button data-action="lesson-mouse" id="lesson-mouse">Mouse and keyboard<span>The mouse steers, your left hand works the engines. Pick this if you are not sure</span></button>
+        <button data-action="lesson-pad" id="lesson-pad">Controller<span id="lesson-pad-note"></span></button>
+        <button data-action="lesson-linked">Keyboard only<span>No mouse needed, but harder to fly smoothly</span></button>
+        <button data-action="tour" class="back">Just show me round the hangar</button>
+        <button data-action="lesson-skip" id="lesson-skip" class="back">I can fly: skip the lesson</button>
+        <button data-back class="back">Back</button>
       </div>
     </div>
 
@@ -274,7 +291,7 @@
       </div>
       <div class="menu-tab" data-tab-page="credits">
         <div class="sub">A game by super-gill. Code written with Claude (Anthropic).</div>
-        <div class="sub" style="margin-top:8px">Race music created in collaboration with ElevenLabs. 3D graphics by Three.js.</div>
+        <div class="sub" style="margin-top:8px">Music created in collaboration with ElevenLabs. 3D graphics by Three.js.</div>
         <div class="sub" style="margin-top:8px"><a href="notices.txt" target="_blank" rel="noopener" style="color:inherit">Licenses and notices</a></div>
       </div>
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
@@ -291,6 +308,7 @@
   <div id="hangar-panel"></div>
   <div id="hangar-stats"></div>
   <div id="hangar-bar"></div>
+  <div id="hangar-tour" class="lesson-box"></div>
 </div>
 
 <div id="lobby-screen" class="overlay">
@@ -372,6 +390,18 @@
 </div>
 
 <div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt" id="pause-resume">Press P or Esc to resume</div><div class="prompt sub" id="pause-quit"></div></div></div>
+
+<div id="lesson-screen" class="overlay">
+  <div class="card">
+    <h1>You can fly</h1>
+    <div class="sub">Now try it with company: two laps here against five others. They are taking it easy.</div>
+    <div class="menu-buttons">
+      <button class="primary" id="lesson-race">Race</button>
+      <button class="back" id="lesson-leave">Skip it, on to the hangar</button>
+    </div>
+    <div class="prompt sub" id="lesson-keys"></div>
+  </div>
+</div>
 
 <div id="results-screen" class="overlay">
   <div class="card">

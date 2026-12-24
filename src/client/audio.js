@@ -67,8 +67,11 @@ export const audio = {
       this.ctx = null;
     }
   },
-  /** pod: the pod being listened to. silentWanted: true when paused, on the title screen, etc. */
-  update(pod, silentWanted) {
+  /**
+   * pod: the pod being listened to. silentWanted: true when paused, on the title screen, etc.
+   * voice: how much of its engines is heard, less as they splutter on the last of the fuel (splutter.js).
+   */
+  update(pod, silentWanted, voice = 1) {
     if (!this.ctx || !pod) return;
     const t = this.ctx.currentTime;
     const { engineL, engineR } = pod.components;
@@ -80,12 +83,17 @@ export const audio = {
     this.oscA.frequency.setTargetAtTime(pitch, t, 0.08);
     this.oscB.frequency.setTargetAtTime(pitch * 1.503, t, 0.08);
     this.filter.frequency.setTargetAtTime(280 + thrust * 900 + (boosting ? 1400 : 0) + pod.speed * 6, t, 0.1);
-    const silent = this.muted || silentWanted || pod.state !== 'racing';
-    this.master.gain.setTargetAtTime(silent ? 0 : 0.03 + thrust * 0.045, t, 0.1);
+    const off = this.muted || silentWanted, silent = off || pod.state !== 'racing';
+    const quick = voice < 0.95 ? 0.02 : 0.1;       // a splutter cuts in and out faster than the engines spool
+    this.master.gain.setTargetAtTime(silent ? 0 : (0.03 + thrust * 0.045) * voice, t, quick);
     this.whine.frequency.setTargetAtTime(300 + spool * 1500, t, 0.05);
-    this.whineGain.gain.setTargetAtTime(silent ? 0 : 0.012 * spool, t, 0.1);
-    this.roarGain.gain.setTargetAtTime(silent ? 0 : 0.12 * afterburner, t, 0.08);
-    this.gravelGain.gain.setTargetAtTime(silent ? 0 : 0.07 * (pod.rough ?? 0) * Math.min(1, pod.speed / 50), t, 0.06);
+    // The turbines are heard winding down after the engines have died.
+    this.whineGain.gain.setTargetAtTime(off || pod.state === 'crashed' ? 0 : 0.012 * spool, t, 0.1);
+    this.roarGain.gain.setTargetAtTime(silent ? 0 : 0.12 * afterburner * voice, t, quick);
+    // The same hiss for a pod with its engines off: rushing air as it glides, then the ground tearing past under it.
+    const hiss = pod.state === 'racing' ? 0.07 * (pod.rough ?? 0) * Math.min(1, pod.speed / 50)
+      : pod.coasting ? 0.02 * Math.min(1, pod.speed / 80) : pod.state === 'dead' ? 0.11 * Math.min(1, pod.speed / 25) : 0;
+    this.gravelGain.gain.setTargetAtTime(off ? 0 : hiss, t, 0.06);
   },
   /**
    * An engine run up and shut down on the bench, about three seconds. spool and thrust: build multipliers, which set how
@@ -120,10 +128,11 @@ export const audio = {
     }
     if (state === 'surging') for (const at of [2350, 2650, 2850]) setTimeout(() => this.bang(0.5), at);
   },
-  bang(strength) {
+  /** seconds and tone (Hz): shorter and lower for a cough than for a crash. */
+  bang(strength, seconds = 0.6, tone = 700) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx;
-    const length = Math.floor(ctx.sampleRate * 0.6);
+    const length = Math.floor(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
@@ -131,7 +140,7 @@ export const audio = {
     src.buffer = buffer;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 700;
+    lp.frequency.value = tone;
     const gain = ctx.createGain();
     gain.gain.value = 0.5 * strength;
     src.connect(lp).connect(gain).connect(ctx.destination);

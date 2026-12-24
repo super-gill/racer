@@ -14,7 +14,7 @@
  *   finish      pod
  *   dry         pod                   tank empty: engines off, coasting, still in the race until it stops
  *   out         pod, reason           out of the race, e.g. 'Out of fuel'
- *   grounded    pod                   engines off, and slow enough to settle to the ground
+ *   grounded    pod                   engines off, and it hits the ground
  *   jump        pod, x, y, speed      launched off a ramp (x, y = the ramp lip)
  *   land        pod, x, y, strength, slip   touched down after a jump (strength = falling speed, slip = sideways speed)
  *   rockfall    x, y, size            a loose rock came down on the road (hazards.js)

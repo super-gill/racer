@@ -1,0 +1,80 @@
+/**
+ * The hangar tour: a card that goes round the room one place at a time, for a career's first visit. It ends on the season
+ * board, with the first race ready to go. hangar.js draws the room and opens the panels; everything in it still works meanwhile.
+ */
+import { SLOT_KEYS } from '../shared/parts.js';
+import { ranking, standingOf } from '../shared/season.js';
+import { $, ordinal } from './dom.js';
+import { hadLesson, markLesson, isNewPilot } from './lessons.js';
+
+/**
+ *   title, says(c)  the card, for this career
+ *   view            the place to look at (hangarScene.js lookAt), or your pod
+ *   open            the panel to open with it
+ *   tags            the name tags to light, or el: something else on the page
+ */
+const STOPS = [
+  { title: 'Your hangar', says: (c) => `Career races start and end here. The pod is old and worn, but it is yours, and you have ${c.credits} cr to make it better.`, el: '#hangar-bar .purse' },
+  { title: 'Parts', says: () => 'Each label is a part of your pod and the condition it is in. Pick one to repair it, or to swap it for a spare. Worn parts make a pod slower, and easier to destroy.', tags: SLOT_KEYS },
+  { title: 'Pod rating', says: () => 'These bars compare your pod with one on new stock parts, and the rating sums them up. Each league has a limit on it, so there is such a thing as too good a pod.', el: '#hangar-stats' },
+  { title: 'Shops', says: () => 'Mail order sells new parts from the makers. The junk yard sells used ones: cheaper, worn, and now and then a bargain.', view: 'shop', tags: ['shop', 'mail'] },
+  { title: 'Race for money', says: () => 'The race board has every track, as often as you like. Every race pays something, even last place. To practise for nothing, take a test run at your home track.', view: 'board', tags: ['board', 'home'] },
+  { title: 'Race for the ranking', says: (c) => `The season board is how you move up. There are ${ranking(c.season).length} pilots, and you are ${ordinal(standingOf(c.season).rank)}. Finish a season in the top three of your league and you go up to the next one.`, view: 'season', tags: ['season'] },
+  { title: 'Your first event', says: () => 'Damage stays on your pod after a race, so come back here to mend it. That is all there is to it. Good luck.', open: 'season', last: true },
+];
+
+let at = -1;
+let wanted = false;
+/** What hangar.js does for the tour: go(panel, view) opens a panel or looks at a place. */
+let room = { go: (panel, view) => {} };
+
+export const onTour = () => at >= 0;
+/** Is it looking at a place, with your pod out of view? */
+export const tourLooksAway = () => !!STOPS[at]?.view;
+
+/** The next visit to the hangar starts with the tour, whoever is asking. */
+export function wantTour() { wanted = true; }
+
+/** Coming into the hangar: the tour, if it was asked for or this is someone new. Returns true if it starts. */
+export function beginTour(career, hooks) {
+  if (!wanted && (hadLesson('tour') || !isNewPilot(career))) return false;
+  wanted = false;
+  room = hooks;
+  at = 0;
+  show(career);
+  return true;
+}
+
+/** Next stop. Returns false after the last one. */
+export function nextStop(career) {
+  at++;
+  if (at >= STOPS.length) { endTour(); return false; }
+  show(career);
+  return true;
+}
+
+export function endTour() {
+  if (!onTour()) return;
+  at = -1;
+  markLesson('tour');
+  light();
+  $('hangar-tour').classList.remove('show');
+}
+
+function show(career) {
+  const stop = STOPS[at];
+  room.go(stop.open ?? null, stop.view ?? null);
+  $('hangar-tour').innerHTML = `<div class="lesson-count">${at + 1} of ${STOPS.length}</div><h2>${stop.title}</h2><p>${stop.says(career)}</p>
+    <button data-do="tournext" class="primary">${stop.last ? 'Got it' : 'Next'}</button>${stop.last ? '' : '<button data-do="tourskip">Skip the tour</button>'}`;
+  $('hangar-tour').classList.add('show');
+  $('hangar-tour').classList.toggle('high', !stop.view && !stop.open);
+  light();
+  $('hangar-tour').querySelector('button').focus();
+}
+
+/** Lights what the card is about. Every frame, as the hangar draws its tags again whenever something changes. */
+export function light() {
+  const stop = STOPS[at], lit = new Set((stop?.tags ?? []).map((tag) => document.querySelector(`#hangar-tags [data-tag="${tag}"]`)).concat(stop?.el ? document.querySelector(stop.el) : []));
+  for (const el of document.querySelectorAll('#hangar .lesson-look')) if (!lit.has(el)) el.classList.remove('lesson-look');
+  for (const el of lit) el?.classList.add('lesson-look');
+}

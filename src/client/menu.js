@@ -5,6 +5,7 @@
  *   practice Single race, Sprint or a cup in any other pod (earns nothing), or the Free build workshop
  *   multi    LAN race (mode and track are picked in the lobby, shared with everyone)
  *   setup    track (practice: the circuits, sprint: the sprint courses), pod and AI difficulty, then Start
+ *   lesson   the flying lesson: how you want to fly, or just the hangar tour. First on the home page for someone new
  *   settings control scheme, camera, HUD size, music volume (rows of buttons, filled in by menuPages.js), and the way to reset
  *   reset    start the career again: says what goes, and asks
  *   howto    the rules, in tabs
@@ -98,8 +99,8 @@ export function showPage(name) {
 
 function focusFirst() {
   const page = currentPage();
-  const first = page?.querySelector('button.primary') ?? page?.querySelector('.setting-row button.on')
-    ?? page?.querySelector('button:not(.back):not([data-tab])') ?? page?.querySelector('button');
+  const first = page?.querySelector('button.primary:not([hidden])') ?? page?.querySelector('.setting-row button.on')
+    ?? page?.querySelector('button:not(.back):not([data-tab]):not([hidden]):not(:disabled)') ?? page?.querySelector('button');
   first?.focus();
 }
 

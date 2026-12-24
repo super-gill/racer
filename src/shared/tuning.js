@@ -89,13 +89,17 @@ export const TUNING_DEFAULTS = {
   fuelBurnIdle: 0.03,      // fuel per second per engine at idle
   fuelBurnDry: 0.2,        // extra fuel per second per engine at full dry revs
   fuelBurnAfterburner: 1.2, // extra fuel per second per engine with the afterburner lit (about 6x full dry)
+  crossfeedRate: 0.04,     // how fast the two engines' tanks even out (share of the difference a second)
   // Water injection (water.js): only on pods with a kit fitted, only while the afterburner is lit
   waterCooling: 1,         // extra cooling while it flows, on the scale of the vents (half open = 1)
   waterWeight: 0.012,      // weight of each second of water still in the tank (0.012 = 1.2% of a stock pod)
   waterRampTime: 0.15,     // seconds for the spray to come on or stop
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
   coastDrag: 0.5,          // how fast a pod with its engines off loses speed while it glides (1 / seconds)
-  settleSpeed: 15,         // a gliding pod drops to the ground and slides to a stop below this speed
+  touchdownLow: 0.4,       // it crash lands once it is down to a random share of the speed its engines died at: from this...
+  touchdownHigh: 0.6,      // ...to this
+  settleSpeed: 15,         // but never holds off the ground below this speed
+  skidDrag: 16,            // speed lost per second skidding along the ground (units/s)
   // Crashes
   crashSpeed: 55,          // impact speed into a wall or rock that destroys a perfect pod (lower once worn)
   wallBounce: 0.35,        // how much speed bounces back off a wall
@@ -233,8 +237,12 @@ export const TUNING_META = [
   ['Fuel', 'fuelBurnDry', 'Burn at full dry', 0, 0.6, 0.01],
   ['Fuel', 'fuelBurnAfterburner', 'Burn on afterburner', 0, 3, 0.05],
   ['Fuel', 'fuelWeight', 'Full tank weight', 0, 1, 0.05],
+  ['Fuel', 'crossfeedRate', 'Crossfeed between the tanks', 0, 1, 0.01],
   ['Fuel', 'coastDrag', 'Dry tank: coasting drag', 0.1, 2, 0.05],
-  ['Fuel', 'settleSpeed', 'Dry tank: settles below', 1, 80, 1],
+  ['Fuel', 'touchdownLow', 'Dry tank: crash lands at (lowest share of speed)', 0, 1, 0.05],
+  ['Fuel', 'touchdownHigh', 'Dry tank: crash lands at (highest share)', 0, 1, 0.05],
+  ['Fuel', 'settleSpeed', 'Dry tank: always down below', 1, 80, 1],
+  ['Fuel', 'skidDrag', 'Dry tank: skid drag', 2, 40, 0.5],
   ['Water injection', 'waterCooling', 'Extra cooling while it flows', 0, 4, 0.1],
   ['Water injection', 'waterWeight', 'Weight per second of water', 0, 0.05, 0.001],
   ['Water injection', 'waterRampTime', 'Seconds to come on or stop', 0.01, 1, 0.01],

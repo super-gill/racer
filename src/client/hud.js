@@ -12,6 +12,7 @@ import { inPitLimiter } from '../shared/pits.js';
 import { race, pods, standings } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
+import { tankLevel } from '../shared/fuelTanks.js';
 import { fuelToFinish } from '../shared/physics.js';
 import { heatTargetOf, hasReheatMode } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
@@ -377,8 +378,10 @@ export function updateHud(dt, modes) {
   const needPct = me.active ? (fuelToFinish(me) / tank) * 100 : 0;
   const short = me.active && fuelPct < needPct;
   Object.assign(hudState, { fuelPct, needPct, short, heatTarget });
-  $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
-  $('fuel-fill').classList.toggle('low', fuelPct < 15 || short);
+  for (const [id, key] of [['fuel-fill-l', 'engineL'], ['fuel-fill-r', 'engineR']]) {     // a tank on each engine (fuelTanks.js)
+    $(id).style.width = `${(tankLevel(me, key) * 100).toFixed(1)}%`;
+    $(id).classList.toggle('low', fuelPct < 15 || short);
+  }
   $('fuel-need').style.left = `${clamp(needPct, 0, 100).toFixed(1)}%`;
   $('fuel-need').style.visibility = me.active ? 'visible' : 'hidden';
   setText('fuel-pct', String(Math.ceil(fuelPct)));

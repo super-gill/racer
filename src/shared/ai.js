@@ -55,9 +55,11 @@ export const DIFFICULTIES = {
 };
 /** A level part way between two others (0 to 1); what isn't a number comes from the better one. */
 const between = (a, b, f) => Object.fromEntries(Object.keys(a).map((k) => [k, typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : b[k]]));
-/** Every level a driver can have: the three you can pick, and two in between that only the career's leagues use (racers.js). */
+/** Every level a driver can have: the three you can pick, two in between that only the career's leagues use (racers.js),
+ * and one below Easy, off the afterburner, for the first race of the flying lesson. */
 const LEVELS = {
   ...DIFFICULTIES,
+  school: { ...DIFFICULTIES.easy, cruise: 0.72, corner: 0.7, boostHeat: -2 },
   club: between(DIFFICULTIES.easy, DIFFICULTIES.normal, 0.5),
   pro: between(DIFFICULTIES.normal, DIFFICULTIES.hard, 0.5),
 };
