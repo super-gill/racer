@@ -99,7 +99,7 @@ export class Pod {
     this.trapSpeed = null;          // speed as it crossed the finish line
     this.levers = new Levers();
     this.draft = 0;                 // how deep in another pod's slipstream, 0 to 1 (aero.js)
-    this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out
+    this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out (both engines')
     // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and the
     // coolers' target heat (flaps.js; null means the one the pod was built with).
     this.fuelMap = 'normal';
@@ -113,6 +113,10 @@ export class Pod {
     this.pit = null;
     this.pitStops = 0;
   }
+
+  /** How far open the air brakes are, 0 to 1: the two engines' together. Each engine's own is engine.airBrake. */
+  get airBrake() { return (this.components.engineL.airBrake + this.components.engineR.airBrake) / 2; }
+  set airBrake(open) { this.components.engineL.airBrake = this.components.engineR.airBrake = open; }
 
   get speed() { return Math.hypot(this.vx, this.vy); }
 

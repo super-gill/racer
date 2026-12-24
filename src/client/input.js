@@ -93,6 +93,7 @@ export function readLocalInput(mode, recover = false) {
     slideCatch,
     water: isDown('KeyF') || pad?.water === true,
     airBrake: (mouseMode && mouse.airBrake) || pad?.airBrake === true,
+    brakeL: pad?.brakeL ?? 0, brakeR: pad?.brakeR ?? 0,
     recover,
     fuelMap: systems.fuelMap,
     heatTarget: systems.heatTarget,

@@ -185,7 +185,7 @@ const parts = {
     });
     const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
     const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
-    const CROSS = 0, CIRCLE = 1, SQUARE = 2, L2 = 6, R2 = 7, OPTIONS = 9, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
     await press(DOWN); await press(CROSS); await menuPage('practice');
     await press(CIRCLE); await menuPage('home');
@@ -200,7 +200,15 @@ const parts = {
     await page.evaluate(() => __dev.fastForward(7));
     const flat = await me();
     check('both sticks forward is both engines flat out', flat.base === 1 && flat.speed > 20, JSON.stringify(flat));
-    await page.evaluate(() => { __pad.axes[3] = 0; }); await frames();
+    await page.evaluate(([l, r]) => { __pad.set(l, 0); __pad.set(r, 1); }, [L2, R2]); await frames();
+    await page.evaluate(() => __dev.fastForward(0.4));
+    await page.waitForFunction(() => document.getElementById('brake-tag').textContent === 'Right air brake');
+    const swung = await me();
+    check('R2 opens the right air brake, which turns right with both levers at full', swung.l > 0.9 && swung.r > 0.9 && swung.turn > 0.1, JSON.stringify(swung));
+    await page.evaluate(([r, burn]) => { __pad.set(r, 0); __pad.set(burn, 1); }, [R2, R1]); await frames();
+    await page.evaluate(() => __dev.fastForward(1));
+    check('R1 lights the afterburner', await page.evaluate(() => __dev.pods.find((q) => q.human).components.engineL.afterburner > 0.9));
+    await page.evaluate((burn) => { __pad.set(burn, 0); __pad.axes[3] = 0; }, R1); await frames();
     await page.evaluate(() => __dev.fastForward(0.3));
     const turning = await me();
     check('the right one back turns right', turning.r < turning.l && turning.turn > 0.1, JSON.stringify(turning));

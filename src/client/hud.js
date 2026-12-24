@@ -463,7 +463,9 @@ function updateAeroRow(me, dt) {
   if (kind) setText('wash-tag', kind === 'stall' ? stallText : kind === 'smoke' ? 'Smoke in intakes' : 'Hot wash');
   washTag.classList.toggle('smoke', kind === 'smoke');
   washTag.classList.toggle('stall', kind === 'stall');
-  $('brake-tag').style.visibility = racing && (me.airBrake ?? 0) > 0.3 ? 'visible' : 'hidden';
+  const left = engineL.airBrake > 0.2, right = engineR.airBrake > 0.2;
+  $('brake-tag').style.visibility = racing && (left || right) ? 'visible' : 'hidden';
+  if (left || right) setText('brake-tag', left && right ? 'Air brakes' : left ? 'Left air brake' : 'Right air brake');
 }
 
 /** A distance in sim units as km on the HUD, on the same scale as the speedo (SPEED_DISPLAY km/h per unit/s). */
