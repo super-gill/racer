@@ -143,6 +143,17 @@ export function dryLapFuel(pod, map = pod.fuelMap) {
   return trackInfo.dryLapSeconds * dryBurn;
 }
 
+/**
+ * The spin (rad/s, right is positive) the air brakes are turning the pod towards when one engine's are further open
+ * than the other's: that side drags, so the pod swings round it. It needs air going past, bigger brakes do it
+ * harder and a heavy pod less. The steering assist reads it too, so it lets the pod turn (steeringAssist.js).
+ */
+export function brakeSpin(pod) {
+  const { engineL, engineR } = pod.components, build = buildOf(pod);
+  const apart = engineR.airBrake - engineL.airBrake;
+  return apart * tuning.airBrakeTurn * build.airBrake * clamp(pod.speed / tuning.airBrakeTurnSpeed, 0, 1) * build.turn / (build.damping * podMass(pod));
+}
+
 /** held: on the grid during the countdown, engines run but the pod is clamped in place. */
 export function stepPodPhysics(pod, controls, dt, held = false) {
   const T = tuning;
@@ -193,10 +204,11 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   pod.lastForwardSpeed = forward;
 
   // Turning comes from the engines: left engine stronger turns right (positive angular velocity).
-  // The one exception is the slide catch, which can only straighten the pod (aero.js).
+  // The exceptions are both air brakes: one engine's open and not the other's (brakeSpin), and the slide catch,
+  // which can only straighten the pod (aero.js).
   // Wider-set engines turn harder, a longer tether turns lazier but settles quicker (podBuild.js).
   const torque = ((thrustL - thrustR) / T.engineThrust) * T.turnGain * build.turn / mass;
-  pod.angVel += (torque - pod.angVel * T.angularDamping * build.damping + slideCatchTurn(pod, controls)) * dt;
+  pod.angVel += (torque + (brakeSpin(pod) - pod.angVel) * T.angularDamping * build.damping + slideCatchTurn(pod, controls)) * dt;
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
 
   const ox = pod.x, oy = pod.y;

@@ -17,7 +17,7 @@ import { storage } from './storage.js';
 import { steerLimit, steerTravel } from './steerRate.js';
 
 /** Where each button is in the browser's "standard" layout. */
-const BUTTONS = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, up: 12, down: 13, left: 14, right: 15, touchpad: 17 };
+const BUTTONS = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15, touchpad: 17 };
 const LEFT_Y = 1, RIGHT_Y = 3;
 const HELD = 0.35;            // how far a trigger has to go to count as a held button
 const STICK_EDGE = 0.08;      // full lever this far short of the end: a thumb rarely pushes dead straight
@@ -25,16 +25,17 @@ const TRIGGER_DEAD = 0.04;
 
 export const PAD_LAYOUTS = ['sticks', 'raw', 'triggers'];
 export const PAD_LAYOUT_NAMES = { sticks: 'Twin sticks', raw: 'Twin sticks, raw', triggers: 'Twin triggers' };
-const STICK_BUTTONS = 'R2 afterburner, L2 air brakes, L1 slide catch, R1 water.';
+const STICK_BUTTONS = 'L2 and R2 open that engine\'s air brake: one swings you round it with both engines still at full, both slow you down. Hold R1 for the afterburner, L1 slide catch, press R3 for water.';
 export const PAD_LAYOUT_NOTES = {
   sticks: `Each stick is one engine: forward is thrust, back is reverse. Ease one back to turn that way, and the assist catches the spin. ${STICK_BUTTONS}`,
   raw: `Each stick is one engine with nothing in between: you catch every spin yourself. Hardest to drive. ${STICK_BUTTONS}`,
   triggers: 'L2 and R2 are the engines: ease one off to turn that way, and the assist catches the spin. L1 and R1 put that engine in reverse, both to brake. Cross afterburner, Square air brakes, Circle slide catch, Triangle water.',
 };
-/** The button that does each job, by layout. The thumbs stay on the sticks, so there it is all triggers and bumpers. */
+/** The button that does each job, by layout. The thumbs stay on the sticks, so there it is all triggers, bumpers and stick clicks. */
+const STICK_JOBS = { boost: 'r1', slideCatch: 'l1', water: 'r3', view: 'triangle' };
 const JOBS = {
-  sticks: { boost: 'r2', airBrake: 'l2', slideCatch: 'l1', water: 'r1', view: 'triangle' },
-  raw: { boost: 'r2', airBrake: 'l2', slideCatch: 'l1', water: 'r1', view: 'triangle' },
+  sticks: STICK_JOBS,
+  raw: STICK_JOBS,
   triggers: { boost: 'cross', airBrake: 'square', slideCatch: 'circle', water: 'triangle', view: 'l3' },
 };
 
@@ -86,9 +87,12 @@ export function padSteer(left, right, rate = 1) {
   return Math.sign(apart) * steerLimit(rate) * Math.min(1, amount ** tuning.padCurve * steerTravel(rate));
 }
 
+/** A trigger from 0 to 1, with a little slack at both ends. */
+const trigger = (name) => clamp((value(name) - TRIGGER_DEAD) / (1 - 2 * TRIGGER_DEAD), 0, 1);
+
 function levers() {
   if (layout !== 'triggers') return [stickLever(pad?.axes[LEFT_Y] ?? 0), stickLever(pad?.axes[RIGHT_Y] ?? 0)];
-  const lever = (trigger, reverse) => (isHeld(reverse) ? -1 : clamp((value(trigger) - TRIGGER_DEAD) / (1 - 2 * TRIGGER_DEAD), 0, 1));
+  const lever = (thrust, reverse) => (isHeld(reverse) ? -1 : trigger(thrust));
   return [lever('l2', 'l1'), lever('r2', 'r1')];
 }
 
@@ -97,12 +101,14 @@ const tidy = (v) => Math.round(v * 100) / 100;
 
 /** The driving part of the raw input (input.js), all idle with no pad connected. */
 export function readPad(rate) {
-  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw';
+  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw', brakes = layout !== 'triggers';
   return {
     mode: raw ? 'sticksRaw' : 'sticks',
     leverL: tidy(left), leverR: tidy(right),
     balance: raw ? 0 : tidy(padSteer(left, right, rate)),
-    boost: isHeld(jobs.boost), airBrake: isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: isHeld(jobs.water),
+    boost: isHeld(jobs.boost), airBrake: jobs.airBrake != null && isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: isHeld(jobs.water),
+    // On the stick layouts each trigger is that engine's air brake, as far as it is pulled.
+    brakeL: brakes ? tidy(trigger('l2')) : 0, brakeR: brakes ? tidy(trigger('r2')) : 0,
   };
 }
 

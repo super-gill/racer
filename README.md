@@ -192,11 +192,13 @@ A trial. No stick steers: each hand runs one engine, and the pod turns by the di
 
 | Job | Both stick layouts | Twin triggers |
 |---|---|---|
-| Afterburner | R2 | Cross |
-| Air brakes | L2 | Square |
+| Afterburner (hold) | R1 | Cross |
+| Air brakes | L2 the left engine's, R2 the right's, as far as you pull | Square, both |
 | Slide catch | L1 | Circle |
-| Water injection | R1 | Triangle |
+| Water injection (hold) | R3 (press the right stick in) | Triangle |
 | Camera height | Triangle | L3 |
+
+**Power turns:** on the stick layouts one trigger opens one engine's air brake, and the pod swings round that side with both engines and the afterburner still at full. In a test on the afterburner, a 90 degree turn on the right brake alone took about 1.6 s and the pod was back to 118 of its 124 two seconds later. Easing the stick back turned as fast but left an engine to spool up again, so it came out slower. Stick and brake together turn tighter than either, at a price in speed. Both triggers just slow you down. A pod with no air brakes gets none of it.
 
 In every layout: d-pad up / down is the heat target, left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad moves, Cross picks and Circle goes back; in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
@@ -603,8 +605,8 @@ Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods 
 - **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the vents jammed open, heat 0.46 dead behind against 0.29 alone; the cooler opens its vents and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
-- **Air brakes:** plates on each engine, always a mirror image of the other engine's, fan out whenever a lever is in reverse, or while you hold the right mouse button, and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so they never turn the pod. In a hard turn at speed the inside engine's brakes flick open too, for show only. Each maker lays them out differently: six short petals all round (Vellani), one big plate on the outside (Garrison), a pair of chunky doors on the outside (Deepcut) or four odd panels fanned round the outside (Backyard). The Pod Workshop has an **Air brakes** button to see them open.
-- **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open. Pods in a tow trail faint streaks of air past their nose.
+- **Air brakes:** plates on each engine, always a mirror image of the other engine's, fan out whenever a lever is in reverse, or while you hold the right mouse button or both triggers on a controller, and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so that never turns the pod. A controller's triggers can open one engine's alone (section 4.2.3): half the drag, and a turn towards that side that grows with speed up to 350 km/h, harder with bigger brakes. In a hard turn at speed the inside engine's brakes flick open too, for show only. Each maker lays them out differently: six short petals all round (Vellani), one big plate on the outside (Garrison), a pair of chunky doors on the outside (Deepcut) or four odd panels fanned round the outside (Backyard). The Pod Workshop has an **Air brakes** button to see them open.
+- **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open, or which side. Pods in a tow trail faint streaks of air past their nose.
 - **AI:** Normal and Hard drivers tuck into the slipstream of a pod ahead on a straight, a little to one side (Hard closer in, wider when their engines are hot or the leader is smoking), then pull out to pass. Easy drivers don't go looking for a tow.
 - Worked out on the host in LAN races. Every number is in the tuning panel under "Aero" (`src/shared/aero.js`).
 
@@ -664,6 +666,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Aero | Stall: seconds / thrust lost | 0.25 / 0.7 | How long an engine coughs, and how much push it loses |
 | Aero | Smoke: stall multiple / reach multiple | 1.5 / 1.6 | Smoke from a damaged pod stalls engines this much more readily, from this much further back |
 | Aero | Air brakes: drag / open speed / close speed | 0.2 / 5 / 2.5 | Extra drag fully open, and how fast they fan out and fold away |
+| Aero | One air brake: turn / full at speed | 1.2 / 50 | Turn rate (rad/s) from one engine's brakes fully open, and the speed that takes |
 | Slide catch | Stops the spin / straightens the nose / full bite at speed | 10 / 45 / 50 | How hard the air brakes stop a spin and line the nose up with the travel, and the speed they reach full strength |
 | Levers | Lever speed | 8 | How fast keys move a lever. Kept fast so the spool provides the lag |
 | Levers | Linked: split speed | 12 | How fast steering pulls the inside lever back |

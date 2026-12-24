@@ -203,6 +203,23 @@ function steeringChecks() {
     if (!(loose.speed < fast.speed)) errors.push(`controller, ${mode}: letting go does not drop to idle`);
     if (!(Math.abs(caught.turned) < 0.05)) errors.push(`controller, ${mode}: slide catch still steers (${deg(caught.turned)})`);
   }
+  // One engine's air brake: a turn towards that side with the afterburner still lit and both levers at full, that
+  // stops when it is let go. Both at once only slow the pod, and a pod with none fitted doesn't turn.
+  for (const mode of ['sticks', 'sticksRaw']) {
+    const power = (more) => padDrive(mode, [[3, -1, -1], [2, -1, -1, { boost: true }], [1.5, -1, -1, { boost: true, ...more }], [2, -1, -1]]);
+    const [, , r, afterR] = power({ brakeR: 1 }), [, , l] = power({ brakeL: 1 }), [, , half] = power({ brakeR: 0.5 }), [, , both] = power({ brakeL: 1, brakeR: 1 }), [, , none] = power({});
+    console.log(`  controller, ${mode}: right air brake for 1.5 s on the afterburner turns ${deg(r.turned)} at ${r.speed.toFixed(0)} (${none.speed.toFixed(0)} straight), then ${deg(afterR.turned)} more`);
+    if (!(r.turned > 0.8 && Math.abs(r.turned + l.turned) < 0.01 && r.lit > 0.9)) errors.push(`one air brake, ${mode}: turns ${deg(r.turned)} right, ${deg(l.turned)} left, afterburner ${r.lit.toFixed(1)}`);
+    if (!(half.turned > r.turned * 0.35 && half.turned < r.turned * 0.65)) errors.push(`one air brake, ${mode}: half pulled turns ${deg(half.turned)}, fully ${deg(r.turned)}`);
+    if (!(Math.abs(afterR.turned) < 0.7 && Math.abs(afterR.rate) < 0.05)) errors.push(`one air brake, ${mode}: turns on ${deg(afterR.turned)} after it is let go, still at ${afterR.rate.toFixed(2)} rad/s`);
+    if (!(Math.abs(both.turned) < 0.01 && both.speed < none.speed - 3)) errors.push(`both air brakes, ${mode}: turn ${deg(both.turned)}, ${both.speed.toFixed(0)} against ${none.speed.toFixed(0)}`);
+  }
+  const noBrakes = new Pod({ id: 0, name: 'test', spec: PRESETS.Copperhead, color: 0, ai: {} });
+  const facing = noBrakes.heading;
+  for (let t = 0; t < 4; t += FIXED_DT) stepPodPhysics(noBrakes, applyHumanInput(noBrakes.levers, padIn('sticks', -1, -1, { brakeR: 1 }), FIXED_DT, noBrakes), FIXED_DT);
+  if (Math.abs(wrapAngle(noBrakes.heading - facing)) > 1e-6) errors.push('one air brake turns a pod that has none');
+  const brakesOverLan = sanitizeInput({ brakeL: 0.5, brakeR: -4 });
+  if (brakesOverLan.brakeL !== 0.5 || brakesOverLan.brakeR !== 0) errors.push('LAN input does not clean up the air brakes');
   const overLan = sanitizeInput({ ...padIn('sticks', -1, 0), leverL: 7, leverR: 'x' });
   if (overLan.mode !== 'sticks' || overLan.leverL !== 1 || overLan.leverR !== 0) errors.push(`LAN input does not clean up the controller's levers: ${JSON.stringify(overLan)}`);
 

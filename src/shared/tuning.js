@@ -45,6 +45,8 @@ export const TUNING_DEFAULTS = {
   airBrakeDrag: 0.2,       // extra drag with the air brakes fully open (0.2 = 20%), on top of the reversers
   airBrakeOpen: 5,         // how fast they fan out (1 / seconds)
   airBrakeClose: 2.5,      // how fast they fold away
+  airBrakeTurn: 1.2,       // spin (rad/s) from one engine's brakes fully open and the other's shut
+  airBrakeTurnSpeed: 50,   // speed at which that has full bite; less air going past, less turn
   // Slide catch (aero.js slideCatchTurn): the air brakes held open to straighten the pod. Costs their drag, never thrust
   catchDamping: 10,        // how hard they stop the spin (1 / seconds, on top of the pod's own spin damping)
   catchStraighten: 45,     // how hard they pull the nose round to the way the pod is travelling
@@ -189,6 +191,8 @@ export const TUNING_META = [
   ['Aero', 'airBrakeDrag', 'Air brakes: drag', 0, 1, 0.01],
   ['Aero', 'airBrakeOpen', 'Air brakes: open speed', 0.5, 20, 0.5],
   ['Aero', 'airBrakeClose', 'Air brakes: close speed', 0.5, 20, 0.5],
+  ['Aero', 'airBrakeTurn', 'One air brake: turn', 0, 3, 0.05],
+  ['Aero', 'airBrakeTurnSpeed', 'One air brake: full at speed', 5, 120, 1],
   ['Slide catch', 'catchDamping', 'Stops the spin', 0, 30, 0.5],
   ['Slide catch', 'catchStraighten', 'Straightens the nose', 0, 100, 1],
   ['Slide catch', 'catchFullSpeed', 'Full bite at speed', 5, 120, 1],

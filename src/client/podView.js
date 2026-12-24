@@ -167,16 +167,17 @@ export class PodView {
   }
 
   /**
-   * Air brakes: the petals fan out when the pod brakes (pod.airBrake, which the simulation uses for
-   * drag), and flick open on the inside engine in a hard turn at speed, for show only. They buffet
+   * Air brakes: the petals fan out when the pod brakes (engine.airBrake, which the simulation uses
+   * for drag and, with one side open, turning), and flick open on the inside engine in a hard turn at speed, for show only. They buffet
    * in the airflow while open.
    */
   updateAirBrakes(dt, time, speed) {
     const pod = this.pod;
-    const braking = pod.state === 'racing' ? pod.airBrake ?? 0 : 0;
+    const { engineL, engineR } = pod.components;
     const hardTurn = pod.state === 'racing' && speed > 25 ? clamp((Math.abs(pod.angVel) - 0.9) / 0.6, 0, 1) * 0.75 : 0;
     const inside = pod.angVel > 0 ? 1 : 0;            // spinning right: the right engine is on the inside
     this.model.engines.forEach((visual, i) => {
+      const braking = pod.state === 'racing' ? (i ? engineR : engineL).airBrake : 0;
       const want = Math.max(braking, i === inside ? hardTurn : 0);
       this.brakeOpen[i] = damp(this.brakeOpen[i], want, want > this.brakeOpen[i] ? 14 : 6, dt);
       const open = this.brakeOpen[i];
