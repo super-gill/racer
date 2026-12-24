@@ -78,6 +78,7 @@ export function renderSettings() {
   $('set-steer').style.display = ['mouse', 'pad'].includes(client.controlMode) ? '' : 'none';
   $('set-pad').style.display = client.controlMode === 'pad' ? '' : 'none';
   $('set-pad-layout').innerHTML = settingRow('pad-layout', PAD_LAYOUTS.map((l) => [l, PAD_LAYOUT_NAMES[l]]), padLayout());
+  $('set-pad-vents-row').style.display = padLayout() === 'hands' ? '' : 'none';
   $('set-pad-vents').innerHTML = settingRow('pad-vents', [['hand', 'By hand'], ['auto', 'Automatic']], ventsChoice());
   $('set-pad-note').textContent = PAD_LAYOUT_NOTES[padLayout()];
   $('set-steer-circuit').innerHTML = settingRow('steer-circuit', steerOptions, steerRate('circuit'));

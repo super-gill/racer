@@ -227,7 +227,17 @@ const parts = {
     await page.waitForFunction(() => document.getElementById('brake-tag').textContent === 'Right air brake');
     check('R2 opens the right air brake, which turns right with both levers at full', swung.l > 0.9 && swung.r > 0.9 && swung.turn > 0.1, JSON.stringify(swung));
     await page.evaluate((r) => __pad.set(r, 0), R2); await frames();
-    // Each stick press switches its own afterburner on, and it stays on.
+    await page.evaluate((burn) => __pad.set(burn, 1), R1); await frames();
+    const burning = await cruise(1.2);
+    check('R1 lights both afterburners, with the vents automatic', burning.burnL > 0.9 && burning.burnR > 0.9 && (await text('#mode-flaps')) !== 'By hand', JSON.stringify(burning));
+    await page.evaluate((burn) => __pad.set(burn, 0), R1); await frames();
+    await press(L3);
+    const plain = await cruise(0.8);
+    check('and pressing a stick in lights nothing', plain.burnL === 0 && plain.burnR === 0, JSON.stringify(plain));
+    // All by hand: each stick press switches its own afterburner on, and it stays on.
+    await press(TOUCHPAD); await toast('raw');
+    await press(TOUCHPAD); await toast('Twin triggers');
+    await press(TOUCHPAD); await toast('all by hand');
     await press(L3);
     const left = await cruise(0.8);
     check('pressing the left stick in lights the left afterburner', left.burnL > 0.9 && left.burnR === 0, JSON.stringify(left));
@@ -250,8 +260,7 @@ const parts = {
     check('the right one back turns right', turning.r < turning.l && turning.turn > 0.1, JSON.stringify(turning));
     await press(RIGHT); await toast('Fuel map: Rich');
     await press(UP); await toast('Heat target');
-    await press(TOUCHPAD); await toast('raw');
-    await press(TOUCHPAD); await toast('Twin triggers');
+    for (const name of ['Twin sticks', 'raw', 'Twin triggers']) { await press(TOUCHPAD); await toast(name); }
     await page.evaluate(([l, r]) => { __pad.axes[1] = __pad.axes[3] = 0; __pad.set(l, 0.5); __pad.set(r, 0.5); }, [L2, R2]); await frames();
     await page.evaluate(() => __dev.fastForward(0.5));
     const half = await me();
@@ -267,7 +276,10 @@ const parts = {
     await press(SQUARE); await menuPage('home');
     await click('[data-page="home"] [data-go="settings"]'); await menuPage('settings');
     await click('[data-setting="pad-layout"][data-value="raw"]');
-    check('Settings has the layouts', (await text('#set-pad-note')).includes('Hardest'));
+    const ventsShown = () => page.locator('#set-pad-vents').isVisible();
+    check('Settings has the layouts', (await text('#set-pad-note')).includes('Hardest') && !await ventsShown());
+    await click('[data-setting="pad-layout"][data-value="hands"]');
+    check('and the choice of vents only where they are by hand', await ventsShown());
     if (process.env.PAD_SHOT) await page.screenshot({ path: process.env.PAD_SHOT });
   },
 

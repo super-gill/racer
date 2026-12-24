@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.57.0] - 2026-12-24
+
+### Changed
+- **Twin sticks is simple again**: one shared afterburner on R1, automatic vents, L1 slide catch and water on the right stick pressed in, with an air brake on each trigger. The raw layout too
+- The afterburner for each engine and the vents by hand are now a layout of their own, **Twin sticks, all by hand**. Pick it with the touchpad or in Settings
+
 ## [0.55.0] - 2026-12-24
 
 ### Added

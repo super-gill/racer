@@ -16,8 +16,8 @@
  * The driver can run cooler than the part allows, never hotter: set in the workshop (spec.flaps.ease) and
  * moved during a race with Q / E (pod.heatTarget). See client/controls.js.
  *
- * On a controller the driver can work the vents by hand instead, each engine its own (controls.flapL, flapR), with no
- * thermostat to catch an engine that gets too hot. That is a test (December 2026): keys and mouse are automatic only.
+ * On one controller layout the driver works the vents by hand instead, each engine its own (controls.flapL, flapR), with no
+ * thermostat to catch an engine that gets too hot. Everything else is automatic only.
  *
  * The heat bonus is the same extra push on both engines, so it never turns the pod. Every number is in
  * tuning.js (group Cooling).
