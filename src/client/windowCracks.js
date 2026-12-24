@@ -12,6 +12,9 @@
  * second hit below SECOND and a third below THIRD, when the next knock could finish you. New cracks stop at old
  * ones. Every break is worked out afresh, so no two are alike. Mending the cockpit mends the window.
  *
+ * At the very end, below OPEN, the middle breaks out along the cracks that are there: the pieces fly past you,
+ * jagged ones are left standing round the edge, and the wind comes in.
+ *
  * Stones and scraps only chip it (chipWindow), however many there are.
  *
  * It is cheap: the cracks are drawn into a picture only when they change. Each frame costs one copy of the
@@ -21,12 +24,14 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '../shared/utils.js';
+import { audio } from './audio.js';
 
 const WIDTH = 3.4, HEIGHT = 1.3, FOOT = -0.46, DISTANCE = 0.96;   // the pane, at the eye
 const PX = 800;                  // canvas pixels per unit, for the cracks
 const BEND_PX = 400;             // and for how the pieces bend the view
 const BEND = 0.01;               // the most a piece shifts the view behind it, as a share of the window's height
 const FIRST = 0.8, SECOND = 0.45, THIRD = 0.22;
+const OPEN = 0.12;               // below this the glass breaks out, along the cracks it already has
 const STEP = 0.05;               // it is drawn again each time the condition moves by this much
 const STRIDE = 0.03;             // length of the straight bits a crack is made of
 const LIGHT = [0.5, 0.87];       // where the light comes from, across the pane
@@ -186,15 +191,57 @@ function drawHit(hit, spec, grown) {
   drawCrush(g, ...at([hit.x, hit.y], PX), lerp(0.05, 0.17, grown) * PX, random);
 }
 
+/* ---------- Breaking out ---------- */
+
+const FARTHEST_OUT = [[0.42, 0.72], [0.22, 0.42], [0.18, 0.32]];   // how far from each hit the pieces are gone, least and most
+const AIR = 255;                 // what marks a place without glass in the sheet that bends the view (blue)
+const STANDING = 0.2;            // share of the pieces that are left standing further in than the rest
+
+/** Takes the pieces round a hit out of both sheets, and draws the broken edge that is left. Returns the pieces, in the crack sheet's pixels. */
+function breakOut(hit, spec, which) {
+  const [least, most] = FARTHEST_OUT[which];
+  const { lines: { g }, bend: { g: b } } = drawn, random = seeded(hit.seed + 2), reach = reachOf(spec, 1);
+  const at = ([x, y]) => /** @type {[number, number]} */ ([(x + WIDTH / 2) * PX, (FOOT + HEIGHT - y) * PX]);
+  const { rays } = hit;
+  // How many steps out each piece is gone, one crack to the next, and where its broken end juts to.
+  const gone = rays.map((ray, i) => {
+    const next = rays[(i + 1) % rays.length], far = (random() < STANDING ? least * (0.45 + 0.35 * random()) : lerp(least, most, random())) / STRIDE;
+    return Math.max(1, Math.min(Math.floor(far), stepsOf(ray, reach), stepsOf(next, reach)));
+  });
+  const ends = rays.map((ray, i) => {
+    const from = at(ray.points[gone[i]]), to = at(rays[(i + 1) % rays.length].points[gone[i]]), jut = (random() - 0.5) * 0.5, along = 0.3 + 0.4 * random();
+    return [from, /** @type {[number, number]} */ ([lerp(from[0], to[0], along) + (to[1] - from[1]) * jut, lerp(from[1], to[1], along) - (to[0] - from[0]) * jut]), to];
+  });
+  const out = rays.map((ray, i) => {
+    const next = rays[(i + 1) % rays.length], piece = new Path2D();
+    for (let k = 0; k <= gone[i]; k++) piece.lineTo(...at(ray.points[k]));
+    piece.lineTo(ends[i][1][0], ends[i][1][1]);
+    for (let k = gone[i]; k >= 0; k--) piece.lineTo(...at(next.points[k]));
+    piece.closePath();
+    return piece;
+  });
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = g.strokeStyle = '#000'; g.lineWidth = 3;
+  b.save(); b.scale(BEND_PX / PX, BEND_PX / PX); b.fillStyle = b.strokeStyle = `rgb(128, 128, ${AIR})`; b.lineWidth = 3;
+  for (const piece of out) { g.fill(piece); g.stroke(piece); b.fill(piece); b.stroke(piece); }
+  g.restore(); b.restore();
+  // The edge left: across the end of each piece, and down the sides of the ones that stand further in.
+  rays.forEach((ray, i) => {
+    const before = gone[(i + rays.length - 1) % rays.length], bright = 0.5 + 0.5 * random();
+    drawStretch(g, ends[i][0], ends[i][1], 3.2, 3.8, bright, 1); drawStretch(g, ends[i][1], ends[i][2], 3.8, 3.2, bright, 1);
+    for (let k = Math.min(before, gone[i]); k < Math.max(before, gone[i]); k++) drawStretch(g, at(ray.points[k]), at(ray.points[k + 1]), 3.4, 3.4, bright, 1);
+  });
+  return out;
+}
+
 /* ---------- The pane ---------- */
 
 const view = new THREE.FramebufferTexture(1, 1);     // what has been drawn so far this frame, to bend
 const size = new THREE.Vector2(), corner = new THREE.Vector2();
 const glass = new THREE.ShaderMaterial({
-  uniforms: { lines: { value: null }, bend: { value: null }, view: { value: view }, size: { value: size }, most: { value: BEND }, pane: { value: new THREE.Vector2(WIDTH, HEIGHT) } },
+  uniforms: { lines: { value: null }, bend: { value: null }, view: { value: view }, size: { value: size }, most: { value: BEND }, pane: { value: new THREE.Vector2(WIDTH, HEIGHT) }, dirt: { value: 0 } },
   vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D lines, bend, view; uniform vec2 size; uniform float most; uniform vec2 pane; varying vec2 at;
+    uniform sampler2D lines, bend, view; uniform vec2 size; uniform float most; uniform vec2 pane; uniform float dirt; varying vec2 at;
     void main() {
       vec3 piece = texture2D(bend, at).rgb;
       vec2 tilt = (piece.xy * 255.0 - 128.0) / 127.0;
@@ -203,7 +250,9 @@ const glass = new THREE.ShaderMaterial({
       tilt *= max(smoothstep(0.14, 0.3, abs(place.x)), smoothstep(-0.32, -0.2, place.y));
       vec2 seen = gl_FragCoord.xy / size + tilt * most * vec2(size.y / size.x, 1.0);
       vec4 crack = texture2D(lines, at);
-      gl_FragColor = vec4(mix(texture2D(view, seen).rgb + piece.b, crack.rgb, crack.a), 1.0);
+      // Glass left standing is dusty and a little green, so the open part shows up clear beside it.
+      vec3 behind = piece.b > 0.5 ? texture2D(view, seen).rgb : mix(texture2D(view, seen).rgb + piece.b, vec3(0.62, 0.72, 0.68), dirt);
+      gl_FragColor = vec4(mix(behind, crack.rgb, crack.a), 1.0);
     }`,
   transparent: true, depthWrite: false, fog: false, toneMapped: false,
 });
@@ -280,6 +329,53 @@ export function chipWindow() {
   chip.visible = true;
 }
 
+/** Chips in the glass that has gone go with it. */
+function dropChips(holes) {
+  const { g } = drawn.lines;
+  for (const chip of chips) {
+    const x = (chip.position.x + WIDTH / 2) * PX, y = (HEIGHT / 2 - chip.position.y) * PX;
+    if (holes.some((hole) => g.isPointInPath(hole, x, y))) chip.visible = false;
+  }
+}
+
+/* ---------- Pieces flying past ---------- */
+
+const PIECES = 40, FLIGHT = 0.7; // seconds
+const flying = new THREE.InstancedMesh(new THREE.CircleGeometry(0.03, 3), new THREE.MeshBasicMaterial({ color: 0xe8f4f0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }), PIECES);
+flying.renderOrder = 13;
+flying.frustumCulled = false;
+flying.visible = false;
+const pieces = Array.from({ length: PIECES }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), turn: new THREE.Vector3(), size: 1 }));
+const _piece = new THREE.Object3D();
+let flown = FLIGHT;
+
+function throwPieces() {
+  const [{ x, y }] = hits;
+  for (const p of pieces) {
+    const a = Math.random() * Math.PI * 2, r = 0.6 * Math.sqrt(Math.random());
+    p.at.set(x + Math.cos(a) * r, y - FOOT - HEIGHT / 2 + Math.sin(a) * r * 0.7, 0);
+    p.v.set(Math.cos(a) * 0.7, Math.sin(a) * 0.5 + 0.3, 1 + 2.2 * Math.random());
+    p.turn.set(Math.random() * 14, Math.random() * 14, Math.random() * 14);
+    p.size = 0.4 + 1.6 * Math.random() ** 2;
+  }
+  flown = 0;
+}
+function flyPieces(dt) {
+  flying.visible = flown < FLIGHT;
+  if (!flying.visible) return;
+  flown += dt;
+  pieces.forEach((p, i) => {
+    p.v.y -= 3 * dt;
+    p.at.addScaledVector(p.v, dt);
+    _piece.position.copy(p.at);
+    _piece.rotation.set(p.turn.x * flown, p.turn.y * flown, p.turn.z * flown);
+    _piece.scale.setScalar(p.size);
+    _piece.updateMatrix();
+    flying.setMatrixAt(i, _piece.matrix);
+  });
+  flying.instanceMatrix.needsUpdate = true;
+}
+
 /** A new window: every race starts with one, though not without the cracks of a cockpit that is still damaged. */
 export function newWindow() {
   for (const chip of chips) chip.visible = false;
@@ -288,12 +384,17 @@ export function newWindow() {
 
 /** The window, for the dashboard to carry. */
 export const windowPane = new THREE.Group();
-windowPane.add(broken, reflections);
+windowPane.add(broken, reflections, flying);
 windowPane.position.set(0, FOOT + HEIGHT / 2, -DISTANCE);
 
 let shown = 1;
-/** integrity: the cockpit's condition, 1 sound to 0 gone. */
-export function crackWindow(integrity) {
+let open = false;                // broken out
+let looked = 0;                  // when it was last looked through, so sitting down behind an open one doesn't break it again
+/** Every frame in the cockpit. integrity: its condition, 1 sound to 0 gone. */
+export function crackWindow(integrity, dt = 0) {
+  const watched = performance.now() - looked < 300;
+  looked = performance.now();
+  flyPieces(dt);
   const at = Math.ceil(integrity / STEP - 1e-6) * STEP;
   if (at === shown) return;
   if (at > shown) newWindow();     // mended
@@ -301,7 +402,11 @@ export function crackWindow(integrity) {
   const due = HITS.filter((spec) => at < spec.below - 1e-6).length;
   hits.length = Math.min(hits.length, due);              // mended
   while (hits.length < due) land(at);
+  const wasOpen = open;
+  open = at < OPEN;
   broken.visible = due > 0;
+  reflections.visible = !open;
+  glass.uniforms.dirt.value = open ? 0.24 : 0;
   if (!due) return;
   drawn ??= { lines: sheet(PX), bend: sheet(BEND_PX) };
   const { lines, bend } = drawn;
@@ -310,7 +415,23 @@ export function crackWindow(integrity) {
   bend.g.fillStyle = 'rgb(128, 128, 0)';
   bend.g.fillRect(0, 0, bend.canvas.width, bend.canvas.height);
   hits.forEach((hit, i) => drawHit(hit, HITS[i], grownTo(HITS[i], at)));
+  if (open) {
+    /** @type {Path2D[]} */
+    const gone = [];
+    hits.forEach((hit, i) => {
+      const before = gone.length;
+      gone.push(...breakOut(hit, HITS[i], i));
+      // No broken edges hanging in a hole that was there already.
+      lines.g.save(); lines.g.globalCompositeOperation = 'destination-out'; lines.g.fillStyle = '#000';
+      for (const piece of gone.slice(0, before)) lines.g.fill(piece);
+      lines.g.restore();
+    });
+    dropChips(gone);
+    if (!wasOpen && watched) { throwPieces(); audio.shatter(); }
+  }
   lines.texture.needsUpdate = bend.texture.needsUpdate = true;
 }
 /** Whether any of it is cracked. */
 export const isCracked = () => broken.visible;
+/** Whether it has broken out, and lets the wind in. */
+export const isOpen = () => open;

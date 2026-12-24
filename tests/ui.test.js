@@ -228,6 +228,11 @@ const parts = {
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
     await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
     check('the window cracks with the cockpit, not the engines', true);
+    const opened = (is, cockpit) => cracked(true, 1, cockpit).then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isOpen() === want, is));
+    await opened(false, 0.2); await opened(true, 0.05);
+    check('and breaks out when it is almost gone', true);
+    await cracked(false, 1, 1);
+    check('mended, it is whole again', true);
     await page.evaluate(() => __dev.fastForward(5));
     await page.waitForFunction(async () => (await import(new URL('client/cockpitHead.js', document.baseURI).href)).head.z !== 0);
     check('your head moves with the pod', true);
