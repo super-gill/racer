@@ -234,6 +234,31 @@ const parts = {
     check('at 0 they stay level', Math.abs(off.tilt) < 3 && off.twist === 0, JSON.stringify(off));
   },
 
+  async grit(browser, errors) {
+    const { page } = await open(browser, '?solo&autodrive', errors);
+    // What one event throws up beside your own pod, and how much is ever in the air at once.
+    const made = await page.evaluate(() => {
+      const { grit, pods } = /** @type {any} */ (window).__dev;
+      const pod = pods.find((p) => p.human), other = pods.find((p) => !p.human);
+      const after = (f) => { grit.clear(); grit.update(0.001); f(); return grit.count(); };
+      const hit = { pod, x: pod.x + 1, y: pod.y + 1, strength: 40 };
+      return {
+        rough: after(() => grit.kickUp(pod.x, pod.y, 60, 0, 50)),
+        wall: after(() => grit.impact({ ...hit, kind: 'wall' })),
+        pod: after(() => { grit.update(1); grit.impact({ ...hit, kind: 'pod', other }); }),
+        pileUp: after(() => { for (let i = 0; i < 100; i++) { grit.kickUp(pod.x, pod.y, 60, 0, 50); grit.wreck(pod, 30, 0); } }),
+        far: after(() => grit.impact({ ...hit, x: 9000, kind: 'wall' })),
+        gone: after(() => { grit.impact({ ...hit, kind: 'wall' }); grit.update(3); grit.update(0.001); }),
+      };
+    });
+    check('rough ground throws up grit', made.rough.bits > 40, JSON.stringify(made.rough));
+    check('a wall gives sparks and debris', made.wall.bits > 60 && made.wall.scraps > 0, JSON.stringify(made.wall));
+    check('so does another pod', made.pod.bits > 30 && made.pod.scraps > 0, JSON.stringify(made.pod));
+    check('a pile-up stays within the limit', made.pileUp.bits <= 900 && made.pileUp.scraps <= 60 && made.pileUp.dust <= 36, JSON.stringify(made.pileUp));
+    check('nothing is made out of sight', made.far.bits === 0);
+    check('and it all clears away', made.gone.bits === 0 && made.gone.scraps === 0, JSON.stringify(made.gone));
+  },
+
   async water(browser, errors) {
     const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
     await click('[data-go="practice"]');

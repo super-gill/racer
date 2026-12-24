@@ -5,6 +5,7 @@ import { pods } from '../shared/race.js';
 import { trackInfo } from '../shared/track.js';
 import { renderer, camera, ensureWorld } from './scene.js';
 import { particles, clearScorchMarks, COLORS } from './effects.js';
+import { grit } from './grit.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera } from './camera.js';
 import { hudFollow } from './hud.js';
@@ -21,6 +22,7 @@ export function showWorld() {
 export function buildViews() {
   for (const v of client.views.values()) v.dispose();
   client.views.clear();
+  grit.clear();
   for (const pod of pods) client.views.set(pod.id, new PodView(pod));
 }
 

@@ -26,6 +26,7 @@ import { clamp } from '../shared/utils.js';
 import { renderer, scene, camera } from './scene.js';
 import { updateHazardView } from './hazardView.js';
 import { particles, COLORS } from './effects.js';
+import { grit } from './grit.js';
 import { updateCamera, cameraName } from './camera.js';
 import { updateHud, hudWarnings } from './hud.js';
 import { buildTuningPanel, loadSavedTuning } from './tuningPanel.js';
@@ -138,6 +139,7 @@ function frame(now) {
     updateHazardView(race.time, visualDt, camera, { particles, COLORS });
     particles.update(visualDt);
     updateCamera(client.screen === 'race' ? dt : 0.016, client.screen === 'race' && client.followed ? client.views.get(client.followed.id) : null);
+    grit.update(visualDt);
   }
   updateHud(dt, {
     control: controlName(),
@@ -168,6 +170,7 @@ requestAnimationFrame(frame);
     handleEvents();
   },
   start: startRace,
+  grit,
   /** Drawing cost of the last frame: draw calls, triangles, textures and geometries in memory. */
   renderInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }),

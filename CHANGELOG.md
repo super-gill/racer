@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.63.0] - 2026-12-24
+
+### Added
+- **Grit, debris and sparks**, made for the cockpit view and larger than life from the chase cameras. Rough ground, rock gardens and salt crust throw up stones that come at you past the engines. Walls and rocks give sparks, chips in their own colour and scraps of your paint. Two pods touching spark, and lose bits of bodywork when they hit hard. Landings, falling rocks and wrecks throw up more too. It is all looks: nothing changes how a pod drives or wears
+
 ## [0.62.0] - 2026-12-24
 
 ### Added

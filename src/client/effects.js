@@ -1,6 +1,6 @@
 /**
- * Visual effects: one pooled particle system (dust, sparks, fire, smoke) drawn as soft
- * round points, plus pooled scorch marks left by wrecks.
+ * Visual effects: one pooled particle system (dust, fire, smoke) drawn as soft
+ * round points, plus pooled scorch marks left by wrecks. Grit, sparks and scraps are in grit.js.
  */
 import * as THREE from 'three';
 import { renderer, scene, camera } from './scene.js';
@@ -141,13 +141,6 @@ export const effects = {
     mark.position.set(x, 0.07, z);
     mark.scale.setScalar(size);
     mark.visible = true;
-  },
-  sparks(x, z, strength) {
-    const count = Math.min(6, 1 + Math.floor(strength / 12));
-    for (let i = 0; i < count; i++) {
-      particles.spawn(x, 1, z, randRange(-15, 15), randRange(4, 12), randRange(-15, 15),
-        { size: 0.35, life: randRange(0.2, 0.45), color: COLORS.spark, alpha: 1, gravity: 30, drag: 0.5 });
-    }
   },
   dustBurst(x, z, amount = 20) {
     for (let i = 0; i < amount; i++) {
