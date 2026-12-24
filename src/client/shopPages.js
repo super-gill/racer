@@ -8,13 +8,14 @@
  */
 import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS, catalogue, findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
-import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
+import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
+import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { buildLocked, canFit, fitPart } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
 import { partPicture } from './partPictures.js';
-import { partHead, changeLines, changeFrom, credits, row, slotName } from './partCards.js';
+import { condClass, partHead, changeLines, changeFrom, credits, row, slotName } from './partCards.js';
 import { escapeHtml } from './dom.js';
 
 const INDEX = 'index', YARD = 'yard', BASKET = 'basket';
@@ -78,10 +79,13 @@ function makerPage(career, maker) {
 
 function yardPage(career) {
   const n = career.shop.racesLeft, ads = inSlot(career.shop.stock), spares = inSlot(spareItems(career));
+  // Left over from the engine bench. While that is shut, this is the only place to get anything for them.
+  const pieces = ENGINE_BENCH.open || !['all', 'engines'].includes(shop.slot) ? [] : career.pieces;
   return `<div class="masthead"><div class="name">The Junk Yard</div><div class="slogan">Small ads. New ones every ${SHOP_RESTOCK_RACES} career races, next in ${n}</div></div>
-    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller. Wrecked engines have one good piece, for the engine bench.</p>${lockedNote(career)}${slotRow()}
+    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${lockedNote(career)}${slotRow()}
     <div class="goods">${ads.map((o) => goods(career, o)).join('') || '<p class="about">No ads for that. Race to bring in new ones, or try the parts index.</p>'}</div>
     <h2>Sell your spares</h2><div class="goods">${spares.map((it) => `<div class="card-part slim">${partHead(it)}<button data-do="sell" data-id="${it.id}">Sell · ${credits(sellPrice(it))}</button></div>`).join('')
+      + pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${Math.round(p.cond * 100)}%</div><button data-do="piecesell" data-id="${p.id}">Sell · ${credits(sellPrice(p))}</button></div>`).join('')
       || '<p class="about">Nothing spare to sell.</p>'}</div>`;
 }
 

@@ -17,6 +17,7 @@ import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS } from '../src/shared/tracks.js';
+import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
@@ -1396,6 +1397,7 @@ function waterChecks() {
 
 /** Engines built from two (shared/engineBuild.js, the bench in garage.js): what the pieces add up to, airflow, settings, wrecks and rules. */
 function engineChecks() {
+  ENGINE_BENCH.open = true;
   const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
   const stock = PRESETS['Redline Special'], none = { burner: 0, turbine: 0, compressor: 0 };
   const built = (burner, turbine, { set = {}, compressor = 'stock', cond = {} } = {}) => sanitizeSpec({ ...clone(stock), cond,
@@ -1472,12 +1474,23 @@ function engineChecks() {
   const old = JSON.parse(JSON.stringify(Garage.newGarage(42)));
   old.shop.stock = old.shop.stock.filter((l) => !l.build); delete old.shop.wrecks; delete old.pieces;
   const upgraded = Garage.sanitizeGarage(old);
-  check(upgraded.shop.stock.length === YARD_ADS && upgraded.pieces.length === 0, 'an old save does not get the wrecks');
+  check(upgraded.shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS && upgraded.pieces.length === 0, 'an old save does not get the wrecks');
   upgraded.shop.stock = upgraded.shop.stock.filter((l) => !l.build);
   check(Garage.sanitizeGarage(upgraded).shop.stock.length === Garage.SHOP_SIZE, 'a wreck that was bought came back');
+  // Shut again, the yard has no wrecks, also in a career that had some, and new ones come once it opens. What was built stays.
+  const kept = JSON.parse(JSON.stringify(g));
+  kept.shop = Garage.newGarage(42).shop;
+  const mine = kept.items.filter((it) => it.build).length;
+  ENGINE_BENCH.open = false;
+  const shut = Garage.sanitizeGarage(kept), spec = JSON.stringify(Garage.garageSpec(shut));
+  check(kept.shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS && shut.shop.stock.length === Garage.SHOP_SIZE && !shut.shop.stock.some((l) => l.build), 'the yard still has wrecks with the bench shut');
+  check(mine > 0 && shut.items.filter((it) => it.build).length === mine && shut.pieces.length === kept.pieces.length && spec === JSON.stringify(Garage.garageSpec(g)), 'a built engine changed with the bench shut');
+  ENGINE_BENCH.open = true;
+  check(Garage.sanitizeGarage(JSON.parse(JSON.stringify(shut))).shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS, 'the wrecks do not come back with the bench');
+  ENGINE_BENCH.open = false;
   return errors.map((error) => `engine building: ${error}`);
 }
-const YARD_ADS = Garage.SHOP_SIZE + Garage.SHOP_WRECKS;
+const YARD_ADS = Garage.SHOP_SIZE;
 
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
 function garageChecks() {
@@ -1566,7 +1579,7 @@ function shopChecks() {
   // A career from the junk shop days gets the yard's ads; one that bought everything does not get them back.
   const old = JSON.parse(JSON.stringify(g));
   old.shop.stock = [{ id: `s${old.shop.seed}-0` }, { id: `s${old.shop.seed}-3` }];
-  check(Garage.sanitizeGarage(old).shop.stock.length === Garage.SHOP_SIZE + Garage.SHOP_WRECKS, 'an old junk shop did not become a full junk yard');
+  check(Garage.sanitizeGarage(old).shop.stock.length === YARD_ADS, 'an old junk shop did not become a full junk yard');
   old.shop.stock = [];
   check(Garage.sanitizeGarage(old).shop.stock.length === 0, 'a sold out junk yard restocks on a reload');
   // Ads: always the same words for the same ad.

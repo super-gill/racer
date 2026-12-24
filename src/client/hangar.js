@@ -2,7 +2,7 @@
  * The hangar: the career's home. Everything a career does starts here, by clicking on things in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
  * season board for the season's ranked races, the race board for any other race, the workbench for trims and paint, your home track's map, the
- * engine bench (engineBench.js), the sponsors board (sponsorPage.js), your pods (podPage.js), and the mail order terminal and the door to the junk yard, which open the parts
+ * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the mail order terminal and the door to the junk yard, which open the parts
  * shops (shopPages.js). Results come back here.
  *
  * One panel at a time opens on the left (the engine bench takes the whole screen); your pod's stats stay on the right, and show before and after
@@ -37,6 +37,7 @@ import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isBodySlot } from '../shared/legends.js';
 import { benchPage, benchActions, benchDraft, benchHead, benchPieces, benchSound, openBench, nameEngine } from './engineBench.js';
 import * as benchView from './benchView.js';
+import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { audio } from './audio.js';
 import { takePictures } from './partPictures.js';
 import { toast } from './hud.js';
@@ -47,8 +48,10 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], build: ['Engine bench', '5'], sponsors: ['Sponsors', '6'], pods: ['Pods', '7'] };
-const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Digit5: 'build', Digit6: 'sponsors', Digit7: 'pods', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew', Numpad5: 'build', Numpad6: 'sponsors', Numpad7: 'pods' };
+const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Pods', '6'], build: ['Engine bench', '7'] };
+/** Is a place in the hangar? All but the engine bench while it is shut. */
+const isThere = (place) => place !== 'build' || ENGINE_BENCH.open;
+const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Digit5: 'sponsors', Digit6: 'pods', Digit7: 'build', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew', Numpad5: 'sponsors', Numpad6: 'pods', Numpad7: 'build' };
 
 const state = {
   open: false,
@@ -140,11 +143,14 @@ export function leaveHangar() {
   $('hangar').classList.remove('show');
 }
 
+/** The bench's plan, on the stand in the room. */
+function showOnStand() { if (isThere('build')) room.showEngine(benchDraft(career)); }
+
 /** Everything that follows from the career: the pod, the racks, the signs. rebuild: the pod itself changed. */
 function refresh(rebuild = false) {
   if (rebuild) room.showPod(garageSpec(career));
   if (rebuild) room.showSpares(spareItems(career));
-  room.showEngine(benchDraft(career));
+  showOnStand();
   room.lightBay(state.panel === 'slot' ? state.slot : null);
   room.showBoard(boardLines());
   showHomeMap();
@@ -176,7 +182,7 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'build') openBench(career, item);
   if (panel === 'sponsors') openSponsors();
   if (panel === 'pods') openPods(slot ?? undefined);
-  room.showEngine(benchDraft(career));
+  showOnStand();
   if (panel === 'mail') openSite('index', slot ?? 'all');
   Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: 'next' });
   $('hangar-panel').classList.toggle('show', !!panel);
@@ -247,7 +253,7 @@ function slotPanel() {
       <button data-do="fit" data-id="none"${off('none')}>Take it off</button></div>`);
   }
   return [slotName(slot), `<h2>On the pod</h2>${on}<h2>On the rack</h2>${isBodySlot(career.pod.body, slot) ? `<div class="sub">This is part of ${escapeHtml(career.pod.name)}, and stays on it.</div>` : isSealed(career, slot) ? `<div class="sub">This is ${escapeHtml(BRANDS[career.deal.maker].name)}'s own ${career.pod.works ? 'pod' : 'engine'}. It is sealed, and stays as it is while you fly for them.</div>` : buildLocked(career) && career.fitted[slot] !== null ? `<div class="sub">${LOCKED}</div>` : ''}${cards.join('') || '<div class="sub">No spares for this slot.</div>'}`
-    + (slot === 'engines' && item && !item.loan ? `<h2>Build your own</h2><button class="small" data-do="openup" data-id="${item.id}">Work on it at the engine bench</button>` : '')
+    + (slot === 'engines' && item && !item.loan && isThere('build') ? `<h2>Build your own</h2><button class="small" data-do="openup" data-id="${item.id}">Work on it at the engine bench</button>` : '')
     + `<h2>For sale</h2><button class="small" data-do="shopfor" data-id="${slot}">See every shop's parts for this slot</button>`];
 }
 const asRows = ({ gains, costs }) => ({ better: gains, worse: costs });
@@ -637,7 +643,7 @@ for (const [name, act] of Object.entries(benchActions)) {
     const at = $('hangar-panel').scrollTop, result = act(career, id);
     if (name === 'fire') { audio.unlock(); audio.testFire(benchSound(career)); benchView.fire(); }
     if (result?.text) changed(result, true);
-    else { renderPanel(); preview(null); room.showEngine(benchDraft(career)); }
+    else { renderPanel(); preview(null); showOnStand(); }
     $('hangar-panel').scrollTop = at;
   };
 }
@@ -664,7 +670,7 @@ function renderTags() {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
     return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T'))} ${cond}</button>`;
-  }).join('') + Object.entries(PLACES).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b>${key}</b></button>`).join('');
+  }).join('') + Object.entries(PLACES).filter(([kind]) => isThere(kind)).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b>${key}</b></button>`).join('');
   if (at) $('hangar-tags').querySelector(`[data-tag="${at}"]`)?.focus();
 }
 
@@ -773,7 +779,7 @@ function renderStats(after, name) {
 export function hangarKeys(pressed) {
   if (!state.open) return;
   if (pressed.has('Escape') || pressed.has('Backspace')) { if (!closePanel()) handlers.leave(); return; }
-  for (const [code, place] of Object.entries(PLACE_KEYS)) if (pressed.has(code)) { openPanel(place); return; }
+  for (const [code, place] of Object.entries(PLACE_KEYS)) if (pressed.has(code) && isThere(place)) { openPanel(place); return; }
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
   if (!along) return;
@@ -819,7 +825,7 @@ export function drawHangarFrame(dt) {
   room.setInset(state.panel && !shops ? $('hangar-panel').offsetWidth : 0, $('hangar-stats').offsetWidth);
   const bench = state.panel === 'build';
   if (bench) room.setInset(0, 0);
-  room.showStand(!bench);
+  room.showStand(isThere('build') && !bench);
   room.drawHangar(dt);
   if (bench) benchView.draw(dt, benchPieces(career), $('hangar-panel'));
   placeTags();

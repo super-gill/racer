@@ -3,6 +3,14 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.69.0] - 2026-12-24
+
+### Removed
+- **The engine bench is out of the game for now**, to be looked at again for a later expansion. The junk yard no longer has wrecked engines. Nothing in a career is lost: an engine you built still races, wears, repairs and sells, under the name you gave it, and loose burners and turbines can be sold at the junk yard
+
+### Changed
+- The sponsors board is now on 5 in the hangar, and your pods are on 6
+
 ## [0.68.0] - 2026-12-24
 
 ### Added

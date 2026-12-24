@@ -524,9 +524,8 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Droids (4) | Your pit crew: who you have and who you could hire |
-| Engine bench (5) | Building an engine out of two (section 5.8.4) |
-| Sponsors' cork board (6) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
-| Roller door to the bays (7) | Your other pods, whole pods for sale, and the legendary ones to race for (section 5.8.6) |
+| Sponsors' cork board (5) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
+| Roller door to the bays (6) | Your other pods, whole pods for sale, and the legendary ones to race for (section 5.8.6) |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
@@ -539,7 +538,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 **The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
 - **Four makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa. Each sells its whole range new, always in stock, in any league, delivered at once.
-- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. Two more ads are **wrecked engines**, cheap, with one good piece each for the engine bench (section 5.8.4). New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
+- **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
 - **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
 
@@ -615,8 +614,16 @@ The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
 
 Struts make a pod a little heavier and tougher than cables. **Pod build effect** in the tuning panel scales all of it: 0 makes every pod handle the same, 2 doubles the differences. The AI scales its target speeds by its pod's top speed. The rules are in `src/shared/podBuild.js`.
 
-### 5.8.4 The engine bench: building an engine out of two
-You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (5 in the hangar).
+### 5.8.4 The engine bench: building an engine out of two (mothballed)
+**Not in the game for now.** The bench is switched off for v1, to be looked at again for a later expansion. `ENGINE_BENCH.open` in `src/shared/engineBuild.js` brings it all back: its place in the hangar and two wrecked engines among the junk yard's ads, cheap, with one good piece each. Until then:
+
+- An engine built earlier stays as it is: it races, wears, repairs and sells like any other. It can't be opened up or changed.
+- Loose burners and turbines can be sold at the junk yard, under your spares.
+- The tests still run the bench, so it keeps working.
+
+The rest of this section is how it works when it is open.
+
+You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (7 in the hangar).
 
 The engine stands there taken apart, in the order the air goes through it: compressor on the right, then burner, then turbine. Under each piece are the arrows to swap it for another you own, what it does and its setting. The arrow between the compressor and the burner is green when they suit each other. What the engine would do to your pod runs along the bottom.
 
@@ -630,7 +637,7 @@ The engine stands there taken apart, in the order the air goes through it: compr
 The numbers are in `src/shared/engineBuild.js`, the airflow of each part (`flow`) in `parts.js`.
 
 ### 5.8.5 Sponsors: flying for a maker, and stickers
-Both are on the cork board (6 in the hangar), and neither is needed to get anywhere.
+Both are on the cork board (5 in the hangar), and neither is needed to get anywhere.
 
 **A maker** signs you until the season ends, one maker at a time, and its name goes on your pod. The Yard League is for amateurs, so nobody signs you there. Each maker offers two deals, and a third to the best (a works drive, below):
 
@@ -642,7 +649,7 @@ Both are on the cork board (6 in the hangar), and neither is needed to get anywh
 
 - **Cash** is for anyone who finished 9th or better in their league last season. The maker wants you to finish your season races: miss more than two, by dropping out or skipping an event, and it drops you.
 - **Special parts** can't be bought from any shop. They are offered after a podium in a championship this season, or a top three league finish last season (the Yard League doesn't count). Anyone else can **buy in**: 4,000 cr in the Territory Series, then 6,000, 8,000 and 10,000.
-- **Loaned parts** are kept as new for nothing and can't be sold. The engine is sealed: it stays on the pod and can't be opened at the engine bench. The maker's name goes on in bigger letters, with a band in its colours.
+- **Loaned parts** are kept as new for nothing and can't be sold. The engine is sealed: it stays on the pod. The maker's name goes on in bigger letters, with a band in its colours.
 - For its parts a maker wants a **podium in the next championship**, and pays as much as a race win for it. Win the championship and the part that isn't the engine is yours to keep.
 - **At the end of the season** the parts go back and your own go on again. A maker you did well for offers its parts again next season. Let it down, or walk out, and it makes no offer next season. If you bought in, missing the podium costs you nothing.
 - **A works drive** is the maker's own complete pod, on loan until the season ends. It is offered from the Sector Tour up, never for money: you need a top three finish last season in the Homeworld Championship or above, or a deal with that maker that went well. Every repair is paid, the maker sets the pod up for each championship's rule, and nothing on it can be changed. It wants another top three season. Your own pods wait in their bays, and you never keep it.
@@ -663,7 +670,7 @@ Both are on the cork board (6 in the hangar), and neither is needed to get anywh
 Rivals carry stickers too, more of them the higher the league, and some fly for a maker from the Homeworld Championship up. The rules are in `src/shared/deals.js`, the names and colours in `src/shared/brands.js`.
 
 ### 5.8.6 Your pods: factory pods, wrecks and legendary pods
-You race one pod at a time, the one on the stands. The others wait behind the roller door (7 in the hangar), each with its own parts and paint. The rack is shared. You can change pods at any time except during a championship, which is raced in one pod from start to finish, or while you fly a maker's parts or pod.
+You race one pod at a time, the one on the stands. The others wait behind the roller door (6 in the hangar), each with its own parts and paint. The rack is shared. You can change pods at any time except during a championship, which is raced in one pod from start to finish, or while you fly a maker's parts or pod.
 
 - **Bays:** each ordinary pod needs one. You start with one bay, and four more cost 500, 1,500, 3,500 and 7,000 cr. Pods you win bring their own.
 - **Factory pods** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 19,300 cr for the Cone Ranger. Anything on them can be changed.
@@ -948,7 +955,7 @@ pod-racer/
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
-    engineBench.js        the engine bench's page: the plan on the stand and what it would make
+    engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
