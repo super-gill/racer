@@ -264,7 +264,7 @@ const parts = {
   },
 
   async water(browser, errors) {
-    const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
+    const { page, shown, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="practice"]');
     await menuPage('setup');
@@ -272,6 +272,8 @@ const parts = {
     await click('#setup-start');
     await hidden('#title-screen');
     check('no water bar without a kit', !await page.locator('#water-row').isVisible());
+    // Paused, so only fastForward moves the race: left to run on a slow machine, the engines overheat and cut out.
+    await page.keyboard.press('p'); await shown('#pause-screen');
     await page.evaluate(() => {
       const me = __dev.pods.find((p) => p.human);
       me.spec = { ...me.spec, parts: { ...me.spec.parts, compressor: 'methanol' } };
