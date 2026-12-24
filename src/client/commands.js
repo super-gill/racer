@@ -14,10 +14,11 @@ import { fixEverything } from '../shared/garage.js';
 import { menuKeys, menuPage } from './menu.js';
 import { hangarKeys } from './hangar.js';
 import { $ } from './dom.js';
-import { CONTROL_MODE_NAMES, CONTROL_MODES, client, careerPod } from './state.js';
+import { CONTROL_MODES, client, careerPod } from './state.js';
+import { padConnected } from './gamepad.js';
 import { showCupRepairs } from './careerRace.js';
 import { raceAgain, startTournamentRace, scoreTournamentRace, leaveRace, goHangar } from './soloRace.js';
-import { systemsKeys, setPaused, setControlMode, escFreedMouse } from './controls.js';
+import { systemsKeys, controlName, setPaused, setControlMode, escFreedMouse } from './controls.js';
 import { renderSettings, showMusicVolume, cyclePod } from './menuPages.js';
 
 export function handleCommands() {
@@ -63,9 +64,10 @@ export function handleCommands() {
   }
   if (!client.paused) systemsKeys(pressed);
   if (pressed.has('KeyM')) {
-    setControlMode(CONTROL_MODES[(CONTROL_MODES.indexOf(client.controlMode) + 1) % CONTROL_MODES.length]);
+    const modes = CONTROL_MODES.filter((m) => m !== 'pad' || padConnected());   // no controller, nothing to pick
+    setControlMode(modes[(modes.indexOf(client.controlMode) + 1) % modes.length]);
     toast(client.controlMode === 'mouse' ? 'Controls: Mouse steering (click to capture the mouse, Esc frees it)'
-      : `Controls: ${CONTROL_MODE_NAMES[client.controlMode]}`);
+      : `Controls: ${controlName()}`);
   }
   if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
   if (pressed.has('KeyV')) toast(`Camera: ${cycleChaseView()}`);

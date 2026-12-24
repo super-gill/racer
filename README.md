@@ -19,7 +19,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 | Host machine | Windows: nothing, with `PodRacer.exe` (section 3.0). Otherwise, or to change the code: Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
 | Network | A local network for LAN races (or none, for solo and several tabs on one machine). `npm install` needs internet access once to fetch Three.js and ws |
-| Input | Mouse and keyboard (keyboard-only schemes on M) |
+| Input | Mouse and keyboard (keyboard-only schemes on M), or a PS5 or other controller (section 4.2.3) |
 
 ## 3. Running
 
@@ -180,6 +180,30 @@ Easy to pick up, and it behaves like levers. At full throttle a hard turn takes 
 
 Full control of each engine. Set a cruising thrust, then nudge one lever down to turn and back up to straighten. You have to remember where your levers are, so watch the lever display.
 
+### 4.2.3 Controller: one hand per engine
+
+A trial. No stick steers: each hand runs one engine, and the pod turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then press the **touchpad** in a race. M and the Settings page pick it too. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle.
+
+| Layout | Left engine | Right engine | Turning |
+|---|---|---|---|
+| Twin sticks | Left stick, forward to back | Right stick | Steadied: how far apart the sticks are asks the steering assist (4.2) for a turn rate, and it works the engines to get it |
+| Twin sticks, raw | Left stick | Right stick | None: the sticks are the levers. Easing one back for 0.4 s turns the pod about 105 degrees more after you bring it back, against 15 steadied |
+| Twin triggers | L2, and L1 for reverse | R2, and R1 for reverse | Steadied, as Twin sticks |
+
+| Job | Both stick layouts | Twin triggers |
+|---|---|---|
+| Afterburner | R2 | Cross |
+| Air brakes | L2 | Square |
+| Slide catch | L1 | Circle |
+| Water injection | R1 | Triangle |
+| Camera height | Triangle | L3 |
+
+In every layout: d-pad up / down is the heat target, left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad moves, Cross picks and Circle goes back; in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+
+The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.15: how far apart two thumbs can be and still go straight) and **Steering curve** (1.3: above 1, small differences turn more gently). They are this player's own in a LAN race.
+
+Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pages, so there it works on the host's own machine (localhost) but not for a player joining by address.
+
 **On the grid:** the engines run during the countdown but the pod is held. Spool up before "Go".
 
 ### 4.3 Other keys
@@ -190,7 +214,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 | G (hold) | Slide catch, in every scheme (section 4.4) |
 | F (hold) | Water injection, in every scheme, on a pod with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: mouse steering (default), linked levers, manual levers (saved in this browser; also on the main menu's Settings page) |
+| M | Switch control scheme: mouse steering (default), linked levers, manual levers, controller if one is connected (saved in this browser; also on the main menu's Settings page) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
@@ -690,6 +714,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
 | Visual | Hover height, bob, bank, pod sway, engine shake | 1.6 / 0.25 / 0.12 / 1 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. 0 turns either off |
+| Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
@@ -816,6 +841,7 @@ pod-racer/
     alarms.js             cockpit alarms: one synthesised sound per warning (section 5.10)
     music.js              music: playlists per setting, crossfades, volume
     input.js              keyboard to raw input
+    gamepad.js            controller: layouts, sticks and triggers to levers, buttons to keys
     mouse.js              mouse steering: pointer lock, the wheel, afterburner button
     steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
@@ -907,7 +933,7 @@ GitHub runs all of them on every pull request.
 
 | Version | Focus |
 |---|---|
-| 0.1.x | Tune handling and lever feel until they're right. Pick the default scheme and camera. Optional gamepad (triggers as levers) |
+| 0.1.x | Tune handling and lever feel until they're right. Pick the default scheme and camera. Controller with a hand per engine: on trial since 0.51.0 |
 | 0.2 | LAN races: the race runs on the host, players join from their browsers over WebSockets, a lobby to pick pods and ready up, empty slots filled with AI. Done in 0.2.0 |
 | 0.3 | Damage model (component integrity, damage from walls, pods, rocks and overstress): done in 0.3.0. Still to come: engine shutdown and restart, more ground marks |
 | 0.1.4 | Project split into shared simulation and browser client, served by a Node host. Done |

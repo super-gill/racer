@@ -9,7 +9,7 @@ import { storage } from './storage.js';
 // Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, heat target).
 // Linked levers is the keyboard way to play. Keyboard assisted steering was dropped from the choices (December 2026);
 // its code stays in levers.js because mouse steering and the AI drive through the same assist.
-export const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', linked: 'Linked levers', manual: 'Manual levers' };
+export const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', linked: 'Linked levers', manual: 'Manual levers', pad: 'Controller' };
 
 export const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
 
@@ -28,7 +28,7 @@ const savedControlMode = () => {
 /** Client-only settings and screen state. */
 export const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: savedControlMode(), // 'mouse' (default) | 'linked' | 'manual', saved in this browser
+  controlMode: savedControlMode(), // 'mouse' (default) | 'linked' | 'manual' | 'pad', saved in this browser
   screen: 'title',           // 'title' | 'hangar' | 'race' | 'standings' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
