@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.60.0] - 2026-12-24
+
+### Added
+- **Cockpit view**: one more stop on V (Triangle on the controller), and in Settings. You sit just above the cockpit, behind your engines, and sway with about a third of its swing. The dashboard has a rev counter for each engine, with a lamp that lights when it runs past the red line or flames out. If you crash, you see it from outside
+
 ## [0.59.0] - 2026-12-24
 
 ### Added

@@ -86,7 +86,7 @@ export function renderSettings() {
   $('set-steer-circuit').innerHTML = settingRow('steer-circuit', steerOptions, steerRate('circuit'));
   $('set-steer-sprint').innerHTML = settingRow('steer-sprint', steerOptions, steerRate('sprint'));
   $('set-camera').innerHTML = settingRow('camera',
-    [...CHASE_VIEWS.map((v, i) => [i, `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
+    [...CHASE_VIEWS.map((v, i) => [i, v.cockpit ? v.name : `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
     view.cameraMode === 'north' ? 'north' : view.chaseView);
   $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
   const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
