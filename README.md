@@ -237,7 +237,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
-| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a picture of each engine shows its heat, vents, wear and fuel, and the window cracks as the cockpit gets damaged. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
+| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a picture of each engine is coloured by its health, with its heat and fuel beside it, and the window cracks as the cockpit gets damaged. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -948,7 +948,7 @@ pod-racer/
     cockpitView.js        the cockpit camera: seat, share of the sway
     cockpitHead.js        your head moving a little with bumps, acceleration and braking
     dashboard.js          the cockpit's instruments, in place of the pod's readings in that view
-    engineGauge.js        the engine pictures on it: heat, vents, wear, fuel
+    engineGauge.js        the engine pictures on it: health, heat, fuel
     cockpitHands.js       the thrust levers and the gloved hands on them
     windowCracks.js       cracks in the cockpit's window as the cockpit is damaged
     hud.js                HUD, warnings, minimap, results

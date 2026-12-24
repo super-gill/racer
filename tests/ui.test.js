@@ -210,7 +210,7 @@ const parts = {
     check('C and V go out of it and back', true);
     // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
     const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
-      .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).windowPane.visible === want, is));
+      .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
     await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
     check('the window cracks with the cockpit, not the engines', true);
     await page.evaluate(() => __dev.fastForward(5));
