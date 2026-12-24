@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.83.0] - 2026-12-24
+## [0.84.0] - 2026-12-24
 
 ### Added
 - **Every racer in the ranking flies a pod of their own**, 59 of them, no two alike, and they keep it whatever league they are in. The top of the ranking flies factory machines: land speed record cars, a space capsule, a state limousine, the nose of an express train, needles and open racers. Further down it is whatever was in the yard: a milk float, a combine harvester, a road roller, a caravan with gnomes, the mobile library, a midget submarine, a hovercraft. Looks only: everyone is as quick as they were
