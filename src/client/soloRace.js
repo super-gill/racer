@@ -2,12 +2,14 @@
  * Solo races from setting up to leaving: practice, cups, career races, season events and test runs,
  * and the way between them, the hangar and the main menu.
  */
+import { AI_DRIVERS } from '../shared/config.js';
+import { PRESETS, DEFAULT_PLAYER_POD } from '../shared/podPresets.js';
 import { setupRace, resetRace, pods, standings, finishField } from '../shared/race.js';
 import { newTournament, nextTrack, scoreRace, standingsView, FINISH_FIELD_LIMIT } from '../shared/tournament.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { trackInfo, loadTrack } from '../shared/track.js';
-import { trackDef } from '../shared/tracks.js';
+import { trackDef, SCHOOL_TRACK } from '../shared/tracks.js';
 import { clearScorchMarks } from './effects.js';
 import { snapCamera } from './camera.js';
 import { takePressed, resetSystems } from './input.js';
@@ -20,6 +22,8 @@ import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
 import { enterHangar, leaveHangar } from './hangar.js';
+import { wantTour } from './hangarTour.js';
+import { beginFlight, putLessonAway } from './flightLesson.js';
 import { $, showLines } from './dom.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
@@ -35,6 +39,7 @@ import {
  */
 export function raceAgain() {
   settleAbandoned();
+  if (client.lesson === 'flight') { startLesson(); return; }
   if (client.challenge) { goHangar(); return; }    // another try is another fee
   const c = loadCareer();
   if (client.myPod.garage && !(client.test ? canRace(c) : cupPod(c, { entry: leagueEntry(c.season) }) === 'garage')) { goHangar(); return; }
@@ -67,10 +72,39 @@ export function startRace() {
   client.screen = 'race';
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
-  $('results-prompt').textContent = client.challenge ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
+  $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
+  $('pause-quit').textContent = client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
   restart();
+}
+
+/** The flying lesson (flightLesson.js), alone at the flying school in a stock pod. */
+export function startLesson() {
+  putLessonAway();
+  client.lesson = 'flight';
+  client.drivers = null;
+  client.myPod = { name: DEFAULT_PLAYER_POD, spec: PRESETS[DEFAULT_PLAYER_POD] };
+  loadTrack(SCHOOL_TRACK.id);
+  rebuildSoloRace();
+  startRace();
+  beginFlight();
+}
+
+/** The short race at the end of it. */
+export function startLessonRace() {
+  takePressed();
+  putLessonAway();
+  client.lesson = 'race';
+  client.drivers = AI_DRIVERS.map((d) => ({ ...d, level: 'school' }));
+  rebuildSoloRace();
+  startRace();
+}
+
+/** From the lesson to the hangar, with the tour. */
+export function finishLesson() {
+  takePressed();
+  wantTour();
+  goHangar();
 }
 
 /** A cup (shared/cups.js) from Practice: a series of races against the AI. */
@@ -136,6 +170,8 @@ function showStandings(view, lines = []) {
 function closeRace() {
   settleAbandoned();
   settleSeasonRace();
+  putLessonAway();
+  client.lesson = null;
   client.tournament = null;
   client.season = false;
   client.challenge = null;
@@ -205,8 +241,9 @@ export function backToMenu() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 export function rebuildSoloRace() {
   const autodrive = client.localPod.autodrive;
-  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(), { alone: client.test, drivers: client.drivers ?? undefined });
-  const title = seasonTitles();
+  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(), { alone: client.test || client.lesson === 'flight', drivers: client.drivers ?? undefined });
+  client.localPod.training = client.lesson === 'flight';
+  const title = client.lesson ? null : seasonTitles();
   for (const pod of pods) pod.title = pod.ai.title ?? title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
   client.localPod.autodrive = autodrive;
   showWorld();

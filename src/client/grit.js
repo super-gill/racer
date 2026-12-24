@@ -261,6 +261,17 @@ export const grit = {
     }
   },
 
+  /** Part of a pod dragging along the ground at x, z with its engines off: sparks and dirt. amount: how many, on average. */
+  scrape(x, z, vx, vz, amount) {
+    amount *= share(x, z);
+    for (let n = some(amount); n > 0; n--) {
+      const keep = randRange(0.4, 0.95);
+      spawn(SPARK, x + randRange(-0.5, 0.5), 0.15, z + randRange(-0.5, 0.5), vx * keep + randRange(-5, 5), randRange(1, 9), vz * keep + randRange(-5, 5),
+        randRange(0.02, 0.045), randRange(0.15, 0.5), Math.random() < 0.3 ? COLORS.boost : COLORS.spark, 1);
+    }
+    this.kickUp(x, z, vx, vz, amount * 0.6);
+  },
+
   /** A pod came down on the ground after a jump, or a boulder did: stones out in a ring. */
   thump(x, z, vx, vz, amount) {
     for (let n = some(amount * share(x, z)); n > 0; n--) {

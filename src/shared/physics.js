@@ -14,6 +14,7 @@ import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.j
 import { buildOf, ramPush, roughFelt, tanksOn } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush, reheatWear } from './flaps.js';
 import { updateWater, waterPush, waterCooling, waterWeight } from './water.js';
+import { burnFuel, crossfeed } from './fuelTanks.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
 import { limiterOn } from './pits.js';
@@ -115,9 +116,9 @@ export function updateEngine(pod, engine, lever, dt) {
   // So does a cooler whose reheat mode bleeds air off the engine (flaps.js).
   overstressEngine(pod, engine, dt, overheated, running ? reheatWear(engine, build) : 0);
 
-  // Fuel: idle, dry revs and afterburner all burn from the shared tank.
+  // Fuel: idle, dry revs and afterburner all burn from the engine's own tank (fuelTanks.js).
   if (running) {
-    pod.fuel -= ((T.fuelBurnIdle + T.fuelBurnDry * engine.power) * map.burn + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt;
+    burnFuel(pod, engine, ((T.fuelBurnIdle + T.fuelBurnDry * engine.power) * map.burn + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt);
   }
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
@@ -190,6 +191,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   updateAirBrakes(pod, controls, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
+  crossfeed(pod, dt);
   // Hot engines make more power: the same extra push on both (flaps.js), so it never turns the pod.
   const hot = heatPush(pod);
   pod.components.engineL.thrust += hot; pod.components.engineR.thrust += hot;
@@ -315,13 +317,14 @@ function land(pod) {
   hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
-/** A pod with its engines off for good: it glides, losing speed slowly, then settles to the ground and slides to a stop. */
+/** A pod with its engines off for good: it glides, losing speed slowly, then crash lands and skids to a stop. */
 export function stepDeadPod(pod, dt) {
-  const gliding = pod.coasting;
-  const friction = Math.exp(-(gliding ? tuning.coastDrag : 1.6) * dt);
-  pod.vx *= friction; pod.vy *= friction;
-  if (gliding && !pod.coasting) emit('grounded', { pod });   // slow enough to settle
-  pod.angVel *= Math.exp(-3 * dt);
+  const gliding = pod.coasting, speed = pod.speed;
+  // In the air the drag grows with speed; the ground takes off the same speed every second, so it comes to a dead stop.
+  const kept = gliding ? Math.exp(-tuning.coastDrag * dt) : speed > 0 ? Math.max(0, 1 - tuning.skidDrag * dt / speed) : 0;
+  pod.vx *= kept; pod.vy *= kept;
+  if (gliding && !pod.coasting) pod.touchDown();
+  pod.angVel *= Math.exp(-(!pod.coasting && speed > 5 ? 1.5 : 4) * dt);
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;

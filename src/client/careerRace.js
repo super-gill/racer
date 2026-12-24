@@ -42,6 +42,7 @@ export function payRace(out) {
   if (client.paid || !client.localPod) return;
   client.paid = true;
   const el = $('results-pay');
+  if (client.lesson) { showLines(el, [out ? 'That happens to everyone. Race again, or go on to your hangar.' : 'Your first race is done. Next, your hangar, where a career starts.']); return; }
   if (client.test) { showLines(el, testLines(out)); return; }
   if (!careerPod()) { el.textContent = 'Free play: career races earn credits.'; return; }
   if (client.challenge) { showLines(el, challengeLines(out)); return; }

@@ -5,8 +5,8 @@ https://github.com/super-gill/racer/blob/main/LICENSE
 The music, the artwork and the game's name are not under that license.
 https://github.com/super-gill/racer/blob/main/LICENSE-ASSETS.md
 
-The code was written with Claude (Anthropic). The race music was created in
-collaboration with ElevenLabs. The menu music was also made with an AI tool.
+The code was written with Claude (Anthropic). The music was created in
+collaboration with ElevenLabs.
 
 ------------------------------------------------------------------------------
 Three.js 0.160.0 (3D graphics), in every version of the game

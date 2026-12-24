@@ -3,6 +3,29 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.74.0] - 2026-12-24
+
+### Added
+- **A flying lesson for new players**, first on the main menu until you have flown it, raced a career race or skipped it, and one of the small buttons after that. Pick how you want to fly (mouse and keyboard, controller or keyboard only), then learn one thing at a time on an empty track: the levers, steering, slowing down, the afterburner, engine heat, fuel and crashing. A card says what to do, in the words of the controls you picked, and the gauge it is talking about lights up. A crash only puts you back
+- **A first race** at the end of it: two laps against five rivals who take it easy, with a tip now and then
+- **A hangar tour** for a new career: the parts, the pod rating, the shops, the race board and the season board, ending with your first event ready to go
+- **Flying School**, a wide, easy track for the lesson. It isn't in any menu, cup or season
+
+## [0.72.0] - 2026-12-24
+
+### Changed
+- **Each engine now has its own fuel tank.** The engine working harder empties its tank faster, and a crossfeed evens them out by itself, so there is nothing to manage. You have the same fuel in all and get just as far on it, and both engines still run dry together
+- The race display has a fuel bar for each tank, left over right. The engine with the emptier tank starts to splutter first, on the last 3% of its tank
+
+## [0.71.0] - 2026-12-24
+
+### Added
+- **Engines splutter on the last of the fuel.** Below 4% of the tank they cut out and catch again with a bang, a spit of flame and a puff of smoke, more and more often until they die. Rivals do it too. It is looks and sound only: no speed is lost before the tank is empty
+- Sounds for the way down: engines winding down, rushing air, thumps and the scrape along the ground
+
+### Changed
+- **Running dry is now one crash landing** instead of a coast followed by a drop. The engines cough and die one after the other, the pod sinks trailing smoke, hits the ground one corner first, slews round, skips and skids to a stop in sparks and dust. It is different every time, but it gets about as far as before, and sliding over the line still counts
+
 ## [0.70.0] - 2026-12-24
 
 ### Added

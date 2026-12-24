@@ -40,6 +40,7 @@ import * as benchView from './benchView.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { audio } from './audio.js';
 import { takePictures } from './partPictures.js';
+import { beginTour, nextStop, endTour, onTour, tourLooksAway, light } from './hangarTour.js';
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
 import { renderer } from './scene.js';
@@ -133,9 +134,12 @@ export function enterHangar(panel = null) {
   refresh(true);
   openPanel(panel);
   room.snap();
+  // Someone new gets shown round (hangarTour.js).
+  beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } });
 }
 
 export function leaveHangar() {
+  endTour();
   state.open = false;
   state.shownCredits = career?.credits ?? null;
   mouseAt = null;
@@ -588,6 +592,8 @@ function onChange(e) {
 const actions = {
   close: () => closePanel(),
   leave: () => handlers.leave(),
+  tournext: () => { if (!nextStop(career)) focusFirst(); },
+  tourskip: () => { endTour(); openPanel(null); },
   open: (id) => openPanel(id),
   slot: (id) => openPanel('slot', id),
   fit: (id) => {
@@ -698,7 +704,7 @@ function placeTags() {
   const right = innerWidth - $('hangar-stats').offsetWidth - 24;
   const tags = [...$('hangar-tags').children].map((el) => ({ el, id: el.dataset.tag, p: points[el.dataset.tag], w: el.offsetWidth }));
   const lines = [];
-  const show = !state.panel || state.panel === 'slot';
+  const show = state.panel === 'slot' || (!state.panel && !tourLooksAway());
   for (const above of [true, false]) {
     const placed = [], step = above ? -28 : 28;
     for (const t of tags.filter((x) => !PLACES[x.id] && ABOVE.has(x.id) === above).sort((a, b) => a.p.x - b.p.x)) {
@@ -778,7 +784,7 @@ function renderStats(after, name) {
 /** The hangar's keys. Returns nothing: it uses them all. */
 export function hangarKeys(pressed) {
   if (!state.open) return;
-  if (pressed.has('Escape') || pressed.has('Backspace')) { if (!closePanel()) handlers.leave(); return; }
+  if (pressed.has('Escape') || pressed.has('Backspace')) { if (onTour()) endTour(); else if (!closePanel()) handlers.leave(); return; }
   for (const [code, place] of Object.entries(PLACE_KEYS)) if (pressed.has(code) && isThere(place)) { openPanel(place); return; }
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
@@ -799,6 +805,7 @@ export function hangarKeys(pressed) {
     ? [...$('hangar-panel').querySelectorAll('button:not(:disabled), input, select')].filter((b) => !b.closest('.setting-row') || b.classList.contains('on') || b === at)
     : [...$('hangar-tags').querySelectorAll('.tag:not(.hide)')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
       .concat([...$('hangar-bar').querySelectorAll('button:not(:disabled)')]);
+  if (onTour()) stops.unshift(...$('hangar-tour').querySelectorAll('button'));
   const k = stops.indexOf(at);
   stops[k < 0 ? (along > 0 ? 0 : stops.length - 1) : (k + along + stops.length) % stops.length]?.focus();
 }
@@ -829,5 +836,6 @@ export function drawHangarFrame(dt) {
   room.drawHangar(dt);
   if (bench) benchView.draw(dt, benchPieces(career), $('hangar-panel'));
   placeTags();
+  if (onTour()) light();
 }
 let signShown = false;

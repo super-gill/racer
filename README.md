@@ -259,6 +259,15 @@ A button for catching a fishtail: hold **G**, in any scheme.
 
 AI drivers don't use it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
 
+### 4.5 The flying lesson and the hangar tour
+**Flying lesson** on the main menu teaches the game to someone new. It is the first button until they have flown it, skipped it or raced a career race, then one of the small ones. It asks how you want to fly (which sets the control scheme), then goes through eight steps (seven without the mouse) alone on the Flying School track:
+
+- The pod is held on the grid until the mouse is captured and both levers are at full, so there is no hurry to read.
+- Each step ends when the pilot has done it: followed the road past a bend each way, slowed down, lit the afterburner for two seconds, run the engines to the red line and let them cool. Fuel and crashing are only told.
+- A crash that would destroy the pod only wrecks it, and it comes back mended. The tank never gets low. A pod that is stuck or facing backwards is told how to recover.
+
+Then two laps against five slow rivals (AI level `school`: below Easy, no afterburner), which earn nothing, and on to the hangar. The **hangar tour** starts there, and also the first time anyone with no career races opens the hangar. Esc ends it. Which of the two a player has had is saved in the browser (`pod-proto.lessons`).
+
 ## 5. Gameplay rules in this build
 
 ### 5.1 Race
@@ -445,14 +454,16 @@ A small tank of water sprayed into the engines while the afterburner is lit, as 
 - Cooling, water weight and ramp are in the tuning panel under "Water injection" (`src/shared/water.js`).
 
 ### 5.5 Fuel
-- Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
+- Each engine has a tank of its own, and burns from it all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
+- **Two tanks, one race's worth of fuel.** The engine working harder (the outside one in a turn, or one on its own afterburner) empties its tank faster. An automatic crossfeed evens them out, 4% of the difference a second, so there is nothing to manage: how far you get goes by the two together, and they always run dry at the same moment. The gap between them is drawn larger than life (12 times, up to 20% of a tank): in a race the engines burn so nearly the same that you would never see it. The race display has a bar for each, left over right (`src/shared/fuelTanks.js`).
 - **Fuel is weight.** A full tank makes the pod 25% heavier by default, so it accelerates and turns more slowly. The pod gets lighter as fuel burns. Top speed isn't affected.
 - Fuel is the **race-long** budget: how much afterburner you can afford across the whole race.
-- **Running dry** shuts everything down. Both engines flame out and the pod coasts with no thrust or steering, then settles to the ground below 15 sim units per second (about 105 km/h) and slides to a stop. You are still in the race while it rolls: coast over the finish line and you finish in the place you crossed it. Stop short and you're out (shown as "Out: Out of fuel"). It is only destroyed if it hits a wall or rock above its wreck speed on the way.
+- **Running dry** shuts everything down. Both engines cough and die, one after the other, and the pod sinks with no thrust or steering. It crash lands once it is down to between 40% and 60% of the speed it had (never below 15 sim units per second, about 105 km/h), at random, slews one way or the other and skids to a stop. How it comes down differs every time, but how far it gets hardly does: from 100 units per second it rolls 170 to 195. You are still in the race while it moves: slide over the finish line and you finish in the place you crossed it. Stop short and you're out (shown as "Out: Out of fuel"). It is only destroyed if it hits a wall or rock above its wreck speed on the way.
+- **Nearly dry:** on the last 3% of its tank (about 7 seconds at full dry) an engine cuts out and catches again with a bang, a spit of flame and a puff of smoke, more often the closer it gets to empty. The emptier side starts first. Rivals do it too. It is looks and sound only (`src/client/splutter.js`): the engines pull as normal until the last drop.
 - A race without afterburner takes a bit over half a tank. What's left buys roughly 30 s of afterburner across the whole race, so you can't just hold Shift on every straight: heavy use runs you dry on the last lap.
 - **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
 - The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
-- Running dry after you've crossed the line doesn't change your result; the pod just coasts to a stop.
+- Running dry after you've crossed the line doesn't change your result; the pod just comes down and skids to a stop.
 
 ### 5.5.1 Fuel map
 Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the pod.
@@ -798,8 +809,11 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
 | Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
+| Fuel | Crossfeed between the tanks | 0.04 | How fast the two engines' tanks even out (share of the difference a second) |
 | Fuel | Dry tank: coasting drag | 0.5 | How fast a pod with its engines off loses speed while it glides |
-| Fuel | Dry tank: settles below | 15 | Speed at which a gliding pod drops to the ground and slides to a stop |
+| Fuel | Dry tank: crash lands at (lowest share of speed / highest share) | 0.4 / 0.6 | It hits the ground once it is down to a random share of the speed its engines died at |
+| Fuel | Dry tank: always down below | 15 | It never holds off the ground below this speed |
+| Fuel | Dry tank: skid drag | 16 | Speed lost per second skidding along the ground |
 | Fuel mapping | Rich: extra power / heat / burn | 0.04 / 0.15 / 0.2 | Rich map: extra dry thrust, heat from revs, idle and dry fuel burn (three sliders) |
 | Fuel mapping | Lean: power lost / less heat / less burn | 0.04 / 0.12 / 0.15 | Lean map: the same, the other way (three sliders) |
 | Crashes | Wreck impact speed (perfect pod) | 55 | Impact speed that destroys a perfect pod; wear lowers it |
@@ -901,6 +915,7 @@ pod-racer/
     flaps.js              coolers: working heat, thermostats, vents, reheat modes, drag and the hot-engine power bonus
     hazards.js            rock gardens, falling rocks and furnace vents: their timing and what they do to a pod
     water.js              water injection: flow, push, cooling and weight
+    fuelTanks.js          a tank on each engine, and the crossfeed between them
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     damage.js             part condition, impact and overstress damage, destroyed pods
@@ -932,6 +947,9 @@ pod-racer/
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
+    lessons.js            which parts of the tutorial this player has had
+    flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
+    hangarTour.js         the tour of the hangar
     lanPlay.js            LAN races, this browser's side
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
@@ -942,6 +960,8 @@ pod-racer/
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
     grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
+    splutter.js           engines cutting out and catching on the last of the fuel: looks and sound only
+    crashLanding.js       how a pod with dead engines comes down, skips and skids
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging, bucking and turn roll of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
@@ -1024,7 +1044,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 ### 7.8 Checks
 
 - `npm test`: races every track without graphics, and the LAN race room. A few minutes.
-- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
 - `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.

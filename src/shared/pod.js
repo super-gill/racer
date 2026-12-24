@@ -11,6 +11,7 @@ import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCen
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
+import { randRange } from './utils.js';
 
 /** Fresh state for one jet engine. */
 export function newEngineState() {
@@ -49,6 +50,7 @@ export class Pod {
     this.ai = ai;
     this.crew = crew;
     this.autodrive = false;          // a human pod driven by the AI (testing, or after finishing)
+    this.training = false;           // on the flying lesson: a crash that would destroy it only wrecks it, and it comes back as new
     this.reset(0, 0);
   }
 
@@ -73,10 +75,12 @@ export class Pod {
     this.components.engineL.integrity = this.components.engineR.integrity = worn.engine;
     this.components.cockpit.integrity = worn.cockpit;
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (engines off for good, coasting to a stop)
+    this.touchSpeed = Infinity;     // engines off: the speed it hits the ground at, Infinity once it is down
     // Tank size comes from the pod's build; a sprint starts part full, a long race adds extra tanks (fuelLoad in tracks.js).
     const load = trackInfo.fuelLoad ?? 1;
     this.tankScale = Math.max(1, load);
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
+    this.fuelLean = 0;              // how much more of it is in the left engine's tank than the right's (fuelTanks.js)
     this.water = waterCapacity(this);   // seconds of water injection left, 0 without a kit (water.js)
     this.waterFlow = 0;             // how hard it is spraying now, 0 to 1
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
@@ -203,13 +207,21 @@ export class Pod {
     this.shutDown();
   }
 
-  /** Engines off for good. A moving pod glides first and settles once it has slowed (stepDeadPod). */
+  /** Engines off for good. A moving pod sinks as it slows, crash lands and skids to a stop (stepDeadPod). */
   shutDown() {
     this.waterFlow = 0;
     this.state = 'dead';
-    if (!this.coasting) emit('grounded', { pod: this });
+    this.touchSpeed = Math.max(tuning.settleSpeed, this.speed * randRange(tuning.touchdownLow, tuning.touchdownHigh));
+    if (!this.coasting) this.touchDown();
   }
 
-  /** Engines off but still gliding, too fast to settle to the ground. */
-  get coasting() { return this.state === 'dead' && this.speed > tuning.settleSpeed; }
+  /** Down for good: whichever corner digs in first slews it round, either way. It still slides the way it was going. */
+  touchDown() {
+    this.touchSpeed = Infinity;
+    this.angVel += (Math.random() < 0.5 ? -1 : 1) * randRange(0.4, 1.4) * Math.min(1, this.speed / 35);
+    emit('grounded', { pod: this });
+  }
+
+  /** Engines off but not down on the ground yet. */
+  get coasting() { return this.state === 'dead' && this.speed > this.touchSpeed; }
 }

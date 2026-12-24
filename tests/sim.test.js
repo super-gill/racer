@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset' or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'school' (the flying lesson's track) or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -16,7 +16,8 @@ import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
-import { TRACKS } from '../src/shared/tracks.js';
+import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
+import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -33,6 +34,7 @@ import { wrapAngle } from '../src/shared/utils.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
 import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
+import { tankLevel } from '../src/shared/fuelTanks.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { heatTargetOf, topHeat } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
@@ -343,6 +345,10 @@ function dryTankChecks() {
     }
     if (speed >= 60 && r.dist < speed) errors.push(`running dry at ${speed} only coasted ${r.dist.toFixed(0)}`);
   }
+  // It crash lands at a random speed, but that mustn't be what decides whether it reaches the line: it gets about as far every time.
+  const runs = Array.from({ length: 20 }, () => runDry(100).dist), far = Math.max(...runs), short = Math.min(...runs);
+  console.log(`\n=== Running dry at 100 ===\n  rolls ${short.toFixed(0)} to ${far.toFixed(0)} units`);
+  if (short < 160 || far > 205) errors.push(`running dry at 100 rolls anything from ${short.toFixed(0)} to ${far.toFixed(0)}`);
   const wall = runDry(100, { turn: Math.PI / 2 });
   if (wall.pod.state !== 'crashed' || wall.crashes !== 1 || wall.outs !== 1 || wall.pod.dnf !== 'Out of fuel') errors.push('coasting hard into a wall did not destroy the pod');
   const bump = runDry(35, { turn: Math.PI / 2 });
@@ -383,6 +389,26 @@ function fuelChecks() {
   if (!(idle > 0)) errors.push('engines burn nothing at idle');
   if (!(lit > dry * 3)) errors.push(`afterburner burn (${lit.toFixed(2)}) not well above full dry (${dry.toFixed(2)})`);
   console.log(`\n=== Fuel ===\n  4 s burn: idle ${idle.toFixed(2)}, full dry ${dry.toFixed(2)}, afterburner ${lit.toFixed(2)}`);
+  // A tank on each engine: the harder worked one empties faster, the crossfeed evens them out, and they run dry together.
+  {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const hold = (left, right, seconds, more = {}) => { for (let t = 0; t < seconds && pod.fuel > 0; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost: false, ...more }, FIXED_DT); };
+    const levels = () => [tankLevel(pod, 'engineL'), tankLevel(pod, 'engineR')], gap = () => { const [l, r] = levels(); return r - l; };
+    const adds = () => Math.abs((levels()[0] + levels()[1]) / 2 - pod.fuel / fuelCapacity(pod)) < 1e-9;
+    pod.fuel = 60;                  // two full tanks can't be far apart
+    hold(1, 0, 10);
+    const apart = gap();
+    if (!(apart > 0.1 && apart < 0.21) || !adds()) errors.push(`working the left engine alone leaves the tanks ${apart.toFixed(3)} apart`);
+    hold(0.5, 0.5, 60);
+    if (!(gap() > 0 && gap() < apart * 0.2)) errors.push(`the crossfeed left the tanks ${gap().toFixed(3)} apart, from ${apart.toFixed(3)}`);
+    pod.fuel = 6;
+    hold(1, 0, 4);
+    const low = levels();
+    if (!(low[0] > 0 && low[0] < low[1] && adds())) errors.push(`low tanks: ${low.map((x) => x.toFixed(3))}`);
+    hold(1, 0, 100);
+    if (Math.max(...levels()) > 0.001) errors.push(`one tank ran dry before the other: ${levels()}`);
+    console.log(`  tanks: 10 s on the left engine alone puts them ${(apart * 100).toFixed(1)}% apart`);
+  }
   // Every track leaves a real budget: enough to finish dry, and some afterburner on top.
   for (const def of TRACKS) {
     loadTrack(def.id);
@@ -2320,9 +2346,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'school'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -2605,6 +2631,35 @@ for (const def of TRACKS.filter((t) => wanted(t.id))) {
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
+
+/** The flying school: not in the game's list of tracks, slow rivals that all get round, and crashes that don't count. */
+function schoolChecks() {
+  console.log('\n=== Flying school ===');
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`Flying school: ${what}`); };
+  check(!isTrackId(SCHOOL_TRACK.id), 'no menu, cup or season can pick it');
+  const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { drivers: AI_DRIVERS.map((d) => ({ ...d, level: 'school' })) });
+  check(trackInfo === SCHOOL_TRACK, 'it loads');
+  me.autodrive = true;
+  let lit = false;
+  while (pods.some((p) => p.active) && race.time < 200) {
+    simStep(FIXED_DT);
+    lit ||= pods.some((p) => p !== me && p.components.engineL.afterburner > 0);
+  }
+  const rivals = pods.filter((p) => p !== me).map((p) => p.finishTime);
+  check(pods.every((p) => p.finished && !p.crashCount), 'the whole field finishes without a crash');
+  check(!lit && Math.min(...rivals) > me.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${me.finishTime?.toFixed(0)})`);
+  const [pupil] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
+  pupil.training = true;
+  while (race.phase === 'countdown') simStep(FIXED_DT);
+  hitPod(pupil, pupil.x, pupil.y, 500, 'Hit a wall', true);
+  check(pupil.state === 'crashed' && !pupil.dnf, 'a crash on the lesson wrecks the pod but not the race');
+  for (let t = 0; t < 3; t += FIXED_DT) simStep(FIXED_DT);
+  check(pupil.state === 'racing' && pupil.components.cockpit.integrity === 1, 'and it comes back as new');
+  drainEvents();
+  return fails;
+}
+if (wanted('school')) failures.push(...schoolChecks());
 
 /**
  * A full solo tournament the way the client plays it: each race runs until the human is done, the
