@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -19,7 +20,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
-const AT_ONCE = 5;                                  // parts running side by side
+const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -34,6 +35,17 @@ async function launch() {
     try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
   }
   return null;
+}
+
+/**
+ * Lets everything else go before the browser's drawing process. Without a graphics card it takes every core it
+ * can get, and on Windows it runs above normal priority, which held up the game host and the pages for a minute at a time.
+ */
+async function drawLast(browser) {
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+  for (const { type, id } of processInfo) if (type === 'GPU') os.setPriority(id, os.constants.priority.PRIORITY_BELOW_NORMAL);
+  await session.detach();
 }
 
 const SITE_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg' };
@@ -721,7 +733,8 @@ const parts = {
     check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
     await openPods('yours');
     const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
-    await card('Sharktooth').locator('[data-do="usepod"]').click();
+    // By its id: the wreck can be another Sharktooth.
+    await click(`[data-do="usepod"][data-id="${bought.parked[0].id}"]`);
     check('and one click puts it on the stands', (await career()).pod.name === 'Sharktooth' && (await page.locator('#hangar').textContent()).includes('Sharktooth'));
     await card('Old Faithful').locator('[data-do="asksell"]').click();
     await click('[data-do="podno"]');
@@ -808,8 +821,8 @@ const parts = {
     for (const { hidden } of [a, b]) await hidden('#lobby-screen');
     await a.page.waitForFunction(() => __dev.race.phase !== 'countdown');
     check('and race once both are ready', await b.page.evaluate(() => __dev.pods.length === 6));
-    await a.page.keyboard.press('p');
-    await a.toast('No pausing');
+    // Watching before the key goes down: the race's next message takes its place.
+    await Promise.all([a.toast('No pausing'), a.page.keyboard.press('p')]);
     check('there is no pausing on a LAN', true);
   },
 
@@ -851,9 +864,10 @@ const parts = {
 
 const server = await startServer();
 const browser = await launch();
+await drawLast(browser);
 try {
-  // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
-  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
+  // Parts don't share anything saved, so they run side by side: a few at a time, as many pages at once
+  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE; five still did, now and then). The longest goes first.
   const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
     .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career') || Number(b === 'pods') - Number(a === 'pods'));
   const runNext = async () => {
