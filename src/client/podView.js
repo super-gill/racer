@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { scene } from './scene.js';
 import { particles, COLORS, effects } from './effects.js';
+import { grit } from './grit.js';
 import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
@@ -17,6 +18,7 @@ import { clamp, damp, randRange } from '../shared/utils.js';
 const _world = new THREE.Vector3();
 /** Distance (units) between puffs of a water injection trail, and how far behind the nozzle it forms: past the flame. */
 const WATER_PUFF = 1.3, WATER_SMOKE_BACK = 3.5;
+const GRIT_RATE = 170;              // stones a second off each engine on full rough at 60 units/s
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -236,13 +238,17 @@ export class PodView {
       particles.spawn(_world.x + randRange(-0.8, 0.8), 0.4, _world.z + randRange(-0.8, 0.8),
         pod.vx * 0.12 + randRange(-2, 2), randRange(0.5, 2) * (thick ? 3 : 1), pod.vy * 0.12 + randRange(-2, 2),
         { size: randRange(1, 1.8), grow: thick ? 6 : 4.5, life: randRange(0.9, 1.6), color: COLORS.dust, alpha: thick ? 0.5 : 0.32 });
-      if (rough > 0.5 && speed > 30 && Math.random() < 0.5) {
-        // A stone flicked up from under the engines.
-        particles.spawn(_world.x, 0.6, _world.z, pod.vx * 0.4 + randRange(-6, 6), randRange(4, 9), pod.vy * 0.4 + randRange(-6, 6),
-          { size: randRange(0.25, 0.45), grow: 0, life: randRange(0.4, 0.7), color: COLORS.dirt, alpha: 0.95, drag: 0.5 });
-      }
     }
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    // Grit off the rough (a rock garden too) and off broken salt crust, from under the front of each engine.
+    const loose = Math.max(rough, crust ? 0.4 : 0);
+    if (loose > 0.05 && speed > 12) {
+      const reach = pod.spec.engine.length * 0.7;
+      for (const [visual] of engines) {
+        visual.exhaust.getWorldPosition(_world);
+        grit.kickUp(_world.x + fx * reach, _world.z + fy * reach, pod.vx, pod.vy, dt * GRIT_RATE * loose * clamp(speed / 60, 0, 1.4));
+      }
+    }
     for (const [visual, engine] of engines) {
       visual.exhaust.getWorldPosition(_world);
       if (engine.afterburner > 0.3 && Math.random() < 0.8) {

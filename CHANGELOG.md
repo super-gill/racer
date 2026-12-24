@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.63.0] - 2026-12-24
+
+### Added
+- **Grit, debris and sparks**, made for the cockpit view and larger than life from the chase cameras. Rough ground, rock gardens and salt crust throw up stones that come at you past the engines. Walls and rocks give sparks, chips in their own colour and scraps of your paint. Two pods touching spark, and lose bits of bodywork when they hit hard. Landings, falling rocks and wrecks throw up more too. It is all looks: nothing changes how a pod drives or wears
+
+## [0.62.0] - 2026-12-24
+
+### Added
+- **Pods roll through hard turns**: the two engines roll together round the middle of the pod, outside engine on top, which twists the cables and rolls the cockpit after them, about half as far. All the bucking and swinging goes on as before, and the engines still point along their thrust. Looks only: handling is unchanged
+- Tuning "Turn roll" (Visual) sets how far: 0.45 by default, 0 is off, 1 stacks the engines one over the other in the hardest turns
+
+### Changed
+- In the cockpit view the horizon's lean eases off as it grows, so the extra roll doesn't tip it right over
+
 ## [0.61.0] - 2026-12-24
 
 ### Added
@@ -25,6 +39,14 @@ Versions stay below 1.0 until the first full release.
 
 ### Changed
 - The pages find their files by relative paths, so the game also runs from a subfolder of a web address
+
+## [0.58.0] - 2026-12-24
+
+### Changed
+- **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
+- What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
+- Loose pieces are behind a button at the top, to repair or sell
+- **Fire it up** spins the turbine and lights the burner
 
 ## [0.57.0] - 2026-12-24
 

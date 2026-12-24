@@ -454,7 +454,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
-- **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss, and wear the part that hit.
+- **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
 - **Pod contact:** pods bump each other and slide along each other's sides: the gap between engines and cockpit counts as solid, so they don't hook together. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
@@ -603,6 +603,8 @@ Struts make a pod a little heavier and tougher than cables. **Pod build effect**
 ### 5.8.4 The engine bench: building an engine out of two
 You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (5 in the hangar).
 
+The engine stands there taken apart, in the order the air goes through it: compressor on the right, then burner, then turbine. Under each piece are the arrows to swap it for another you own, what it does and its setting. The arrow between the compressor and the burner is green when they suit each other. What the engine would do to your pod runs along the bottom.
+
 - **Two pieces.** The **burner** makes the push, the heat and the fuel burn. The **turbine** sets the spool-up, the red line, the wear and how the engine takes a beating. Weight is half and half. Both pieces of one engine add up to exactly that engine. The compressor is a part of its own.
 - **Airflow.** Once an engine has been changed, its burner has to suit the compressor: each burner wants so much air and each compressor gives so much (100 on the stock parts). Within 4 they are **balanced** and give all they have. A burner too big is **starved**: less push, more heat. A compressor too big is **surging**: it stalls easily and the pod twitches. The further apart, the worse.
 - **Settings.** The burner, the turbine and the compressor each go up to three steps either way: push against cooling, spool-up against red line, air against stalls. A step is worth about one rating point, and the burner's and compressor's move the airflow too, so a near miss can be brought into balance.
@@ -732,7 +734,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
-| Visual | Hover height, bob, bank, pod sway, engine shake | 1.6 / 0.25 / 0.12 / 1 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. 0 turns either off |
+| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 1.6 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
 | Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -853,8 +855,9 @@ pod-racer/
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
+    grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
-    podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
+    podRig.js             loose, visual-only swinging, bucking and turn roll of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
     cockpitView.js        the cockpit camera: seat, share of the sway
     dashboard.js          the cockpit's instruments, in place of the race display in that view
@@ -871,6 +874,7 @@ pod-racer/
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
     engineBench.js        the engine bench's page: the plan on the stand and what it would make
+    benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of the parts for the shops, taken from their 3D models

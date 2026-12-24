@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -19,6 +19,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
+const AT_ONCE = 5;                                  // parts running side by side
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -209,6 +210,55 @@ const parts = {
     check('leaving the race gets out', true);
   },
 
+  async roll(browser, errors) {
+    const { page, hidden, click, menuPage } = await open(browser, '?autodrive', errors);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    // The rig on its own, held in a steady turn (right is positive), with the shaking off.
+    const held = (turnRoll, angVel) => page.evaluate(([amount, turn]) => {
+      Object.assign(__dev.tuning, { turnRoll: amount, engineShake: 0 });
+      const me = __dev.pods.find((p) => p.human), { rig, model } = __dev.views.get(me.id);
+      const pod = { ...me, heading: 0, speed: 90, angVel: turn, vx: 90, vy: 0, x: 0, y: 0, components: me.components };
+      model.body.rotation.x = 0;
+      rig.reset();
+      for (let i = 0; i < 180; i++) rig.update(pod, 1 / 60, [1.6, 1.6, 1.28]);
+      const [l, r] = model.engines.map((e) => e.group.position), deg = 180 / Math.PI;
+      return { tilt: Math.atan2(l.y - r.y, r.z - l.z) * deg, twist: rig.twist.angle * deg, clear: Math.min(l.y, r.y) - model.engineRadius };
+    }, [turnRoll, angVel]);
+    const some = await held(0.45, 1), left = await held(0.45, -1), full = await held(1, 1), off = await held(0, 1);
+    check('a hard right turn rolls the engines, left one on top', some.tilt > 30 && some.tilt < 50, JSON.stringify(some));
+    check('and a left turn the other way', left.tilt < -30, JSON.stringify(left));
+    check('the cockpit follows, less', some.twist > 10 && some.twist < some.tilt * 0.6);
+    check('at 1 they stack, clear of the ground', full.tilt > 80 && full.tilt < 100 && full.clear > 0, JSON.stringify(full));
+    check('at 0 they stay level', Math.abs(off.tilt) < 3 && off.twist === 0, JSON.stringify(off));
+  },
+
+  async grit(browser, errors) {
+    const { page } = await open(browser, '?solo&autodrive', errors);
+    // What one event throws up beside your own pod, and how much is ever in the air at once.
+    const made = await page.evaluate(() => {
+      const { grit, pods } = /** @type {any} */ (window).__dev;
+      const pod = pods.find((p) => p.human), other = pods.find((p) => !p.human);
+      const after = (f) => { grit.clear(); grit.update(0.001); f(); return grit.count(); };
+      const hit = { pod, x: pod.x + 1, y: pod.y + 1, strength: 40 };
+      return {
+        rough: after(() => grit.kickUp(pod.x, pod.y, 60, 0, 50)),
+        wall: after(() => grit.impact({ ...hit, kind: 'wall' })),
+        pod: after(() => { grit.update(1); grit.impact({ ...hit, kind: 'pod', other }); }),
+        pileUp: after(() => { for (let i = 0; i < 100; i++) { grit.kickUp(pod.x, pod.y, 60, 0, 50); grit.wreck(pod, 30, 0); } }),
+        far: after(() => grit.impact({ ...hit, x: 9000, kind: 'wall' })),
+        gone: after(() => { grit.impact({ ...hit, kind: 'wall' }); grit.update(3); grit.update(0.001); }),
+      };
+    });
+    check('rough ground throws up grit', made.rough.bits > 40, JSON.stringify(made.rough));
+    check('a wall gives sparks and debris', made.wall.bits > 60 && made.wall.scraps > 0, JSON.stringify(made.wall));
+    check('so does another pod', made.pod.bits > 30 && made.pod.scraps > 0, JSON.stringify(made.pod));
+    check('a pile-up stays within the limit', made.pileUp.bits <= 900 && made.pileUp.scraps <= 60 && made.pileUp.dust <= 36, JSON.stringify(made.pileUp));
+    check('nothing is made out of sight', made.far.bits === 0);
+    check('and it all clears away', made.gone.bits === 0 && made.gone.scraps === 0, JSON.stringify(made.gone));
+  },
+
   async water(browser, errors) {
     const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
     await click('[data-go="practice"]');
@@ -396,13 +446,39 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
     await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
+    check('with one engine there is nothing to swap in', await page.locator('[data-do="swap"]').evaluateAll((all) => all.length === 4 && all.every((b) => b.disabled)));
     await click('#hangar-panel [data-do="fire"]');
     check('it shows the airflow, the limit and how it runs', await text('#hangar-panel').then((page) => ['Burner wants', 'under', 'It runs clean'].every((said) => page.includes(said))));
     check('and builds nothing until told to', !(await career()).items.some((it) => it.build));
     await page.fill('#engine-name', 'Old Smokey');
     await click('#hangar-panel [data-do="buildit"]');
-    const engine = await career().then((c) => c.items.find((it) => it.id === c.fitted.engines));
+    const built = await career(), engine = built.items.find((it) => it.id === built.fitted.engines);
     check('a built engine is saved, on the pod', engine.name === 'Old Smokey' && engine.build.set.turbine === 1, JSON.stringify(engine));
+    // A second engine: its burner goes into a new one, built and fitted in one go.
+    await page.evaluate(async () => {
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), { addItem } = await import(new URL('shared/garage.js', document.baseURI).href);
+      addItem(saved, { slot: 'engines', part: 'warden', cond: 0.7 });
+      addItem(saved, { slot: 'engines', part: 'strada', cond: 0.6 });
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
+    await page.selectOption('#engine-stand', 'new');
+    await click('#hangar-panel [data-do="swap"][data-id="burner:1"]');
+    await click('#hangar-panel [data-do="swap"][data-id="turbine:1"]');
+    await click('#hangar-panel [data-do="buildfit"]');
+    const mixed = await career().then((c) => ({ on: c.items.find((it) => it.id === c.fitted.engines), loose: c.pieces.map((p) => `${p.part} ${p.kind}`).sort() }));
+    check('two spares make a new engine, fitted, with the rest loose', mixed.on.build?.burner.part === 'strada' && mixed.on.build.turbine.part === 'warden'
+      && mixed.loose.join() === 'strada turbine,warden burner', JSON.stringify(mixed));
+    await click('#hangar-panel [data-do="shelf"]');
+    await click('#hangar-panel [data-do="piecesell"]');
+    check('and a loose piece can be sold', (await career()).pieces.length === 1);
+    // Back to the same career as before for what follows.
+    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), built);
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');
@@ -554,13 +630,20 @@ const parts = {
 const server = await startServer();
 const browser = await launch();
 try {
-  // Parts don't share anything saved, so they run side by side.
-  await Promise.all(Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan')).map(async ([name, run]) => {
-    const errors = [], began = Date.now();
-    try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
-    check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
-    console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
-  }));
+  // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
+  // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
+  const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
+    .sort(([a], [b]) => Number(b === 'career') - Number(a === 'career'));
+  const runNext = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, run] = next;
+      const errors = [], began = Date.now();
+      try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
+      console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, runNext));
 } finally {
   await browser.close();
   server.kill();
