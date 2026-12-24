@@ -24,7 +24,7 @@
  */
 import { tuning } from './tuning.js';
 import { buildOf } from './podBuild.js';
-import { podMass, brakeSpin } from './physics.js';
+import { podMass, brakeSpin, burnerSpin, turningPull } from './physics.js';
 import { clamp, wrapAngle } from './utils.js';
 
 /**
@@ -33,8 +33,7 @@ import { clamp, wrapAngle } from './utils.js';
  */
 export function settlingSpin(pod) {
   const build = buildOf(pod);
-  const { engineL, engineR } = pod.components;
-  const torque = (engineL.thrust - engineR.thrust) * build.thrust * tuning.turnGain * build.turn / podMass(pod);
+  const torque = turningPull(pod) * build.thrust * tuning.turnGain * build.turn / podMass(pod);
   return torque / (tuning.angularDamping * build.damping) + brakeSpin(pod);
 }
 
@@ -56,20 +55,23 @@ export function assistedSplit(levers, pod, steer, dt, analogue = false) {
 
   // Spin rate asked for. With no key held, line the nose up with the travel direction
   // (in the air too, so the pod lands straight instead of digging in sideways).
-  const brakes = brakeSpin(pod);
+  const brakes = brakeSpin(pod), burner = burnerSpin(pod);
   let want = levers.steerDemand * T.assistTurnRate;
   const speed = Math.hypot(pod.vx, pod.vy);
   if (levers.steerDemand === 0 && speed > 8) {
     const slip = wrapAngle(Math.atan2(pod.vy, pod.vx) - pod.heading);
-    // An air brake on one side is a turn asked for: a pod in a turn always slides a little, so don't straighten that out.
-    const turning = clamp(Math.abs(brakes) / 0.3, 0, 1);
+    // An air brake or an afterburner on one side is a turn asked for: a pod in a turn always slides a little, so don't straighten that out.
+    const turning = clamp(Math.abs(brakes + burner) / 0.3, 0, 1);
     if (Math.abs(slip) < 1.4) want = clamp(slip * T.assistStraighten, -T.assistTurnRate, T.assistTurnRate) * (1 - turning);
   }
 
   // Where the spin is heading: part way from the current spin to what the engines are pushing for.
   const spinAhead = pod.angVel + T.assistLookahead * (settlingSpin(pod) - pod.angVel);
+  // One afterburner's turn is allowed too, but it doesn't add to the stick's: the sharper of the two is the turn made
+  // (they cancel if they pull opposite ways), and the levers only split for what the burner isn't doing already.
+  if (burner !== 0) want = want * burner > 0 ? Math.sign(burner) * Math.max(Math.abs(want), Math.abs(burner)) - burner : want;
   const feedForward = want / Math.max(0.1, T.assistTurnRate);
-  want += brakes;   // the brakes' turn comes on top of the engines', and the engines don't have to make it
+  want += brakes + burner;   // the brakes' turn comes on top, and the levers don't have to make either
   // Never pull a lever back as far as classic full lock: an engine kept higher in its revs answers
   // faster (spool-up is slow near idle, physics.js), so the assist can stop a spin in time.
   // Stopping a spin may use the full lever range: that is when the help matters most.

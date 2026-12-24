@@ -8,7 +8,7 @@ import { toast, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
 import { alarms, ALARM_VOLUMES } from './alarms.js';
 import { music, VOLUME_STEPS } from './music.js';
 import { takePressed } from './input.js';
-import { PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout } from './gamepad.js';
+import { PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents } from './gamepad.js';
 import { STEER_RATES, steerRate, steerRateName, setSteerRate } from './steerRate.js';
 import { choosePod, fillPodSelect, savedDifficulty, saveDifficulty } from './lobby.js';
 import { loadCareer, resetCareer } from './careerStore.js';
@@ -37,6 +37,7 @@ export function initMainMenu() {
     setting: (name, value) => {
       if (name === 'control') setControlMode(value);
       else if (name === 'pad-layout') setPadLayout(value);
+      else if (name === 'pad-vents') setVents(value);
       else if (name === 'steer-circuit') setSteerRate('circuit', Number(value));
       else if (name === 'steer-sprint') setSteerRate('sprint', Number(value));
       else if (name === 'camera') setCameraView(value);
@@ -77,6 +78,7 @@ export function renderSettings() {
   $('set-steer').style.display = ['mouse', 'pad'].includes(client.controlMode) ? '' : 'none';
   $('set-pad').style.display = client.controlMode === 'pad' ? '' : 'none';
   $('set-pad-layout').innerHTML = settingRow('pad-layout', PAD_LAYOUTS.map((l) => [l, PAD_LAYOUT_NAMES[l]]), padLayout());
+  $('set-pad-vents').innerHTML = settingRow('pad-vents', [['hand', 'By hand'], ['auto', 'Automatic']], ventsChoice());
   $('set-pad-note').textContent = PAD_LAYOUT_NOTES[padLayout()];
   $('set-steer-circuit').innerHTML = settingRow('steer-circuit', steerOptions, steerRate('circuit'));
   $('set-steer-sprint').innerHTML = settingRow('steer-sprint', steerOptions, steerRate('sprint'));

@@ -34,7 +34,7 @@ import { alarms } from './alarms.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, readLocalInput } from './input.js';
 import { mouse, updateMouse, wheelBalance } from './mouse.js';
-import { padWheel } from './gamepad.js';
+import { padWheel, ventsByHand } from './gamepad.js';
 import { steerRateName, steerLimit } from './steerRate.js';
 import { savedPod, savedTrack, savedDifficulty } from './lobby.js';
 import { openPage } from './menu.js';
@@ -142,6 +142,7 @@ function frame(now) {
   updateHud(dt, {
     control: controlName(),
     pad: client.controlMode === 'pad',
+    handVents: client.controlMode === 'pad' && client.screen === 'race' && ventsByHand(),
     mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : client.controlMode === 'mouse' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown',

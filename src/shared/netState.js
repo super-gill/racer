@@ -152,12 +152,14 @@ export function versionMismatchText(host, page) {
 export function sanitizeInput(input) {
   const axis = (v) => (v === 1 || v === -1 ? v : 0);
   const analogue = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+  const hand = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
   return {
     mode: ['assisted', 'manual', 'mouse', 'sticks', 'sticksRaw'].includes(input?.mode) ? input.mode : 'linked',
     throttle: axis(input?.throttle), steer: axis(input?.steer),
     balance: analogue(input?.balance), leverL: analogue(input?.leverL), leverR: analogue(input?.leverR),
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
+    boostL: input?.boostL === true, boostR: input?.boostR === true, flapL: hand(input?.flapL), flapR: hand(input?.flapR),
     slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true, brakeL: Math.max(0, analogue(input?.brakeL)), brakeR: Math.max(0, analogue(input?.brakeR)), water: input?.water === true,
     recover: input?.recover === true,
     fuelMap: FUEL_MAPS.includes(input?.fuelMap) ? input.fuelMap : null,
