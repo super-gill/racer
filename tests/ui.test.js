@@ -737,8 +737,8 @@ const parts = {
     for (const { hidden } of [a, b]) await hidden('#lobby-screen');
     await a.page.waitForFunction(() => __dev.race.phase !== 'countdown');
     check('and race once both are ready', await b.page.evaluate(() => __dev.pods.length === 6));
-    await a.page.keyboard.press('p');
-    await a.toast('No pausing');
+    // Watching before the key goes down: the race's next message takes its place.
+    await Promise.all([a.toast('No pausing'), a.page.keyboard.press('p')]);
     check('there is no pausing on a LAN', true);
   },
 
