@@ -916,6 +916,8 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ### 7.3 Project layout
 
+**The rule: the simulation stands on its own.** `src/shared` runs the race without knowing that anyone is watching, and drawing, sound, controls and menus (`src/client`) never change it. The rule in full is in [CLAUDE.md](CLAUDE.md), and every pull request is checked against it (section 7.8).
+
 ```
 pod-racer/
   package.json            scripts: npm start, npm test, npm run test:ui, npm run check
