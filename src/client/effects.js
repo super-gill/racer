@@ -87,13 +87,16 @@ export class ParticleSystem {
     for (const name of ['position', 'aAlpha', 'aSize', 'aColor']) this.geometry.attributes[name].needsUpdate = true;
   }
 
+  /** Nothing in the air: a replay jumping to another moment. */
+  clear() { this.life.fill(0); }
+
   /** Keeps point sizes in world units whatever the window size. */
   resize() {
     if (!this.insideFov) this.outsideFov = camera.fov;
     this.updateScale();
   }
 
-  /** The cockpit view's lens angle, and how near (units) particles start to fade out. null and 0: back outside. */
+  /** The lens angle of the cockpit view or a trackside camera, and how near (units) particles start to fade out. null and 0: back outside. */
   setView(insideFov, clear) {
     this.insideFov = insideFov;
     this.material.uniforms.uClear.value = clear;

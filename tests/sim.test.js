@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'school' (the flying lesson's track) or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'replay', 'school' (the flying lesson's track) or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -58,6 +58,8 @@ import { dropLoose } from '../src/client/looseGlass.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
+import { ReplayTape, ROW_DT } from '../src/shared/replayTape.js';
+import { placeCameras } from '../src/shared/trackCameras.js';
 
 const PARTS_OF_FIELD = [FRONT, MIDDLE, BACK];
 
@@ -2417,9 +2419,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'school'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'replay', 'school'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -2877,6 +2879,53 @@ function racerChecks() {
   return fails;
 }
 if (wanted('racers')) failures.push(...racerChecks());
+
+/** The tape a replay plays from, and the trackside cameras it is seen through. */
+function replayChecks() {
+  const fails = [];
+  const check = (ok, text) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${text}`); if (!ok) fails.push(text); };
+  const near = (a, b, by) => Math.abs(a - b) <= by;
+  const [me] = setupRace([{ name: 'You', spec: PRESETS.Rustbucket }], 'foundry');
+  me.autodrive = true;
+  drainEvents();
+  const tape = new ReplayTape(), seen = [], crashes = [];
+  for (let i = 0; i < 120 * 60; i++) {
+    if (i === 120 * 30) pods[2].crash();
+    simStep(FIXED_DT);
+    const events = drainEvents();
+    crashes.push(...events.filter((e) => e.type === 'crash'));
+    tape.record(race, pods, events);
+    if (i % 480 === 0) seen.push({ at: i / 120, race: { ...race }, pods: pods.map((p) => ({ x: p.x, y: p.y, heading: p.heading, state: p.state, progress: p.progress, dnf: p.dnf, heat: p.components.engineL.heat })) });
+  }
+  const cast = pods.map((p) => new Pod({ ...p })), clock = { ...race }, byId = new Map(cast.map((p) => [p.id, p]));
+  const right = [...seen].reverse().every((s) => {
+    tape.show(s.at, clock, cast);
+    return near(clock.time, s.race.time, 0.002) && clock.phase === s.race.phase && cast.every((p, i) => {
+      const was = s.pods[i];
+      return near(p.x, was.x, 0.01) && near(p.y, was.y, 0.01) && near(p.heading, was.heading, 0.002) && p.state === was.state && near(p.progress, was.progress, 0.01) && p.dnf === was.dnf && near(p.components.engineL.heat, was.heat, 0.002);
+    });
+  });
+  check(right, `a tape shows ${seen.length} moments of a race as they were, in any order`);
+  tape.show(20, clock, cast); const a = cast[0].x;
+  tape.show(20 + ROW_DT, clock, cast); const b = cast[0].x;
+  tape.show(20 + ROW_DT / 2, clock, cast);
+  check(near(cast[0].x, (a + b) / 2, 0.01) && a !== b, 'and slides the pods between them');
+  const all = tape.eventsBetween(-1, tape.rows, byId), split = [...tape.eventsBetween(-1, 700, byId), ...tape.eventsBetween(700, tape.rows, byId)];
+  check(all.length > 0 && split.length === all.length && all.filter((e) => e.type === 'crash').length === crashes.length && all.every((e) => !e.pod || cast.includes(e.pod)), `with everything that happened once each, to the stand-ins (${all.length} events)`);
+  check(tape.lastCrash(pods[2].id, tape.rows)?.type === 'crash' && !tape.lastCrash(pods[2].id, 10), 'and it knows who had crashed by when');
+  const perMinute = tape.chunks.reduce((sum, c) => sum + c.byteLength, 0) / 1e6;
+  check(perMinute < 5, `a minute takes ${perMinute.toFixed(1)} MB`);
+
+  for (const { id } of [...TRACKS, SCHOOL_TRACK]) {
+    loadTrack(id);
+    const cams = placeCameras();
+    const whole = cams.every((list, r) => list[0].from === 0 && list[list.length - 1].to === routes[r].count && list.every((c, i) => c.to > c.from && (!i || c.from === list[i - 1].to)));
+    const clear = cams.every((list, r) => list.every((c) => insideRoute(routes[r], nearestOnRoute(routes[r], c.x, c.y, c.index === routes[r].count ? (routes[r].closed ? 0 : c.index - 1) : c.index), 1)));
+    check(whole && clear, `${id}: ${cams.flat().length} trackside cameras cover all of it, none in a wall`);
+  }
+  return fails;
+}
+if (wanted('replay')) failures.push(...replayChecks());
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);

@@ -25,6 +25,7 @@
 import { TUNING_DEFAULTS } from './tuning.js';
 import { FUEL_MAPS } from './fuelMap.js';
 import { sanitizeHeatTarget } from './flaps.js';
+import { wrapAngle } from './utils.js';
 
 export const NET_PATH = '/ws';
 export const MAX_HUMANS = 4;
@@ -119,6 +120,20 @@ export function unpackPod(pod, a) {
   pod.water = a[i++] ?? 0; pod.waterFlow = a[i++] ?? 0;
   pod.touchSpeed = a[i++] ?? Infinity;
   pod.fuelLean = a[i++] ?? 0;
+}
+
+/** Between two packed states a pod slides, but not across a jump this big (units): that is a respawn. */
+const TELEPORT = 25;
+
+/** Moves a pod that has just been given state b (unpackPod) back to a share k of the way there from a, the state before it. */
+export function blendPod(pod, a, b, k) {
+  if (Math.hypot(b[1] - a[1], b[2] - a[2]) > TELEPORT) return;
+  const mix = (i) => a[i] + (b[i] - a[i]) * k;       // see packPod for the order
+  pod.x = mix(1); pod.y = mix(2);
+  pod.heading = wrapAngle(a[3] + wrapAngle(b[3] - a[3]) * k);
+  // Velocity, spin and acceleration too: the bank, pitch and pod rig read them every frame.
+  pod.vx = mix(4); pod.vy = mix(5); pod.angVel = mix(6); pod.forwardAccel = mix(7);
+  pod.z = mix(8);                                     // height in a jump
 }
 
 /** A simulation event with pod references replaced by pod ids. */

@@ -36,6 +36,7 @@ const VENTS_LOOK_SHUT = 0.38, VENTS_LOOK_OPEN = 0.74;
 const VENT_SPRING = { k: 160, c: 14 };       // quick, with a small bounce at the end
 const GLOW_FROM = 0.25, GLOW_FULL = 0.85;     // engine heat where the inside starts to glow, and where it is nearly white
 const FINE_FROM = 70;                // units from the camera past which the small detail on the engines is not drawn
+const LENS = Math.tan(THREE.MathUtils.degToRad(25));   // half the view of the usual cameras' narrowest lens
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -116,6 +117,13 @@ export class PodView {
     this.root.position.set(pod.x, 0, pod.y);
   }
 
+  /** Wrecked some time ago, and nobody was looking: the pieces are where they fell. crash: that event, if it is known. */
+  lieWrecked(crash) {
+    if (crash?.cause === 'fault') return;
+    this.onCrash(crash?.vx ?? 0, crash?.vy ?? 0, crash?.final ?? !!this.pod.dnf);
+    for (let t = 0; t < 3; t += 1 / 30) this.updateDebris(1 / 30);
+  }
+
   /** Runs once per rendered frame. */
   update(dt, time) {
     const pod = this.pod;
@@ -182,7 +190,9 @@ export class PodView {
     this.updateAirBrakes(dt, time, speed);
     this.updateDropTanks(dt);
 
-    const near = camera.position.distanceToSquared(this.root.position) < FINE_FROM * FINE_FROM;
+    // A long lens (a replay's trackside cameras) brings it closer.
+    const fineFrom = FINE_FROM * Math.max(1, LENS / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const near = camera.position.distanceToSquared(this.root.position) < fineFrom * fineFrom;
     for (const { fine } of this.model.engines) if (fine) fine.visible = near;
     this.root.updateMatrixWorld(true);
     this.updateVents(dt, time, speed);

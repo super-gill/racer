@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.83.0] - 2026-12-24
+
+### Added
+- **Replays.** Every solo race is kept on tape as you fly it, cups, season races and the tutorial's first race included. On the results, press I (Square on a controller) or the button to watch it back
+- **Trackside cameras**, on every track: fixed cameras along the road that turn and zoom to follow a pod and hand over to the next one as it goes by. C changes to any of the views you can race in: chase, the cockpit, or from above
+- Pause, skip 5 seconds, drag to any moment, and play at 0.1 to 4 times the speed. Tab watches another pod
+- H clears everything off the screen, mouse pointer too, for filming
+
+The race waits while you watch, and its results, prize money and points stay as they were. A replay lasts until your next race: it can't be saved yet.
+
 ## [0.80.0] - 2026-12-24
 
 ### Added

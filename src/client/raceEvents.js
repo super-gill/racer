@@ -1,5 +1,6 @@
 /**
- * Turns what happened in the simulation (shared/events.js) into effects, sound and messages.
+ * Turns what happened in the simulation (shared/events.js) into effects, sound and messages. A replay (replay.js)
+ * sends its events through here too: the same effects and sounds, but no messages, and nothing is won or lost.
  */
 import { SPEED_DISPLAY } from '../shared/config.js';
 import { drainEvents } from '../shared/events.js';
@@ -34,17 +35,19 @@ function sideOf(pod, x, y) {
 /** Turns what happened in the simulation into effects, sound and messages. */
 export function handleEvents() {
   for (const e of drainEvents()) {
-    const mine = !!client.localPod && e.pod === client.localPod;
-    const seat = client.followed, aboard = !!seat && (e.pod === seat || e.other === seat);   // it happened to the pod you're in
+    const mine = !client.replay && !!client.localPod && e.pod === client.localPod;
+    const seat = client.followed, heard = mine || (!!client.replay && e.pod === seat);   // heard: as loud as your own
+    const aboard = !!seat && (e.pod === seat || e.other === seat);   // it happened to the pod you're in
     switch (e.type) {
       case 'go':
-        showCentre('Go', 0.8);
+        if (!client.replay) showCentre('Go', 0.8);
         newWindow();
         break;
       case 'crash':
         if (e.cause === 'fault') {                 // down into a fault: a cloud of dust, no fireball
           effects.dustBurst(e.pod.x, e.pod.y, 40);
-          if (mine) { audio.bang(0.6); showWarning('Into the fault! The crew will lift you out', 2.4); }
+          if (heard) audio.bang(0.6);
+          if (mine) showWarning('Into the fault! The crew will lift you out', 2.4);
           break;
         }
         client.views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
@@ -54,8 +57,9 @@ export function handleEvents() {
         if (seat && !aboard && Math.hypot(e.pod.x - seat.x, e.pod.y - seat.y) < WRECK_BITS_REACH) { chipWindow(); chipWindow(); }
         // Out of the race (destroyed): it slams into the ground.
         if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
-        if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
+        if (heard) audio.bang(1);
         else if (e.final && client.followed === e.pod) audio.bang(0.7);
+        if (mine && !e.final) showWarning('Wrecked', 1.6);
         break;
       case 'respawn':
         client.views.get(e.pod.id).resetPieces();
@@ -66,7 +70,7 @@ export function handleEvents() {
       case 'impact':
         grit.impact(e);
         if (aboard) { const from = sideOf(seat, e.x, e.y); thump(0.2 + e.strength / 60, from); knockWindow(from); if (e.strength > 12) chipWindow(); }
-        if ((mine || (client.localPod && e.other === client.localPod)) && e.strength > 8) {
+        if ((heard || (e.other && e.other === (client.replay ? seat : client.localPod))) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
         }
@@ -107,8 +111,9 @@ export function handleEvents() {
       case 'stall':
         // A compressor stall: a bang and a belch of flame from that engine (aero.js).
         client.views.get(e.pod.id)?.onStall(e.engine, e.smoke);
-        if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); alarms.stall(e.engine); }
-        else if (aboard) audio.bang(0.15);
+        if (heard) audio.bang(0.3);
+        if (mine) { showStall(e.engine, e.smoke); alarms.stall(e.engine); }
+        else if (!heard && aboard) audio.bang(0.15);
         if (aboard) thump(0.25);
         break;
       case 'clatter':
@@ -140,7 +145,7 @@ export function handleEvents() {
         // A hard or crooked landing throws up more dust and thumps louder.
         effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
         grit.thump(e.x, e.y, e.pod.vx, e.pod.vy, clamp(e.strength + e.slip, 8, 45));
-        if (mine) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
+        if (heard) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
         if (aboard) thump(0.2 + (e.strength + e.slip) / 50);
         if (mine && e.slip > tuning.impactDamageSpeed) toast('Landed sideways');
         break;

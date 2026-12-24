@@ -18,6 +18,7 @@ import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
 import { showCupRepairs } from './careerRace.js';
 import { raceAgain, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
+import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
 import { systemsKeys, controlName, setPaused, setControlMode, escFreedMouse } from './controls.js';
 import { renderSettings, showMusicVolume, cyclePod } from './menuPages.js';
@@ -28,6 +29,7 @@ export function handleCommands() {
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
   if (pressed.has('KeyL')) { toast(alarms.cycleVolume()); if (menuPage() === 'settings') renderSettings(); }
+  if (client.replay) { replayKeys(pressed); return; }
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
     if (menuPage() === 'setup' && rest.has('ArrowLeft')) cyclePod(-1);
@@ -54,6 +56,7 @@ export function handleCommands() {
     else if (pressed.has('Escape') && !escFreedMouse()) finishLesson();
     return;
   }
+  if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }

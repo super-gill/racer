@@ -257,6 +257,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
 | V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a screen for each engine shows its health, heat and fuel, and the window cracks as the cockpit gets damaged, and breaks out near the end. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
+| I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -392,6 +393,23 @@ Measured alone on Redline Special, 3 laps (version 0.14.0; Desert, Foundry and C
 | Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
 
 The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
+
+### 5.1.4 Replays
+
+Every solo race is recorded, from the countdown to when you leave the results (or a minute after your own race is over). On the results, press I or the button.
+
+| Key | Controller | Action |
+|---|---|---|
+| Space | Cross | Play or pause |
+| Left / Right | D-pad | Skip 5 s. The slider goes to any moment |
+| Up / Down | D-pad | Speed: 0.1, 0.25, 0.5, 1, 2 or 4 times |
+| C | Triangle | Camera: trackside, chase High, Mid or Low, cockpit, from above. The camera you race with isn't changed |
+| Tab | Square | Watch the next pod |
+| H | Options | Clear the screen, for filming, or bring the bar back |
+| Home | | Back to the start |
+| Esc | Circle | Back to the results |
+
+The trackside cameras are placed by the game from the shape of the track, so a new track needs no work. A replay is a recording of what the pods did, not of what the drivers pressed, so it is always exact. Smoke, sparks and the way wreckage tumbles are made up afresh each time. A replay is gone once the next race starts, and the flying lesson and LAN races have none.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -958,6 +976,8 @@ pod-racer/
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
     kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
+    replayTape.js         a race on tape: every pod's state 30 times a second, and what happened
+    trackCameras.js       where the trackside cameras stand, worked out from the track's shape
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: sets up the first race, then the frame loop
@@ -971,6 +991,8 @@ pod-racer/
     flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
     hangarTour.js         the tour of the hangar
     lanPlay.js            LAN races, this browser's side
+    replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the pods
+    tracksideCamera.js    the replay's television view
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
     dom.js                small page helpers

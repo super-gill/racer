@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, the tutorial, settings, practice races, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
  * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -145,6 +145,65 @@ const parts = {
     await click('[data-mode="cup"]');
     await menuPage('setup');
     check('a cup lists its races', await page.locator('#setup-tracks .track-row').count() >= 3);
+  },
+
+  async replay(browser, errors) {
+    const { page, text, shown, hidden, click, finish } = await open(browser, '?solo&autodrive', errors);
+    await finish();
+    const real = () => page.evaluate(() => ({ pods: [...__dev.pods], order: document.getElementById('results-table').textContent.match(/\d\. [A-Z][a-z]+/g).join() }));
+    const before = await page.evaluateHandle(() => __dev.pods.slice());
+    const { order } = await real();
+    const camera = await text('#mode-cam');
+    await click('#results-replay');
+    await hidden('#results-screen');
+    await page.locator('#replay-bar').waitFor();
+    check('the results offer the replay, which hides the race display', !await page.locator('#hud-top').isVisible() && !await page.locator('#minimap').isVisible());
+    await page.waitForFunction(() => __dev.replay.time > 0.5 && __dev.replay.time < 60);
+    check('it plays from the start, with stand-ins for the pods', await page.evaluate((b) => __dev.race.time < 60 && __dev.pods.length === b.length && !b.includes(__dev.pods[0]), before));
+    const seek = (share) => page.evaluate((s) => { const el = document.getElementById('replay-seek'); el.value = String(Number(el.max) * s); el.dispatchEvent(new Event('input')); }, share);
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => document.getElementById('replay-play').textContent === 'Play');
+    await seek(0.5);
+    await page.waitForFunction(() => __dev.replay.time > __dev.replay.length * 0.49);
+    const at = await page.evaluate(() => __dev.replay.time);
+    await page.waitForTimeout(400);
+    check('it pauses, and jumps to the middle', await page.evaluate(() => __dev.replay.time) === at, at);
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction((t) => Math.abs(__dev.replay.time - (t - 5)) < 0.1, at);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(() => document.getElementById('replay-speed').textContent === '0.5x');
+    check('it skips and slows down', true);
+    const views = new Set([await text('#replay-camera')]);
+    for (let i = 0; i < 6; i++) {
+      const was = await text('#replay-camera');
+      await page.keyboard.press('c');
+      await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, was);
+      views.add(await text('#replay-camera'));
+    }
+    check('C goes through the cameras', views.size === 6 && views.has('Trackside') && views.has('Cockpit'), [...views].join(', '));
+    const who = await text('#replay-who');
+    await page.keyboard.press('Tab');
+    await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
+    check('Tab goes to the next pod', true);
+    await page.keyboard.press('h');
+    await page.locator('#replay-bar').waitFor({ state: 'hidden' });
+    check('H clears the screen', !await page.locator('.hud:visible').count());
+    await page.keyboard.press('h');
+    await page.locator('#replay-bar').waitFor();
+    await seek(1);
+    await page.waitForFunction(() => __dev.replay.time > __dev.replay.length - 0.1);
+    await page.keyboard.press('Escape');
+    await shown('#results-screen');
+    check('leaving it brings back the race as it was', await page.evaluate((b) => b.every((pod, i) => __dev.pods[i] === pod) && !__dev.replay, before) && (await real()).order === order);
+    check('and the camera you race with', await text('#mode-cam') === camera, camera);
+    // Again, from the keyboard, and closing the page in the middle of it doesn't upset anything.
+    await page.keyboard.press('i');
+    await page.waitForFunction(() => __dev.replay);
+    await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+    await shown('#results-screen');
+    await page.keyboard.press('r');
+    await hidden('#results-screen');
+    check('a new race starts a new tape', await page.evaluate(() => __dev.race.phase === 'countdown'));
   },
 
   async race(browser, errors) {

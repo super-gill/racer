@@ -24,6 +24,7 @@ import { showPage, setMenuTrack } from './menu.js';
 import { enterHangar, leaveHangar } from './hangar.js';
 import { wantTour } from './hangarTour.js';
 import { beginFlight, putLessonAway } from './flightLesson.js';
+import { startTape } from './replay.js';
 import { $, showLines } from './dom.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
@@ -49,6 +50,7 @@ export function raceAgain() {
 
 function restart() {
   resetRace();
+  startTape();
   for (const v of client.views.values()) v.resetPieces();
   clearScorchMarks();
   drainEvents();
