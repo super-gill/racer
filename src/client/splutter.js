@@ -1,15 +1,15 @@
 /**
  * An engine running out of fuel, as seen and heard. On the last few percent of the tank the engines cut out for a
  * moment and catch again with a bang, more often the closer it is to empty. When it is empty they
- * die at different moments, each with a few last coughs.
+ * die at different moments, each with a few last coughs. Each goes by its own tank, so the emptier side starts first.
  *
  * Looks and sound only: it reads the pod and never changes it. The simulation's engines pull as normal until
  * the last drop, so nobody loses speed or a place to it.
  */
-import { fuelCapacity } from '../shared/podBuild.js';
+import { tankLevel } from '../shared/fuelTanks.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
 
-const NEARLY_OUT = 0.04;         // share of the tank where the coughing starts: about 9 s at full dry, 1.5 s on the afterburner
+const NEARLY_OUT = 0.03;         // share of its tank where the coughing starts: about 7 s at full dry, 1 s on the afterburner
 const GAP = { first: 2, last: 0.3 };          // seconds between an engine's coughs, as they start and on the last drops
 const LAST_COUGHS = [2, 4];      // each engine catches this many times after the tank is empty
 const SMOKE_FADE = 0.35;         // how fast the smoke off a dead engine thins out (share a second)
@@ -32,11 +32,10 @@ export class Splutter {
   update(pod, dt, onCatch) {
     if (dt <= 0) return;
     const dry = pod.state === 'dead' && pod.fuel <= 0;
-    const left = pod.fuel / fuelCapacity(pod);
-    const starved = pod.state === 'racing' && !pod.pit ? clamp(1 - left / NEARLY_OUT, 0, 1) : 0;
     if (dry && !this.dying) for (const e of this.engines) Object.assign(e, { coughs: Math.round(randRange(...LAST_COUGHS)), out: 0, next: randRange(0.1, 0.45), smoke: 1 });
     this.dying = dry;
     this.engines.forEach((e, i) => {
+      const starved = pod.state === 'racing' && !pod.pit ? clamp(1 - tankLevel(pod, i ? 'engineR' : 'engineL') / NEARLY_OUT, 0, 1) : 0;
       e.surge = damp(e.surge, 0, dry ? 9 : 6, dt);
       if (dry) {
         // Out, but for a flash each time it nearly catches. The gaps get longer and the bangs weaker.

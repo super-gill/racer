@@ -79,6 +79,7 @@ export class Pod {
     const load = trackInfo.fuelLoad ?? 1;
     this.tankScale = Math.max(1, load);
     this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
+    this.fuelLean = 0;              // how much more of it is in the left engine's tank than the right's (fuelTanks.js)
     this.water = waterCapacity(this);   // seconds of water injection left, 0 without a kit (water.js)
     this.waterFlow = 0;             // how hard it is spraying now, 0 to 1
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'

@@ -33,6 +33,7 @@ import { wrapAngle } from '../src/shared/utils.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
 import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
+import { tankLevel } from '../src/shared/fuelTanks.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { heatTargetOf, topHeat } from '../src/shared/flaps.js';
 import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
@@ -387,6 +388,26 @@ function fuelChecks() {
   if (!(idle > 0)) errors.push('engines burn nothing at idle');
   if (!(lit > dry * 3)) errors.push(`afterburner burn (${lit.toFixed(2)}) not well above full dry (${dry.toFixed(2)})`);
   console.log(`\n=== Fuel ===\n  4 s burn: idle ${idle.toFixed(2)}, full dry ${dry.toFixed(2)}, afterburner ${lit.toFixed(2)}`);
+  // A tank on each engine: the harder worked one empties faster, the crossfeed evens them out, and they run dry together.
+  {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    const hold = (left, right, seconds, more = {}) => { for (let t = 0; t < seconds && pod.fuel > 0; t += FIXED_DT) stepPodPhysics(pod, { left, right, boost: false, ...more }, FIXED_DT); };
+    const levels = () => [tankLevel(pod, 'engineL'), tankLevel(pod, 'engineR')], gap = () => { const [l, r] = levels(); return r - l; };
+    const adds = () => Math.abs((levels()[0] + levels()[1]) / 2 - pod.fuel / fuelCapacity(pod)) < 1e-9;
+    pod.fuel = 60;                  // two full tanks can't be far apart
+    hold(1, 0, 10);
+    const apart = gap();
+    if (!(apart > 0.1 && apart < 0.21) || !adds()) errors.push(`working the left engine alone leaves the tanks ${apart.toFixed(3)} apart`);
+    hold(0.5, 0.5, 60);
+    if (!(gap() > 0 && gap() < apart * 0.2)) errors.push(`the crossfeed left the tanks ${gap().toFixed(3)} apart, from ${apart.toFixed(3)}`);
+    pod.fuel = 6;
+    hold(1, 0, 4);
+    const low = levels();
+    if (!(low[0] > 0 && low[0] < low[1] && adds())) errors.push(`low tanks: ${low.map((x) => x.toFixed(3))}`);
+    hold(1, 0, 100);
+    if (Math.max(...levels()) > 0.001) errors.push(`one tank ran dry before the other: ${levels()}`);
+    console.log(`  tanks: 10 s on the left engine alone puts them ${(apart * 100).toFixed(1)}% apart`);
+  }
   // Every track leaves a real budget: enough to finish dry, and some afterburner on top.
   for (const def of TRACKS) {
     loadTrack(def.id);

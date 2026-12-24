@@ -14,6 +14,7 @@ import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.j
 import { buildOf, ramPush, roughFelt, tanksOn } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush, reheatWear } from './flaps.js';
 import { updateWater, waterPush, waterCooling, waterWeight } from './water.js';
+import { burnFuel, crossfeed } from './fuelTanks.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
 import { limiterOn } from './pits.js';
@@ -115,9 +116,9 @@ export function updateEngine(pod, engine, lever, dt) {
   // So does a cooler whose reheat mode bleeds air off the engine (flaps.js).
   overstressEngine(pod, engine, dt, overheated, running ? reheatWear(engine, build) : 0);
 
-  // Fuel: idle, dry revs and afterburner all burn from the shared tank.
+  // Fuel: idle, dry revs and afterburner all burn from the engine's own tank (fuelTanks.js).
   if (running) {
-    pod.fuel -= ((T.fuelBurnIdle + T.fuelBurnDry * engine.power) * map.burn + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt;
+    burnFuel(pod, engine, ((T.fuelBurnIdle + T.fuelBurnDry * engine.power) * map.burn + T.fuelBurnAfterburner * engine.afterburner * build.reheatFuel) * build.fuel * dt);
   }
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
@@ -190,6 +191,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   updateAirBrakes(pod, controls, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
+  crossfeed(pod, dt);
   // Hot engines make more power: the same extra push on both (flaps.js), so it never turns the pod.
   const hot = heatPush(pod);
   pod.components.engineL.thrust += hot; pod.components.engineR.thrust += hot;

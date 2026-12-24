@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.72.0] - 2026-12-24
+
+### Changed
+- **Each engine now has its own fuel tank.** The engine working harder empties its tank faster, and a crossfeed evens them out by itself, so there is nothing to manage. You have the same fuel in all and get just as far on it, and both engines still run dry together
+- The race display has a fuel bar for each tank, left over right. The engine with the emptier tank starts to splutter first, on the last 3% of its tank
+
 ## [0.71.0] - 2026-12-24
 
 ### Added

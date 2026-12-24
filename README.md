@@ -445,11 +445,12 @@ A small tank of water sprayed into the engines while the afterburner is lit, as 
 - Cooling, water weight and ramp are in the tuning panel under "Water injection" (`src/shared/water.js`).
 
 ### 5.5 Fuel
-- Both engines burn from one tank all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
+- Each engine has a tank of its own, and burns from it all the time: a little at idle, more with revs, and about 6x full dry on afterburner (both engines at full dry burn 0.46 a second, lit they burn 2.86).
+- **Two tanks, one race's worth of fuel.** The engine working harder (the outside one in a turn, or one on its own afterburner) empties its tank faster. An automatic crossfeed evens them out, 4% of the difference a second, so there is nothing to manage: how far you get goes by the two together, and they always run dry at the same moment. The gap between them is drawn larger than life (12 times, up to 20% of a tank): in a race the engines burn so nearly the same that you would never see it. The race display has a bar for each, left over right (`src/shared/fuelTanks.js`).
 - **Fuel is weight.** A full tank makes the pod 25% heavier by default, so it accelerates and turns more slowly. The pod gets lighter as fuel burns. Top speed isn't affected.
 - Fuel is the **race-long** budget: how much afterburner you can afford across the whole race.
 - **Running dry** shuts everything down. Both engines cough and die, one after the other, and the pod sinks with no thrust or steering. It crash lands once it is down to between 40% and 60% of the speed it had (never below 15 sim units per second, about 105 km/h), at random, slews one way or the other and skids to a stop. How it comes down differs every time, but how far it gets hardly does: from 100 units per second it rolls 170 to 195. You are still in the race while it moves: slide over the finish line and you finish in the place you crossed it. Stop short and you're out (shown as "Out: Out of fuel"). It is only destroyed if it hits a wall or rock above its wreck speed on the way.
-- **Nearly dry:** on the last 4% of the tank (about 9 seconds at full dry) the engines cut out and catch again with a bang, a spit of flame and a puff of smoke, more often the closer it gets to empty. Rivals do it too. It is looks and sound only (`src/client/splutter.js`): the engines pull as normal until the last drop.
+- **Nearly dry:** on the last 3% of its tank (about 7 seconds at full dry) an engine cuts out and catches again with a bang, a spit of flame and a puff of smoke, more often the closer it gets to empty. The emptier side starts first. Rivals do it too. It is looks and sound only (`src/client/splutter.js`): the engines pull as normal until the last drop.
 - A race without afterburner takes a bit over half a tank. What's left buys roughly 30 s of afterburner across the whole race, so you can't just hold Shift on every straight: heavy use runs you dry on the last lap.
 - **Fuel to finish:** the white tick on the fuel bar is roughly what you need to finish without afterburner, and the label says how much you have spare above it. It moves down as you race. Drop below it and the bar turns red, the label says "short to finish" and you get a "Not enough fuel to finish" warning: ease off the afterburner and the throttle.
 - The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
@@ -799,6 +800,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Fuel | Burn at full dry | 0.2 | Extra fuel per second per engine at full revs |
 | Fuel | Burn on afterburner | 1.2 | Extra fuel per second per engine with afterburner lit |
 | Fuel | Full tank weight | 0.25 | Extra mass of a full tank (0.25 = 25% heavier) |
+| Fuel | Crossfeed between the tanks | 0.04 | How fast the two engines' tanks even out (share of the difference a second) |
 | Fuel | Dry tank: coasting drag | 0.5 | How fast a pod with its engines off loses speed while it glides |
 | Fuel | Dry tank: crash lands at (lowest share of speed / highest share) | 0.4 / 0.6 | It hits the ground once it is down to a random share of the speed its engines died at |
 | Fuel | Dry tank: always down below | 15 | It never holds off the ground below this speed |
@@ -904,6 +906,7 @@ pod-racer/
     flaps.js              coolers: working heat, thermostats, vents, reheat modes, drag and the hot-engine power bonus
     hazards.js            rock gardens, falling rocks and furnace vents: their timing and what they do to a pod
     water.js              water injection: flow, push, cooling and weight
+    fuelTanks.js          a tank on each engine, and the crossfeed between them
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     damage.js             part condition, impact and overstress damage, destroyed pods
