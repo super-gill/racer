@@ -140,7 +140,7 @@ const STEPS = [
   },
   {
     title: 'Fuel', read: 9, look: ['fuel-bar'],
-    says: () => 'One tank has to last the whole race. The white tick on the fuel bar is what you need to get to the finish without the afterburner. Anything over it is yours to burn.',
+    says: () => 'The fuel you start with has to last the whole race. The white tick on the fuel bar is what you need to get to the finish without the afterburner. Anything over it is yours to burn.',
     goal: () => `Keep flying. ${how().again}`,
     done: () => 1,
   },
