@@ -400,18 +400,30 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 | Cooler | Working heat | Reheat from there to the red line | What it is for |
 |---|---|---|---|
 | Thermostat (stock) | 60% | 2.4 s | The middle of everything |
-| Fixed gills (Garrison) | 60% | 2.1 s | 1.2% less drag and light, but little cooling when it matters |
+| Sliding gills (Garrison) | 60% | 2.1 s | 1.2% less drag and light, but little cooling when it matters |
 | Big louvres (Deepcut) | 55% | 3.7 s | Long reheats and safe on slag. Runs cool, so less push, and drags with the vents open |
 | Fuel-spray cooler (Deepcut) | 60% | 4.1 s | Reheat mode paid for in fuel: 8% more reheat push, 6% more reheat fuel |
 | Quick shutters (Vellani) | 75% | 1.0 s | The most push without the afterburner, and the shortest reheats |
 | Bleed-air cooler (Vellani) | 75% | 2.2 s | Runs hot, with a reheat mode paid for in engine wear: 4% for every 10 s of reheat |
 | Rattle vents (Backyard) | 50% to 70% | varies | Working heat, cooling and speed are all rolled |
 
+- **The vents show it.** Each cooler has its own vents on the engines, between the nozzle and the front of the fins. They open and shut as the cooler works them, each engine its own. A cooler keeps its vents between about 40% and fully open in a race, so the model shows that stretch as the whole way from shut to open, with a quick sweep along each row; the strip over the heat bar has the true figure. As they open, the hot core glows through them: dull red, then orange, then nearly white. The metal in there cools more slowly than it heats, so it glows on for a while. Looks only (`src/client/vents.js`).
+
+| Cooler | Vents |
+|---|---|
+| Thermostat | A pair of NACA ducts, each under two leaves that slide apart |
+| Sliding gills | Four slits a side, each with a cover that slides back off it |
+| Big louvres | A bank of six slats a side |
+| Fuel-spray | Two doors a side, sucked inwards, under a spray bar. They steam on reheat |
+| Quick shutters | Cowl flaps: a ring of eight petals |
+| Bleed-air | Three small doors a side that snap right open, with the bleed pipe above them |
+| Rattle vents | Three odd hatches a side that never shut the same way |
+
 - **Reheat mode:** extra cooling for as long as the afterburner is lit. It works by itself, and "Reheat cooling on" shows under the fuel bar while it does.
 - **Running cooler:** **Q** and **E** move the target heat down and up 5% a press during a race (tuning "Q / E heat target step"), from 30% up to the cooler's working heat, never past it. The next race starts from the workshop or workbench setting "Run cooler by" (0 to 30%). Cooler engines push less but leave more room for the afterburner or a slag stretch.
 - **A low red line caps the cooler:** it never holds the engines closer than 5% under it, so a hot cooler does less for a Strada 9.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear, and a green marker at the target heat. Over each heat bar a small strip fills green as that engine's vents open. Under the fuel bar in the centre cluster: each engine's vents (shut, part or open) and the current power bonus.
-- **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Fixed gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
+- **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Sliding gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
 
 ### 5.4.2 Water injection
 A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. It comes with a compressor part, so it takes the place of one that helps all race:
@@ -883,6 +895,7 @@ pod-racer/
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
+    vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
     careerStore.js        keeps the career in the browser; the garage pod and the loaner
   tests/sim.test.js       headless race test
@@ -1026,7 +1039,7 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.
-- `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
+- `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, cooling vents, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. With all six pods on screen, a frame is about 115 draw calls and 29,000 triangles.
 
 ### 10.6 Known limitations

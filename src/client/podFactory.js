@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
+import { ventLayout, cutVents, buildVents } from './vents.js';
 
 /* ===========================================================================
    2. POD FACTORY
@@ -88,8 +89,9 @@ export const PodFactory = (() => {
   /**
    * Paints one part. The canvas is the part unrolled: x runs round the circumference, y runs
    * front (top of the canvas) to back. circumference and length (world units) keep markings in proportion.
+   * cut: cuts holes in the finished paint, given the canvas's drawing context.
    */
-  function paintPart(livery, { circumference, length, kind, seed, textureSize = 1024 }) {
+  function paintPart(livery, { circumference, length, kind, seed, textureSize = 1024, cut = null }) {
     const W = textureSize, H = textureSize / 2;
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -235,6 +237,7 @@ export const PodFactory = (() => {
     }
     g.fillStyle = `rgba(200,160,110,${livery.wear * 0.25})`;
     g.fillRect(0, H * 0.75, W, H * 0.25);
+    cut?.(g);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -295,6 +298,7 @@ export const PodFactory = (() => {
       metalness: livery.metal,
       roughness: 0.55 - livery.metal * 0.3 + livery.wear * 0.25,
       side: THREE.DoubleSide,
+      alphaTest: part.cut ? 0.5 : 0,           // so the holes are holes
     });
   }
 
@@ -372,6 +376,24 @@ export const PodFactory = (() => {
       ],
     };
   }
+
+  /** The radius of an engine's body at a place along it. */
+  function bodyRadiusAt(profile, x) {
+    const next = profile.findIndex(([, at], i) => i > 1 && at >= x);
+    if (next < 0) return profile[5][0];
+    const [r0, x0] = profile[next - 1], [r1, x1] = profile[next];
+    return r0 + (r1 - r0) * clamp01((x - x0) / (x1 - x0));
+  }
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+  /** Where an engine's cooling vents go: over the hot end, from the nozzle to the front of the fins. Null for none. */
+  function engineVents(spec) {
+    const e = spec.engine, tail = -e.length / 2 + e.nozzleLength;
+    return ventLayout(e.cooler, tail + 0.42, Math.min(tail + 1.8 * spec.fins.size, e.length / 2 - 0.6), e.bodyRadius);
+  }
+
+  /** The materials vents are made of. paint: the cowl flaps' colour. */
+  const ventMetals = (color) => ({ dark: darkMetal, cone: coneMetal, rust, chrome, paint: new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.5 }) });
 
   /** One engine. material: its painted material. side: -1 left, 1 right. */
   function buildEngine(spec, side, material) {
@@ -470,6 +492,14 @@ export const PodFactory = (() => {
       airBrakes.push(hinge);
     }
 
+    // Cooling vents: moved and lit by the caller (vents.set). The paint has the holes for them.
+    const layout = engineVents(spec);
+    const vents = layout && buildVents(layout, (x) => bodyRadiusAt(profile, x), ventMetals(spec.livery.accent));
+    if (vents) {
+      vents.group.traverse((o) => { o.userData.slot = 'flaps'; });
+      group.add(vents.group);
+    }
+
     // Exhaust glow and afterburner plume (both animated by the caller).
     const exhaustMaterial = additive(0xff9a3c, 0.9);
     const exhaust = new THREE.Mesh(new THREE.SphereGeometry(exit * 0.75, 12, 8), exhaustMaterial);
@@ -519,7 +549,7 @@ export const PodFactory = (() => {
         group.add(fin);
       }
     }
-    return { group, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes };
+    return { group, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes, vents };
   }
 
   function finGeometry(shape, size) {
@@ -732,7 +762,7 @@ export const PodFactory = (() => {
     // The whole pod's model fields with this part in it, everything else stock.
     const spec = applyParts({ parts: { ...BASE_PARTS, [slot]: id }, trim: {}, flaps: {}, build });
     if (slot === 'engines') {
-      spec.engine.airBrake = 'none';
+      spec.engine.airBrake = spec.engine.cooler = 'none';
       spec.fins.layout = 'none';
       const { group, exhaust, flame } = buildEngine(spec, 1, finish);
       for (const glow of [exhaust, flame]) { group.remove(glow); freeModel(glow); }
@@ -766,19 +796,23 @@ export const PodFactory = (() => {
         petals.forEach((g) => g.dispose());
       }
     } else if (slot === 'flaps') {
-      // A framed vent panel, by cooler: how many slats and how far they stand open, and any plumbing on it.
-      const [slats, angle, metal] = { vents: [5, 0.45, darkMetal], gills: [3, 0.15, darkMetal], louvres: [7, 1, darkMetal], spray: [5, 0.45, darkMetal],
-        shutters: [8, 0.1, chrome], bleed: [6, 0.3, darkMetal], rattle: [4, 0.7, coneMetal] }[look.cooler];
-      for (const y of [-0.55, 0.55]) mesh(new THREE.BoxGeometry(1.3, 0.1, 0.12), finish, 0, y);
-      for (const x of [-0.65, 0.65]) mesh(new THREE.BoxGeometry(0.1, 1.2, 0.12), finish, x);
-      for (let k = 0; k < slats; k++) mesh(new THREE.BoxGeometry(1.2, 0.95 / slats, 0.04), metal, 0, ((k + 0.5) / slats - 0.5) * 1.05).rotation.x = angle;
-      if (look.cooler !== 'gills') mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), chrome, 0.5, 0.3, 0.12);   // the thermostat box
-      // Reheat modes: a spray bar with its nozzles, or a fat bleed-air pipe.
-      if (look.cooler === 'spray') {
-        mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.2, 10).rotateZ(Math.PI / 2), chrome, 0, -0.1, 0.2);
-        for (let k = -2; k <= 2; k++) mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.14, 8), finish, k * 0.24, -0.18, 0.2);
-      }
-      if (look.cooler === 'bleed') mesh(new THREE.TorusGeometry(0.38, 0.09, 10, 24, Math.PI), chrome, -0.1, -0.25, 0.14);
+      // A slice of engine with the vents on it, part open, and its core still warm.
+      const r = 0.6, long = 1.9, radius = () => r, layout = ventLayout(look.cooler, -long / 2 + 0.2, long / 2 - 0.2, r);
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 256;
+      const g = canvas.getContext('2d');
+      g.fillStyle = `#${finish.color.getHexString()}`;
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      cutVents(g, layout, radius, (x) => 0.5 - x / long);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      mesh(latheAlongX([[r, -long / 2], [r, long / 2]], 28), new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, metalness: finish.metalness, roughness: finish.roughness, side: THREE.DoubleSide }));
+      for (const x of [-long / 2, long / 2]) ring(r, 0.04, x, darkMetal);
+      const vents = buildVents(layout, radius, ventMetals(finish.color));
+      vents.set(0.75, 0.6);
+      root.add(vents.group);
+      // Tipped, so that one row of vents faces you.
+      root.children.forEach((o) => { o.rotation.x = 0.35; });
     } else if (slot === 'airBrakes') {
       // A slice of engine with the right engine's brakes on it, open.
       mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 24).rotateZ(Math.PI / 2), coneMetal);
@@ -902,7 +936,7 @@ export const PodFactory = (() => {
    *
    * Returns handles for animating it:
    *   root, body            position/heading group, and the bank/pitch group inside it
-   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes }, left then right
+   *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes, vents }, left then right
    *   engineRadius          radius of the engine bodies
    *   cockpit, cockpitBase  cockpit group and its rest position
    *   dropTanks             groups on the cockpit that fall away in a race, if it has any
@@ -910,6 +944,7 @@ export const PodFactory = (() => {
    *   linkList              the individual links, for the game's pod rig to bend (see buildLinks)
    *   updateLinks()         call after moving engines or cockpit so links stay attached
    *   dispose()             frees GPU memory
+   * An engine's vents (null if it has none) are { group, mouths, set(open, glow, shake, time) }: see vents.js.
    * Pieces that belong to one part slot carry it in userData.slot (the hangar uses it for clicks).
    */
   function buildPod(spec, { textureSize = 1024 } = {}) {
@@ -922,7 +957,9 @@ export const PodFactory = (() => {
 
     // Both engines use the same painted texture (half the texture memory), but each has its own
     // material so it can glow with its own heat.
+    const layout = engineVents(spec), { profile, back, front } = engineProfile(spec.engine);
     const engineMaterial = paintMaterial(spec.livery, {
+      cut: layout && ((g) => cutVents(g, layout, (x) => bodyRadiusAt(profile, x), (x) => (front - x) / (front - back - 0.12))),
       circumference: 2 * Math.PI * spec.engine.bodyRadius, length: spec.engine.length, kind: 'engine', seed, textureSize });
     const engines = [-1, 1].map((side) => {
       const engine = buildEngine(spec, side, side < 0 ? engineMaterial : engineMaterial.clone());
@@ -939,7 +976,7 @@ export const PodFactory = (() => {
     body.add(links.group);
 
     root.traverse((/** @type {any} */ o) => {
-      if (o.isMesh && o.material.blending !== THREE.AdditiveBlending) { o.castShadow = true; o.receiveShadow = true; }
+      if (o.isMesh && !o.userData.noShadow && o.material.blending !== THREE.AdditiveBlending) { o.castShadow = true; o.receiveShadow = true; }
     });
 
     return {

@@ -1,7 +1,7 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
  * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
- * air brakes, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
+ * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene } from './scene.js';
@@ -10,15 +10,26 @@ import { grit } from './grit.js';
 import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { engineRunning } from '../shared/physics.js';
+import { hasReheatMode } from '../shared/flaps.js';
 import { tanksOn } from '../shared/podBuild.js';
 import { tuning } from '../shared/tuning.js';
 import { onCrust, rampLift } from '../shared/track.js';
 import { clamp, damp, randRange } from '../shared/utils.js';
 
-const _world = new THREE.Vector3();
+const _world = new THREE.Vector3(), _centre = new THREE.Vector3();
+const STEAM_RATE = 22;              // puffs a second from the vents of a fuel-spray cooler on reheat
 /** Distance (units) between puffs of a water injection trail, and how far behind the nozzle it forms: past the flame. */
 const WATER_PUFF = 1.3, WATER_SMOKE_BACK = 3.5;
 const GRIT_RATE = 170;              // stones a second off each engine on full rough at 60 units/s
+/** How fast the metal inside an engine heats up and cools down to the engine's own heat (share a second), vents shut and open. */
+const SOAK = { up: 3, downShut: 0.25, downOpen: 0.8 };
+/**
+ * A cooler drifts its vents between about 40% and all the way open in a race, and hardly ever shuts them. On the
+ * model that stretch is the whole way from shut to open, so that they are seen to move. The heat gauge has the true figure.
+ */
+const VENTS_LOOK_SHUT = 0.38, VENTS_LOOK_OPEN = 0.74;
+const VENT_SPRING = { k: 160, c: 14 };       // quick, with a small bounce at the end
+const GLOW_FROM = 0.25, GLOW_FULL = 0.85;     // engine heat where the inside starts to glow, and where it is nearly white
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -29,6 +40,11 @@ export class PodView {
     this.dustCarry = 0;
     this.debris = null;
     this.smokeCarry = [0, 0, 0];     // left engine, right engine, cockpit
+    this.inside = [0, 0];            // heat of the metal behind each engine's vents: it lags the engine, so it glows on a while
+    this.ventShut = [true, true];    // each engine's vents have been shut, so opening them lets out a gust
+    this.ventOpen = [0, 0];          // how far open the vents are drawn, and how fast they are moving
+    this.ventSpeed = [0, 0];
+    this.steamCarry = 0;
     this.brakeOpen = [0, 0];         // air brake petals as drawn, left and right engine (0 shut to 1 open)
     this.streakCarry = 0;
     this.waterCarry = 0;
@@ -142,7 +158,7 @@ export class PodView {
         visual.diamondMaterials.forEach((m, i) => { m.opacity = m.userData.opacity * (0.85 + 0.15 * Math.sin(time * 41 + i * 2.1)) * lit; });
       }
       for (const pivot of visual.reverserPivots) pivot.rotation.y = pivot.userData.side * engine.reverser * 2.2;
-      const heatGlow = clamp((engine.heat - 0.5) * 2, 0, 1);
+      const heatGlow = clamp((engine.heat - 0.65) / 0.35, 0, 1);     // the vents show what is under this
       visual.material.emissive.setRGB(heatGlow * 0.8, heatGlow * 0.12, 0);
     }
 
@@ -150,6 +166,7 @@ export class PodView {
     this.updateDropTanks(dt);
 
     this.root.updateMatrixWorld(true);
+    this.updateVents(dt, time, speed);
     this.spawnTrailEffects(dt, speed);
   }
 
@@ -188,6 +205,51 @@ export class PodView {
         hinge.rotation.z = -(open * PodFactory.AIR_BRAKE_SWING + buffet);
       });
     });
+  }
+
+  /**
+   * Cooling vents follow the simulation's (engine.flapPos), with the movement made bigger, and show how hot it is inside. The
+   * metal in there soaks up heat faster than it loses it, so vents that open on a hot engine glow until it cools.
+   */
+  updateVents(dt, time, speed) {
+    const pod = this.pod;
+    this.engines().forEach(([visual, engine], i) => {
+      const vents = visual.vents;
+      if (!vents) return;
+      const want = clamp((engine.flapPos - VENTS_LOOK_SHUT) / (VENTS_LOOK_OPEN - VENTS_LOOK_SHUT), 0, 1);
+      for (let left = dt; left > 1e-6; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        this.ventSpeed[i] += (VENT_SPRING.k * (want - this.ventOpen[i]) - VENT_SPRING.c * this.ventSpeed[i]) * h;
+        this.ventOpen[i] += this.ventSpeed[i] * h;
+        if (this.ventOpen[i] < 0) { this.ventOpen[i] = 0; this.ventSpeed[i] *= -0.3; }
+      }
+      const open = this.ventOpen[i], hot = engine.heat + 0.1 * engine.afterburner;
+      this.inside[i] = damp(this.inside[i], hot, hot > this.inside[i] ? SOAK.up : SOAK.downShut + (SOAK.downOpen - SOAK.downShut) * open, dt);
+      const glow = clamp((this.inside[i] - GLOW_FROM) / (GLOW_FULL - GLOW_FROM), 0, 1);
+      vents.set(open, glow, clamp(speed / 80, 0, 1), time);
+
+      // Opening them on a hot engine lets out a gust of hot air.
+      if (open < 0.12) this.ventShut[i] = true;
+      else if (open > 0.35 && this.ventShut[i]) {
+        this.ventShut[i] = false;
+        if (glow > 0.35) for (const mouth of vents.mouths) this.ventPuff(visual, mouth, COLORS.exhaust, 0.35 * glow, 0.25);
+      }
+      // Fuel sprayed on the hot core flashes to vapour while the afterburner is lit (flaps.js reheat modes).
+      if (visual.vents.steams && engine.afterburner > 0.5 && hasReheatMode(pod)) {
+        this.steamCarry += dt * STEAM_RATE;
+        for (; this.steamCarry >= 1; this.steamCarry--) this.ventPuff(visual, vents.mouths[Math.floor(Math.random() * vents.mouths.length)], COLORS.dust, 0.3, 0.45);
+      }
+    });
+  }
+
+  /** A puff out of one vent, thrown outwards and left behind. */
+  ventPuff(visual, mouth, color, alpha, life) {
+    const pod = this.pod;
+    visual.group.getWorldPosition(_centre);
+    _world.copy(mouth).applyMatrix4(visual.group.matrixWorld);
+    _centre.subVectors(_world, _centre).normalize().multiplyScalar(randRange(4, 8));
+    particles.spawn(_world.x, _world.y, _world.z, pod.vx * 0.8 + _centre.x, Math.abs(_centre.y), pod.vy * 0.8 + _centre.z,
+      { size: 0.35, grow: 2.5, life, color, alpha, drag: 3 });
   }
 
   /**

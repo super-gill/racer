@@ -896,7 +896,7 @@ function coolerChecks() {
   const { thermostat: base, gills, louvres, spray, shutters, bleed } = row;
   if (!(shutters.late > base.late + 0.08 && shutters.speed > base.speed && shutters.reheat < base.reheat)) errors.push('quick shutters should run hotter and faster, with less reheat');
   if (!(louvres.late < base.late && louvres.speed < base.speed && louvres.reheat > base.reheat * 1.2)) errors.push('big louvres should run cooler and slower, with more reheat');
-  if (!(gills.reheat < base.reheat && gills.speed > base.speed)) errors.push('fixed gills should be quicker through the air, with less reheat');
+  if (!(gills.reheat < base.reheat && gills.speed > base.speed)) errors.push('the gills should be quicker through the air, with less reheat');
   // Reheat modes: longer burns, paid for in fuel (spray) or in engine wear (bleed); no other cooler wears the engine under the red line.
   if (!(spray.reheat > base.reheat * 1.4 && spray.fuel > 1 && !spray.wear)) errors.push('the fuel-spray cooler should buy reheat with fuel');
   if (!(bleed.reheat > shutters.reheat * 1.4 && bleed.wear)) errors.push('the bleed-air cooler should buy reheat with engine wear');

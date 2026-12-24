@@ -3,6 +3,19 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.65.0] - 2026-12-24
+
+### Added
+- **Cooling vents that open and shut**: every cooler now has its own vents, cut into the hot end of each engine, and the core glows through them, dull red to nearly white, until it cools. NACA ducts under sliding leaves on the Thermostat, tilting slats on Big louvres, slits with sliding covers on the gills, a ring of cowl flaps on Quick shutters, blow-in doors on the Fuel-spray cooler, bleed doors on the Bleed-air cooler and odd rattling hatches on Rattle vents
+- The movement is made bigger on the model than it really is, so it can be seen. The heat gauge still has the true figure
+- Vents that open on a hot engine let out a gust, and the Fuel-spray cooler steams on reheat
+- The workshop has a "Cooling vents" button, and the shops picture each cooler with its own vents
+- Looks only: how engines heat, cool and drive is unchanged
+
+### Changed
+- Fixed gills are now called Sliding gills, as they slide
+- An engine's bodywork starts to redden at 65% heat, not 50%, so the vents stand out at normal running heat
+
 ## [0.64.0] - 2026-12-24
 
 ### Added
