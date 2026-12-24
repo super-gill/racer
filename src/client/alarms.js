@@ -192,7 +192,7 @@ export const alarms = {
 
     // Engines going out and lighting again.
     for (const [key, engine, flag] of [['engineL', engineL, 'flameoutL'], ['engineR', engineR, 'flameoutR']]) {
-      const out = engine.flameout > 0;
+      const out = engine.flameout > 0 || pod.fuel <= 0;     // out of fuel, it never relights
       if (out && !was[flag] && pod.fuel > 0) play('flameout', sideOf(key));
       else if (!out && was[flag]) play('relight', sideOf(key));
       was[flag] = out;

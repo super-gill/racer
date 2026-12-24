@@ -79,8 +79,11 @@ const ROWS = [
   ['Posy Grindle',     85, 'Scrapjack',       '#d09090', '#503040', 'checker',    -7, 0.95, 0],
 ];
 
+/** Racers whose pod is one of a kind, bolted together from whatever was in the yard (kitbash.js). Looks only. By number. */
+const KITS = { 66: 'mongrel', 42: 'lastPatrol', 14: 'fathom', 20: 'whirligig', 27: 'runaway', 36: 'steeplejack', 44: 'tugboat', 53: 'redeye', 69: 'thresher', 78: 'castaway', 85: 'posy', 75: 'bulldog' };
+
 export const RACERS = ROWS.map(([name, number, pod, base, accent, pattern, lane, pace, rough], i) => ({
-  id: name.toLowerCase().replace(/ /g, '-'), name, number, pod, paint: { number, base, accent, pattern }, lane, pace, rough, shortcut: 0.5,
+  id: name.toLowerCase().replace(/ /g, '-'), name, number, pod, paint: { number, base, accent, pattern }, lane, pace, rough, shortcut: 0.5, kit: KITS[number],
   // One league apart is worth about 1; the rest is each racer's own, so the order is not quite the talent.
   skill: (ROWS.length - i) / 12 + ((number * 37) % 100) / 125 - 0.4,
 }));
@@ -144,6 +147,7 @@ export function racerPod(racer, league, part, sprints = false) {
   const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
   const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
   Object.assign(spec.livery, racer.paint, rivalBranding(racer, league, PARTS.engines[spec.parts.engines].maker));
+  if (racer.kit && league < 4) spec.kit = racer.kit;        // the top league flies nothing but works pods
   if (sprints) Object.assign(spec.parts, sprint?.[name]);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
   return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };

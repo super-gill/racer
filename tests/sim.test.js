@@ -29,6 +29,7 @@ import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAi
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
+import { PointSteer, pointBalance, KeySteer } from '../src/client/steadySteer.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
 import { clone } from '../src/shared/podPresets.js';
@@ -177,6 +178,56 @@ function steeringChecks() {
   if (kinds['salt-dash'] !== 'sprint' || kinds['canyon-dash'] !== 'circuit' || kinds.desert !== 'circuit') errors.push(`steering amount: wrong kinds ${JSON.stringify(kinds)}`);
   for (let i = 0; i < 20; i++) stepSteerRate('sprint', -1);
   if (steerRate('sprint') !== STEER_RATES[0] || steerRate('circuit') !== 1) errors.push('steering amount: stepping down does not stop at the lowest, or changes circuits too');
+
+  // The easier schemes (steadySteer.js). Point to steer: the pod turns by about as far as the mouse was moved, straightens up
+  // by itself with the wheel back in the centre, and never turns harder than the end of the wheel does.
+  const steadied = (steer, seconds) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    let turned = 0, fastest = 0, furthest = 0;
+    const run = (time, now) => {
+      for (let t = 0; t < time; t += FIXED_DT) {
+        const before = pod.heading;
+        stepPodPhysics(pod, applyHumanInput(pod.levers, mouseIn(steer(pod, now)), FIXED_DT, pod), FIXED_DT);
+        turned += wrapAngle(pod.heading - before);
+        fastest = Math.max(fastest, pod.angVel);
+        furthest = Math.max(furthest, turned);
+      }
+    };
+    run(4, 'before');
+    turned = furthest = 0;
+    run(seconds, 'steering');
+    const atRelease = turned;
+    run(4, 'after');
+    return { turned, coast: turned - atRelease, back: furthest - turned, spin: Math.abs(pod.angVel), fastest };
+  };
+  for (const angle of [0.1, 0.5, 1]) {
+    const point = new PointSteer();
+    let wheel = 0, moved = false;
+    const r = steadied((pod, now) => {
+      if (now !== 'before' && !moved) { wheel = angle; moved = true; }
+      wheel = point.unwind(wheel, pod.heading);
+      return pointBalance(wheel, pod.angVel);
+    }, FIXED_DT);
+    console.log(`  point to steer: mouse moved ${deg(angle)} turns the pod ${deg(r.turned)}, swinging back ${deg(r.back)}`);
+    if (!(Math.abs(r.turned - angle) < 0.08 && r.back < 0.06 && r.spin < 0.05 && Math.abs(wheel) < 0.08)) errors.push(`point to steer: ${deg(angle)} of mouse turns ${deg(r.turned)}, back ${deg(r.back)}, spin ${r.spin.toFixed(2)}, wheel ${wheel.toFixed(2)}`);
+    if (r.fastest > fullWheel.rate + 0.1) errors.push(`point to steer turns at ${r.fastest.toFixed(2)} rad/s, the wheel's end only at ${fullWheel.rate.toFixed(2)}`);
+  }
+  if (Math.abs(pointBalance(1, 0, 0.3)) > 0.3) errors.push('point to steer goes past the steering amount');
+  const put = new PointSteer();
+  put.unwind(0.5, 0);
+  if (put.unwind(0.5, 2) !== 0) errors.push('point to steer: still turning after the pod is put back on the track');
+  // Steadied keys: a tap turns a little, longer turns more, and the nose stops soon after the key is let go and stays there.
+  let last = 0;
+  for (const hold of [0.1, 0.4, 1]) {
+    const keySteer = new KeySteer();
+    const r = steadied((pod, now) => keySteer.step(now === 'steering' ? 1 : 0, pod, FIXED_DT), hold), classic = drive('linked', hold);
+    console.log(`  steadied keys: ${hold} s press turns ${deg(r.turned)}, ${deg(r.coast)} of it after release (linked levers ${deg(classic.total)}, ${deg(classic.coast)})`);
+    if (!(r.turned > last && Math.abs(r.coast) < 0.45 && r.back < 0.12 && r.spin < 0.05)) errors.push(`steadied keys: ${hold} s press turns ${deg(r.turned)}, ${deg(r.coast)} after release, back ${deg(r.back)}, spin ${r.spin.toFixed(2)}`);
+    if (hold === 0.1 && r.turned > 0.2) errors.push(`steadied keys: a tap turns ${deg(r.turned)}`);
+    last = r.turned;
+  }
+  const longHold = new KeySteer(), wide = steadied((pod, now) => longHold.step(now === 'steering' ? 1 : 0, pod, FIXED_DT), 4);
+  if (!(wide.fastest > fullWheel.rate * 0.9 && wide.fastest < fullWheel.rate + 0.1)) errors.push(`steadied keys: held turns at ${wide.fastest.toFixed(2)} rad/s, the wheel's end at ${fullWheel.rate.toFixed(2)}`);
 
   // Controller: sticks as a thumb holds them (never quite matched, never quite to the end), y up being -1.
   const padIn = (mode, ly, ry, more = {}) => {

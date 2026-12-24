@@ -92,7 +92,7 @@ export function renderSettings() {
   $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
   $('set-control-note').textContent = CONTROL_MODE_NOTES[client.controlMode];
   const steerOptions = STEER_RATES.map((r) => [r, steerRateName(r)]);
-  $('set-steer').style.display = ['mouse', 'pad'].includes(client.controlMode) ? '' : 'none';
+  $('set-steer').style.display = ['point', 'mouse', 'steady', 'pad'].includes(client.controlMode) ? '' : 'none';
   $('set-pad').style.display = client.controlMode === 'pad' ? '' : 'none';
   $('set-pad-layout').innerHTML = settingRow('pad-layout', PAD_LAYOUTS.map((l) => [l, PAD_LAYOUT_NAMES[l]]), padLayout());
   $('set-pad-vents-row').style.display = padLayout() === 'hands' ? '' : 'none';

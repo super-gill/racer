@@ -4,7 +4,7 @@
 import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
-import { systems, pressKey } from './input.js';
+import { systems, pressKey, resetSteering } from './input.js';
 import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, pauseKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
@@ -12,11 +12,13 @@ import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
 import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
 import { $, focused } from './dom.js';
-import { CONTROL_MODE_KEY, CONTROL_MODE_NAMES, client } from './state.js';
+import { CONTROL_MODE_KEY, CONTROL_MODE_NAMES, client, usesMouse } from './state.js';
 import { storage } from './storage.js';
 
 export const CONTROL_MODE_NOTES = {
-  mouse: 'Right hand steers with the mouse like a wheel, left hand runs the engines on the keys.',
+  point: 'The easier mouse. Move it to where you want the nose to go: the pod turns there and straightens up by itself. Left hand runs the engines.',
+  mouse: 'The mouse is a steering wheel that stays where you leave it, so you bring it back yourself. Left hand runs the engines.',
+  steady: 'The easier keyboard. W S move both levers, A D turn: a tap for a little, hold for more. Let go and the nose stays where it is pointing.',
   linked: 'Keyboard only: W S move both levers, A D pull the inside lever back. You catch the spin yourself.',
   manual: 'Keyboard only: W S left lever, Up Down right lever. Full control, hardest to drive.',
   pad: 'One hand per engine on a PS5 or other controller. Press the touchpad during a race to change layout.',
@@ -51,12 +53,12 @@ export function systemsKeys(pressed) {
 export function setPaused(paused) {
   client.paused = paused;
   $('pause-screen').classList.toggle('show', paused);
-  $('pause-resume').textContent = client.controlMode === 'pad' ? 'Cross: resume   Square: leave the race   Triangle: restart' : client.controlMode === 'mouse' ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';
+  $('pause-resume').textContent = client.controlMode === 'pad' ? 'Cross: resume   Square: leave the race   Triangle: restart' : usesMouse(client.controlMode) ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';
 }
 
 /** Capturing the mouse is allowed while driving with nothing on top of the race. */
 export function mouseWanted() {
-  return client.controlMode === 'mouse' && client.screen === 'race' && !client.paused && client.localPod != null && client.localPod.active
+  return usesMouse(client.controlMode) && client.screen === 'race' && !client.paused && client.localPod != null && client.localPod.active
     && !['tuning', 'help-screen', 'results-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
 }
 
@@ -73,7 +75,7 @@ document.addEventListener('pointerlockchange', () => {
 export const escFreedMouse = () => performance.now() - mouseFreedAt < 300;
 // Solo, paused by freeing the mouse: a click on the game carries on (and captures again).
 addEventListener('mousedown', (e) => {
-  if (e.button !== 0 || !client.paused || client.mode !== 'solo' || client.controlMode !== 'mouse' || client.screen !== 'race') return;
+  if (e.button !== 0 || !client.paused || client.mode !== 'solo' || !usesMouse(client.controlMode) || client.screen !== 'race') return;
   if (/** @type {any} */ (e.target).closest?.('#tuning, button, input, select')) return;
   setPaused(false);
   mouse.wanted = true;
@@ -95,7 +97,7 @@ export function updateSteerRate() {
 export function setControlMode(mode) {
   client.controlMode = mode;
   try { storage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
-  if (mode === 'mouse') centreWheel();
+  resetSteering();
 }
 
 let hadPad = false;

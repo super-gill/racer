@@ -94,10 +94,14 @@ export function startLan() {
 /** Away: the tab is hidden or the window isn't focused. A key being held proves you're here. */
 const isAway = () => document.hidden || (!document.hasFocus() && !anyKeyDown());
 
+let lastRead = 0;   // when the controls were last read (performance.now)
+
 /** LAN: sends input, plays back the host's race, and keeps the camera on the leader when watching. */
 export function stepLan(now) {
   if (client.screen === 'race' && client.localPod) {
-    sendInput(readLocalInput(client.controlMode, client.recoverRequested), isAway(), now);
+    const dt = Math.min(0.1, (now - (lastRead || now)) / 1000);
+    lastRead = now;
+    sendInput(readLocalInput(client.controlMode, client.recoverRequested, client.localPod, dt), isAway(), now);
     client.recoverRequested = false;
   }
   applySnapshots();
