@@ -292,7 +292,8 @@ const parts = {
       const countCuts = () => { if (view.splutter.voice < 0.75) cuts++; };
       pod.fuel = 20; run(3, countCuts);
       const plenty = cuts;
-      cuts = 0; pod.fuel = 1; run(1.5, countCuts);
+      // The first cough can take 2 s to come: hold it on its last drops for longer than that.
+      cuts = 0; pod.fuel = 1; run(4, () => { countCuts(); pod.fuel = 1; });
       const nearly = cuts;
       pod.fuel = 1e-6; run(0.1);
       let drop = 0, last = heights();
