@@ -454,7 +454,7 @@ export function applyParts(spec) {
     length: eng.length, bodyRadius: eng.bodyRadius,
     intakeRadius: round2(eng.bodyRadius * inl.intakeScale), bulge: look('compressor').bulge,
     intake: inl.intake, nozzle: noz.nozzle, nozzleLength: noz.nozzleLength, spacing: rig.spacing,
-    airBrake: look('airBrakes').airBrake,
+    airBrake: look('airBrakes').airBrake, cooler: look('flaps').cooler,
   };
   spec.fins = { layout: fin.layout, shape: fin.shape, size: round2(fin.size * trim('fins')) };
   spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),

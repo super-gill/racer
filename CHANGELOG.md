@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.65.0] - 2026-12-24
+
+### Added
+- **Cooling vents you can see**: every cooler now has its own vents, cut into the hot end of each engine. They stand as far open as the cooler has them, and the engine's core glows through, dull red to nearly white, until it cools. NACA ducts on the Thermostat, slats on Big louvres, fixed slits on Fixed gills, a ring of cowl flaps on Quick shutters, blow-in doors on the Fuel-spray cooler, bleed doors on the Bleed-air cooler and odd rattling hatches on Rattle vents
+- Vents that open on a hot engine let out a gust, and the Fuel-spray cooler steams on reheat
+- The workshop has a "Cooling vents" button, and the shops picture each cooler with its own vents
+- Looks only: how engines heat, cool and drive is unchanged
+
+### Changed
+- An engine's bodywork starts to redden at 65% heat, not 50%, so the vents stand out at normal running heat
+
 ## [0.63.0] - 2026-12-24
 
 ### Added

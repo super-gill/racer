@@ -99,6 +99,7 @@ let formation = [];            // other presets shown alongside in race view
 let view = 'turntable';        // 'turntable' | 'race'
 let afterburner = false;
 let airBrakes = 0, airBrakesWanted = false;      // air brake petals shown open (Air brakes button), eased in and out
+let vents = 0, ventsWanted = false, coreHeat = 0;   // cooling vents (Cooling vents button), and the heat behind them: it builds up shut and goes open
 const HOVER = 1.6;
 
 /** Stats from the pod's build (shared/podBuild.js), compared with the Redline Special. */
@@ -209,6 +210,7 @@ function animatePod(pod, t, phase, bank) {
     e.flame.visible = afterburner;
     if (afterburner) e.flame.scale.set(0.85 + Math.random() * 0.3, 1, 1);
     for (const hinge of e.airBrakes) hinge.rotation.z = -airBrakes * PodFactory.AIR_BRAKE_SWING;
+    e.vents?.set(vents, coreHeat);
   });
   pod.cockpit.position.y = HOVER * 0.8 + 0.14 * Math.sin(t * 3.3 + phase + 2);
   pod.body.rotation.x = bank;
@@ -220,6 +222,8 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
   airBrakes += ((airBrakesWanted ? 1 : 0) - airBrakes) * (1 - Math.exp(-8 * dt));
+  vents += ((ventsWanted ? 1 : 0) - vents) * (1 - Math.exp(-7 * dt));
+  coreHeat += ((ventsWanted ? 0.3 : 0.95) - coreHeat) * (1 - Math.exp(-(ventsWanted ? 0.3 : 1.2) * dt));
   const t = clock.elapsedTime;
   if (view === 'turntable') {
     mainPod.root.position.set(0, 0, 0);
@@ -441,6 +445,7 @@ document.getElementById('btn-turntable').onclick = () => setView('turntable');
 document.getElementById('btn-race').onclick = () => setView('race');
 document.getElementById('btn-ab').onclick = (e) => { afterburner = !afterburner; /** @type {any} */ (e.target).classList.toggle('on', afterburner); };
 document.getElementById('btn-brakes').onclick = (e) => { airBrakesWanted = !airBrakesWanted; /** @type {any} */ (e.target).classList.toggle('on', airBrakesWanted); };
+document.getElementById('btn-vents').onclick = (e) => { ventsWanted = !ventsWanted; /** @type {any} */ (e.target).classList.toggle('on', ventsWanted); };
 document.getElementById('btn-spin').onclick = (e) => { controls.autoRotate = !controls.autoRotate; /** @type {any} */ (e.target).classList.toggle('on', controls.autoRotate); };
 
 onResize();
@@ -451,4 +456,4 @@ frame();
 
 // Developer hook, e.g. __workshop.load('Bluebird') or __workshop.view('race').
 /** @type {any} */ (window).__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec,
-  afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; } };
+  afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; }, vents: (on) => { ventsWanted = on; } };

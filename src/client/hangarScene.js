@@ -430,7 +430,7 @@ export function showPod(spec) {
   stands.position.copy(POD_AT);
   stands.rotation.y = POD_TURN;
   scene.add(stands);
-  brakesOpen = 1;                         // the air brakes fold shut after a rebuild: something to look at
+  brakesOpen = 1;                         // the air brakes and vents fold shut after a rebuild: something to look at
 }
 const standMetal = std(0xc8641e, 0.6, 0.3);
 
@@ -621,6 +621,7 @@ export function drawHangar(dt) {
   if (brakesOpen > 0) {
     brakesOpen = Math.max(0, brakesOpen - dt * 1.6);
     for (const e of pod.engines) for (const hinge of e.airBrakes) hinge.rotation.z = -brakesOpen * PodFactory.AIR_BRAKE_SWING;
+    for (const e of pod.engines) e.vents?.set(brakesOpen, 0);
   }
   renderer.render(scene, camera);
 }

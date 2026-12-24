@@ -621,6 +621,32 @@ const parts = {
     const { page } = await open(browser, 'workshop.html?mode=free', errors);
     await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
     check('the workshop opens', true);
+    // Every cooler on every engine and set of fins: sound shapes, and panels that move (or, on the gills, light up).
+    const bad = await page.evaluate(async () => {
+      const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js')]);
+      const wrong = [];
+      const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
+      for (const flaps in PARTS.flaps) {
+        const loose = PodFactory.buildPart('flaps', flaps);
+        if (!sound(loose.root)) wrong.push(`${flaps} on the rack`);
+        loose.dispose();
+        for (const engines in PARTS.engines) for (const fins of ['scrap', 'planes', 'none']) {
+          const base = structuredClone(PRESETS['Redline Special']);
+          const pod = PodFactory.buildPod(applyParts({ ...base, parts: { ...base.parts, flaps, engines, fins } }), { textureSize: 64 });
+          const { vents } = pod.engines[0], panels = vents.group.children.find((o) => o.isInstancedMesh);
+          vents.set(0, 1);
+          const shut = panels ? [...panels.instanceMatrix.array].join() : '';
+          vents.set(1, 1);
+          if (!sound(pod.root) || (panels ? [...panels.instanceMatrix.array].join() === shut : flaps !== 'gills')) wrong.push(`${flaps} on ${engines} with ${fins}`);
+          pod.dispose();
+        }
+      }
+      return wrong;
+    });
+    check('every cooler has working vents on every engine', !bad.length, bad.join(', '));
+    await page.click('#btn-vents');
+    check('and a button opens them', await page.locator('#btn-vents.on').count() === 1);
     await page.click('#btn-back');
     await page.waitForFunction(() => window.__dev);
     check('and its link goes back to the main menu', page.url() === HOME, page.url());
