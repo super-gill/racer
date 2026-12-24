@@ -154,7 +154,7 @@ function frame(now) {
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown' && !heldOnGrid(),
   });
-  audio.update(client.followed, client.paused || client.screen !== 'race');
+  audio.update(client.followed, client.paused || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
   // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
   alarms.update(client.localPod, !client.paused && client.screen === 'race' && client.followed === client.localPod ? hudWarnings : null);
   // Menus, hangar, lobby and standings: menu music. Racing (results included): the track's own.

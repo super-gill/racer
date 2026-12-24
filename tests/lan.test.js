@@ -29,6 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   a.components.engineL.afterburner = 1; a.components.engineR.heat = 0.7; a.levers.left = -0.5;
   a.components.engineR.integrity = 0.42; a.components.cockpit.integrity = 0.8;
   a.fuelMap = 'rich'; a.heatTarget = 0.65;
+  a.state = 'dead'; a.touchSpeed = 41.5; a.fuelLean = -3.5;
   a.draft = 0.42; a.components.engineL.airBrake = 0.8; a.components.engineR.airBrake = 0.4; a.components.engineR.wash = 0.33; a.components.engineL.smoke = 0.25; a.components.engineL.stall = 0.125;
   const b = new Pod({ id: 3, name: 'b', spec: PRESETS.Bluebird, color: 0, ai: {} });
   unpackPod(b, JSON.parse(JSON.stringify(packPod(a))));
@@ -37,6 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     && b.components.engineR.integrity === 0.42 && b.components.cockpit.integrity === 0.8
     && b.z === 3.25 && b.vz === -4 && b.route === 1 && b.routeIndex === 42
     && b.fuelMap === 'rich' && b.heatTarget === 0.65
+    && b.state === 'dead' && b.touchSpeed === 41.5 && b.fuelLean === -3.5
     && b.draft === 0.42 && b.components.engineL.airBrake === 0.8 && b.components.engineR.airBrake === 0.4 && b.components.engineR.wash === 0.33 && b.components.engineL.smoke === 0.25 && b.components.engineL.stall === 0.125,
     'pod state round trip');
 }

@@ -58,6 +58,10 @@ try {
   await page.waitForFunction(() => /** @type {any} */ (window).__dev);
   check('the workshop opens in it and comes back', true);
   await hangar(page);
+  await page.locator('#hangar-tour.show').waitFor();
+  await page.keyboard.press('Escape');               // a new pilot is shown round first: this ends the tour, the next one leaves
+  await page.locator('#hangar-tour').waitFor({ state: 'hidden' });
+  check('a new pilot is shown round the hangar', await page.locator('#hangar.show').count() === 1);
   await page.keyboard.press('Escape');
   await page.click('[data-page="home"] [data-go="settings"]');
   await page.click('[data-setting="hud"][data-value="0"]');

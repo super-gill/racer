@@ -1,7 +1,7 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
  * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
- * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, and the debris when it wrecks. Nothing here changes the simulation.
+ * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, engines spluttering on the last of the fuel, the crash landing when it is gone, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene } from './scene.js';
@@ -9,6 +9,10 @@ import { particles, COLORS, effects } from './effects.js';
 import { grit } from './grit.js';
 import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
+import { Splutter } from './splutter.js';
+import { CrashLanding } from './crashLanding.js';
+import { audio } from './audio.js';
+import { client } from './state.js';
 import { engineRunning } from '../shared/physics.js';
 import { hasReheatMode } from '../shared/flaps.js';
 import { tanksOn } from '../shared/podBuild.js';
@@ -56,6 +60,10 @@ export class PodView {
       { object: this.model.cockpit, base: this.model.cockpitBase },
     ];
     this.rig = new PodRig(this.model);
+    this.splutter = new Splutter();
+    this.fuelSmokeCarry = [0, 0];
+    const lying = this.model.engineRadius;
+    this.landing = new CrashLanding([lying, lying, lying]);
     scene.add(this.root);
     this.resetPieces();
   }
@@ -74,6 +82,8 @@ export class PodView {
     }
     this.model.links.visible = true;
     this.rig.reset();
+    this.splutter.reset();
+    this.landing.reset();
     this.debris = null;
     this.final = false;
     this.brakeOpen = [0, 0];
@@ -120,35 +130,40 @@ export class PodView {
     this.root.rotation.y = -pod.heading;
     this.root.visible = pod.ghostTimer <= 0 || Math.floor(time * 12) % 2 === 0;
 
-    // Each piece bobs on its own rhythm; faster means more ground buzz. A pod with its engines off
-    // glides without bobbing, then drops to the ground.
+    this.splutter.update(pod, dt, (i, strength) => this.onCough(i, strength));
+    const starved = this.splutter.engines;
+
+    // Each piece bobs on its own rhythm; faster means more ground buzz.
     const t = time + pod.name.length * 1.3;
     const alive = pod.state !== 'dead';
-    const aloft = alive || pod.coasting;
-    this.hover = damp(this.hover, aloft ? T.hoverHeight : 0.45, aloft ? 4 : 12, dt);
-    const bob = alive ? T.bobAmount : 0;
-    const buzz = alive ? speedNorm * 0.06 : 0;
     const baseY = this._baseY || (this._baseY = [0, 0, 0]);
-    baseY[0] = this.hover + bob * Math.sin(t * 5.1) + buzz * Math.sin(t * 31);
-    baseY[1] = this.hover + bob * Math.sin(t * 4.7 + 1.3) + buzz * Math.sin(t * 29 + 2);
-    baseY[2] = this.hover * 0.8 + bob * 0.6 * Math.sin(t * 3.3 + 2);
+    if (alive || !this.landing.pieces) {
+      this.hover = damp(this.hover, T.hoverHeight, 4, dt);
+      const bob = T.bobAmount, buzz = speedNorm * 0.06;
+      baseY[0] = this.hover + bob * Math.sin(t * 5.1) + buzz * Math.sin(t * 31);
+      baseY[1] = this.hover + bob * Math.sin(t * 4.7 + 1.3) + buzz * Math.sin(t * 29 + 2);
+      baseY[2] = this.hover * 0.8 + bob * 0.6 * Math.sin(t * 3.3 + 2);
+    }
+    if (alive) this.landing.reset();
+    // Engines off: it sinks, hits the ground and skids (crashLanding.js), held up a little by each last cough.
+    else this.landing.update(pod, dt, baseY, [0.5 * starved[0].surge, 0.5 * starved[1].surge, 0], (i, strength) => this.onGroundHit(i, strength));
 
     // Whole pod banks into the turn and pitches with acceleration; the parts swing and buck on top (podRig.js).
     this.bank = damp(this.bank, clamp(pod.angVel * T.bankAmount * (0.3 + speedNorm), -0.5, 0.5), 6, dt);
     // In a jump the nose follows the climb and the fall.
-    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
+    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : !alive ? 0 : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
     this.pitch = damp(this.pitch, pitchTarget, pod.z > 0 ? 6 : 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
-    this.rig.update(pod, dt, baseY);
+    this.rig.update(pod, dt, baseY, starved);
 
     // Nozzle glow follows revs, afterburner plume follows how lit it is,
     // reverser buckets swing in behind the nozzle, heat tints the engine red.
-    for (const [visual, engine] of this.engines()) {
-      const running = engineRunning(pod, engine);
-      visual.exhaust.visible = running && engine.reverser < 0.5;
+    this.engines().forEach(([visual, engine], i) => {
+      const { cut, surge } = starved[i];
+      visual.exhaust.visible = (engineRunning(pod, engine) && engine.reverser < 0.5 && cut < 0.5) || surge > 0.15;
       visual.exhaust.scale.setScalar(0.45 + engine.power * 0.7 + Math.random() * 0.12);
       visual.exhaustMaterial.color.set(engine.power > 0.9 ? 0xffc070 : 0xff8a30);
-      const lit = engine.afterburner;
+      const lit = Math.max(engine.afterburner * (1 - cut), 0.45 * surge);      // it spits flame as it catches
       visual.flame.visible = lit > 0.02;
       if (visual.flame.visible) {
         const flicker = 0.85 + Math.random() * 0.3;
@@ -160,7 +175,7 @@ export class PodView {
       for (const pivot of visual.reverserPivots) pivot.rotation.y = pivot.userData.side * engine.reverser * 2.2;
       const heatGlow = clamp((engine.heat - 0.65) / 0.35, 0, 1);     // the vents show what is under this
       visual.material.emissive.setRGB(heatGlow * 0.8, heatGlow * 0.12, 0);
-    }
+    });
 
     this.updateAirBrakes(dt, time, speed);
     this.updateDropTanks(dt);
@@ -323,7 +338,7 @@ export class PodView {
         particles.spawn(_world.x, _world.y, _world.z, pod.vx + fx * 12 - fy * side, randRange(0, 2), pod.vy + fy * 12 + fx * side,
           { size: 0.8, grow: 3, life: 0.5, color: COLORS.dust, alpha: 0.35, drag: 3 });
       }
-      if ((engine.flameout > 0 || engine.heat > 0.85) && Math.random() < 0.5) {
+      if ((engine.flameout > 0 || engine.heat > 0.85) && pod.state === 'racing' && Math.random() < 0.5) {
         particles.spawn(_world.x, _world.y + 0.3, _world.z, pod.vx * 0.3, randRange(1, 3), pod.vy * 0.3,
           { size: 1, grow: 3, life: 1.2, color: COLORS.smoke, alpha: 0.45, drag: 1.2 });
       }
@@ -340,6 +355,59 @@ export class PodView {
     }
     this.spawnWaterSmoke(dt, speed);
     this.spawnDamageSmoke(dt);
+    this.spawnFuelSmoke(dt);
+    this.spawnSkid(dt, speed);
+  }
+
+  /** A starved engine catches for a moment (splutter.js): a bang, a spit of flame and a ball of smoke. */
+  onCough(i, strength) {
+    const pod = this.pod;
+    this.model.engines[i].exhaust.getWorldPosition(_world);
+    effects.fuelCough(_world.x, _world.y, _world.z, pod.vx, pod.vy, Math.cos(pod.heading), Math.sin(pod.heading), strength);
+    if (client.followed === pod && client.screen === 'race') audio.bang(0.1 + 0.25 * strength, 0.25, 420);
+  }
+
+  /** Part of the pod hits the ground with the engines off (crashLanding.js). i: left engine, right engine, cockpit. */
+  onGroundHit(i, strength) {
+    const pod = this.pod, at = this.pieces[i].object.getWorldPosition(_world);
+    this.rig.knock(i, strength);
+    effects.dustBurst(at.x, at.z, Math.round(4 + 12 * strength));
+    if (pod.speed > 5) {
+      grit.scrape(at.x, at.z, pod.vx, pod.vy, 30 * strength);
+      grit.thump(at.x, at.z, pod.vx, pod.vy, 14 * strength);
+    }
+    if (client.followed === pod && client.screen === 'race') audio.bang(0.08 + 0.35 * strength, 0.4, 500);
+  }
+
+  /** Engines short of fuel smoke in puffs as they cut out, then trail it all the way down (splutter.js). */
+  spawnFuelSmoke(dt) {
+    const pod = this.pod;
+    const length = pod.spec.engine.length, fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
+    this.splutter.engines.forEach(({ smoke }, i) => {
+      if (smoke < 0.03) { this.fuelSmokeCarry[i] = 0; return; }
+      this.fuelSmokeCarry[i] += dt * (3 + 24 * smoke);
+      if (this.fuelSmokeCarry[i] < 1) return;
+      this.model.engines[i].exhaust.getWorldPosition(_world);
+      for (; this.fuelSmokeCarry[i] >= 1; this.fuelSmokeCarry[i]--) {
+        // Out of the nozzle, and out of the body of the engine, which is far enough ahead to be seen from the seat.
+        const up = Math.random() * length * 0.8;
+        effects.fuelSmoke(_world.x + fx * up, _world.y + (up > 0.5 ? 0.5 : 0), _world.z + fy * up, pod.vx, pod.vy, smoke);
+      }
+    });
+  }
+
+  /** Sparks, dirt and dust from whatever is dragging along the ground after a crash landing. */
+  spawnSkid(dt, speed) {
+    if (this.pod.state !== 'dead' || speed < 1.5) return;
+    this.pieces.forEach(({ object }, i) => {
+      if (!this.landing.dragging(i)) return;
+      object.getWorldPosition(_world);
+      grit.scrape(_world.x, _world.z, this.pod.vx, this.pod.vy, dt * 90 * clamp(speed / 25, 0.15, 1.3));
+      if (Math.random() < dt * 30 * clamp(speed / 25, 0.2, 1)) {
+        particles.spawn(_world.x, 0.5, _world.z, this.pod.vx * 0.3 + randRange(-3, 3), randRange(0.5, 3), this.pod.vy * 0.3 + randRange(-3, 3),
+          { size: randRange(1, 2), grow: 5, life: randRange(0.9, 1.8), color: COLORS.dust, alpha: 0.45 });
+      }
+    });
   }
 
   /**

@@ -11,6 +11,21 @@ Versions stay below 1.0 until the first full release.
 - **A hangar tour** for a new career: the parts, the pod rating, the shops, the race board and the season board, ending with your first event ready to go
 - **Flying School**, a wide, easy track for the lesson. It isn't in any menu, cup or season
 
+## [0.72.0] - 2026-12-24
+
+### Changed
+- **Each engine now has its own fuel tank.** The engine working harder empties its tank faster, and a crossfeed evens them out by itself, so there is nothing to manage. You have the same fuel in all and get just as far on it, and both engines still run dry together
+- The race display has a fuel bar for each tank, left over right. The engine with the emptier tank starts to splutter first, on the last 3% of its tank
+
+## [0.71.0] - 2026-12-24
+
+### Added
+- **Engines splutter on the last of the fuel.** Below 4% of the tank they cut out and catch again with a bang, a spit of flame and a puff of smoke, more and more often until they die. Rivals do it too. It is looks and sound only: no speed is lost before the tank is empty
+- Sounds for the way down: engines winding down, rushing air, thumps and the scrape along the ground
+
+### Changed
+- **Running dry is now one crash landing** instead of a coast followed by a drop. The engines cough and die one after the other, the pod sinks trailing smoke, hits the ground one corner first, slews round, skips and skids to a stop in sparks and dust. It is different every time, but it gets about as far as before, and sliding over the line still counts
+
 ## [0.70.0] - 2026-12-24
 
 ### Added
