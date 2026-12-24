@@ -30,7 +30,7 @@ function take(key) {
   const pod = key.startsWith('{'), [slot, part] = pod ? [] : key.split(':');
   const model = pod ? PodFactory.buildPod(JSON.parse(key), { textureSize: 512 }) : PodFactory.buildPart(slot, part);
   if (pod) for (const e of model.engines) e.exhaust.visible = false;
-  model.root.rotation.y = pod ? -0.75 : slot === 'airBrakes' ? 0.9 : ['plating', 'flaps', 'fins'].includes(slot) ? 0.35 : -0.6;
+  model.root.rotation.y = pod ? -0.75 : slot === 'airBrakes' ? 0.9 : ['flaps', 'fins'].includes(slot) ? 0.35 : -0.6;
   studio.add(model.root);
   // Far enough back that the whole part fits, whichever way it is long.
   const bounds = new THREE.Box3().setFromObject(model.root), size = bounds.getSize(new THREE.Vector3()), middle = bounds.getCenter(new THREE.Vector3());

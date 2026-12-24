@@ -408,20 +408,20 @@ export const KIT_BODIES = {
 const STENCIL = '700 190px "Courier New", monospace', BLOCK = '900 170px "Arial Black", Arial, sans-serif';
 /** As FITTINGS in makerBodies.js. */
 export const KIT_FITTINGS = {
-  scout: { long: 3.4, half: 1.0, plates: -0.05, number: [-0.75, 0.06, 1.11, 0.42, 0, 0, { ink: '#e4dfc8', paper: null, font: STENCIL }],
+  scout: { long: 3.4, half: 1.0, number: [-0.75, 0.06, 1.11, 0.42, 0, 0, { ink: '#e4dfc8', paper: null, font: STENCIL }],
     ads: [[0.1, 0.16, 0.8, 0.44, 0], [-1.15, 0.38, 0.81, 0.4, 0], [1.15, 0.0, 1.05, 0.4, 0]], badge: [-0.2, 0.3, 0, 0, 0] },
-  skip: { long: 3.2, half: 0.98, plates: -0.42, tow: -0.3, number: [0.0, 0.2, 0.79, 0.66, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }, 0.45],
+  skip: { long: 3.2, half: 0.98, tow: -0.3, number: [0.0, 0.2, 0.79, 0.66, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }, 0.45],
     ads: [[-0.75, 0.2, 0.79, 0.5, 0, 0.45], [0.72, 0.2, 0.79, 0.5, 0, 0.45], [-0.2, 1.42, 0.86, 0.4, 0, -0.5]], badge: [-1.36, 0.2, 0, 0.8, 0] },
-  pickup: { long: 3.5, half: 0.95, plates: -0.35, number: [-0.18, 0.22, 0.895, 0.55, 0, 0, { ink: '#f4ead0', paper: null, font: BLOCK }],
+  pickup: { long: 3.5, half: 0.95, number: [-0.18, 0.22, 0.895, 0.55, 0, 0, { ink: '#f4ead0', paper: null, font: BLOCK }],
     ads: [[-1.36, 0.16, 0.85, 0.6, 0], [0.95, 0.12, 0.6, 0.4, 0.12], [-0.05, -0.2, 0.9, 0.4, 0]], badge: [-1.93, 0.1, 0, 0.6, 0] },
-  bell: { long: 2.9, half: 0.98, plates: -0.55, number: [-0.35, 0.3, 1.1, 0.4, 0, 0, { ink: '#2a1c12', paper: null, font: STENCIL }],
+  bell: { long: 2.9, half: 0.98, number: [-0.35, 0.3, 1.1, 0.4, 0, 0, { ink: '#2a1c12', paper: null, font: STENCIL }],
     ads: [[0.52, -0.2, 0.74, 0.42, 0.75, 0.55], [-1.0, -0.6, 0.67, 0.36, 0], [0.1, 0.82, 0.86, 0.36, 0, -0.55]], badge: [-1.42, -0.6, 0, 0.4, 0] },
-  wheelhouse: { long: 3.6, half: 0.95, plates: -0.35, tow: -0.3, number: [-0.28, -0.32, 0.92, 0.5, 0, 0, { ink: '#f2ecd8', paper: null, font: BLOCK }],
+  wheelhouse: { long: 3.6, half: 0.95, tow: -0.3, number: [-0.28, -0.32, 0.92, 0.5, 0, 0, { ink: '#f2ecd8', paper: null, font: BLOCK }],
     ads: [[-0.95, 0.42, 0.7, 0.34, 0], [0.05, 0.42, 0.7, 0.34, 0]], badge: [-1.62, -0.34, 0, 0.44, 0] },
-  lifeboat: { long: 4.0, half: 0.9, plates: -0.2, number: [0.15, -0.12, 0.97, 0.46, 0.02, 0, { ink: '#f4ead0', paper: null, font: BLOCK }, 0.25],
+  lifeboat: { long: 4.0, half: 0.9, number: [0.15, -0.12, 0.97, 0.46, 0.02, 0, { ink: '#f4ead0', paper: null, font: BLOCK }, 0.25],
     ads: [[-0.55, -0.1, 0.96, 0.44, -0.03, 0.25], [-1.25, 0.0, 0.8, 0.36, -0.3, 0.2]], badge: null },
-  chopper: { long: 3.4, half: 0.88, plates: -0.35, number: [-0.62, 0.3, 0.915, 0.4, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
+  chopper: { long: 3.4, half: 0.88, number: [-0.62, 0.3, 0.915, 0.4, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
     ads: [[0.1, -0.42, 0.9, 0.42, 0], [0.62, -0.42, 0.87, 0.42, 0.05], [-1.15, 0.56, 0.44, 0.34, -0.4]], badge: [-0.6, 0.72, 0, 0, 0] },
-  airliner: { long: 3.3, half: 0.92, plates: -0.2, tow: -0.35, number: [0.05, 0.2, 0.95, 0.42, 0, 0, { ink: '#1a1814', paper: null, font: BLOCK }],
+  airliner: { long: 3.3, half: 0.92, tow: -0.35, number: [0.05, 0.2, 0.95, 0.42, 0, 0, { ink: '#1a1814', paper: null, font: BLOCK }],
     ads: [[-0.75, 0.02, 0.935, 0.5, 0], [-1.2, -0.25, 0.83, 0.36, 0, 0.45], [0.55, -0.2, 0.78, 0.36, 0.2, 0.4]], badge: [-1.5, 0.2, -0.45, 0.4, 0] },
 };

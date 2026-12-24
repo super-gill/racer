@@ -25,7 +25,7 @@ const sheet = (points, thick, at) => move(new THREE.ExtrudeGeometry(new THREE.Sh
 const pipe = (points, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 28, r, 8);
 
 /** Adds shapes to a group as one mesh of a material. */
-function add(group, material, geometries, slot = 'cockpit') {
+function add(group, material, geometries, slot = 'hull') {
   const plain = geometries.map((g) => {
     const out = g.index ? g.toNonIndexed() : g;
     for (const name of Object.keys(out.attributes)) if (!['position', 'normal', 'uv'].includes(name)) out.deleteAttribute(name);

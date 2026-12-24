@@ -2,7 +2,7 @@
  * Whose work each piece of a pod is, so what it looks like. The pieces mix freely: a Garrison turret behind Vellani
  * rings with a Deepcut tank is a pod somebody bolted together, and looks it. Looks only: nothing here touches a stat.
  *
- *   body    the cockpit (makerBodies.js), or null for the plain painted hull
+ *   body    the hull's cockpit (makerBodies.js), or null for the plain painted one
  *   intake  the structure round the mouths of the engines (engineDress.js INTAKES), or null for a plain intake
  *   screen  a debris screen over whatever that is
  *   tank    the tank on the side of each engine (engineDress.js TANKS), of the size in spec.cockpit.tank
@@ -10,15 +10,15 @@
  *
  * Most parts bring their maker's look. The standard ones (the baseline of their slot) take after the engine they are
  * on, so that a pod with only its engines changed already looks like that maker's. The stock engine leaves them plain.
- *
- * 'lab' and 'coach' (a test lab and a 1930s coachbuilder) are looks waiting for a maker: no part has them yet.
  */
 import { PARTS } from '../shared/parts.js';
 import { KITS } from '../shared/kitbash.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
 const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard' };
-const BODIES = { teardrop: OWN, needle: 'vellani', remora: 'vellani', tub: 'deepcut', turret: 'garrison', bucket: 'backyard' };
+/** By hull. The Redline and a legendary pod's own are plain, whatever their engines. */
+const BODIES = { tractor: 'backyard', turret: 'garrison', tug: 'wheelhouse', digger: 'deepcut', chopper: 'chopper', tourer: 'coach', bubble: 'lab', teardrop: 'vellani',
+  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta' };
 const TANKS = { jerry: 'backyard' };
 
 /**
@@ -37,7 +37,7 @@ export function looksOf(spec, maker = null) {
     return look === OWN ? engine : look;
   };
   const plain = (/** @type {string} */ look) => (look === 'stock' ? null : look);
-  return { body: plain(pick(BODIES, parts.cockpit)), intake: plain(pick(INTAKES, parts.intakes)), tank: pick(TANKS, parts.tank), detail: engine, screen };
+  return { body: BODIES[parts.hull] ?? null, intake: plain(pick(INTAKES, parts.intakes)), tank: pick(TANKS, parts.tank), detail: engine, screen };
 }
 
 /** What goes on one engine: side -1 for the left one, 1 for the right. */

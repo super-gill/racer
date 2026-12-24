@@ -14,7 +14,7 @@
  */
 import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '../shared/parts.js';
 import { garageSpec, specWith, spareItems, fittedItem, isFreePart, itemStats, repairCost, repairItem, replacementPrice,
-  buyReplacement, fixCost, fixEverything, itemTitle, setCond } from '../shared/garage.js';
+  buyReplacement, fixCost, fixEverything, itemTitle, sellPrice, setCond } from '../shared/garage.js';
 import { findOffer } from '../shared/shops.js';
 import { canRace, missingSlots, skipLeagueEvent, cupPod, fitPart, canFit, buildLocked, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
 import { CREWS, crewDef } from '../shared/crew.js';
@@ -256,7 +256,12 @@ function slotPanel() {
     cards.push(`<div class="card-part" data-preview="none"><div class="part-name">None</div><div class="against">On your pod:</div>${changeLines(changeFrom(career, 'none', slot))}
       <button data-do="fit" data-id="none"${off('none')}>Take it off</button></div>`);
   }
-  return [slotName(slot), `<h2>On the pod</h2>${on}<h2>On the rack</h2>${isBodySlot(career.pod.body, slot) ? `<div class="sub">This is part of ${escapeHtml(career.pod.name)}, and stays on it.</div>` : isSealed(career, slot) ? `<div class="sub">This is ${escapeHtml(BRANDS[career.deal.maker].name)}'s own ${career.pod.works ? 'pod' : 'engine'}. It is sealed, and stays as it is while you fly for them.</div>` : buildLocked(career) && career.fitted[slot] !== null ? `<div class="sub">${LOCKED}</div>` : ''}${cards.join('') || '<div class="sub">No spares for this slot.</div>'}`
+  const stuck = isBodySlot(career.pod.body, slot) ? `<div class="sub">This is part of ${escapeHtml(career.pod.name)}, and stays on it.</div>` : isSealed(career, slot) ? `<div class="sub">This is ${escapeHtml(BRANDS[career.deal.maker].name)}'s own ${career.pod.works ? 'pod' : 'engine'}. It is sealed, and stays as it is while you fly for them.</div>` : buildLocked(career) && career.fitted[slot] !== null ? `<div class="sub">${LOCKED}</div>` : '';
+  // A hull is the pod: there is never a spare one, only another to trade this one for.
+  if (slot === 'hull') return ['Hull', `<h2>Your pod is built on</h2>${on}${stuck}` + (stuck && !buildLocked(career) ? '' : `<h2>Trade it in</h2>
+    <div class="sub">Its parts, paint and name move to the new hull. The old one takes ${credits(sellPrice(item))} off the price. To keep both, you need another pod and a bay for it.</div>
+    <button class="small" data-do="shopfor" data-id="hull">See every hull for sale</button>`)];
+  return [slotName(slot), `<h2>On the pod</h2>${on}<h2>On the rack</h2>${stuck}${cards.join('') || '<div class="sub">No spares for this slot.</div>'}`
     + (slot === 'engines' && item && !item.loan && isThere('build') ? `<h2>Build your own</h2><button class="small" data-do="openup" data-id="${item.id}">Work on it at the engine bench</button>` : '')
     + `<h2>For sale</h2><button class="small" data-do="shopfor" data-id="${slot}">See every shop's parts for this slot</button>`];
 }
@@ -698,7 +703,7 @@ function renderBar() {
  * Puts each slot's tag just above or below its part, with a line to it. Tags that would cover one another step
  * further out. Places have theirs on them.
  */
-const ABOVE = new Set(['nozzle', 'airBrakes', 'compressor', 'cockpit', 'rigging', 'engines']);
+const ABOVE = new Set(['nozzle', 'airBrakes', 'compressor', 'hull', 'engines']);
 function placeTags() {
   const points = room.tagPoints(), left = state.panel ? $('hangar-panel').offsetWidth + 8 : 8;
   const right = innerWidth - $('hangar-stats').offsetWidth - 24;

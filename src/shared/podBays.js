@@ -30,11 +30,11 @@ const WRECK_MISSING = 3;
 export const FACTORY = [
   { id: 'redline', pod: 'Redline Special', maker: 'stock', says: 'The one in the brochure. It does everything, and nothing twice.' },
   { id: 'surplus', pod: 'Desert Surplus', maker: 'garrison', says: 'Parked in a dry valley for thirty years with the keys in. Will outlive you.' },
-  { id: 'hazard', pod: 'Hazard Pay', maker: 'deepcut', says: 'Rated for tunnels, floods and arguments. Sips its reheat all day.' },
   { id: 'sharktooth', pod: 'Sharktooth', maker: 'garrison', says: 'The crews paint the teeth on. We no longer ask them to stop.' },
+  { id: 'hazard', pod: 'Hazard Pay', maker: 'deepcut', says: 'Rated for tunnels, floods and arguments. Sips its reheat all day.' },
   { id: 'nightshift', pod: 'Night Shift', maker: 'vellani', says: 'For the pilot who brakes late and explains later.' },
-  { id: 'bluebird', pod: 'Bluebird', maker: 'vellani', says: 'All engine. Look after the red line and it will look after you.' },
   { id: 'copperhead', pod: 'Copperhead', maker: 'vellani', says: 'No fins and no brakes, to save you from second thoughts.' },
+  { id: 'bluebird', pod: 'Bluebird', maker: 'vellani', says: 'All engine. Look after the red line and it will look after you.' },
   { id: 'ghost', pod: 'Grey Ghost', maker: 'vellani', says: 'You will hear it after it has gone.' },
   { id: 'cone', pod: 'Cone Ranger', maker: 'vellani', says: 'Our finest pod with a price on it.' },
 ];
@@ -134,13 +134,15 @@ export function sellPod(g, id) {
   return { ok: true, text: `Sold the ${pod.name} for ${price} cr` };
 }
 
-/** Takes a parked pod apart: its parts go on the rack, and the bay is free. { ok, text }. */
+/** Takes a parked pod apart: its parts go on the rack, its hull is sold, and the bay is free. { ok, text }. */
 export function stripPod(g, id) {
   const pod = yours(g, id);
   if (!pod) return { ok: false, text: 'That pod stays in one piece' };
-  const n = partsOn(g, pod).length;
+  const hull = g.items.find((it) => it.id === pod.fitted.hull), price = hull ? sellPrice(hull) : 0, n = partsOn(g, pod).length - (hull ? 1 : 0);
   g.parked = g.parked.filter((p) => p !== pod);
-  return { ok: true, text: `${pod.name}: ${n} parts on the rack` };
+  g.items = g.items.filter((it) => it !== hull);
+  g.credits += price;
+  return { ok: true, text: `${pod.name}: ${n} parts on the rack, and ${price} cr for the hull` };
 }
 
 /* ---------- Buying ---------- */
@@ -177,11 +179,11 @@ export function wreckAd(g) {
     conds[slot] = Math.round((0.15 + 0.4 * r()) * 100) / 100;
     if (PARTS[slot][part].roll) spec.rolls[slot] = 1 + Math.floor(r() * ROLL_MAX);
   }
-  const slots = on.map(({ slot }) => slot).filter((slot) => slot !== 'cockpit');       // there is always something to call a pod
+  const slots = on.map(({ slot }) => slot).filter((slot) => slot !== 'hull');       // no hull, no pod
   const take = () => slots.splice(Math.floor(r() * slots.length), 1)[0];
   const missing = Array.from({ length: WRECK_MISSING }, take);
   for (const slot of missing) conds[slot] = null;
-  conds[take()] = 0.7 + Math.round(r() * 20) / 100;                                    // one good find in every wreck
+  conds[take()] = Math.round(70 + r() * 20) / 100;                                     // one good find in every wreck
   const worth = on.reduce((sum, { slot, part }) => sum + (conds[slot] === null ? 0 : priceAt(slot, part, conds[slot], true, spec.rolls[slot])), 0);
   return { pod, spec, conds, missing, price: round10(worth * WRECK_PRICE) };
 }
@@ -199,10 +201,10 @@ export function buyWreck(g) {
 
 /* ---------- Winning ---------- */
 
-/** A whole pod as a prize. It brings its own bay; with no room for one it comes in parts, for the rack. */
+/** A whole pod as a prize. It brings its own bay; with no room for one it comes in parts, for the rack, and what its hull is worth. */
 export function givePod(g, name, spec, cond) {
   if (!freeBays(g)) {
-    if (g.bays >= BAYS_MAX) { for (const it of partsOf(spec)) addItem(g, { ...it, cond }); return; }
+    if (g.bays >= BAYS_MAX) { for (const it of partsOf(spec)) { if (it.slot === 'hull') g.credits += priceAt('hull', it.part, cond, cond < 1, it.roll); else addItem(g, { ...it, cond }); } return; }
     g.bays++;
   }
   addPod(g, { name, spec, cond: () => cond });

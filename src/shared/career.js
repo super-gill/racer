@@ -39,12 +39,13 @@ import { WORKS_PODS, legendDriver } from './racers.js';
 import { LEGENDS, isBodySlot } from './legends.js';
 import { givePod, giveLegend, hasLegend } from './podBays.js';
 import { entryFaults, entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, fixCost, addItem, fitItem, itemTitle, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, fixCost, addItem, fitItem, itemTitle, sellPrice, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
+import { findOffer } from './shops.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
 
-export const CAREER_VERSION = 2;       // 1 was the garage save (credits, parts and shop only)
+export const CAREER_VERSION = 3;       // 1 was the garage save (credits, parts and shop only), 2 was before hulls (oldSaves.js)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
 export const RACE_WEAR = 0.02;
 /** The most parts one crash can scrap. */
@@ -61,8 +62,8 @@ const LOANER_COND = 0.78;
 /** The scrap dealer's loaner. Always the same pod, always patched up to the same state between races. */
 export const LOANER_SPEC = sanitizeSpec({
   parts: { engines: 'frankenjet', compressor: 'low', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'thermostat', airBrakes: 'doors',
-    fins: 'scrap', rigging: 'bungee', cockpit: 'bucket', plating: 'scrap', tank: 'standard' },
-  rolls: { engines: 4127, nozzle: 3306, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
+    fins: 'scrap', hull: 'tractor', tank: 'standard' },
+  rolls: { engines: 4127, nozzle: 3306, airBrakes: 777, fins: 1408, hull: 66 },
   livery: { base: '#7a6a55', accent: '#b8a47e', trim: '#3a2a1e', pattern: 'split', number: 13, font: 'stencil', metal: 0.2, wear: 1 },
   cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, LOANER_COND])),
 });
@@ -84,7 +85,7 @@ const withCareer = (garage, record = newRecord(), home = FREE_TRACK, crew = CREW
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
 /** Can this build read the save? (null, a list or a save from a newer version: no.) */
-export const isCareerSave = (raw) => isObject(raw) && (raw.v === 1 || raw.v === CAREER_VERSION);
+export const isCareerSave = (raw) => isObject(raw) && [1, 2, CAREER_VERSION].includes(raw.v);
 
 /**
  * A safe career from a saved one. A version 1 save (the garage on its own) keeps its credits, parts,
@@ -205,6 +206,7 @@ function count(tally, place, out) {
  *   wrecked the zone that took the crash if the pod was destroyed ('engineL' | 'engineR' | 'cockpit'), or null
  * Both engines are one part in the garage, so it takes the average of the two. Pit crew repairs can only
  * cancel this race's damage: a pod never comes home better than it left. A part on loan is put right by its maker.
+ * A hull is never scrapped, however bad it is: it is what gets towed home.
  * Returns { worn: [{ slot, part, name, from, to }], scrapped: [{ slot, part, name }], refitted: [{ slot, part, name }] }.
  */
 export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
@@ -223,7 +225,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
       const from = item.cond;
       let to = from - RACE_WEAR - lost[zone];
       if (wreckedZone) to -= zone === wreckedZone ? 0.3 + 0.55 * rand() : 0.1 + 0.25 * rand();
-      if (zone === wreckedZone && to <= 0 && !item.bound) gone.push({ item, to });
+      if (zone === wreckedZone && to <= 0 && !item.bound && slot !== 'hull') gone.push({ item, to });
       setCond(item, Math.max(COND_MIN, to));
       item.used = true;
       if (item.cond < from) report.worn.push({ slot, part: item.part, name: itemTitle(item), from, to: item.cond });
@@ -331,8 +333,8 @@ function payEvent(c, done, podium, rand = Math.random, run = null) {
   return { ...done, prize, fee, gift, deal: settleDeal(c, done, podium) };
 }
 
-/** The parts these makers sell for a slot: [{ slot, part }]. The free "None" options aren't parts. */
-const partsBy = (slot, makers) => Object.keys(PARTS[slot]).filter((id) => isSold(slot, id) && makers.includes(PARTS[slot][id].maker)).map((part) => ({ slot, part }));
+/** The parts these makers sell for a slot: [{ slot, part }]. The free "None" options aren't parts, and a hull is a pod, not a part to give away. */
+const partsBy = (slot, makers) => Object.keys(PARTS[slot]).filter((id) => slot !== 'hull' && isSold(slot, id) && makers.includes(PARTS[slot][id].maker)).map((part) => ({ slot, part }));
 
 /** Pays out the first win of every championship you have won and not had the prize for. Returns the last one in words, or null. */
 function grantPrizes(c) {
@@ -402,6 +404,26 @@ export function fitPart(c, slot, id) {
   const item = id === 'none' ? id : c.items.find((it) => it.id === id);
   return !!item && canFit(c, slot, item) && fitItem(c, slot, id);
 }
+
+/**
+ * Trades the garage pod's hull in for one that is for sale (an offer's id, shops.js). Its parts, paint and name stay; what
+ * the old hull is worth comes off the price. { ok, text }.
+ */
+export function tradeHull(c, id) {
+  const offer = findOffer(c, id), old = fittedItem(c, 'hull');
+  if (offer?.slot !== 'hull') return { ok: false, text: 'That hull has gone' };
+  if (!old || old.loan || !canFit(c, 'hull', offer)) return { ok: false, text: 'This pod has to keep its hull for now' };
+  const price = tradePrice(c, offer);
+  if (price > c.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr with yours traded in` };
+  c.credits -= price;
+  c.shop.stock = c.shop.stock.filter((l) => l.id !== id);
+  const item = addItem(c, offer);
+  c.fitted.hull = item.id;
+  c.items = c.items.filter((it) => it !== old);
+  return { ok: true, item, text: `${itemTitle(item)} for ${price} cr and your ${itemTitle(old)}` };
+}
+/** What a hull for sale costs with the garage pod's traded in. Below nothing, they pay you. */
+export const tradePrice = (c, offer) => offer.price - sellPrice(fittedItem(c, 'hull'));
 
 /* ---------- Racing the legendary pods ---------- */
 

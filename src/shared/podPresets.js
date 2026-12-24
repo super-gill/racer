@@ -6,7 +6,7 @@
  * 1 unit is roughly 1 metre.
  */
 import { KITS } from './kitbash.js';
-import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
+import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts, hullFor } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
 import { legendDef, isBodySlot } from './legends.js';
@@ -14,58 +14,58 @@ import { legendDef, isBodySlot } from './legends.js';
 /** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
   'Redline Special': {
-    parts: { engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' },
+    parts: { hull: 'redline', engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard' },
     livery: { base: '#b8261c', accent: '#f2e6d0', trim: '#1a1410', pattern: 'flames', number: 7, font: 'race', metal: 0.45, wear: 0.2 },
   },
   'Desert Surplus': {
-    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'plain', flaps: 'louvres', airBrakes: 'slab', fins: 'quad', rigging: 'struts', cockpit: 'teardrop', plating: 'mine', tank: 'long' },
+    parts: { hull: 'turret', engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'plain', flaps: 'louvres', airBrakes: 'slab', fins: 'quad', tank: 'long' },
     livery: { base: '#5d5a3a', accent: '#d8cfa8', trim: '#2a2a20', pattern: 'plain', number: 42, font: 'stencil', metal: 0.2, wear: 0.7 },
   },
   'Bluebird': {
-    parts: { engines: 'strada', compressor: 'stock', intakes: 'bellmouth', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'standard' },
+    parts: { hull: 'teardrop', engines: 'strada', compressor: 'stock', intakes: 'bellmouth', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', tank: 'standard' },
     livery: { base: '#3d7fc1', accent: '#f4f1ea', trim: '#152238', pattern: 'stripes', number: 12, font: 'race', metal: 0.55, wear: 0.1 },
   },
   'Night Shift': {
-    parts: { engines: 'circuito', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'cables', cockpit: 'needle', plating: 'service', tank: 'long' },
+    parts: { hull: 'tourer', engines: 'circuito', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', tank: 'long' },
     trim: { fins: 0.05, rigging: 0.04 },
     livery: { base: '#1b1a1e', accent: '#d9a441', trim: '#5a4a2a', pattern: 'stripes', number: 9, font: 'race', metal: 0.6, wear: 0.15 },
   },
   'Rustbucket': {
-    parts: { engines: 'frankenjet', compressor: 'overboost', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'rattle', airBrakes: 'doors', fins: 'scrap', rigging: 'bungee', cockpit: 'bucket', plating: 'scrap', tank: 'standard' },
-    rolls: { engines: 4127, compressor: 911, nozzle: 3306, flaps: 55, airBrakes: 777, fins: 1408, rigging: 66, cockpit: 2025, plating: 3141 },
+    parts: { hull: 'tractor', engines: 'frankenjet', compressor: 'overboost', intakes: 'bellmouth', nozzle: 'stovepipe', flaps: 'rattle', airBrakes: 'doors', fins: 'scrap', tank: 'standard' },
+    rolls: { engines: 4127, compressor: 911, nozzle: 3306, flaps: 55, airBrakes: 777, fins: 1408, hull: 66 },
     livery: { base: '#8a4b2a', accent: '#c9b08a', trim: '#3a2a1e', pattern: 'split', number: 66, font: 'stencil', metal: 0.25, wear: 0.85 },
   },
   'Copperhead': {
-    parts: { engines: 'circuito', compressor: 'high', intakes: 'scoop', nozzle: 'standard', flaps: 'shutters', airBrakes: 'none', fins: 'none', rigging: 'wide', cockpit: 'teardrop', plating: 'bare', tank: 'small' },
+    parts: { hull: 'bubble', engines: 'circuito', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'shutters', airBrakes: 'none', fins: 'none', tank: 'standard' },
     trim: { fins: 0, rigging: -0.06 },
     livery: { base: '#a85a2c', accent: '#151210', trim: '#e8c27a', pattern: 'checker', number: 3, font: 'race', metal: 0.75, wear: 0.35 },
   },
 
   // Salvage-yard builds: military jet engines pulled off scrapped aircraft and hot-rodded by their crews.
   'Sharktooth': {
-    parts: { engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'bleed', airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' },
+    parts: { hull: 'chopper', engines: 'warden', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'bleed', airBrakes: 'petals', fins: 'swept', tank: 'standard' },
     trim: { fins: 0.1, rigging: 0 },
     livery: { base: '#7d8a80', accent: '#f1ede2', trim: '#8e1b16', pattern: 'sharkmouth', number: 23, font: 'stencil', metal: 0.3, wear: 0.45 },
   },
   'Cone Ranger': {
-    parts: { engines: 'strada', compressor: 'high', intakes: 'cone', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', rigging: 'cables', cockpit: 'needle', plating: 'bare', tank: 'long' },
+    parts: { hull: 'teardrop', engines: 'strada', compressor: 'high', intakes: 'cone', nozzle: 'longburn', flaps: 'thermostat', airBrakes: 'petals', fins: 'delta', tank: 'long' },
     livery: { base: '#b9bcc0', accent: '#c4241c', trim: '#22252a', pattern: 'stripes', number: 21, font: 'race', metal: 0.9, wear: 0.25 },
   },
   'Scrapjack': {
-    parts: { engines: 'frankenjet', compressor: 'low', intakes: 'screen', nozzle: 'plain', flaps: 'gills', airBrakes: 'doors', fins: 'quad', rigging: 'wide', cockpit: 'tub', plating: 'scrap', tank: 'standard' },
-    rolls: { engines: 5150, airBrakes: 8086, plating: 2718 },
+    parts: { hull: 'tractor', engines: 'frankenjet', compressor: 'low', intakes: 'screen', nozzle: 'plain', flaps: 'gills', airBrakes: 'doors', fins: 'quad', tank: 'standard' },
+    rolls: { engines: 5150, airBrakes: 8086, hull: 2718 },
     livery: { base: '#5b6340', accent: '#8a7a52', trim: '#2e2a20', pattern: 'camo', number: 51, font: 'stencil', metal: 0.15, wear: 0.75 },
   },
   'Hazard Pay': {
-    parts: { engines: 'haulmaster', compressor: 'high', intakes: 'screen', nozzle: 'cooled', flaps: 'spray', airBrakes: 'clamshell', fins: 'delta', rigging: 'wide', cockpit: 'tub', plating: 'mine', tank: 'standard' },
+    parts: { hull: 'digger', engines: 'haulmaster', compressor: 'high', intakes: 'screen', nozzle: 'cooled', flaps: 'spray', airBrakes: 'clamshell', fins: 'delta', tank: 'standard' },
     livery: { base: '#d9a21b', accent: '#1a1814', trim: '#efe4c4', pattern: 'hazard', number: 88, font: 'stencil', metal: 0.25, wear: 0.5 },
   },
   'Grey Ghost': {
-    parts: { engines: 'strada', compressor: 'stock', intakes: 'cone', nozzle: 'longburn', flaps: 'gills', airBrakes: 'none', fins: 'swept', rigging: 'short', cockpit: 'needle', plating: 'bare', tank: 'standard' },
+    parts: { hull: 'teardrop', engines: 'strada', compressor: 'stock', intakes: 'cone', nozzle: 'longburn', flaps: 'gills', airBrakes: 'none', fins: 'swept', tank: 'standard' },
     livery: { base: '#8f969c', accent: '#6c737a', trim: '#4d5359', pattern: 'camo', number: 4, font: 'stencil', metal: 0.35, wear: 0.2 },
   },
   'Boneyard': {
-    parts: { engines: 'haulmaster', compressor: 'stock', intakes: 'scoop', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'scrap', rigging: 'cables', cockpit: 'tub', plating: 'service', tank: 'long' },
+    parts: { hull: 'tug', engines: 'haulmaster', compressor: 'stock', intakes: 'scoop', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'scrap', tank: 'long' },
     rolls: { fins: 4242 },
     livery: { base: '#9a6a46', accent: '#c9c2b0', trim: '#3b2f26', pattern: 'split', number: 0, font: 'stencil', metal: 0.4, wear: 1.0 },
   },
@@ -119,7 +119,8 @@ function sanitizeBuild(raw, engine, roll) {
  * no parts) gets the nearest parts. A legendary pod (body, legends.js) keeps its own parts and paint. Used for saved pods and pods sent over the network.
  */
 export function sanitizeSpec(input) {
-  const picked = input?.parts && typeof input.parts === 'object' ? input.parts : legacyParts(input);
+  const saved = input?.parts && typeof input.parts === 'object' ? input.parts : legacyParts(input);
+  const picked = saved.hull ? saved : { ...saved, hull: hullFor(saved) };             // one from before hulls
   const parts = {}, rolls = {}, cond = {}, legend = legendDef(input?.body);
   for (const slot of SLOT_KEYS) {
     parts[slot] = isBodySlot(input?.body, slot) ? legend.parts[slot] : Object.hasOwn(PARTS[slot], picked[slot]) ? picked[slot] : BASE_PARTS[slot];

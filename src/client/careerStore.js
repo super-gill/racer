@@ -9,6 +9,8 @@ import { storage } from './storage.js';
 export const CAREER_KEY = 'pod-proto.career.v2';
 /** The save from before careers (v0.19 to v0.23): read once to start the career, then left alone. */
 const OLD_GARAGE_KEY = 'pod-proto.garage.v1';
+/** The save as it was before hulls (v0.87), kept once in case anything went wrong on the way over (oldSaves.js). */
+const BEFORE_HULLS_KEY = `${CAREER_KEY}.before-hulls`;
 /** Pod choice values (POD_CHOICE_KEY) for your own pod and the scrap dealer's loaner. */
 export const GARAGE_CHOICE = '__garage';
 export const LOANER_CHOICE = '__loaner';
@@ -27,6 +29,9 @@ export function loadCareer() {
   // Never throw away a save this version can't read: keep a copy beside it before starting again.
   if (text && !isCareerSave(raw)) {
     try { storage.setItem(`${CAREER_KEY}.unreadable`, text); } catch { return c; }
+  }
+  if (raw?.v === 2) {
+    try { storage.setItem(BEFORE_HULLS_KEY, text); } catch { return c; }
   }
   saveCareer(c);
   return c;

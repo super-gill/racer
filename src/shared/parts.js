@@ -1,14 +1,16 @@
 /**
- * Parts catalogue. A pod is built from one part in each of 11 slots, and the parts decide both how
- * it looks and how it handles: you no longer dial in a perfect all-rounder with sliders, you pick a
- * package of strengths and weaknesses. Livery stays free and cosmetic.
+ * Parts catalogue. A pod is a hull with one part in each of eight slots, the same eight for every hull. The hull gives it
+ * its character and its parts tune it, and between them they decide both how it looks and how it handles. Livery stays
+ * free and cosmetic. In code the hull is a slot like the others, but in a career it is the pod: it is never on the rack,
+ * only traded in for another (garage.js), and no crash scraps it.
  *
- * Every part comes from one of four makers, each with a personality (working names):
+ * Every part comes from a maker, each with a personality (working names):
  *   Garrison Works      Old Empire surplus. Tough, reliable, forgiving red line, heavy.
- *   Vellani Corsa       racing house. Fast and light, but hot, fragile (and pricey, once there is a shop).
+ *   Vellani Corsa       racing house. Fast and light, but hot, fragile and pricey.
  *   Deepcut Mining Co.  industrial. Runs cool and shrugs off hits; low top speed, slow to spool.
  *   Backyard            scrap. Stats rolled once within a wide range when you fit the part, so one is
  *                       a gem and the next a dud. No random faults in a race: the roll is the gamble.
+ * Four more only build hulls: a shipyard, an airfield full of old aircraft, a coachbuilder and a test lab.
  * Plus a few stock parts (the Redline Special's), which are the baseline every number is measured from.
  *
  * A part carries:
@@ -45,10 +47,16 @@ export const MAKERS = {
   vellani: { name: 'Vellani Corsa', short: 'Vellani' },
   deepcut: { name: 'Deepcut Mining Co.', short: 'Deepcut' },
   backyard: { name: 'Backyard', short: 'Backyard' },
+  // These four build hulls and nothing else, so far. Plain working names.
+  shipyard: { name: 'The Shipyard', short: 'Shipyard' },
+  boneyard: { name: 'The Airfield', short: 'Airfield' },
+  coach: { name: 'The Coachbuilder', short: 'Coachbuilder' },
+  lab: { name: 'The Lab', short: 'Lab' },
 };
 
 /** The slots in workshop order: [key, label]. */
 export const SLOTS = [
+  ['hull', 'Hull'],
   ['engines', 'Engines'],
   ['compressor', 'Compressor'],
   ['intakes', 'Intakes'],
@@ -56,9 +64,6 @@ export const SLOTS = [
   ['flaps', 'Cooler'],
   ['airBrakes', 'Air brakes'],
   ['fins', 'Fins'],
-  ['rigging', 'Rigging'],
-  ['cockpit', 'Cockpit'],
-  ['plating', 'Plating'],
   ['tank', 'Fuel tank'],
 ];
 export const SLOT_KEYS = SLOTS.map(([k]) => k);
@@ -68,6 +73,52 @@ export const SLOT_KEYS = SLOTS.map(([k]) => k);
  * multiple of the body radius (intakeScale), so it fits whatever engine it is on.
  */
 export const PARTS = {
+  // The hull is the pod: who built it, how tough and heavy it is, how it is tied to its engines, and one thing it does that
+  // no other does. price: what it costs new, in place of the slot's going rate. made: one of a kind, so only ever on the pod it came with.
+  hull: {
+    redline: { name: 'Redline', maker: 'stock', price: 770, blurb: 'The all-round baseline.',
+      look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
+    tractor: { name: 'Tractor seat', maker: 'backyard', price: 440, blurb: 'A seat, a roll cage and somebody\'s best intentions. No two are alike.',
+      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none', shape: 'tub', length: 2.8, width: 1.1 }, stats: {},
+      roll: { mass: [-0.07, 0.02], drag: [-0.03, 0.03], turn: [-0.03, 0.08], damping: [-0.18, 0], toughness: [-0.08, 0.05], cockpitDamage: [0.75, 1.3] } },
+    turret: { name: 'Gun turret', maker: 'garrison', price: 1700, blurb: 'The guns are gone, the attitude stayed. You shove rivals; they do not shove you. Heavy.',
+      look: { spacing: 1.9, distance: 7.4, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.6, width: 1.15 },
+      stats: { shove: 0.8, mass: 0.05, drag: 0.01, damping: 0.05, toughness: 0.06, cockpitDamage: 0.75 } },
+    tug: { name: 'Tug wheelhouse', maker: 'shipyard', price: 1500, blurb: 'Built for weather. Rides over rough ground and stones that would stop another pod. As sleek as a shed.',
+      look: { spacing: 2.2, distance: 7.6, tether: 'struts', coupling: 'cable', shape: 'tub', length: 3.6, width: 1.0 },
+      stats: { rough: -0.6, mass: 0.01, drag: 0.01, damping: 0.05, cockpitDamage: 0.9 } },
+    digger: { name: 'Digger cab', maker: 'deepcut', price: 1900, blurb: 'Rated for falling rock. Shrugs off hits that would finish anything else, and shelters the engines too. Slow.',
+      look: { spacing: 2.3, distance: 7.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.3, width: 1.05 },
+      stats: { cockpitDamage: 0.55, engineDamage: 0.7, toughness: 0.12, mass: 0.05, drag: 0.02, damping: 0.05 } },
+    chopper: { name: 'Helicopter cabin', maker: 'boneyard', price: 2500, blurb: 'Still thinks it can fly. Steers in the air and sets you down straight. Mostly window.',
+      look: { spacing: 2.0, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 0.9 },
+      stats: { air: 3, mass: -0.01, drag: -0.005, toughness: -0.02, cockpitDamage: 1.05 } },
+    tourer: { name: 'Grand tourer', maker: 'coach', price: 4500, blurb: 'Beaten out by hand over a wooden buck. Sits in another pod\'s slipstream like a guest at dinner.',
+      look: { spacing: 1.9, distance: 7.2, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
+      stats: { draft: 0.8, drag: -0.02, mass: 0.01, toughness: -0.02, cockpitDamage: 1.1 } },
+    bubble: { name: 'Glass bubble', maker: 'lab', price: 6000, blurb: 'Turns on a coin, because there is nothing to it. Do not hit anything. Do not let anything hit you.',
+      look: { spacing: 2.1, distance: 6.2, tether: 'cables', coupling: 'none', shape: 'teardrop', length: 3.5, width: 0.9 },
+      stats: { turn: 0.12, mass: -0.07, drag: -0.01, damping: -0.06, toughness: -0.12, cockpitDamage: 1.7 } },
+    teardrop: { name: 'Teardrop', maker: 'vellani', price: 6650, blurb: 'Sculpted, polished and not to be leaned on. Slips through the air like nothing else.',
+      look: { spacing: 2.0, distance: 6.6, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.88 },
+      stats: { drag: -0.035, mass: -0.05, toughness: -0.08, cockpitDamage: 1.35 } },
+    faithful: { name: 'Old Faithful', maker: 'stock', price: 900, made: true, blurb: 'It came with the hangar. Heavy, steady, and it forgives a great deal.',
+      look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.2, width: 1.25 },
+      stats: { turn: -0.05, damping: 0.1, toughness: 0.08, mass: 0.05, drag: 0.02, cockpitDamage: 0.85 } },
+    // The prototypes the makers lend (deals.js): their quirk, on something as light as a Teardrop.
+    citadel: { name: 'Citadel', maker: 'garrison', price: 6000, made: true, blurb: 'What Garrison builds when nobody is asking for a receipt. All of the shove, none of the weight.',
+      look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
+      stats: { shove: 0.8, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15 } },
+    mole: { name: 'Mole', maker: 'deepcut', price: 6000, made: true, blurb: 'It digs its own tunnels. A wall is only a suggestion.',
+      look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
+      stats: { engineDamage: 0.7, cockpitDamage: 0.65, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04 } },
+    manta: { name: 'Manta', maker: 'vellani', price: 7000, made: true, blurb: 'A flying wing you sit in. Not for sale at any price, and they do like being asked.',
+      look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
+      stats: { drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15 } },
+    // A legendary pod's own: all it does is in legends.js.
+    legend: { name: 'The pod itself', maker: 'stock', price: 3000, made: true, blurb: 'There is only the one.',
+      look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
+  },
   engines: {
     kestrel: { name: 'Kestrel 5', maker: 'stock', blurb: 'The all-round baseline.',
       flow: 100, look: { length: 5.0, bodyRadius: 0.6 }, stats: {} },
@@ -214,50 +265,6 @@ export const PARTS = {
     planes: { name: 'Jump planes', maker: 'deepcut', blurb: 'Big enough to steer with in the air, and they set you down straight. Some drag.',
       look: { layout: 'vertical', shape: 'delta', size: 1.3 }, stats: { air: 3, grip: 0.06, drag: 0.02, mass: 0.01 } },
   },
-  rigging: {
-    cables: { name: 'Cable rig', maker: 'stock', blurb: 'Cables and a cable coupling. The baseline.',
-      look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable' }, stats: {} },
-    struts: { name: 'Long strut frame', maker: 'garrison', blurb: 'Very stable and tougher; slow to turn, heavier.',
-      look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar' }, stats: { turn: -0.05, damping: 0.1, toughness: 0.05, mass: 0.03 } },
-    short: { name: 'Short cable rig', maker: 'vellani', blurb: 'Sharp, nimble turning; twitchy and fragile.',
-      look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none' }, stats: { turn: 0.08, damping: -0.1, toughness: -0.04, mass: -0.02 } },
-    wide: { name: 'Wide bar frame', maker: 'deepcut', blurb: 'Stable and grippy in turns, heavy.',
-      look: { spacing: 2.5, distance: 7.0, tether: 'struts', coupling: 'bar' }, stats: { turn: 0.08, damping: 0.04, grip: 0.05, mass: 0.03, drag: 0.01 } },
-    bungee: { name: 'Bungee job', maker: 'backyard', blurb: 'Cheap and light, loose and wobbly.',
-      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none' }, stats: { mass: -0.03 },
-      roll: { turn: [-0.05, 0.12], damping: [-0.2, 0] } },
-    sprung: { name: 'Sprung outriggers', maker: 'deepcut', blurb: 'Soaks up rough ground and crooked landings. Heavy, and a little lazy to turn.',
-      look: { spacing: 2.3, distance: 7.6, tether: 'struts', coupling: 'cable' }, stats: { rough: -0.3, air: 1, turn: -0.03, mass: 0.03 } },
-  },
-  cockpit: {
-    teardrop: { name: 'Teardrop', maker: 'garrison', blurb: 'The baseline.',
-      look: { shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
-    needle: { name: 'Needle', maker: 'vellani', blurb: 'Least drag and light, but the cockpit takes more damage.',
-      look: { shape: 'needle', length: 4.0, width: 0.85 }, stats: { drag: -0.03, mass: -0.03, cockpitDamage: 1.15 } },
-    tub: { name: 'Tub', maker: 'deepcut', blurb: 'Tough and roomy; draggy and heavy.',
-      look: { shape: 'tub', length: 3.2, width: 1.25 }, stats: { drag: 0.02, mass: 0.02, cockpitDamage: 0.85, toughness: 0.03 } },
-    bucket: { name: 'Bucket seat', maker: 'backyard', blurb: 'A seat in a tub in a hope.',
-      look: { shape: 'tub', length: 2.8, width: 1.1 }, stats: {},
-      roll: { drag: [-0.03, 0.04], mass: [-0.04, 0], cockpitDamage: [1, 1.3] } },
-    remora: { name: 'Remora', maker: 'vellani', blurb: 'Shaped to sit in another pod\'s slipstream: a far stronger tow. Nothing special on its own.',
-      look: { shape: 'needle', length: 3.4, width: 0.95 }, stats: { draft: 0.7, cockpitDamage: 1.1 } },
-    turret: { name: 'Gunship cab', maker: 'garrison', blurb: 'The guns are gone, the attitude stayed. Rivals who lean on you bounce off. Heavy and blunt.',
-      look: { shape: 'tub', length: 3.6, width: 1.15 }, stats: { shove: 0.4, cockpitDamage: 0.75, drag: 0.015, mass: 0.03 } },
-  },
-  plating: {
-    service: { name: 'Service plate', maker: 'garrison', blurb: 'The baseline.', look: { armour: 'standard' }, stats: {} },
-    bare: { name: 'Bare frame', maker: 'vellani', blurb: 'Lightest, fragile.',
-      look: { armour: 'light' }, stats: { toughness: -0.08, cockpitDamage: 1.3, mass: -0.04 } },
-    mine: { name: 'Mine-grade plate', maker: 'deepcut', blurb: 'Survives harder hits and takes less damage. Heavy.',
-      look: { armour: 'heavy' }, stats: { toughness: 0.12, cockpitDamage: 0.65, engineDamage: 0.9, mass: 0.04 } },
-    scrap: { name: 'Scrap plate', maker: 'backyard', blurb: 'Whatever was lying about, welded on.',
-      look: { armour: 'heavy' }, stats: {},
-      roll: { toughness: [-0.02, 0.1], cockpitDamage: [0.7, 1.1], mass: [0.02, 0.06] } },
-    rambars: { name: 'Ram bars', maker: 'garrison', blurb: 'For drivers who consider overtaking a contact sport. You shove them; they do not shove you.',
-      look: { armour: 'bars' }, stats: { shove: 0.8, mass: 0.03, drag: 0.01 } },
-    skids: { name: 'Skid plates', maker: 'deepcut', blurb: 'Slides over rough ground and stones instead of digging in. Off the course is still on the way.',
-      look: { armour: 'skids' }, stats: { rough: -0.35, mass: 0.02 } },
-  },
   tank: {
     standard: { name: 'Standard tank', maker: 'garrison', blurb: 'The baseline.', look: { tank: 'standard' }, stats: {} },
     small: { name: 'Small tank', maker: 'vellani', blurb: 'Light, but little to spare for reheat.',
@@ -273,8 +280,8 @@ export const PARTS = {
 };
 
 /** The Redline Special's parts: the baseline, every stat at 1. Also what anything unknown falls back to. */
-export const BASE_PARTS = { engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat',
-  airBrakes: 'petals', fins: 'swept', rigging: 'cables', cockpit: 'teardrop', plating: 'service', tank: 'standard' };
+export const BASE_PARTS = { hull: 'redline', engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat',
+  airBrakes: 'petals', fins: 'swept', tank: 'standard' };
 
 /** Trims: [key, label, what it changes]. Each is a fraction, -TRIM_RANGE to TRIM_RANGE. */
 export const TRIM_RANGE = 0.1;
@@ -313,9 +320,7 @@ export const WEAR = {
   flaps: { flapOpen: -0.15, flapSpeed: -0.4 },
   airBrakes: { airBrake: -0.2, airBrakeRate: -0.4 },
   fins: { grip: -0.1, drag: 0.02 },
-  rigging: { damping: -0.12, turn: -0.03 },
-  cockpit: { cockpitDamage: 1.25 },
-  plating: { toughness: -0.1, cockpitDamage: 1.1 },
+  hull: { damping: -0.08, turn: -0.06, toughness: -0.1, cockpitDamage: 1.375 },
   tank: { fuel: 0.08 },
 };
 /** The worst condition a part can be in (sanitizeSpec clamps to it). */
@@ -327,7 +332,7 @@ export const COND_MIN = 0.1;
  */
 export const ZONES = {
   engine: { engines: 0.5, compressor: 0.1, intakes: 0.1, nozzle: 0.1, flaps: 0.1, airBrakes: 0.1 },
-  cockpit: { cockpit: 0.3, plating: 0.3, rigging: 0.2, tank: 0.1, fins: 0.1 },
+  cockpit: { hull: 0.8, tank: 0.1, fins: 0.1 },
 };
 
 /**
@@ -465,19 +470,17 @@ export function applyParts(spec) {
   const look = (slot) => partIn(spec, slot).look;
   const trim = (key) => 1 + (spec.trim?.[key] ?? 0);
   // A built engine is as long as its turbine's and as fat as its burner's.
-  const eng = { ...look('engines') }, inl = look('intakes'), noz = look('nozzle'), fin = look('fins'), rig = look('rigging');
-  const cock = look('cockpit');
+  const eng = { ...look('engines') }, inl = look('intakes'), noz = look('nozzle'), fin = look('fins'), hull = look('hull');
   if (spec.build) eng.length = PARTS.engines[spec.build.turbine.part].look.length;
   spec.engine = {
     length: eng.length, bodyRadius: eng.bodyRadius,
     intakeRadius: round2(eng.bodyRadius * inl.intakeScale), bulge: look('compressor').bulge,
-    intake: inl.intake, nozzle: noz.nozzle, nozzleLength: noz.nozzleLength, spacing: rig.spacing,
+    intake: inl.intake, nozzle: noz.nozzle, nozzleLength: noz.nozzleLength, spacing: hull.spacing,
     airBrake: look('airBrakes').airBrake, cooler: look('flaps').cooler,
   };
   spec.fins = { layout: fin.layout, shape: fin.shape, size: round2(fin.size * trim('fins')) };
-  spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),
-    armour: look('plating').armour, tank: look('tank').tank };
-  spec.links = { tether: rig.tether, coupling: rig.coupling };
+  spec.cockpit = { shape: hull.shape, length: hull.length, width: hull.width, distance: round2(hull.distance * trim('rigging')), tank: look('tank').tank };
+  spec.links = { tether: hull.tether, coupling: hull.coupling };
   // A legendary pod looks like itself, whatever is inside it.
   for (const [group, fields] of Object.entries(legendDef(spec.body)?.look ?? {})) Object.assign(spec[group], fields);
   return spec;
@@ -507,11 +510,22 @@ export function specStats(spec) {
 }
 
 /**
+ * The hull nearest a pod from before hulls (v0.87), which had a cockpit, plating and rigging instead. By its cockpit,
+ * as that is what you saw, or by its plating if the cockpit was a plain one.
+ */
+export function hullFor({ cockpit, plating, rigging } = /** @type {any} */ ({})) {
+  if (cockpit === 'tub' && rigging === 'struts' && plating === 'service') return 'faithful';
+  const byCockpit = { needle: 'teardrop', remora: 'tourer', tub: 'digger', bucket: 'tractor', turret: 'turret' };
+  const byPlating = { mine: 'digger', rambars: 'turret', skids: 'tug', scrap: 'tractor' };
+  return byCockpit[cockpit] ?? byPlating[plating] ?? BASE_PARTS.hull;
+}
+
+/**
  * Best-guess parts for a spec saved before the catalogue (it has shape fields but no parts), so old
  * workshop pods and pasted specs still load close to how they were.
  */
 export function legacyParts(spec) {
-  const e = spec?.engine ?? {}, f = spec?.fins ?? {}, c = spec?.cockpit ?? {}, l = spec?.links ?? {};
+  const e = spec?.engine ?? {}, f = spec?.fins ?? {}, c = spec?.cockpit ?? {};
   const nearest = (slot, score) => Object.entries(PARTS[slot]).reduce((best, [id, part]) => {
     const s = score(part.look, part);
     return s < best[1] ? [id, s] : best;
@@ -526,13 +540,10 @@ export function legacyParts(spec) {
     flaps: { 'normally open': 'gills', 'normally closed': 'shutters' }[spec?.flaps?.system] ?? 'thermostat',
     airBrakes: 'petals',
     fins: f.layout === 'none' ? 'none' : f.shape === 'square' ? 'quad' : f.shape === 'delta' ? 'delta' : f.layout === 'both' ? 'quad' : 'swept',
-    rigging: l.tether === 'struts' ? (num(e.spacing, 1.9) > 2.3 ? 'wide' : 'struts')
-      : l.coupling === 'none' && num(c.distance, 7) < 6.8 ? 'short' : 'cables',
-    cockpit: c.shape === 'needle' ? 'needle' : c.shape === 'tub' ? 'tub' : 'teardrop',
-    plating: { light: 'bare', heavy: 'mine' }[c.armour] ?? 'service',
+    hull: hullFor({ cockpit: c.shape, plating: c.armour === 'heavy' ? 'mine' : undefined }),
     tank: { small: 'small', 'long range': 'long' }[c.tank] ?? 'standard',
   };
 }
 
-/** Can this part be had from a shop, an ad or a prize? Not the free "None"s, nor a maker's special parts. */
-export const isSold = (slot, id) => id !== 'none' && !PARTS[slot][id].special;
+/** Can this part be had from a shop, an ad or a prize? Not the free "None"s, a maker's special parts or the hulls there is one of. */
+export const isSold = (slot, id) => id !== 'none' && !PARTS[slot][id].special && !PARTS[slot][id].made;

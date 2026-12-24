@@ -315,21 +315,21 @@ export const PROTO_BODIES = {
 const RACE = 'italic 900 140px "Arial Black", Arial, sans-serif', STENCIL = '700 190px "Courier New", monospace', SERIF = '900 140px Georgia, serif';
 /** As FITTINGS in makerBodies.js. */
 export const PROTO_FITTINGS = {
-  citadel: { long: 4.0, half: 1.1, plates: -0.2, number: [-0.72, 0.34, 1.0, 0.36, 0, 0, { ink: '#ff5a2a', paper: null, font: STENCIL }, -0.9],
+  citadel: { long: 4.0, half: 1.1, number: [-0.72, 0.34, 1.0, 0.36, 0, 0, { ink: '#ff5a2a', paper: null, font: STENCIL }, -0.9],
     ads: [[0.4, -0.2, 0.8, 0.3, 0.3, 0.75], [-0.4, -0.22, 0.98, 0.3, 0, 0.8]], badge: null },
-  manta: { long: 3.8, half: 1.3, plates: -0.05, tow: 0.02, number: [-0.62, 0.225, 0.98, 0.56, 0, 0, { ink: '#152238', paper: '#f4f1ea', font: RACE }, -1.5],
+  manta: { long: 3.8, half: 1.3, tow: 0.02, number: [-0.62, 0.225, 0.98, 0.56, 0, 0, { ink: '#152238', paper: '#f4f1ea', font: RACE }, -1.5],
     ads: [[0.35, 0.235, 0.62, 0.36, 0, -1.3], [-1.25, 0.235, 1.0, 0.32, 0, -1.5]], badge: null },
-  mole: { long: 3.0, half: 1.0, plates: -0.4, tow: -0.45, number: [0.18, 0.12, 0.93, 0.5, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
+  mole: { long: 3.0, half: 1.0, tow: -0.45, number: [0.18, 0.12, 0.93, 0.5, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
     ads: [[-0.02, -0.25, 0.86, 0.32, 0, 0.45], [-0.85, 0.72, 0.8, 0.34, 0, -0.6]], badge: [-1.55, 0.22, 0, 0.44, 0] },
-  champion: { long: 3.3, half: 0.95, plates: -0.3, number: [0.12, 0.2, 0.385, 0.3, 0, 0, { ink: '#24401f', paper: '#f0e6cc', font: SERIF }],
+  champion: { long: 3.3, half: 0.95, number: [0.12, 0.2, 0.385, 0.3, 0, 0, { ink: '#24401f', paper: '#f0e6cc', font: SERIF }],
     ads: [[1.32, 0.22, 0.37, 0.26, 0], [-0.55, 0.12, 0.6, 0.3, 0]], badge: [-1.22, 0.42, 0, 0.36, 0] },
-  launch: { long: 4.6, half: 0.9, plates: -0.05, number: [1.05, 0.02, 0.77, 0.4, 0.36, 0, { ink: '#f0e6cc', paper: null, font: SERIF }, 0.1],
+  launch: { long: 4.6, half: 0.9, number: [1.05, 0.02, 0.77, 0.4, 0.36, 0, { ink: '#f0e6cc', paper: null, font: SERIF }, 0.1],
     ads: [[-1.55, -0.06, 0.77, 0.34, -0.12, 0], [-0.2, -0.08, 0.925, 0.34, 0, 0.1]], badge: [-2.22, 0.02, 0, 0.42, 0] },
-  dart: { long: 4.0, half: 0.7, plates: -0.15, number: [-1.02, 0.02, 0.945, 0.36, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
+  dart: { long: 4.0, half: 0.7, number: [-1.02, 0.02, 0.945, 0.36, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
     ads: [[0.55, -0.2, 0.57, 0.26, 0.2, 0.3], [-1.75, 1.0, 0.04, 0.34, 0]], badge: null },
-  gyro: { long: 3.2, half: 0.9, plates: -0.6, tow: -0.3, number: [0, 0.42, 1.55, 0.32, 0, 0, { ink: '#15130f', paper: null, prefix: 'X-', font: '700 120px "Courier New", monospace' }],
+  gyro: { long: 3.2, half: 0.9, tow: -0.3, number: [0, 0.42, 1.55, 0.32, 0, 0, { ink: '#15130f', paper: null, prefix: 'X-', font: '700 120px "Courier New", monospace' }],
     ads: [[0.35, 0.05, 0.6, 0.26, 0.2, 0.5]], badge: null },
-  comet: { long: 4.6, half: 0.95, plates: -0.05, number: [-0.05, 0.05, 0.885, 0.42, 0, 0, { ink: '#3a1a34', paper: '#f4efe0', font: SERIF }],
+  comet: { long: 4.6, half: 0.95, number: [-0.05, 0.05, 0.885, 0.42, 0, 0, { ink: '#3a1a34', paper: '#f4efe0', font: SERIF }],
     ads: [[0.42, 0.02, 0.855, 0.26, 0.04], [-1.35, 0.62, 0.05, 0.3, 0]], badge: null },
 };
 

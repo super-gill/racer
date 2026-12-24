@@ -1245,8 +1245,10 @@ function entryRuleChecks() {
   check(Career.buildLocked(d) && !Career.fitPart(d, 'airBrakes', petals.id) && !Career.fitPart(d, 'fins', delta.id), 'the build was not locked once your own pod had raced');
   // A crash can leave the wrong part on: the right one can still go back, and nothing else can change.
   s.calendar[s.at] = { cup: 'iron-cup' };
-  const mine2 = Garage.addItem(d, { slot: 'plating', part: 'mine', cond: 0.5 }), scrap = Garage.addItem(d, { slot: 'plating', part: 'scrap', cond: 1 });
-  check(!Career.fitPart(d, 'plating', scrap.id) && !Career.fitPart(d, 'fins', delta.id) && Career.fitPart(d, 'plating', mine2.id) && !entryProblems(Garage.garageSpec(d), Season.eventEntry(s)).length, 'the part a championship asks for could not go back on');
+  d.credits = 5000;
+  check(!Career.tradeHull(d, 'new:hull:chopper').ok && !Career.fitPart(d, 'fins', delta.id) && Career.tradeHull(d, 'new:hull:digger').ok && !entryProblems(Garage.garageSpec(d), Season.eventEntry(s)).length, 'the hull a championship asks for could not be had');
+  const kettle = legendDriver('kettle').spec, heron = legendDriver('heron').spec, tough = { limit: null, rule: cupDef('iron-cup').rule };
+  check(!entryFaults(kettle, tough).length && entryFaults(heron, tough).length === 1 && entryFaults(meetRule(pod({}), tough.rule), tough).length === 0 && meetRule(pod({ hull: 'tug' }), tough.rule).parts.hull === 'tug', 'the Iron Cup lets the wrong hulls in');
   // Every rule reads as a tick when it is met and a cross when it isn't.
   check(entryChecks(pod({}), { limit: 535, rule: cupDef('surplus-series').rule }).every((e) => e.ok && e.rule && e.yours) && entryChecks(pod({}), { limit: 400, rule: cupDef('iron-cup').rule }).every((e) => !e.ok && e.text), 'the entry checks do not add up');
 
@@ -1278,17 +1280,17 @@ function buildChecks() {
   if (!allOne) errors.push('build effect 0 still changes handling');
   // Every part names a known maker and stat, and every slot has a stock (neutral) part on the reference pod.
   for (const [slot, table] of Object.entries(PARTS)) {
-    const sold = Object.values(table).filter((part) => !part.special).length;
+    const sold = Object.values(table).filter((part) => !part.special && !part.made).length;
     if (sold < 3 || sold > 9) errors.push(`${slot} has ${sold} parts, not 3 to 9`);
     for (const [id, part] of Object.entries(table)) {
       if (!MAKERS[part.maker]) errors.push(`${slot} ${id}: unknown maker ${part.maker}`);
       for (const key of [...Object.keys(part.stats), ...Object.keys(part.roll ?? {})]) if (!STAT_WORDS[key]) errors.push(`${slot} ${id}: unknown stat ${key}`);
     }
   }
-  // Rigging: a short rig turns faster than the stock one, a long strut frame slower; the length trim moves it a little.
+  // Hulls: one on a short, light rig turns faster than the stock one, one on long struts slower; the rigging trim moves it a little.
   const base = turnRate(ref);
-  const short = turnRate(fit({ rigging: 'short' })), long = turnRate(fit({ rigging: 'struts' }));
-  if (!(short > base && base > long)) errors.push(`rigging doesn't change turning (${short.toFixed(3)} / ${base.toFixed(3)} / ${long.toFixed(3)})`);
+  const short = turnRate(fit({ hull: 'bubble' })), long = turnRate(fit({ hull: 'faithful' }));
+  if (!(short > base && base > long)) errors.push(`the hull doesn't change turning (${short.toFixed(3)} / ${base.toFixed(3)} / ${long.toFixed(3)})`);
   const trimmedLong = turnRate(fit({}, { trim: { fins: 0, rigging: 0.1 } }));
   if (!(trimmedLong < base && trimmedLong > long)) errors.push(`rigging trim isn't a small step (${trimmedLong.toFixed(3)})`);
   if (fit({}, { trim: { fins: 0, rigging: 0.1 } }).cockpit.distance <= ref.cockpit.distance) errors.push('longer rigging trim does not move the cockpit back');
@@ -1312,7 +1314,7 @@ function buildChecks() {
   });
   const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
   if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
-  // Intakes, nozzles, plating and fuel tanks each trade one thing for another.
+  // Intakes, nozzles, hulls and fuel tanks each trade one thing for another.
   const statOf = (parts) => podStats(fit(parts));
   const cone = statOf({ intakes: 'cone' }), screen = statOf({ intakes: 'screen' }), scoop = statOf({ intakes: 'scoop' });
   if (!(cone.response < 1 && cone.speed > 1)) errors.push('a shock cone should push harder but spool slower');
@@ -1320,9 +1322,9 @@ function buildChecks() {
   if (!(scoop.cooling > 1 && scoop.speed < 1)) errors.push('a scoop should cool better but drag more');
   const plain = statOf({ nozzle: 'plain' });
   if (!(plain.reheat < 1 && plain.range > 1 && plain.cooling > 1)) errors.push('a plain nozzle should trade afterburner push for fuel and heat');
-  const heavy = statOf({ plating: 'mine' }), light = statOf({ plating: 'bare' });
-  if (!(heavy.toughness > 1 && heavy.armour > 1 && heavy.accel < 1)) errors.push('mine-grade plate should be tougher but slower');
-  if (!(light.toughness < 1 && light.accel > 1)) errors.push('a bare frame should be quicker but weaker');
+  const heavy = statOf({ hull: 'digger' }), light = statOf({ hull: 'teardrop' });
+  if (!(heavy.toughness > 1 && heavy.armour > 1 && heavy.accel < 1)) errors.push('a digger cab should be tougher but slower');
+  if (!(light.toughness < 1 && light.accel > 1)) errors.push('a teardrop should be quicker but weaker');
   const longTank = statOf({ tank: 'long' }), smallTank = statOf({ tank: 'small' });
   if (!(longTank.range > 1 && longTank.accel < 1 && smallTank.range < 1 && smallTank.accel > 1)) errors.push('tank size should trade afterburner fuel for weight');
   const fuelled = (spec) => new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }).fuel;
@@ -1330,7 +1332,7 @@ function buildChecks() {
   // Air brakes: none means no braking drag at all; slabs brake harder than petals.
   if (podBuild(fit({ airBrakes: 'none' })).airBrake !== 0) errors.push('no air brakes still brake');
   if (!(podBuild(fit({ airBrakes: 'slab' })).airBrake > 1)) errors.push('slab brakes are not stronger than petals');
-  // A screen takes less engine damage from the same hit; heavy plating survives a harder crash.
+  // A screen takes less engine damage from the same hit; a tough hull survives a harder crash.
   const hitOnEngine = (spec) => {
     const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
     const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
@@ -1339,7 +1341,7 @@ function buildChecks() {
   };
   if (!(hitOnEngine(fit({ intakes: 'screen' })) < hitOnEngine(ref))) errors.push('a debris screen does not cut engine damage');
   const wreckAt = (spec) => wreckSpeed(new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} }));
-  if (!(wreckAt(fit({ plating: 'mine' })) > wreckAt(ref))) errors.push('mine-grade plate does not raise the wreck speed');
+  if (!(wreckAt(fit({ hull: 'digger' })) > wreckAt(ref))) errors.push('a digger cab does not raise the wreck speed');
   // Backyard parts: the same seed always rolls the same stats, inside the part's range; different seeds differ.
   const junk = PARTS.engines.frankenjet;
   const rollA = rolledStats(junk, 1234), rollB = rolledStats(junk, 1234), rollC = rolledStats(junk, 98765);
@@ -1353,7 +1355,7 @@ function buildChecks() {
     fins: { layout: 'none', shape: 'swept', size: 1 }, cockpit: { shape: 'needle', length: 4, width: 0.85, distance: 7, armour: 'heavy', tank: 'small' },
     links: { tether: 'cables', coupling: 'cable' }, flaps: { system: 'normally closed', target: 0.6 }, livery: ref.livery };
   const mapped = sanitizeSpec(old).parts;
-  const want = { engines: 'strada', intakes: 'cone', nozzle: 'plain', fins: 'none', cockpit: 'needle', plating: 'mine', tank: 'small', flaps: 'shutters' };
+  const want = { engines: 'strada', intakes: 'cone', nozzle: 'plain', fins: 'none', hull: 'teardrop', tank: 'small', flaps: 'shutters' };
   for (const [slot, id] of Object.entries(want)) if (mapped[slot] !== id) errors.push(`an old spec maps ${slot} to ${mapped[slot]}, not ${id}`);
   // No preset beats every other on every stat.
   const keys = ['speed', 'accel', 'turning', 'stability', 'grip', 'toughness', 'armour', 'response', 'cooling', 'reheat', 'range', 'redLine', 'durability'];
@@ -1364,7 +1366,7 @@ function buildChecks() {
   }
   const best = stats.filter(([name, st]) => stats.every(([other, o]) => other === name || keys.every((k) => st[k] >= o[k])));
   if (best.length) errors.push(`${best[0][0]} is best at everything`);
-  console.log(`\n=== Pod build ===\n  turn rate: short rig ${short.toFixed(3)}, stock ${base.toFixed(3)}, +10% rigging ${trimmedLong.toFixed(3)}, strut frame ${long.toFixed(3)}`);
+  console.log(`\n=== Pod build ===\n  turn rate: glass bubble ${short.toFixed(3)}, stock ${base.toFixed(3)}, +10% rigging ${trimmedLong.toFixed(3)}, Old Faithful ${long.toFixed(3)}`);
   console.log(`  top speed: no fins ${top(finless).toFixed(1)}, stock ${top(ref).toFixed(1)}, square quad ${top(finned).toFixed(1)}, Strada ${top(sprint).toFixed(1)}, Haulmaster ${top(hauler).toFixed(1)}`);
   console.log(`  engine wear, 40 s flat out with the vents shut: Strada ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Warden ${cookedGarrison.toFixed(3)}`);
   for (const [name, st] of stats) console.log(`  ${name.padEnd(16)} ${keys.map((k) => `${k} ${st[k].toFixed(2)}`).join(' ')}`);
@@ -1412,9 +1414,9 @@ function partEffectChecks() {
     collidePods(a, b);
     return { mine: Math.abs(a.vy - 8), theirs: Math.abs(b.vy + 8) };
   };
-  const bars = bump({ plating: 'rambars' }), even = bump({});
-  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-6 && bars.theirs > bars.mine * 1.5, 'ram bars do not shove the other pod harder');
-  // The wash: a dirty flare leaves more of it, a snorkel swallows less heat from it, a Remora gets a bigger tow.
+  const bars = bump({ hull: 'turret' }), even = bump({});
+  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-6 && bars.theirs > bars.mine * 1.5, 'a gun turret does not shove the other pod harder');
+  // The wash: a dirty flare leaves more of it, a snorkel swallows less heat from it, a grand tourer gets a bigger tow.
   const follow = (lead, mine, rolls) => {
     const a = atSpeed(lead, 80, rolls), b = atSpeed(mine, 80);
     b.id = 1; a.x = a.y = b.y = 0; b.x = -14; a.heading = b.heading = 0;
@@ -1425,7 +1427,7 @@ function partEffectChecks() {
   const clean = follow({}, {});
   check(clean.wash > 0 && follow({ nozzle: 'flare' }, {}, { nozzle: 5 }).wash > clean.wash * 1.2, 'a dirty flare leaves no more wash than stock');
   check(follow({}, { intakes: 'snorkel' }).heat < clean.heat * 0.6, 'a snorkel swallows as much hot wash as stock');
-  check(follow({}, { cockpit: 'remora' }).drag < clean.drag - 0.02, 'a Remora gets no more of a tow');
+  check(follow({}, { hull: 'tourer' }).drag < clean.drag - 0.02, 'a grand tourer gets no more of a tow');
   // Drop tanks: more fuel, drag until half of it is gone, then away, once.
   const tanks = make({ tank: 'drop' }), full = tanks.fuel;
   drainEvents();
@@ -1433,8 +1435,8 @@ function partEffectChecks() {
   tanks.fuel = fuelCapacity(tanks) * 0.5 + 0.05;
   drive(tanks, 3);
   check(!tanksOn(tanks) && drainEvents().filter((e) => e.type === 'tanksAway').length === 1, 'drop tanks do not fall away once at half fuel');
-  // All the skids there are still leave some of the rough.
-  check(roughFelt(podBuild(fit({ plating: 'skids', rigging: 'sprung', compressor: 'bleed' }))) >= 0.3, 'rough ground can be bought off entirely');
+  // The smoothest pod there is would still leave some of the rough.
+  check(roughFelt(podBuild(fit({ hull: 'tug', compressor: 'bleed' }))) >= 0.3, 'rough ground can be bought off entirely');
   // Ratings: the engines a stock pod could swap for are worth about what they do on the track.
   check(podRating(fit({ engines: 'mistral' })) > STOCK_RATING + 15 && podRating(fit({ engines: 'pitpony' })) < STOCK_RATING, 'ram is not in the pod rating');
   return errors.map((e) => `part effects: ${e}`);
@@ -1613,7 +1615,7 @@ function garageChecks() {
   const errors = [];
   const g = Garage.newGarage(42);
   // A new garage is a worn, heavy pod: tougher and slower than the Redline Special.
-  if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== 11) errors.push('a new garage is not the starting credits and the stock parts');
+  if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== SLOT_KEYS.length) errors.push('a new garage is not the starting credits and the stock parts');
   const starter = podStats(Garage.garageSpec(g));
   if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
   // The junk yard: a full page of ads with something for every slot, the same from the same seed, all used, from every maker.
@@ -1660,7 +1662,7 @@ function garageChecks() {
   hacked.shop.stock[0].price = 1;
   const safe = Garage.sanitizeGarage(hacked);
   if (safe.credits !== 0 || safe.items.some((it) => it.part === 'nope') || !Garage.fittedItem(safe, 'engines') || safe.shop.stock[0].price === 1) errors.push('a tampered garage is not made safe');
-  if (Garage.sanitizeGarage(null).items.length !== 11) errors.push('no garage does not start a new one');
+  if (Garage.sanitizeGarage(null).items.length !== SLOT_KEYS.length) errors.push('no garage does not start a new one');
   // A garage pod survives the trip to the LAN host as it is.
   const sent = sanitizeSavedPod(JSON.parse(JSON.stringify({ name: 'Garage pod', spec: Garage.garageSpec(g) })));
   if (JSON.stringify(sent.spec) !== JSON.stringify(Garage.garageSpec(g))) errors.push('the garage pod changes on the way to the LAN host');
@@ -1669,13 +1671,61 @@ Garage: shop ${stock.map((l) => `${l.part} ${l.cond < 1 ? Math.round(l.cond * 10
   return errors.map((e) => `garage: ${e}`);
 }
 
+/** Hulls in a career: traded in, never on a rack or on the scrap heap, and what saves from before them turn into. */
+function hullChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const hullOf = (c) => Garage.fittedItem(c, 'hull'), hulls = (c) => c.items.filter((it) => it.slot === 'hull').length;
+  const c = Career.newCareer(3), mine = json(c.fitted), had = hullOf(c);
+  check(!Career.tradeHull(c, 'new:hull:teardrop').ok && !Career.tradeHull(c, 'new:hull:mole').ok && !Career.tradeHull(c, 'new:fins:delta').ok && hullOf(c) === had, 'a hull was had for too little, or one that is not for sale');
+  c.credits = 9000;
+  const price = Garage.newPrice('hull', 'tug') - Garage.sellPrice(had);
+  check(!Shops.orderParts(c, ['new:hull:tug']).ok && c.credits === 9000, 'a hull was ordered for the rack');
+  check(Career.tradeHull(c, 'new:hull:tug').ok && c.credits === 9000 - price && hullOf(c).part === 'tug' && hulls(c) === 1, 'a trade-in costs the wrong amount, or left the old hull behind');
+  check(SLOT_KEYS.every((slot) => slot === 'hull' || c.fitted[slot] === mine[slot]) && c.pod.name === Garage.FIRST_POD, 'a trade-in changed more than the hull');
+  const ad = { id: 'y9-9', slot: 'hull', part: 'tractor', cond: 0.6, price: 200, used: true, roll: 77 };
+  c.shop.stock.push(ad);
+  check(!Garage.buyListing(c, ad.id).ok && Career.tradeHull(c, ad.id).ok && hullOf(c).roll === 77 && hullOf(c).cond === 0.6 && !c.shop.stock.includes(ad) && hulls(c) === 1, 'a used hull is not traded for like a new one');
+  for (let k = 0; k < 30; k++) Career.applyDamage(c, { end: { engineL: 1, engineR: 1, cockpit: 0 }, wrecked: 'cockpit' }, () => 0);
+  check(hullOf(c)?.cond === COND_MIN, 'a hull was scrapped, or does not wear');
+  const loose = json(c);
+  Garage.addItem(loose, { slot: 'hull', part: 'redline', cond: 1 });
+  loose.fitted.hull = null;
+  const mended = Career.sanitizeCareer(loose);
+  check(hullOf(mended) && hulls(mended) === 1, 'a pod loads with no hull, or a spare one on the rack');
+
+  // A save from before hulls: the first pod keeps its feel, a dearer build is paid out, spares too, and it only happens once.
+  const before = (fitted, spares = [], credits = 1000) => {
+    const old = json(Career.newCareer(3)), add = (slot, part, cond, more = {}) => { const id = `p${old.nextId++}`; old.items.push({ id, slot, part, cond, used: cond < 1, ...more }); return id; };
+    old.v = 2;
+    old.credits = credits;
+    old.items = old.items.filter((it) => it.slot !== 'hull');
+    delete old.fitted.hull;
+    for (const [slot, [part, cond]] of Object.entries(fitted)) old.fitted[slot] = part ? add(slot, part, cond) : null;
+    for (const [slot, part, cond, more] of spares) add(slot, part, cond, more);
+    return old;
+  };
+  const first = before({ cockpit: ['tub', 0.85], plating: ['service', 0.85], rigging: ['struts', 0.85] }), kept = json(first), start = Career.sanitizeCareer(first), fresh = Career.newCareer(3);
+  check(hullOf(start).part === 'faithful' && hullOf(start).cond === 0.85 && JSON.stringify(podBuild(Garage.garageSpec(start))) === JSON.stringify(podBuild(Garage.garageSpec(fresh))), 'the first pod of an old save does not fly like a new one');
+  check(start.credits >= 1000 && Career.isCareerSave(kept) && JSON.stringify(first) === JSON.stringify(kept), 'an old save lost credits, or was changed by loading it');
+  check(JSON.stringify(Career.sanitizeCareer(json(start))) === JSON.stringify(start) && start.v === Career.CAREER_VERSION, 'an old save does not load the same twice');
+  const racy = Career.sanitizeCareer(before({ cockpit: ['needle', 1], plating: ['bare', 1], rigging: ['short', 1] }, [['plating', 'mine', 1], ['rigging', 'wide', 0.5], ['cockpit', 'remora', 1, { loan: true }]]));
+  check(hullOf(racy).part === 'teardrop' && racy.credits === 1000 + 700 + 300, `old parts became a ${hullOf(racy).part} and ${racy.credits} cr`);
+  check(racy.items.every((it) => PARTS[it.slot]) && hulls(racy) === 1, 'an old part is still on the rack');
+  const crashed = Career.sanitizeCareer(before({ cockpit: [null], plating: ['mine', 0.4], rigging: [null] }));
+  check(hullOf(crashed).part === 'digger' && hullOf(crashed).cond === 0.4 && Career.canRace(crashed), 'an old save with empty slots has no pod');
+  check(Object.values(crashed.fitted).every((id) => id === 'none' || crashed.items.some((it) => it.id === id)), 'an old save has a slot with somebody else\'s part');
+  return errors.map((e) => `hulls: ${e}`);
+}
+
 /** The mail order shops, orders and the junk yard's ads (shared/shops.js). */
 function shopChecks() {
   const errors = [];
   const check = (ok, what) => { if (!ok) errors.push(what); };
   // Every part there is can be bought new from its maker, at the list price, except Backyard scrap, the makers' specials and the free "None"s.
   const range = Object.keys(Shops.SHOPS).flatMap(Shops.catalogue);
-  const all = SLOT_KEYS.flatMap((slot) => Object.keys(PARTS[slot]).filter((id) => id !== 'none' && !PARTS[slot][id].special && PARTS[slot][id].maker !== 'backyard').map((id) => `new:${slot}:${id}`));
+  const all = SLOT_KEYS.flatMap((slot) => Object.keys(PARTS[slot]).filter((id) => id !== 'none' && !PARTS[slot][id].special && !PARTS[slot][id].made && PARTS[slot][id].maker !== 'backyard').map((id) => `new:${slot}:${id}`));
   check(JSON.stringify(range.map((o) => o.id).sort()) === JSON.stringify(all.sort()), 'the makers do not sell every new part once');
   check(range.every((o) => o.price > 0 && o.price === Garage.newPrice(o.slot, o.part)), 'a catalogue price is not the list price');
   const g = Garage.newGarage(42), ad = g.shop.stock[0];
@@ -1725,7 +1775,7 @@ function careerChecks() {
   old.items.push({ id: 'p50', slot: 'engines', part: 'strada', cond: 0.6 });
   old.fitted.engines = 'p50';
   const up = Career.sanitizeCareer(json(old));
-  check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === 12
+  check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === SLOT_KEYS.length + 1
     && up.fitted.engines === 'p50' && cond(up, 'engines') === 0.6 && JSON.stringify(up.shop) === JSON.stringify(old.shop), 'an old garage save lost something');
   check(up.record.races === 0 && up.home === Career.FREE_TRACK && up.crew === 'droids', 'an upgraded save has no record, home track or crew');
   check(!Career.isCareerSave({ ...old, v: 99 }) && !Career.isCareerSave(null), 'a save from a newer version counts as readable');
@@ -1998,7 +2048,7 @@ function dealChecks() {
   same(c, 'a parts deal');
   race(c, { end: broken });
   const engine = Garage.fittedItem(c, 'engines');
-  check(engine?.loan && engine.cond === 1 && Garage.fittedItem(c, 'plating').cond < Garage.STARTER_COND, 'a loaned part was damaged, or the rest was not');
+  check(engine?.loan && engine.cond === 1 && Garage.fittedItem(c, 'hull').cond < Garage.STARTER_COND, 'a loaned part was damaged, or the rest was not');
   const money = c.credits;
   Garage.sellItem(c, engine.id);
   check(c.credits === money && c.items.includes(engine), 'a loaned part was sold');
@@ -2164,15 +2214,15 @@ function podChecks() {
   // Selling and stripping, but never the pod on the stands.
   const count = c.items.length, old = parked(c, Garage.FIRST_POD);
   check(!Bays.sellPod(c, c.pod.id).ok && !Bays.stripPod(c, c.pod.id).ok, 'the pod on the stands was sold');
-  const strip = json(c), parts = Object.values(old.fitted).filter((id) => id !== 'none').length;
-  check(Bays.stripPod(strip, old.id).ok && Garage.spareItems(strip).length === parts && !strip.parked.length, 'a stripped pod is not on the rack');
+  const strip = json(c), parts = Object.values(old.fitted).filter((id) => id !== 'none').length, scrap = Garage.sellPrice(strip.items.find((it) => it.id === old.fitted.hull));
+  check(Bays.stripPod(strip, old.id).ok && Garage.spareItems(strip).length === parts - 1 && strip.credits === c.credits + scrap && !strip.parked.length, 'a stripped pod is not on the rack');
   const worth = Bays.podSellPrice(c, old.id), purse = c.credits;
   check(Bays.sellPod(c, old.id).ok && c.credits === purse + worth && c.items.length === count - parts && tidy(c), 'a pod was sold for the wrong amount, or left parts behind');
 
   // Wrecks: a few parts short, never worth buying just to sell on, and one for each set of ads.
   for (let seed = 1; seed <= 200; seed++) {
     const w = Object.assign(Career.newCareer(seed), { credits: 100000, bays: 2 }), ad = Bays.wreckAd(w);
-    check(ad.missing.length === 3 && !ad.missing.includes('cockpit') && ad.price > 0, `wreck ${seed} is wrong`);
+    check(ad.missing.length === 3 && !ad.missing.includes('hull') && ad.price > 0, `wreck ${seed} is wrong`);
     check(Bays.buyWreck(w).ok && Bays.wreckAd(w) === null && !Bays.buyWreck(w).ok, `wreck ${seed} was sold twice, or not at all`);
     check(Career.missingSlots(Bays.viewOf(w, w.parked[0].id)).length === 3 && Bays.podSellPrice(w, w.parked[0].id) < ad.price, `wreck ${seed} is whole, or pays for itself`);
     if (seed === 1) same(w, 'a career with a wreck');
@@ -2183,8 +2233,8 @@ function podChecks() {
     const { name, parts: own, stats, challenge, guest, livery } = LEGENDS[id];
     check(SLOT_KEYS.every((slot) => PARTS[slot][own[slot]] && (!PARTS[slot][own[slot]].special || !LEGEND_SLOTS.includes(slot))) && [...guest, ...(challenge ? [challenge.track] : [])].every(isTrackId), `${name} has an unknown part or track`);
     check(Object.keys(stats).every((k) => STAT_WORDS[k]), `${name} changes a stat there is no word for`);
-    const plain = sanitizeSpec({ parts: own, body: id }), odd = sanitizeSpec({ parts: { ...own, plating: 'none', cockpit: 'tub', engines: 'warden' }, body: id, trim: { fins: 0.1, rigging: 0.1 }, livery: { base: '#ff00ff' } });
-    check(odd.parts.plating === own.plating && odd.parts.engines === 'warden' && odd.livery.base === livery.base && Object.values(odd.trim).every((t) => t === 0), `${name} can be changed where it should not be`);
+    const plain = sanitizeSpec({ parts: own, body: id }), odd = sanitizeSpec({ parts: { ...own, hull: 'tug', engines: 'warden' }, body: id, trim: { fins: 0.1, rigging: 0.1 }, livery: { base: '#ff00ff' } });
+    check(odd.parts.hull === own.hull && odd.parts.engines === 'warden' && odd.livery.base === livery.base && Object.values(odd.trim).every((t) => t === 0), `${name} can be changed where it should not be`);
     check(specStats(plain).includes(stats), `${name} has none of its own stats`);
     check(legendDriver(id).spec.body === id && legendDriver(id).guest === true, `${name} has no pilot`);
   }
@@ -2199,17 +2249,18 @@ function podChecks() {
     for (const slot of SLOT_KEYS) {
       const spare = Garage.addItem(w, { slot, part: BASE_PARTS[slot], cond: 1 }), open = LEGEND_SLOTS.includes(slot);
       check(Career.canFit(w, slot, spare) === open && Career.fitPart(w, slot, spare.id) === open, `${body}: ${slot} is ${open ? 'stuck' : 'loose'}`);
+      if (slot === 'hull') w.items.pop();              // there is no such thing as a loose one
     }
     check(!Garage.spareItems(w).some((it) => it.bound), `${body}: a piece of it is on the rack`);
   }
   same(w, 'a career with changed legendary pods');
   const thief = json(w);
-  for (const p of [thief, ...thief.parked]) p.fitted.cockpit = 'p1';
+  for (const p of [thief, ...thief.parked]) p.fitted.hull = 'p1';
   const caught = Career.sanitizeCareer(thief);
-  check(tidy(caught) && Bays.allPods(caught).every(({ id, body }) => !body || Garage.fittedItem(Bays.viewOf(caught, id), 'cockpit').part === LEGENDS[body].parts.cockpit), 'a tampered legendary pod lost its own cockpit');
+  check(tidy(caught) && Bays.allPods(caught).every(({ id, body }) => !body || Garage.fittedItem(Bays.viewOf(caught, id), 'hull').part === LEGENDS[body].parts.hull), 'a tampered legendary pod lost its own hull');
   // A crash wears its body out, but never scraps it.
   for (let k = 0; k < 12; k++) Career.applyDamage(w, { end: broken, wrecked: 'cockpit' }, () => 0.99);
-  check(['cockpit', 'plating'].every((slot) => Garage.fittedItem(w, slot)), 'a crash scrapped part of a legendary pod');
+  check(Garage.fittedItem(w, 'hull'), 'a crash scrapped part of a legendary pod');
 
   // Racing for one: the fee, the damage, no prize money, and the pod if you win.
   const r = rich(1000);
@@ -2502,6 +2553,7 @@ const failures = !general ? [] : [
   ...aiFuelMapChecks(),
   ...presetChecks(),
   ...garageChecks(), ...engineChecks(),
+  ...hullChecks(),
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),

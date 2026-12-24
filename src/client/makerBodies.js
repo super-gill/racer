@@ -261,44 +261,41 @@ const BODIES = {
 
 /**
  * What a body needs to know to carry the rest of the pod. half: its half width, for what is bolted to its sides.
- * plates: the height of side armour. tow: the height the tethers pull from, or [x, y, z] on the right side, if not the usual.
+ * tow: the height the tethers pull from, or [x, y, z] on the right side, if not the usual.
  * number: [x, y, z, size, turn, lean, style, tipped back] on the right side; the left mirrors it.
  * ads: places for small sponsors, right side, filled right and left in turn: [x, y, z, width, turn]. badge: the maker it flies for: [x, y, z, width], on
  * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
  */
 const FITTINGS = {
   ...KIT_FITTINGS, ...YARD_FITTINGS, ...FACTORY_FITTINGS, ...PROTO_FITTINGS,
-  vellani: { long: 4.4, half: 0.88, plates: -0.05, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
+  vellani: { long: 4.4, half: 0.88, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
     ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
-  deepcut: { long: 3.3, half: 1.04, plates: -0.43, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],
+  deepcut: { long: 3.3, half: 1.04, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],
     ads: [[0.2, 0.14, 0.86, 0.66, 0], [0.45, -0.42, 0.97, 0.56, 0], [-0.4, -0.42, 0.97, 0.56, 0]], badge: [-1.86, 0.3, 0, 1.2, 0] },
-  garrison: { long: 3.4, half: 1.02, plates: -0.12, number: [-0.2, -0.13, 1.04, 0.62, 0, 0, { ink: '#d8d2b8', paper: null, font: '700 190px "Courier New", monospace' }],
+  garrison: { long: 3.4, half: 1.02, number: [-0.2, -0.13, 1.04, 0.62, 0, 0, { ink: '#d8d2b8', paper: null, font: '700 190px "Courier New", monospace' }],
     ads: [[0.6, -0.12, 1.04, 0.56, 0], [-1.0, -0.12, 1.04, 0.56, 0], [-0.75, 0.38, 0.8, 0.5, 0, -1.4]], badge: [-0.15, 0.42, 0, 0, 0] },
-  backyard: { long: 3.0, half: 0.88, plates: -0.3, number: [-0.45, 0.58, 0.925, 0.62, 0, 0.05, { ink: '#2a1c12', paper: null, font: '900 170px "Comic Sans MS", "Arial Black", sans-serif' }],
+  backyard: { long: 3.0, half: 0.88, number: [-0.45, 0.58, 0.925, 0.62, 0, 0.05, { ink: '#2a1c12', paper: null, font: '900 170px "Comic Sans MS", "Arial Black", sans-serif' }],
     ads: [[0.95, 0.1, 0.38, 0.6, 0.04], [0.1, -0.28, 0.81, 0.5, 0], [-0.55, -0.3, 0.86, 0.5, 0]], badge: [-1.6, 0.1, 0, 0.7, 0] },
-  lab: { long: 3.5, half: 0.9, plates: -0.3, number: [-0.12, -0.28, 0.86, 0.5, 0, 0, { ink: '#15130f', paper: '#eceae2', prefix: 'X-', font: '700 92px "Courier New", monospace' }],
+  lab: { long: 3.5, half: 0.9, number: [-0.12, -0.28, 0.86, 0.5, 0, 0, { ink: '#15130f', paper: '#eceae2', prefix: 'X-', font: '700 92px "Courier New", monospace' }],
     ads: [[0.6, -0.28, 0.79, 0.5, 0.3], [-0.85, -0.05, 0.69, 0.5, -0.2], [-1.6, -0.1, 0.46, 0.5, -0.35]], badge: [-2.03, -0.06, 0, 0.6, 0] },
-  coach: { long: 4.4, half: 0.64, plates: -0.05, number: [-0.75, 0.1, 0.6, 0.56, -0.16, 0, { ink: '#1f4a36', paper: '#f4efe0', font: '900 140px Georgia, serif' }],
+  coach: { long: 4.4, half: 0.64, number: [-0.75, 0.1, 0.6, 0.56, -0.16, 0, { ink: '#1f4a36', paper: '#f4efe0', font: '900 140px Georgia, serif' }],
     ads: [[0.15, 0.1, 0.64, 0.56, 0], [1.1, -0.02, 0.54, 0.5, 0.13], [-1.35, 0.1, 0.45, 0.42, -0.25]], badge: [-1.0, 0.56, 0, 0, 0] },
 };
 export const fittingsOf = (look) => FITTINGS[look];
 
 /** The number, the maker's badge and the small sponsors' stickers, all on one picture, so in one draw call. */
-function plates(look, livery, armour) {
-  const { number: [x, y, z, size, turn, lean, style, back = 0], ads: spots, badge, plates: slab, half, long } = FITTINGS[look], cell = 256, cards = [];
+function plates(look, livery) {
+  const { number: [x, y, z, size, turn, lean, style, back = 0], ads: spots, badge } = FITTINGS[look], cell = 256, cards = [];
   const { brand, ads = [] } = livery;
   const place = (geo, [px, py, pz], side, yaw, tilt = 0, back = 0) => geo.rotateZ(tilt).rotateX(back).rotateY(side > 0 ? yaw : Math.PI - yaw).translate(px, py, side * pz);
-  /** How far out something goes: onto the slab of armour, if there is one in the way. */
-  const clear = (px, py, pz, w) => (armour === 'heavy' && Math.abs(py - slab) < half * 0.21 + w * 0.3 && Math.abs(px) < long * 0.234 + w * 0.3 ? Math.max(pz, half * 0.97 + 0.085) : pz);
-  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, clear(x, y, z, size)], side, turn, lean, back), (g) => {
+  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, z], side, turn, lean, back), (g) => {
     if (style.paper) { g.fillStyle = style.paper; g.beginPath(); if (style.prefix) g.rect(-120, -98, 240, 196); else g.arc(0, 0, 120, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = style.ink; g.font = style.font; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${style.prefix ?? ''}${livery.number}`, 0, 10, 240);
   }]);
   ads.slice(0, spots.length * 2).forEach((id, i) => {
     const [ax, ay, az, w, yaw, back = 0] = spots[i >> 1];
-    const out = clear(ax, ay, az, w);
-    cards.push([place(new THREE.PlaneGeometry(w, w), [ax, ay, out + 0.012], i % 2 ? -1 : 1, yaw, ((i * 37) % 11 - 5) * 0.018, back), (g) => drawSticker(g, sponsorDef(id), cell * 0.96)]);
+    cards.push([place(new THREE.PlaneGeometry(w, w), [ax, ay, az + 0.012], i % 2 ? -1 : 1, yaw, ((i * 37) % 11 - 5) * 0.018, back), (g) => drawSticker(g, sponsorDef(id), cell * 0.96)]);
   });
   if (!badge) { /* nowhere to put one */ } else if (brand && badge[5]) {
     const [bx, by, bz, w] = badge;
@@ -328,12 +325,12 @@ function plates(look, livery, armour) {
 }
 
 /** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
-export function makerBody(look, livery, { paintwork = undefined, armour = 'standard', bits = undefined } = {}) {
+export function makerBody(look, livery, { paintwork = undefined, bits = undefined } = {}) {
   const kit = new Kit(1, () => 0, livery?.wear ?? 0);
   const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 };
   BODIES[look](kit, colors);
   if (bits) placeBits(kit, bits, colors);
   const group = kit.build();
-  if (livery) group.add(plates(look, livery, armour));
+  if (livery) group.add(plates(look, livery));
   return group;
 }

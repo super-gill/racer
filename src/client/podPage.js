@@ -77,7 +77,7 @@ function yourPods(career) {
 
 function confirm(career, { id, name }) {
   const sell = page.sure.startsWith('sell');
-  return `<div class="notice">${sell ? `Sell the ${escapeHtml(name)} and everything on it for ${credits(podSellPrice(career, id))}?` : `Take the ${escapeHtml(name)} apart? Its parts go on the rack and its bay is free. The pod is gone.`}</div>
+  return `<div class="notice">${sell ? `Sell the ${escapeHtml(name)} and everything on it for ${credits(podSellPrice(career, id))}?` : `Take the ${escapeHtml(name)} apart? Its parts go on the rack, its hull is sold and its bay is free. The pod is gone.`}</div>
     <div class="buttons"><button data-do="${sell ? 'sellpod' : 'strippod'}" data-id="${id}">${sell ? 'Yes, sell it' : 'Yes, strip it'}</button><button data-do="podno">Keep it</button></div>`;
 }
 
