@@ -11,7 +11,7 @@ Versions stay below 1.0 until the first full release.
 - **Your head moves a little** in the cockpit view: back when you accelerate, forward when you brake, and with bumps, landings and hits. **Head movement in the cockpit** on the Settings page turns it off or up, and the tuning panel has a slider
 
 ### Changed
-- **A picture of each engine** on the dashboard, in the shape of the ones fitted, in place of the condition diagram and the heat dials. Its colour is its health, green to red, with a heat bar and a fuel bar beside it (both fuel bars show the one tank for now), and a word across it only when something is wrong: HOT, STALL or OUT
+- **A display for each engine** on the dashboard, in place of the condition diagram and the heat dials: a knocked-about little colour screen with the engine cut open on it, in the shape of the one fitted. Its sections go green, amber, red as it wears and its chambers glow with heat, with blocks for heat and fuel either side (both show the one tank for now) and one word under it: OK, WORN, DAMAGE, HOT, STALL or OUT
 - In the cockpit view the map, the lap, the place and the times are back on the screen, as in the other views
 
 ## [0.70.0] - 2026-12-24

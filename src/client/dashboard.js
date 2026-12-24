@@ -19,7 +19,6 @@ import { SPEED_DISPLAY } from '../shared/config.js';
 import { redLineOf } from '../shared/podBuild.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { waterCapacity } from '../shared/water.js';
-import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
 import { drawEngine, engineReading, readingKey } from './engineGauge.js';
 import { controls, moveHands } from './cockpitHands.js';
@@ -237,13 +236,13 @@ export function updateDash(pod, dt) {
 
   const { engineL, engineR, cockpit } = pod.components;
   const engines = [engineL, engineR];
-  const redLine = redLineOf(pod), sweet = Math.min(tuning.heatSweetSpot, redLine - 0.05);
+  const redLine = redLineOf(pod);
   const racing = pod.state === 'racing';
   engines.forEach((engine, i) => {
     const out = engine.flameout > 0;
     revs[i].turn(engine.power);
     revs[i].lamp.color.set(racing && (out || engine.heat > redLine) ? 0xff3010 : 0x3a1a12);
-    const reading = engineReading(engine, i ? 1 : -1, redLine, sweet, hudState.handVents ? null : hudState.heatTarget, hudState.fuelPct / 100, pod.spec);
+    const reading = engineReading(engine, i ? 1 : -1, redLine, hudState.handVents ? null : hudState.heatTarget, hudState.fuelPct / 100, pod.spec);
     engineGauges[i](readingKey(reading), reading);
   });
 
