@@ -44,6 +44,9 @@ const GROUND_GAP = 0.45;         // air kept under the lower engine: the pod ris
 const COCKPIT_SHARE = 0.68;
 const CABLE_SLACK = 1.035;       // matches the cable length in podFactory
 
+/** Both engines getting all the fuel they want (see splutter.js). */
+const FED = [{ cut: 0, surge: 0 }, { cut: 0, surge: 0 }];
+
 const newPiece = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
   yaw: 0, yawV: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0,
   phase: [Math.random() * 100, Math.random() * 100, Math.random() * 100, Math.random() * 100] });
@@ -79,9 +82,9 @@ export class PodRig {
   /**
    * Runs once per rendered frame, after the pod's root is placed.
    * baseY: [left engine, right engine, cockpit] hover heights including bob. The body's bank counts towards the roll.
-   * starved: what running out of fuel does to each engine's pull (splutter.js).
+   * starved: what running out of fuel does to each engine's pull (splutter.js); left out, nothing.
    */
-  update(pod, dt, baseY, starved) {
+  update(pod, dt, baseY, starved = FED) {
     if (dt <= 0) return this.apply(baseY);
     const sway = tuning.podSway, shake = tuning.engineShake;
 
