@@ -950,6 +950,30 @@ const parts = {
       return wrong;
     });
     check('every cooler has working vents on every engine', !bad.length, bad.join(', '));
+    // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
+    const odd = await page.evaluate(async () => {
+      const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js')]);
+      const wrong = [], base = structuredClone(PRESETS['Redline Special']);
+      const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
+      const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
+      const tryPod = (name, parts, options = {}) => {
+        const spec = applyParts({ ...base, livery: { ...base.livery, brand: 'garrison', banner: true, ads: ['cola', 'pies', 'grit', 'soap', 'loans', 'sauce'] }, parts: { ...base.parts, ...parts } });
+        const pod = PodFactory.buildPod(spec, { textureSize: 64, ...options }), looks = looksOf(spec, options.look);
+        if (!sound(pod.root) || (looks.intake && !options.race && tagged(pod.root, 'intakes') !== 2)) wrong.push(name);
+        pod.dispose();
+      };
+      for (const slot of ['intakes', 'cockpit', 'tank', 'airBrakes']) for (const id in PARTS[slot]) {
+        const loose = PodFactory.buildPart(slot, id);
+        if (!sound(loose.root)) wrong.push(`${id} on the rack`);
+        loose.dispose();
+        for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) tryPod(`${id} on ${engines}`, { [slot]: id, engines });
+      }
+      for (const look of ['lab', 'coach']) tryPod(look, {}, { look });
+      for (const plating in PARTS.plating) tryPod(`${plating} in a race`, { plating, engines: 'haulmaster' }, { race: true });
+      return wrong;
+    });
+    check("every maker's pieces fit every engine", !odd.length, odd.join(', '));
     await page.click('#btn-vents');
     check('and a button opens them', await page.locator('#btn-vents.on').count() === 1);
     await page.click('#btn-back');

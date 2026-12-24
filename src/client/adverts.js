@@ -49,6 +49,15 @@ export function drawSticker(g, { lines, paper, ink, font }, w) {
   });
 }
 
+/** A maker's badge w pixels wide, centred on 0, 0. */
+export function drawBadge(g, { word, paper, ink, font }, w) {
+  const h = w * 0.3;
+  g.fillStyle = ink; g.fillRect(-w / 2, -h / 2, w, h);
+  g.fillStyle = paper; g.fillRect(-w * 0.48, -h * 0.43, w * 0.96, h * 0.86);
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  fitText(g, word, font, w * 0.86, h * 0.72);
+}
+
 /** Draws at a place on a part's canvas (podFactory.js paintPart), in pixels that are square on the part. */
 function at(g, { W, H, ax, ay }, across, along, turn, tilt, draw) {
   g.save();
@@ -59,31 +68,29 @@ function at(g, { W, H, ax, ay }, across, along, turn, tilt, draw) {
   g.restore();
 }
 
-/** Every name that goes on one part. canvas: { W, H, ax, ay } from paintPart, ax and ay being pixels per world unit. */
-export function paintAdverts(g, livery, kind, canvas) {
+/**
+ * Every name that goes on one part. canvas: { W, H, ax, ay } from paintPart, ax and ay being pixels per world unit.
+ * hidden: how much of the part, from the front, is under something else (0 to 1): the names go behind it.
+ */
+export function paintAdverts(g, livery, kind, canvas, hidden = 0) {
   const { brand, banner, ads = [] } = livery, { W, H } = canvas;
   // Drawn a whole turn either side as well, for what crosses the seam.
-  const all = (across, along, turn, tilt, draw) => { for (const round of [-2, 0, 2]) at(g, canvas, across + round, along, turn, tilt, draw); };
+  const all = (across, along, turn, tilt, draw) => { for (const round of [-2, 0, 2]) at(g, canvas, across + round, hidden + along * (1 - hidden), turn, tilt, draw); };
   if (brand) {
     const { word, paper, ink, font } = BRANDS[brand];
     const name = (w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, word, font, w, h); };
     if (banner && kind === 'engine') {
       // Its colours right round the engine, and its name over the top and down each side.
-      const y = 0.16 * H, h = 0.15 * H, line = 0.02 * H;
+      const shown = 1 - hidden, y = (hidden + 0.16 * shown) * H, h = 0.15 * shown * H, line = 0.02 * H;
       g.fillStyle = paper;
       g.fillRect(0, y, W, h);
       g.fillStyle = ink;
       g.fillRect(0, y - line, W, line);
       g.fillRect(0, y + h, W, line);
-      for (const across of [-2 / 3, 0, 2 / 3]) all(across, (y + h / 2) / H, 0, 0, (px) => { g.fillStyle = ink; name(1.05 * px, h * 0.72); });
+      for (const across of [-2 / 3, 0, 2 / 3]) all(across, 0.16 + 0.15 / 2, 0, 0, (px) => { g.fillStyle = ink; name(1.05 * px, h * 0.72); });
     } else {
       const [across, along, w] = kind === 'engine' ? [0, 0.2, 1.15] : [0, 0.92, banner ? 1.3 : 1.1];
-      all(across, along, 0, 0, (px) => {
-        const wide = w * px, high = wide * 0.3;
-        g.fillStyle = ink; g.fillRect(-wide / 2, -high / 2, wide, high);
-        g.fillStyle = paper; g.fillRect(-wide * 0.48, -high * 0.43, wide * 0.96, high * 0.86);
-        g.fillStyle = ink; name(wide * 0.86, high * 0.72);
-      });
+      all(across, along, 0, 0, (px) => drawBadge(g, BRANDS[brand], w * px));
     }
   }
   // Nobody measured where the stickers went: each is a little crooked, always the same way.

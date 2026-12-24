@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.77.0] - 2026-12-24
+## [0.78.0] - 2026-12-24
 
 ### Added
 - **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the pod turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
@@ -12,6 +12,20 @@ Versions stay below 1.0 until the first full release.
 
 ### Changed
 - The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
+
+## [0.77.0] - 2026-12-24
+
+### Added
+- **You can tell who built a pod from its outline.** Each maker has its own cockpit, intakes, fuel tanks and pipework: Garrison Works an armoured gun turret and dust separators, Vellani Corsa a polished teardrop and rings that take the air in stages, Deepcut a digger cab and drum filters, and Backyard a tractor seat under a roll cage with a radiator shell on each engine. Looks only: no part does anything different
+- **Intakes are structures built onto the engine**, so the snorkel no longer looks stuck on. The debris screen bolts over whichever one you have, and the trumpets poke out of a tractor's grille
+- **Fuel tanks on the engines**, one on the inner side of each, bigger with a bigger tank. Vellani's are hidden inside the cowl
+- **Pipes, boxes, bands and bolts** all over the engines, in the maker's style
+- **Each engine rolls a little on its own** as it flies, and twists as it winds up and down. Looks only: handling is the same. **Engine roll** in the tuning panel turns it down or off
+
+### Changed
+- The standard parts (bellmouth, scoop, debris screen, teardrop cockpit, most tanks) take after the maker of the engine they are on. The stock engine keeps the plain painted look
+- A long-range tank shows as bigger tanks on the engines, not panniers on the cockpit
+- Sponsors' stickers and the maker's badge moved to where they can be seen on the new shapes
 
 ## [0.76.0] - 2026-12-24
 

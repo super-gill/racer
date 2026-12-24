@@ -157,7 +157,12 @@ export class PodRig {
     p.yawV += (-ENGINE_YAW.k * (p.yaw - yawTarget) - ENGINE_YAW.c * p.yawV - this.alpha * 0.03 * sway) * h + kyaw;
     p.yaw += p.yawV * h;
     if (Math.abs(p.yaw) > ENGINE_YAW.max) { p.yaw = Math.sign(p.yaw) * ENGINE_YAW.max; p.yawV *= -0.2; }
-    const rollTarget = clamp(this.accR * 0.004, -0.4, 0.4) * sway + 0.12 * fury * wander(0, 2.9);
+    // Each engine also rolls about its own length: a slow wallow, and a twist against its own turbine as it winds
+    // up or down. The two turn opposite ways, so they never roll together.
+    const hand = Math.sign(base.z) || 1;
+    p.wound = (p.wound ?? thrust) + (thrust - (p.wound ?? thrust)) * Math.min(1, 2.5 * h);
+    const wallow = tuning.engineRoll * (0.16 * (0.35 + 0.65 * revs) * wander(1, 1.15) - hand * 0.3 * (thrust - p.wound));
+    const rollTarget = clamp(this.accR * 0.004, -0.4, 0.4) * sway + 0.12 * fury * wander(0, 2.9) + wallow;
     p.rollV += (-ROLL.k * (p.roll - rollTarget) - ROLL.c * p.rollV + buzz() * 0.4) * h - kz * 0.25;
     p.roll = clamp(p.roll + p.rollV * h, -ENGINE_ROLL_MAX, ENGINE_ROLL_MAX);
     const pitchTarget = (thrust * 0.045 + lit * 0.05) * sway + 0.05 * fury * wander(2, 2.1);

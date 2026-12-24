@@ -137,6 +137,7 @@ export const TUNING_DEFAULTS = {
   bankAmount: 0.12,
   podSway: 1,              // how much the engines and cockpit swing on their tethers (visual only)
   engineShake: 1,          // how hard the engines buck and shudder at high revs (visual only)
+  engineRoll: 1,           // how much each engine rolls about its own length (visual only)
   turnRoll: 0.45,          // how far the engine pair rolls over in a hard turn, 1 = stacked one on top of the other (visual only)
   headMovement: 1,         // how much your head moves in the cockpit view with bumps, acceleration and braking (visual only)
   // Mouse steering (client/mouse.js): this player's own, never the host's
@@ -283,6 +284,7 @@ export const TUNING_META = [
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
   ['Visual', 'podSway', 'Pod sway', 0, 2, 0.05],
   ['Visual', 'engineShake', 'Engine shake', 0, 2, 0.05],
+  ['Visual', 'engineRoll', 'Engine roll', 0, 2, 0.05],
   ['Visual', 'turnRoll', 'Turn roll (1 = engines stacked)', 0, 1, 0.05],
   ['Visual', 'headMovement', 'Head movement in the cockpit', 0, 2, 0.05],
   ['Mouse steering', 'mouseSensitivity', 'Sensitivity', 0.25, 4, 0.05],
