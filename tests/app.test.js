@@ -51,7 +51,7 @@ try {
   check('the app opens the game', (await page.textContent('#title-version')).includes('Prototype v'));
   check('with no way from the page into the computer', await page.evaluate(() => typeof (/** @type {any} */ (window).require) === 'undefined' && typeof (/** @type {any} */ (window).process) === 'undefined'));
   const workshop = await fetch(`http://localhost:${PORT}/workshop.html`);
-  check('and serves it to other players', workshop.ok);
+  check('and serves it to a browser on this computer', workshop.ok);
   await page.goto(`http://localhost:${PORT}/workshop.html`);
   await page.waitForFunction(() => /** @type {any} */ (window).__workshop && document.querySelectorAll('#panel select').length > 5);
   await page.click('#btn-back');

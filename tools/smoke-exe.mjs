@@ -1,6 +1,6 @@
 /**
  * Smoke test for the packaged host: node tools/smoke-exe.mjs [path to program]
- * (default dist/PodRacer.exe). Starts it without a browser on a spare port, checks it serves the
+ * (default dist/PodRacer.exe). Starts it with LAN races on (--lan, mothballed for v1), without a browser, on a spare port, checks it serves the
  * game, the Workshop and Three.js, refuses files outside the served folders, and that two
  * players can join the LAN lobby, ready up and get race snapshots. Stops it afterwards.
  */
@@ -24,7 +24,7 @@ function check(ok, what) {
   if (!ok) failed = true;
 }
 
-const host = spawn(program, ['--no-browser'], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] });
+const host = spawn(program, ['--no-browser', '--lan'], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] });
 let output = '';
 host.stdout.on('data', (d) => { output += d; });
 

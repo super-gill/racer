@@ -1,15 +1,18 @@
 /**
  * The pod racer host: a small, dependency-free web server that serves the game and the Pod
- * Workshop to any browser on the local network, plus the LAN race room (lanRace.js) at /ws.
+ * Workshop to this computer's browser. With lan it answers the whole local network, and runs the LAN
+ * race room (lanRace.js) at /ws.
  *
  * Used by server.js (npm start), desktop/main.js (the desktop app) and launcher.js (the browser
  * .exe, files built into the program). Each way it serves read-only from four folders and only answers
  * GET and HEAD.
  */
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { startLanRace } from './lanRace.js';
+import { MULTIPLAYER } from '../src/shared/config.js';
 
 /** URL prefix to folder, relative to the project root. Anything outside these folders is never served. */
 const ROUTES = [
@@ -84,16 +87,31 @@ function send(res, status, text) {
   res.end(text);
 }
 
+/** LAN races are mothballed (MULTIPLAYER in config.js), unless the host is started with --lan. */
+export const LAN = MULTIPLAYER || process.argv.includes('--lan');
+
+/** True if something already answers on this port of this computer. */
+const answers = (port) => new Promise((resolve) => {
+  const socket = net.connect({ host: '127.0.0.1', port });
+  const done = (yes) => { socket.destroy(); resolve(yes); };
+  socket.setTimeout(1000, () => done(false));
+  socket.once('connect', () => done(true));
+  socket.once('error', () => done(false));
+});
+
 /**
  * Starts the host. files.open(relativePath) resolves to { size, pipe(res, start, end) } for a
  * file (pipe sends bytes start to end inclusive, the whole file if they're left out), or null if
  * there is none. Answers single byte ranges, which audio needs to seek. Resolves to the listening http server, or rejects with the listen
  * error (err.code 'EADDRINUSE' when the port is taken).
- * @param {{ files: any, port: number, host?: string, log?: (text: string) => void,
+ * @param {{ files: any, port: number, lan?: boolean, host?: string, log?: (text: string) => void,
  *   handle?: (req: http.IncomingMessage, res: http.ServerResponse) => boolean }} options
+ *   lan: run the LAN race room. host: the address to listen on, normally the whole network with lan and only this computer without.
  *   handle: a first look at each request; true if it answered it (the desktop app's save transfer).
  */
-export function startHost({ files, port, host = '0.0.0.0', log = console.log, handle }) {
+export async function startHost({ files, port, lan = LAN, host = lan ? '0.0.0.0' : '127.0.0.1', log = console.log, handle }) {
+  // Windows lets this computer's own address share a port with a program listening on all of them, so ask first.
+  if (host === '127.0.0.1' && await answers(port)) throw Object.assign(new Error(`Port ${port} is already in use`), { code: 'EADDRINUSE' });
   const server = http.createServer(async (req, res) => {
     if (handle?.(req, res)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
@@ -129,7 +147,7 @@ export function startHost({ files, port, host = '0.0.0.0', log = console.log, ha
     server.listen(port, host, () => {
       server.off('error', reject);
       server.on('error', (err) => log(String(err)));
-      startLanRace(server, { addresses: lanAddresses(), port, log });
+      if (lan) startLanRace(server, { addresses: lanAddresses(), port, log });
       resolve(server);
     });
   });

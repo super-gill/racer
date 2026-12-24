@@ -56,7 +56,7 @@ async function startSite() {
 
 async function startServer() {
   if (SITE) return startSite();
-  const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+  const server = spawn(process.execPath, ['server/server.js', '--lan'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(HOME)).ok) return server; } catch { /* not up yet */ }
     await new Promise((r) => { setTimeout(r, 100); });
@@ -103,8 +103,8 @@ const parts = {
     const { page, go, text, click, menuPage } = await open(browser, '', errors);
     await menuPage('home');
     check('the title page opens', (await text('#title-version')).includes('Prototype v'));
-    check(SITE ? 'the website has no Multiplayer button' : 'the Multiplayer button is there', await page.locator('#menu-multi').isVisible() === !SITE);
-    for (const name of ['practice', ...(SITE ? [] : ['multi']), 'settings', 'howto']) {
+    check('there is no Multiplayer button', !await page.locator('#menu-multi').isVisible());
+    for (const name of ['practice', 'settings', 'howto']) {
       await click(`[data-page="home"] [data-go="${name}"]`);
       await menuPage(name);
       await page.keyboard.press('Escape');
@@ -601,7 +601,8 @@ const parts = {
   },
 
   async lan(browser, errors) {
-    const a = await open(browser, '', errors), b = await open(browser, '', errors);
+    // Mothballed for v1: only there with ?lan, on a host started with --lan.
+    const a = await open(browser, '?lan', errors), b = await open(browser, '?lan', errors);
     for (const { click } of [a, b]) { await click('[data-go="multi"]'); await click('[data-action="lan"]'); }
     await a.page.waitForFunction(() => document.querySelectorAll('#lobby-table tr').length >= 2 && !document.getElementById('lobby-ready').disabled);
     check('two players meet in the lobby', true);

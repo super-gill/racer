@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.68.0] - 2026-12-24
+
+### Changed
+- **Multiplayer is out for v1.** The main menu is Career and Practice, in the desktop app and from `npm start` as on the website. LAN races are still in the code and still tested: `npm start -- --lan` runs them, and `MULTIPLAYER` in `src/shared/config.js` brings them back for everyone
+- The game now only answers the computer it runs on, so Windows Firewall has no reason to ask about it. Other machines can't open it unless it is started with `--lan`
+
 ## [0.66.0] - 2026-12-24
 
 ### Changed

@@ -1,7 +1,7 @@
 # Working Title: Pod Racer Prototype
 
 **Version:** 0.4.0 (prototype)
-**Status:** Driving feel test with shared LAN races. Not feature complete.
+**Status:** Driving feel test, single player. Not feature complete.
 **Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
 
 ---
@@ -18,19 +18,18 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 |---|---|
 | Host machine | Windows: nothing, with `PodRacer.exe` (section 3.0). Otherwise, or to change the code: Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
-| Network | A local network for LAN races (or none, for solo and several tabs on one machine). `npm install` needs internet access once to fetch Three.js and ws |
+| Network | None needed to play. `npm install` needs internet access once to fetch Three.js and ws |
 | Input | Mouse and keyboard (keyboard-only schemes on M), or a PS5 or other controller (section 4.2.3) |
 
 ## 3. Running
 
 ### 3.0 Windows: the desktop app
-The game in a window of its own, with the LAN host inside.
+The game in a window of its own.
 
 1. Run `PodRacer-Setup-<version>.exe`. It installs for you only, needs no administrator, and adds **Pod Racer** to the Start menu. A newer version installs over the old one and keeps your career.
 2. **F11** or **Alt+Enter** switches full screen. **Quit** is on the main menu.
-3. Other players don't need the app: with it open, they join from a browser at the address in the LAN lobby.
 
-- **First run:** the installer isn't signed, so Windows SmartScreen may say it "protected your PC": **More info**, then **Run anyway**. A company computer may refuse it altogether. Windows Firewall may ask about network access: allow **private networks** for LAN races.
+- **First run:** the installer isn't signed, so Windows SmartScreen may say it "protected your PC": **More info**, then **Run anyway**. A company computer may refuse it altogether.
 - **Your career and settings** are in `%APPDATA%\PodRacer\saves.json`, with the save from the last start beside it (`saves.backup.json`). Copy the folder to back it up. Uninstalling leaves it there.
 - **A career from the browser version:** Settings, **Bring over a career**. It opens your default browser, shows the career it finds there, and moves it on a click. The app has to be on port 8080 (it is, unless something else uses that port, such as an older copy of the game), and the default browser has to be the one you raced in.
 - **Where to get it:** from GitHub, the Actions tab, the latest "Windows .exe" run, under Artifacts (`PodRacer-app`). Or `npm install`, then `npm run build:app` on Windows, which writes it to `dist/app`. `npm run app` runs it from the project folder.
@@ -39,11 +38,10 @@ The game in a window of its own, with the LAN host inside.
 `PodRacer.exe` is the whole game in one file: the host and everything the browsers load. No Node.js, no `npm` commands.
 
 1. Double-click `PodRacer.exe`. A console window opens with the addresses, and the game opens in your default browser.
-2. Use the main menu: **Career** or **Practice** to race solo, or **Multiplayer** to join the LAN race lobby, as below.
-3. Other players open the "Other players" address in their own browser. They don't need the .exe.
-4. Close the console window (or press Ctrl+C in it) to stop the host.
+2. Use the main menu: **Career** or **Practice** to race.
+3. Close the console window (or press Ctrl+C in it) to stop the host.
 
-- **First run:** Windows SmartScreen may say it "protected your PC", because the program isn't signed. Click **More info**, then **Run anyway**. Windows Firewall then asks about network access: allow **private networks** so other players can join.
+- **First run:** Windows SmartScreen may say it "protected your PC", because the program isn't signed. Click **More info**, then **Run anyway**.
 - **Port:** it uses 8080, or the next free port up to 8089 if 8080 is taken. If the game is already running, opening the .exe again just opens the browser on it.
 - **Options:** `PodRacer.exe --no-browser` doesn't open a browser. `$env:PORT=9000; .\PodRacer.exe` (PowerShell) picks the port.
 - **About 90 MB**, because it carries its own copy of Node.js.
@@ -53,7 +51,7 @@ The game in a window of its own, with the LAN host inside.
 The .exe has the code it was built from, so after pulling changes, build it again (or download the new one).
 
 ### 3.0.2 The website (nothing to install)
-The game without LAN races, at https://super-gill.github.io/racer/ once GitHub Pages is switched on.
+The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched on.
 
 - **Switching it on (once):** on GitHub, the repository's **Settings**, **Pages**, and under **Source** pick **GitHub Actions**. Each merge to `main` then updates the site (the "Website" run in the Actions tab). If a merge ran before Pages was on, open that run and choose **Re-run failed jobs**.
 - **Anyone with the address can play**, and can download the game's files, music included.
@@ -71,10 +69,9 @@ The game without LAN races, at https://super-gill.github.io/racer/ once GitHub P
    ```
    Pod racer host running.
      This machine:   http://localhost:8080/
-     Other machines: http://192.168.1.23:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. **Multiplayer** is the LAN race lobby. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -85,16 +82,22 @@ To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; n
 
 **Opening `index.html` directly no longer works.** The code is now split into modules, and browsers only load those from a web server.
 
-### 3.3 Other machines on the network
-Other machines join from the "Other machines" address, which the lobby also shows. If the address doesn't load from another machine, check:
+### 3.3 Other machines on the network (mothballed)
+The game only answers the computer it runs on, unless it is started with LAN races on (section 3.4). Then other machines join from the "Other machines" address, which the lobby also shows. If the address doesn't load from another machine, check:
 - **Firewall on the host:** allow Node.js, or the port (8080 by default), for inbound connections on private networks. Windows usually asks the first time you run `npm start`.
 - **Client isolation:** many office and guest Wi-Fi networks block devices from reaching each other. A wired connection or a different network segment may be needed.
 - **Policy:** check with whoever owns the network before running a host on it.
 
-### 3.4 LAN races
+### 3.4 LAN races (mothballed)
+**Multiplayer is out of v1**, which is a single-player game. The code and its tests stay, so it can come back:
+- **For one session:** `npm start -- --lan` (or `PodRacer.exe --lan`), and open the address with `?lan` on the end, as the host prints it. That shows the **Multiplayer** button. The desktop app and the website don't have this.
+- **For everyone:** set `MULTIPLAYER` to `true` in `src/shared/config.js`.
+
+Mentions of LAN races elsewhere in this file describe how they work when switched on.
+
 The race runs on the host. Every browser sends its keys to the host and shows the host's race, so everyone is on the same track at the same time.
 
-1. Everyone opens the host's address and picks **Multiplayer**, then **LAN race**, to join the lobby.
+1. Everyone opens the host's address (with `?lan`) and picks **Multiplayer**, then **LAN race**, to join the lobby.
 2. In the lobby, set your name and pick a pod: your Pod Workshop pod, or any of the presets. Any seated player can also pick the track, single race or a cup, and the **AI drivers** difficulty (Easy, Normal, Hard, see section 5.1.3); a change un-readies everyone. The difficulty is fixed once a cup is under way.
 3. Press **Ready** (or Enter). When every player in the lobby is ready, a 3 second countdown runs and the race starts. Up to 4 players race; AI drivers fill the rest of the grid of 6.
 4. After the race, the results stay up for 10 seconds once everyone has finished, then everyone goes back to the lobby to ready up again.

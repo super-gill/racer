@@ -5,7 +5,10 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.66.0';
+export const VERSION = '0.68.0';
+// LAN races are mothballed for v1: no Multiplayer button, and the host only answers this computer. true brings them back.
+// They still work with the host started with --lan and ?lan in the address, which is how the tests keep them working.
+export const MULTIPLAYER = false;
 export const LAPS = 3;
 export const FIXED_DT = 1 / 120;               // physics runs at a fixed 120 steps per second
 export const SPEED_DISPLAY = 7;                // sim units per second to km/h shown on the HUD
