@@ -76,6 +76,10 @@ let centreTimer = 0, warnTimer = 0, toastTimer = 0;
 const OVERHEAT = 0.85;           // engine heat that shows the Overheating warning; the overheat alarm starts here, or at the pod's red line if lower
 /** What's going wrong with the HUD's pod this frame, for the alarms (alarms.js); null when it isn't racing. */
 export let hudWarnings = null;
+/** What the race display worked out this frame, for the dashboard (dashboard.js) to show too. Its texts are in hudText. */
+export const hudState = { fuelPct: 0, needPct: 0, short: false, heatTarget: 0, handVents: false, course: '', heatTag: '', wash: '', tow: 0, warning: '', mapDot: 1, mouse: /** @type {any} */ (null) };
+/** A text on the race display by element id, as last set. */
+export const hudText = (id) => hudCache[id] ?? '';
 let stallTimer = 0, stallText = '';
 let localPod = null;
 
@@ -217,7 +221,7 @@ function updateMinimap() {
     const [x, y] = toMap(pod.x, pod.y);
     minimap.fillStyle = '#' + new THREE.Color(pod.color).getHexString();
     minimap.beginPath();
-    minimap.arc(x, y, pod === localPod ? 4.5 : 3.5, 0, Math.PI * 2);
+    minimap.arc(x, y, (pod === localPod ? 4.5 : 3.5) * hudState.mapDot, 0, Math.PI * 2);
     minimap.fill();
     if (pod === localPod) { minimap.strokeStyle = '#fff'; minimap.lineWidth = 1.5; minimap.stroke(); }
   }
@@ -292,6 +296,8 @@ export function updateHud(dt, modes) {
   setText('mode-ctrl', modes.control);
   setText('mode-cam', modes.camera);
   updateBalance(modes.mouse ?? null);
+  hudState.mouse = modes.mouse ?? null;
+  hudState.handVents = modes.handVents === true;
   $('mode-steer-row').style.display = $('mode-buttons-row').style.display = modes.mouse && !modes.pad ? '' : 'none';
   $('mode-pad-row').style.display = modes.pad ? '' : 'none';
   if (modes.mouse) setText('mode-steer', modes.mouse.rateName);
@@ -363,12 +369,14 @@ export function updateHud(dt, modes) {
   const vent = me.state === 'racing' && inVent(me, race.time);
   $('heat-tag').style.visibility = vent || (me.state === 'racing' && heatAt[me.trackIndex] > 1) ? 'visible' : 'hidden';
   setText('heat-tag', vent ? 'Vent blast' : 'Slag heat');
+  hudState.heatTag = $('heat-tag').style.visibility === 'visible' ? (vent ? 'VENT' : 'SLAG') : '';
   updateCourseTag(me);
   // Fuel, with a tick for what it takes to finish without afterburner. The rest is yours to burn.
   const tank = fuelCapacity(me);                    // percent of this pod's own tank (podBuild.js)
   const fuelPct = (me.fuel / tank) * 100;
   const needPct = me.active ? (fuelToFinish(me) / tank) * 100 : 0;
   const short = me.active && fuelPct < needPct;
+  Object.assign(hudState, { fuelPct, needPct, short, heatTarget });
   $('fuel-fill').style.width = `${fuelPct.toFixed(1)}%`;
   $('fuel-fill').classList.toggle('low', fuelPct < 15 || short);
   $('fuel-need').style.left = `${clamp(needPct, 0, 100).toFixed(1)}%`;
@@ -427,6 +435,7 @@ export function updateHud(dt, modes) {
     setText('center-msg', '');
   }
   if (warnTimer > 0) { warnTimer -= dt; if (warnTimer <= 0) { $('warn-msg').textContent = ''; $('warn-msg').classList.remove('blink'); } }
+  hudState.warning = warnTimer > 0 ? $('warn-msg').textContent : '';
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').style.opacity = 0; }
 
   if ($('results-screen').classList.contains('show')) renderResults();
@@ -437,6 +446,7 @@ export function updateHud(dt, modes) {
 function updateCourseTag(me) {
   const racing = me.state === 'racing';
   const kind = !racing ? '' : me.penalty > 0 ? 'penalty' : inPitLimiter(me) || me.pit ? 'pit' : (me.rough ?? 0) > 0.3 ? 'rough' : '';
+  hudState.course = kind;
   const tag = $('course-tag');
   tag.style.visibility = kind ? 'visible' : 'hidden';
   if (!kind) return;
@@ -461,6 +471,8 @@ function updateAeroRow(me, dt) {
   const wash = Math.max(engineL.wash ?? 0, engineR.wash ?? 0), smoke = Math.max(engineL.smoke ?? 0, engineR.smoke ?? 0);
   if (stallTimer > 0) stallTimer -= dt;
   const kind = !racing ? '' : stallTimer > 0 ? 'stall' : smoke > 0.2 && smoke >= wash ? 'smoke' : wash > 0.2 ? 'wash' : '';
+  hudState.wash = kind;
+  hudState.tow = saved;
   const washTag = $('wash-tag');
   washTag.style.visibility = kind ? 'visible' : 'hidden';
   if (kind) setText('wash-tag', kind === 'stall' ? stallText : kind === 'smoke' ? 'Smoke in intakes' : 'Hot wash');

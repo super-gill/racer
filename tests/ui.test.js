@@ -186,8 +186,12 @@ const parts = {
     await click('#setup-start');
     await hidden('#title-screen');
     await inside(true);
+    const hudUp = () => page.evaluate(() => ['hud-top', 'hud-right', 'minimap', 'hud-damage', 'hud-speed', 'hud-heat', 'hud-levers', 'hud-modes'].filter((id) => getComputedStyle(document.getElementById(id)).display !== 'none').length);
+    check('with the dashboard in place of the race display', await hudUp() === 0, String(await hudUp()));
+    check('but still asking for the mouse', await page.locator('#hud-balance').isVisible());
     check('a race starts in the cockpit', (await text('#mode-cam')) === 'Cockpit', await text('#mode-cam'));
     await page.keyboard.press('c'); await toast('North-up'); await inside(false);
+    check('the race display is back in the other views', await hudUp() === 8);
     await page.keyboard.press('c'); await toast('Cockpit'); await inside(true);
     await page.keyboard.press('v'); await toast('Chase (High)'); await inside(false);
     for (const name of ['Mid', 'Low', 'Cockpit']) { await page.keyboard.press('v'); await toast(name); }

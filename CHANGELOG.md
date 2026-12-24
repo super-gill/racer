@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.61.0] - 2026-12-24
+
+### Added
+- **A full dashboard in the cockpit view**, in place of the race display: speedometer with a red marker at the speed that wrecks you, a heat gauge for each engine with its sweet spot, red line, cooler target and vents, a handle for each lever, fuel (and water), the condition of each part, lap, place and times, the map, a warning strip, and tiles that light for tow, hot wash, stalls, hot ground, afterburner, air brakes and rough ground
+- In a window narrower than wide-screen the dashboard shrinks so all of it stays in view
+
+### Changed
+- In the cockpit view the race display on the page is hidden, key list included (H still shows the keys). The other views keep it
+
 ## [0.60.0] - 2026-12-24
 
 ### Added

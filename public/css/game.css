@@ -112,6 +112,10 @@ body > .hud:not(#center-msg):not(#warn-msg):not(#toast):not(#hud-modes), #minima
 #hud-modes b { color: var(--hud-fg); font-weight: normal; }
 #hud-modes span { color: var(--hud-dim); }
 
+/* Cockpit view: the dashboard shows all of this (dashboard.js). Only the ask to click for the mouse stays. */
+body.in-cockpit > :is(#hud-top, #hud-right, #minimap, #hud-damage, #hud-modes, #warn-msg),
+body.in-cockpit :is(#hud-heat, #hud-levers, #hud-speed),
+body.in-cockpit #hud-middle > #hud-balance:not(:has(.free)) { display: none; }
 #center-msg { top: 34%; left: 0; right: 0; text-align: center; font-size: calc(64px * var(--hud-scale, 1.3)); letter-spacing: 0.2em; }
 #warn-msg   { top: 52%; left: 0; right: 0; text-align: center; font-size: calc(18px * var(--hud-scale, 1.3)); color: var(--hud-hot); }
 #toast      { top: 58%; left: 50%; transform: translateX(-50%); font-size: calc(13px * var(--hud-scale, 1.3)); opacity: 0; transition: opacity 0.25s; }
