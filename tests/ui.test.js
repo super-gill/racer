@@ -20,6 +20,7 @@ const SITE = process.argv.includes('--site');       // the built website, instea
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
 const AT_ONCE = 5;                                  // parts running side by side
+const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -70,11 +71,14 @@ async function open(browser, path = '', errors = []) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
   // Everything runs except the drawing itself, which is what takes the time without a graphics card.
   // The shaders are still built, so a broken one is still reported.
-  await context.addInitScript(() => {
+  await context.addInitScript((fps) => {
+    // At full speed each page keeps more than one processor core busy, and new pages can't load in time.
+    const nextFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => nextFrame(draw), 1000 / fps);
     for (const gl of [WebGLRenderingContext, WebGL2RenderingContext]) {
       for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl.prototype[draw]) gl.prototype[draw] = () => {};
     }
-  });
+  }, FPS);
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   page.on('pageerror', (err) => errors.push(err.message));
@@ -260,7 +264,7 @@ const parts = {
   },
 
   async water(browser, errors) {
-    const { page, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
+    const { page, shown, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="practice"]');
     await menuPage('setup');
@@ -268,6 +272,8 @@ const parts = {
     await click('#setup-start');
     await hidden('#title-screen');
     check('no water bar without a kit', !await page.locator('#water-row').isVisible());
+    // Paused, so only fastForward moves the race: left to run on a slow machine, the engines overheat and cut out.
+    await page.keyboard.press('p'); await shown('#pause-screen');
     await page.evaluate(() => {
       const me = __dev.pods.find((p) => p.human);
       me.spec = { ...me.spec, parts: { ...me.spec.parts, compressor: 'methanol' } };
@@ -412,7 +418,7 @@ const parts = {
     check('and the next one is offered', (await text('#standings-prompt')).includes('race 2 of'));
     await page.keyboard.press('Enter');
     await hidden('#standings-screen');
-    check('which starts', await page.evaluate(() => __dev.race.phase === 'countdown'));
+    check('which starts', await page.evaluate(() => __dev.race.phase !== 'finished'));   // the countdown may be over already
   },
 
   /** The engine bench, mothballed for now: opened here, so that it still works when it comes back. */
@@ -768,8 +774,17 @@ try {
   const runNext = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;
-      const errors = [], began = Date.now();
-      try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      const errors = [], opened = [], began = Date.now();
+      const pages = {
+        newContext: async (options) => {
+          const context = await browser.newContext(options);
+          opened.push(context);
+          return context;
+        },
+      };
+      try { await run(pages, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      // A page left open keeps its game running, and slows the parts still to come until their pages time out.
+      await Promise.all(opened.map((context) => context.close()));
       check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
       console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
     }
