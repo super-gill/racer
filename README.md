@@ -779,7 +779,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
-| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 1.6 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
+| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
 | Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -1022,7 +1022,7 @@ GitHub runs all of them on every pull request.
 | 0.4 | Parts and hulls changing stats: engine size, spacing, tether length, fins and weight done in 0.7.0; intakes, nozzles, coupling, armour and fuel tanks in 0.8.0 |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
-| 0.7 | Career and sponsorships (single player). Sponsorships done in 0.66.0. Still to come: whole pods |
+| 0.7 | Career and sponsorships (single player). Sponsorships done in 0.67.0. Still to come: whole pods |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |

@@ -934,6 +934,12 @@ export const PodFactory = (() => {
   /* ---------- Whole pod ---------- */
 
   /**
+   * Engines are drawn this much further out than the pod's spacing, which the race uses for handling, jet wash
+   * and contact. Looks only: it opens up the view between them from the cockpit.
+   */
+  const EXTRA_GAP = 0.45;
+
+  /**
    * Builds a pod from a spec. Engines sit ahead of the centre, cockpit behind, as in the game.
    * options.textureSize: livery canvas width in pixels (1024 for close-ups, 512 is plenty in a race).
    *
@@ -966,7 +972,7 @@ export const PodFactory = (() => {
       circumference: 2 * Math.PI * spec.engine.bodyRadius, length: spec.engine.length, kind: 'engine', seed, textureSize });
     const engines = [-1, 1].map((side) => {
       const engine = buildEngine(spec, side, side < 0 ? engineMaterial : engineMaterial.clone());
-      engine.base = new THREE.Vector3(engineX, 0, side * spec.engine.spacing);
+      engine.base = new THREE.Vector3(engineX, 0, side * (spec.engine.spacing + EXTRA_GAP));
       engine.group.position.copy(engine.base);
       body.add(engine.group);
       return engine;

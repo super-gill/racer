@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.66.0] - 2026-12-24
+## [0.67.0] - 2026-12-24
 
 ### Added
 - **Fly for a maker.** From the Territory Series up, Garrison and Deepcut will sign you for a season, and Vellani from the Homeworld Championship. Take cash (entry fees, or your crew and home track) or two special parts on loan, and carry the maker's name on your pod. A podium brings the offer of parts, or you can buy in. Win the championship the maker names and one of the parts is yours
@@ -11,6 +11,11 @@ Versions stay below 1.0 until the first full release.
 - **Small sponsors**: fifteen of them, from Magma Hot Sauce to Dozewell Mattresses, pay for a sticker on your pod, in every league. Each pays for something different: finishing, winning, podiums, coming fourth or lower, or being destroyed
 - **Adverts on every pod**: rivals carry stickers too, more of them the higher the league, and some fly in a maker's colours
 - A sponsors board on the hangar wall (6)
+
+## [0.66.0] - 2026-12-24
+
+### Changed
+- **Pods ride higher, with their engines further apart**, which shows best from the cockpit: 2.2 units off the ground instead of 1.6, and each engine 0.45 further out. Looks only: handling, jet wash and collisions still go by the pod's own engine spacing. Tuning "Hover height" (Visual) still sets the height
 
 ## [0.65.0] - 2026-12-24
 
