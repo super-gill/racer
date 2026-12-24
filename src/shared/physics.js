@@ -461,7 +461,7 @@ export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
   workFree(a, b, held, clear, dt);
 }
 
-/** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top off to the side. */
+/** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top hops off. */
 const CAUGHT = 0.5;
 /** Still caught after this long, with something hooked behind something: they are let through each other, sideways. */
 const LET_GO = 2;
@@ -469,6 +469,8 @@ const LET_GO = 2;
 const SQUEEZE = -0.8;
 /** How hard it is eased out (units/s²), and how fast they are let through each other (units/s). */
 const EASE_BACK = 25, SLIP_THROUGH = 7;
+/** A pod left sitting on another hops off it: how fast up and to the side (units/s). */
+const HOP_OFF = { up: 15, out: 16 };
 
 /** For each pair of pods: how long they have been caught in each other, and the ways they were pushed lately. @type {WeakMap<object, WeakMap<object, any>>} */
 const pairs = new WeakMap();
@@ -481,8 +483,7 @@ function heldBy(a, b) {
 
 /** Leaning on a pod pushes one way. Pushed two opposite ways within a tenth of a second, or resting on top, a pod is caught. */
 function noteTouch(held, { nx, ny, nz }) {
-  held.onTop = Math.abs(nz) > 0.5;
-  if (held.onTop || held.pushes.some((p) => p.nx * nx + p.ny * ny < SQUEEZE)) held.squeezed = 0.1;
+  if (nz !== 0 || held.pushes.some((p) => p.nx * nx + p.ny * ny < SQUEEZE)) held.squeezed = 0.1;
   held.pushes.push({ nx, ny, age: 0 });
 }
 
@@ -494,13 +495,17 @@ function workFree(a, b, held, clear, dt) {
   else held.time = Math.max(0, held.time - 2 * dt);
   if (held.time < CAUGHT) return;
   const fx = Math.cos(a.heading) + Math.cos(b.heading), fy = Math.sin(a.heading) + Math.sin(b.heading), len = Math.hypot(fx, fy) || 1;
-  const dx = a.x - b.x, dy = a.y - b.y;
-  if (held.onTop || held.time >= LET_GO) {
-    // Off to the side it is nearest. On top of one it slides off by itself once it is moving.
-    const side = Math.sign(dy * fx - dx * fy) || 1, on = held.onTop && held.time < LET_GO;
-    const out = side * (on ? EASE_BACK * dt : SLIP_THROUGH) / 2 / len;
-    if (on) { a.vx -= fy * out; a.vy += fx * out; b.vx += fy * out; b.vy -= fx * out; }
-    else { a.x -= fy * out * dt; a.y += fx * out * dt; b.x += fy * out * dt; b.y -= fx * out * dt; }
+  const dx = a.x - b.x, dy = a.y - b.y, side = Math.sign(dy * fx - dx * fy) || 1;       // which side of b a is on
+  const above = a.z > b.z ? a : b.z > a.z ? b : null;
+  if (above) {
+    // Come to rest on top, in the dip between two engines: it hops off, to the side it is already on.
+    const out = side * HOP_OFF.out / 2 / len;
+    a.vx -= fy * out; a.vy += fx * out; b.vx += fy * out; b.vy -= fx * out;
+    above.vz = Math.max(above.vz, HOP_OFF.up);
+    held.time = 0;
+  } else if (held.time >= LET_GO) {
+    const out = side * SLIP_THROUGH / 2 * dt / len;
+    a.x -= fy * out; a.y += fx * out; b.x += fy * out; b.y -= fx * out;
   } else {
     const back = Math.sign(dx * fx + dy * fy) * EASE_BACK / 2 * dt / len;
     a.vx += fx * back; a.vy += fy * back; b.vx -= fx * back; b.vy -= fy * back;

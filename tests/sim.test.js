@@ -2388,10 +2388,11 @@ function contactChecks() {
     if (touching(a, b)) errors.push(`no room to tuck in ${-ahead} behind, ${side} to the side`);
   }
   // Coming down on a pod: it bounces off to the side with no jump sideways, both feel it, and the one below stays down.
-  for (const [ahead, side] of [[0, 2.35], [0, 0], [-6.4, 0.4], [-3.2, 1.9]]) {
+  // Many times each: the engines' shaking makes every landing a little different. Never left sitting on top.
+  for (const [ahead, side] of [[0, 2.35], [0, 0], [-6.4, 0.4], [-3.2, 1.9], [3, -1]].flatMap((at) => Array(20).fill(at))) {
     const [a, b] = straight({ ahead, side, z: 8 });
     let jumped = 0, hit = 0;
-    for (let t = 0; t < 4; t += FIXED_DT) {
+    for (let t = 0; t < 6; t += FIXED_DT) {
       const was = [b.x - a.x, b.y - a.y];
       simStep(FIXED_DT);
       jumped = Math.max(jumped, Math.hypot(b.x - a.x - was[0], b.y - a.y - was[1]));
