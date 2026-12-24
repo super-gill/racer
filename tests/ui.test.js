@@ -190,6 +190,51 @@ const parts = {
     check('Q leaves for the main menu', true);
   },
 
+  /** The two easier ways to steer, in a race alone on the salt. */
+  async steering(browser, errors) {
+    const { page, hidden, click, menuPage, toast, text } = await open(browser, '', errors);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('[data-track="flats"]');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    check('a new player points the mouse to steer', (await text('#mode-ctrl')) === 'Mouse: point to steer', await text('#mode-ctrl'));
+    const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { heading: p.heading }; });
+    // Off the walls and up to speed, on its own in the middle of nowhere, so only the steering turns it.
+    const free = () => page.evaluate(() => {
+      const p = __dev.pods.find((q) => q.human), at = __dev.track.pts[p.trackIndex];
+      __dev.race.countdown = 0;
+      Object.assign(p, { x: at.x, y: at.y, heading: at.angle, vx: at.tx * 30, vy: at.ty * 30, angVel: 0, ghostTimer: 60 });
+    });
+    const turnedBy = async (steer) => {
+      await free();
+      await page.keyboard.press('Space', { delay: 200 });      // both levers to full
+      await page.waitForTimeout(800);
+      const { heading } = await me();
+      await steer();
+      await page.waitForTimeout(700);
+      const now = await me();
+      return Math.atan2(Math.sin(now.heading - heading), Math.cos(now.heading - heading));
+    };
+    // The game takes the mouse from its next frame on, so the first click can be too early.
+    for (let i = 0; i < 20 && !await page.evaluate(() => document.pointerLockElement != null); i++) {
+      await page.mouse.click(640, 200);
+      await page.waitForTimeout(300);
+    }
+    check('a click gives the game the mouse', await page.evaluate(() => document.pointerLockElement != null));
+    const right = await turnedBy(async () => { await page.mouse.move(640, 200); await page.mouse.move(840, 200, { steps: 5 }); });
+    check('moving it right turns the pod right', right > 0.1, right.toFixed(2));
+    if (process.env.STEER_SHOT) await page.screenshot({ path: process.env.STEER_SHOT });
+    await page.keyboard.press('m'); await toast('steering wheel');
+    await page.keyboard.press('m'); await toast('steadied');
+    check('M goes on to the wheel and the steadied keys', true);
+    const left = await turnedBy(async () => { await page.keyboard.down('a'); await page.waitForTimeout(500); await page.keyboard.up('a'); });
+    check('A turns it left', left < -0.05, left.toFixed(2));
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(() => __dev.pods.find((p) => p.human).airBrake > 0.5);
+    await page.keyboard.up('ArrowDown');
+    check('Down opens the air brakes', true);
+  },
+
   async cockpit(browser, errors) {
     const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
@@ -477,7 +522,7 @@ const parts = {
     await page.keyboard.press('Enter');
     await menuPage('lesson');
     check('a controller has to be there to be picked', await page.locator('#lesson-pad').isDisabled());
-    await click('[data-action="lesson-linked"]');
+    await click('[data-action="lesson-steady"]');
     const step = (title) => page.waitForFunction((t) => document.querySelector('#lesson-card h2')?.textContent === t, title);
     const says = (part) => page.waitForFunction((t) => document.getElementById('lesson-card').textContent.includes(t), part);
     await step('Two engines, two levers');

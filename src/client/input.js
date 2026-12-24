@@ -4,7 +4,11 @@
  * Over the network, this raw input is what a player will send to the host.
  */
 
-import { mouse, wheelBalance, centreWheel } from './mouse.js';
+import { FIXED_DT } from '../shared/config.js';
+import { mouse, wheelBalance, pointSteer, centreWheel } from './mouse.js';
+import { KeySteer } from './steadySteer.js';
+import { steerLimit } from './steerRate.js';
+import { usesMouse } from './state.js';
 import { readPad, resetPad } from './gamepad.js';
 
 const keysDown = new Set();
@@ -58,32 +62,39 @@ export function takePressed() {
  * each race. heatTarget null: the one the pod was built with.
  */
 export const systems = { fuelMap: 'normal', heatTarget: null };
-export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget = null; resetPad(); }
+export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget = null; resetPad(); resetSteering(); }
+
+const keySteer = new KeySteer();
+/** Forgets any turn asked for: the mouse wheel in the centre, no nose held. */
+export function resetSteering() { centreWheel(); keySteer.reset(); }
 
 /**
  * The local player's raw input for this frame.
- * mode: 'assisted' (default: like linked, with the split set by the steering assist, shared/steeringAssist.js),
- *       'linked' (W/S both levers, A/D split), 'manual' (W/S left lever, Up/Down right lever)
- *       'mouse' (W/S both levers, the captured mouse sets the split, left button afterburner: client/mouse.js)
- *       or 'pad' (a controller, one hand per engine: client/gamepad.js).
+ * mode: 'point' (default) or 'mouse' (W/S both levers, the captured mouse steers, left button afterburner: client/mouse.js),
+ *       'steady' (W/S both levers, A/D steadied: client/steadySteer.js), 'linked' (the same keys straight onto the levers),
+ *       'manual' (W/S left lever, Up/Down right lever) or 'pad' (a controller, one hand per engine: client/gamepad.js).
+ * 'point' and 'steady' work out a turn to ask for here and send it as mouse steering, so the simulation (and a LAN
+ * host) knows nothing of them. pod: the pod being driven, and dt the time since the last call: both need them.
  *
- * The arrows only drive in manual mode (Up and Down, the right lever).
+ * Up and Down are the right lever in manual mode. With the other keyboard schemes Down is the air brakes.
  *
  * Slide catch, held: G. It keeps the mouse wheel in the centre while held.
  * Water injection, held: F, with the afterburner lit (shared/water.js).
- * Air brakes, held: the right mouse button with mouse steering. Only the brakes: nothing else changes.
+ * Air brakes, held: the right mouse button with mouse steering, Down on the keyboard. Only the brakes: nothing else changes.
  */
-export function readLocalInput(mode, recover = false) {
-  const mouseMode = mode === 'mouse';
+export function readLocalInput(mode, recover = false, pod = null, dt = FIXED_DT) {
+  const mouseMode = usesMouse(mode), keysMode = mode === 'steady' || mode === 'linked';
   const pad = mode === 'pad' ? readPad(mouse.rate) : null;
   const slideCatch = isDown('KeyG') || pad?.slideCatch === true;
-  if (slideCatch && mouseMode) centreWheel();
+  if (slideCatch) resetSteering();
+  const steer = mouseMode ? 0 : axis(['KeyD'], ['KeyA']);
+  const steady = pod && mode === 'point' ? pointSteer(pod) : pod && mode === 'steady' ? keySteer.step(steer, pod, dt, steerLimit(mouse.rate)) : null;
   return {
-    mode: pad ? pad.mode : mode,
+    mode: pad ? pad.mode : mode === 'point' || mode === 'steady' ? 'mouse' : mode,
     throttle: axis(['KeyW'], ['KeyS']),
-    steer: mouseMode ? 0 : axis(['KeyD'], ['KeyA']),
+    steer,
     // Rounded so an idle mouse doesn't make every LAN input look new.
-    balance: pad ? pad.balance : mouseMode ? Math.round(wheelBalance() * 1000) / 1000 : 0,
+    balance: pad ? pad.balance : Math.round((steady ?? (mode === 'mouse' ? wheelBalance() : 0)) * 1000) / 1000,
     leverL: pad?.leverL ?? 0, leverR: pad?.leverR ?? 0,
     left: axis(['KeyW'], ['KeyS']),
     right: axis(['ArrowUp'], ['ArrowDown']),
@@ -94,7 +105,7 @@ export function readLocalInput(mode, recover = false) {
     flapL: pad?.flapL ?? null, flapR: pad?.flapR ?? null,
     slideCatch,
     water: isDown('KeyF') || pad?.water === true,
-    airBrake: (mouseMode && mouse.airBrake) || pad?.airBrake === true,
+    airBrake: (mouseMode && mouse.airBrake) || (keysMode && isDown('ArrowDown')) || pad?.airBrake === true,
     brakeL: pad?.brakeL ?? 0, brakeR: pad?.brakeR ?? 0,
     recover,
     fuelMap: systems.fuelMap,
