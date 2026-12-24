@@ -234,7 +234,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
-| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines (section 7.3, `cockpitView.js`). If the pod crashes you see it from outside |
+| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with a dashboard in place of the race display. If the pod crashes you see it from outside |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -856,7 +856,8 @@ pod-racer/
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
-    cockpitView.js        the cockpit camera: seat, share of the sway, dashboard with a rev counter per engine
+    cockpitView.js        the cockpit camera: seat, share of the sway
+    dashboard.js          the cockpit's instruments, in place of the race display in that view
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts
