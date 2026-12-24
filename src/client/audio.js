@@ -1,11 +1,13 @@
 /**
- * Audio. A synthesised engine drone, turbine whine, afterburner roar, gravel hiss on the rough and impact thumps.
+ * Audio. A synthesised engine drone, turbine whine, afterburner roar, gravel hiss on the rough, impact thumps, and the
+ * wind and the crash of glass when the cockpit's window goes.
  * No sound files. Browsers only allow audio after a key press, so it starts on the first key.
  */
 
 export const audio = {
   ctx: null,
   muted: false,
+  openAir: false,                // in a cockpit whose window has broken out (dashboard.js)
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AudioCtx = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
@@ -63,6 +65,17 @@ export const audio = {
       this.gravelGain.gain.value = 0;
       grit.connect(hp).connect(this.gravelGain).connect(ctx.destination);
       grit.start(0, 0.7);
+      // Wind in your face, once the cockpit's window is out: the same noise, low and gusting.
+      const air = ctx.createBufferSource();
+      air.buffer = noise;
+      air.loop = true;
+      this.windTone = ctx.createBiquadFilter();
+      this.windTone.type = 'bandpass';
+      this.windTone.Q.value = 0.7;
+      this.windGain = ctx.createGain();
+      this.windGain.gain.value = 0;
+      air.connect(this.windTone).connect(this.windGain).connect(ctx.destination);
+      air.start(0, 1.3);
     } catch {
       this.ctx = null;
     }
@@ -94,6 +107,9 @@ export const audio = {
     const hiss = pod.state === 'racing' ? 0.07 * (pod.rough ?? 0) * Math.min(1, pod.speed / 50)
       : pod.coasting ? 0.02 * Math.min(1, pod.speed / 80) : pod.state === 'dead' ? 0.11 * Math.min(1, pod.speed / 25) : 0;
     this.gravelGain.gain.setTargetAtTime(off ? 0 : hiss, t, 0.06);
+    const rush = this.openAir ? Math.min(1, pod.speed / 120) : 0, gust = 1 + 0.25 * Math.sin(t * 2.1) + 0.15 * Math.sin(t * 5.3);
+    this.windTone.frequency.setTargetAtTime(300 + 700 * rush * gust, t, 0.1);
+    this.windGain.gain.setTargetAtTime(off ? 0 : 0.16 * rush * gust, t, 0.1);
   },
   /**
    * An engine run up and shut down on the bench, about three seconds. spool and thrust: build multipliers, which set how
@@ -127,6 +143,23 @@ export const audio = {
       osc.stop(end);
     }
     if (state === 'surging') for (const at of [2350, 2650, 2850]) setTimeout(() => this.bang(0.5), at);
+  },
+  /** The cockpit's window breaking out: a crash of glass, then a few bits ringing. */
+  shatter() {
+    if (!this.ctx || this.muted) return;
+    this.bang(0.7, 0.5, 7000);
+    const ctx = this.ctx, t = ctx.currentTime;
+    for (let i = 0; i < 12; i++) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), at = t + 0.02 + 0.5 * Math.random();
+      osc.type = 'triangle';
+      osc.frequency.value = 2200 + 4500 * Math.random();
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.setValueAtTime(0.03, at);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.13);
+    }
   },
   /** seconds and tone (Hz): shorter and lower for a cough than for a crash. */
   bang(strength, seconds = 0.6, tone = 700) {

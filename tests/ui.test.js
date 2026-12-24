@@ -228,6 +228,11 @@ const parts = {
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
     await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
     check('the window cracks with the cockpit, not the engines', true);
+    const opened = (is, cockpit) => cracked(true, 1, cockpit).then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isOpen() === want, is));
+    await opened(false, 0.2); await opened(true, 0.05);
+    check('and breaks out when it is almost gone', true);
+    await cracked(false, 1, 1);
+    check('mended, it is whole again', true);
     await page.evaluate(() => __dev.fastForward(5));
     await page.waitForFunction(async () => (await import(new URL('client/cockpitHead.js', document.baseURI).href)).head.z !== 0);
     check('your head moves with the pod', true);
@@ -381,11 +386,12 @@ const parts = {
     // pod is held still, cool and whole, and each driving check starts from the middle of the track, up to speed. It
     // returns how the pod was at the end of its own few seconds.
     const hold = () => page.evaluate(() => {
-      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components;
+      const p = __dev.pods.find((q) => q.human), { engineL, engineR, cockpit } = p.components, full = p.fuel;
       const still = () => {
         p.vx = p.vy = p.angVel = 0;
         engineL.heat = engineR.heat = 0.2;
         engineL.integrity = engineR.integrity = cockpit.integrity = 1;
+        p.fuel = full;                       // lit afterburners would empty the tank in half a minute, and end the race
         requestAnimationFrame(still);
       };
       still();
