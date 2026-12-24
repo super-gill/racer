@@ -165,7 +165,7 @@ export const KIT_INTAKES = {
 };
 export const KIT_MOUTHS = { shutters: [0.5, 1.2, 1.2, 2.4, 0], cyclones: [0.4, 1.0, 1.0, 2, 0], barnfan: [0.45, 1.2, 1.2, 6, 0], cowls: [0.36, 1.0, 1.0, 2, 0], turbofan: [0.38, 1.35, 1.35, 2, 0], choppernose: [0.62, 0.8, 1.4, 3, 0] };
 /** Structures long enough to hide a third of the engine, not a quarter. */
-export const LONG_INTAKES = ['vellani', 'coach', 'turbofan'];
+export const LONG_INTAKES = ['vellani', 'coach', 'turbofan', 'citadel', 'manta', 'launch', 'dart', 'comet'];
 
 export const KIT_TANKS = {
   /** Fuel cans in a rack. */

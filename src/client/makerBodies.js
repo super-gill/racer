@@ -16,50 +16,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sponsorDef, BRANDS } from '../shared/brands.js';
 import { drawSticker, drawBadge } from './adverts.js';
 import { KIT_BODIES, KIT_FITTINGS } from './kitBodies.js';
+import { PROTO_BODIES, PROTO_FITTINGS } from './protoBodies.js';
 import { placeBits } from './kitBits.js';
-import { Kit, STEEL, DARK, BLACK, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft } from './podKit.js';
+import { Kit, STEEL, DARK, BLACK, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft, pilot, sweep } from './podKit.js';
 
 const LEATHER = 0x6b3a1e;
 const BOTH = [-1, 1];
 
-/** Someone in the seat, from the waist up. at: the seat. */
-export function pilot(kit, [x, y, z], { suit, helmet, visor = 0x14232c, scarf = null, goggles = false }) {
-  kit.put([x, y + 0.3, z], new THREE.CapsuleGeometry(0.2, 0.3, 4, 12).scale(0.85, 1, 1.15), suit, true);
-  for (const s of BOTH) {
-    kit.rod([x + 0.02, y + 0.46, z + s * 0.24], [x + 0.2, y + 0.2, z + s * 0.32], 0.075, suit, true);
-    kit.rod([x + 0.2, y + 0.2, z + s * 0.32], [x + 0.5, y + 0.26, z + s * 0.2], 0.06, suit, true);
-    kit.put([x + 0.52, y + 0.27, z + s * 0.19], new THREE.SphereGeometry(0.075, 8, 6), 0x3a2417, true);
-  }
-  // A face, a helmet round the back and top of it, and a visor or a pair of goggles.
-  const head = [x + 0.04, y + 0.78, z];
-  kit.put([head[0] + 0.02, head[1] - 0.02, z], new THREE.SphereGeometry(0.155, 16, 12), 0xa8744e, true);
-  kit.put(head, new THREE.SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateZ(0.5), helmet, true);
-  if (goggles) for (const s of BOTH) {
-    kit.put([head[0] + 0.15, head[1] + 0.01, z + s * 0.068], ringX(0.052, 0.018, 14, 6), BRASS);
-    kit.put([head[0] + 0.16, head[1] + 0.01, z + s * 0.068], discX(0.05, 14), 0x1a2a30);
-  } else kit.put([head[0] + 0.005, head[1] + 0.0, z], new THREE.SphereGeometry(0.205, 22, 8, Math.PI * 0.62, Math.PI * 0.76, Math.PI * 0.36, Math.PI * 0.22), visor);
-  if (scarf) for (const [i, k] of [[0, 0], [1, 0.09]]) kit.put([x - 0.32, y + 0.58 + k, z + 0.06 - i * 0.1], rounded(0.55, 0.03, 0.12).rotateZ(-0.18 - i * 0.15), scarf, true);
-  if (scarf) kit.put([x, y + 0.58, z], new THREE.TorusGeometry(0.12, 0.05, 6, 14).rotateX(Math.PI / 2), scarf, true);
-}
-
-/** Fills in between a loft's sections, so that a hull is one sweep and not a row of cones. */
-function sweep(sections, steps = 5) {
-  const curve = (k) => sections.map((s) => s[k] ?? (k === 3 ? 2 : 0));
-  const cols = [0, 1, 2, 3, 4].map(curve), out = [];
-  for (let i = 0; i + 1 < sections.length; i++) for (let j = 0; j < steps; j++) {
-    const t = j / steps;
-    out.push(cols.map((v, k) => {
-      const [a, b, c, d] = [v[Math.max(0, i - 1)], v[i], v[i + 1], v[Math.min(v.length - 1, i + 2)]];
-      const y = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-      return k === 1 || k === 2 ? Math.max(0.005, y) : y;
-    }));
-  }
-  out.push(cols.map((v) => v[v.length - 1]));
-  return out;
-}
-
 const BODIES = {
-  ...KIT_BODIES,
+  ...KIT_BODIES, ...PROTO_BODIES,
   vellani(kit, { base, accent }) {
     kit.add(loft(sweep([[-2.5, 0.02, 0.02, 2, 0.12], [-2.1, 0.17, 0.2, 2, 0.12], [-1.3, 0.38, 0.58, 2.2, 0.06], [-0.3, 0.52, 0.86, 2.4, 0], [0.5, 0.5, 0.84, 2.5, -0.02], [1.3, 0.36, 0.62, 2.4, -0.06], [1.9, 0.2, 0.34, 2.2, -0.1], [2.2, 0.08, 0.12, 2, -0.12], [2.28, 0.01, 0.01, 2, -0.12]]), 48), base, true);
     // The glass runs from the nose to the tail in one curve.
@@ -300,7 +265,7 @@ const BODIES = {
  * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
  */
 const FITTINGS = {
-  ...KIT_FITTINGS,
+  ...KIT_FITTINGS, ...PROTO_FITTINGS,
   vellani: { long: 4.4, half: 0.88, plates: -0.05, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
     ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
   deepcut: { long: 3.3, half: 1.04, plates: -0.43, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],

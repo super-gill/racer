@@ -26,6 +26,7 @@
  *
  * Rules only, no browser. career.js calls paySponsors, sponsorFee and settleDeal as races and events end.
  */
+import { prototypeOf } from './kitbash.js';
 import { SLOT_KEYS, PARTS, BASE_PARTS } from './parts.js';
 import { BRANDS, SPONSORS, sponsorDef } from './brands.js';
 import { addItem, defaultLook, fittedItem, isFreePart, spareItems, REPLACEMENT_COND } from './garage.js';
@@ -70,7 +71,7 @@ export const WORKS_DRIVES = {
 /** A maker's works pod as it lends it, set up for a championship's rule (cups.js) if there is one. */
 export const worksSpec = (maker, rule = null) => {
   const { number, pattern, parts } = WORKS_DRIVES[maker], { paper, ink } = BRANDS[maker];
-  return meetRule(sanitizeSpec({ parts, livery: { ...defaultLook().livery, base: paper, accent: ink, trim: '#15120f', pattern, number, metal: 0.6, wear: 0 } }), rule);
+  return meetRule(sanitizeSpec({ parts, kit: prototypeOf(maker), livery: { ...defaultLook().livery, base: paper, accent: ink, trim: '#15120f', pattern, number, metal: 0.6, wear: 0 } }), rule);
 };
 
 /** Career races in a small sponsor's contract. */

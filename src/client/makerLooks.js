@@ -14,7 +14,7 @@
  * 'lab' and 'coach' (a test lab and a 1930s coachbuilder) are looks waiting for a maker: no part has them yet.
  */
 import { PARTS } from '../shared/parts.js';
-import { KITBASHES } from '../shared/kitbash.js';
+import { KITS } from '../shared/kitbash.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
 const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard' };
@@ -28,7 +28,7 @@ const TANKS = { jerry: 'backyard' };
  */
 export function looksOf(spec, maker = null) {
   if (spec.body) return null;
-  if (!maker && spec.kit) return KITBASHES[spec.kit];
+  if (!maker && spec.kit) return KITS[spec.kit];
   const parts = spec.parts, screen = parts.intakes === 'screen';
   if (maker) return { body: maker, intake: maker, tank: maker, detail: maker, screen };
   const engine = PARTS.engines[parts.engines].maker;
