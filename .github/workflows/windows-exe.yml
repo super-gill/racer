@@ -16,8 +16,8 @@ jobs:
   screens:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
@@ -29,8 +29,8 @@ jobs:
   app:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
@@ -45,7 +45,7 @@ jobs:
           if (-not $exe) { throw 'The installer did not install the app' }
           npm run test:app -- "$($exe.FullName)"
           if ($LASTEXITCODE) { throw 'The installed app failed its checks' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: PodRacer-app
           path: dist/app/PodRacer-Setup-*.exe
@@ -54,15 +54,15 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
       - run: npm test
       - run: npm run build:exe
       - run: node tools/smoke-exe.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: PodRacer-windows
           path: dist/PodRacer.exe
