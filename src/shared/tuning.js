@@ -133,6 +133,7 @@ export const TUNING_DEFAULTS = {
   bankAmount: 0.12,
   podSway: 1,              // how much the engines and cockpit swing on their tethers (visual only)
   engineShake: 1,          // how hard the engines buck and shudder at high revs (visual only)
+  turnRoll: 0.45,          // how far the engine pair rolls over in a hard turn, 1 = stacked one on top of the other (visual only)
   // Mouse steering (client/mouse.js): this player's own, never the host's
   mouseSensitivity: 1,     // 1 = 400 pixels of mouse travel from centre to full lock; 2 = half that
   mouseDeadZone: 0.15,     // the middle of the wheel that gives no turn, as a fraction of each side (0.15 = 60 px each way at sensitivity 1)
@@ -273,6 +274,7 @@ export const TUNING_META = [
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
   ['Visual', 'podSway', 'Pod sway', 0, 2, 0.05],
   ['Visual', 'engineShake', 'Engine shake', 0, 2, 0.05],
+  ['Visual', 'turnRoll', 'Turn roll (1 = engines stacked)', 0, 1, 0.05],
   ['Mouse steering', 'mouseSensitivity', 'Sensitivity', 0.25, 4, 0.05],
   ['Mouse steering', 'mouseDeadZone', 'Dead zone', 0, 0.5, 0.01],
   ['Mouse steering', 'mouseSelfCentre', 'Self-centre (0 = off)', 0, 3, 0.05],

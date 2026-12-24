@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.61.0] - 2026-12-24
+
+### Added
+- **Pods roll through hard turns**: the two engines roll together round the middle of the pod, outside engine on top, which twists the cables and rolls the cockpit after them, about half as far. All the bucking and swinging goes on as before, and the engines still point along their thrust. Looks only: handling is unchanged
+- Tuning "Turn roll" (Visual) sets how far: 0.45 by default, 0 is off, 1 stacks the engines one over the other in the hardest turns
+
+### Changed
+- In the cockpit view the horizon's lean eases off as it grows, so the extra roll doesn't tip it right over
+
 ## [0.60.0] - 2026-12-24
 
 ### Added

@@ -34,7 +34,7 @@ export const SNAPSHOT_RATE = 60;               // snapshots per second sent by t
  * Tuning that only changes how things look on one screen. Each player keeps their own;
  * everything else is the host's and is the same for everyone in a LAN race.
  */
-export const LOCAL_TUNING_KEYS = new Set(['hoverHeight', 'bobAmount', 'bankAmount', 'podSway', 'engineShake', 'cameraHeight', 'cameraZoomWithSpeed',
+export const LOCAL_TUNING_KEYS = new Set(['hoverHeight', 'bobAmount', 'bankAmount', 'podSway', 'engineShake', 'turnRoll', 'cameraHeight', 'cameraZoomWithSpeed',
   'mouseSensitivity', 'mouseDeadZone', 'mouseSelfCentre', 'padDeadZone', 'padMatchBand', 'padCurve']);
 export const SIM_TUNING_KEYS = Object.keys(TUNING_DEFAULTS).filter((k) => !LOCAL_TUNING_KEYS.has(k));
 

@@ -846,6 +846,7 @@ export const PodFactory = (() => {
    * Returns handles for animating it:
    *   root, body            position/heading group, and the bank/pitch group inside it
    *   engines[i]            { group, base, exhaust, exhaustMaterial, flame, diamonds, diamondMaterials, material, reverserPivots, airBrakes }, left then right
+   *   engineRadius          radius of the engine bodies
    *   cockpit, cockpitBase  cockpit group and its rest position
    *   dropTanks             groups on the cockpit that fall away in a race, if it has any
    *   links                 group holding the cables or struts (hide it when the pod breaks up)
@@ -886,7 +887,7 @@ export const PodFactory = (() => {
 
     return {
       root, body, engines, cockpit: cockpit.group, cockpitBase, dropTanks: cockpit.dropTanks, links: links.group,
-      linkList: links.list, updateLinks: links.update,
+      engineRadius: spec.engine.bodyRadius, linkList: links.list, updateLinks: links.update,
       dispose() {
         freeModel(root);
       },

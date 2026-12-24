@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -203,6 +203,30 @@ const parts = {
     await page.keyboard.press('q'); await menuPage('home');
     await inside(false);
     check('leaving the race gets out', true);
+  },
+
+  async roll(browser, errors) {
+    const { page, hidden, click, menuPage } = await open(browser, '?autodrive', errors);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    // The rig on its own, held in a steady turn (right is positive), with the shaking off.
+    const held = (turnRoll, angVel) => page.evaluate(([amount, turn]) => {
+      Object.assign(__dev.tuning, { turnRoll: amount, engineShake: 0 });
+      const me = __dev.pods.find((p) => p.human), { rig, model } = __dev.views.get(me.id);
+      const pod = { ...me, heading: 0, speed: 90, angVel: turn, vx: 90, vy: 0, x: 0, y: 0, components: me.components };
+      model.body.rotation.x = 0;
+      rig.reset();
+      for (let i = 0; i < 180; i++) rig.update(pod, 1 / 60, [1.6, 1.6, 1.28]);
+      const [l, r] = model.engines.map((e) => e.group.position), deg = 180 / Math.PI;
+      return { tilt: Math.atan2(l.y - r.y, r.z - l.z) * deg, twist: rig.twist.angle * deg, clear: Math.min(l.y, r.y) - model.engineRadius };
+    }, [turnRoll, angVel]);
+    const some = await held(0.45, 1), left = await held(0.45, -1), full = await held(1, 1), off = await held(0, 1);
+    check('a hard right turn rolls the engines, left one on top', some.tilt > 30 && some.tilt < 50, JSON.stringify(some));
+    check('and a left turn the other way', left.tilt < -30, JSON.stringify(left));
+    check('the cockpit follows, less', some.twist > 10 && some.twist < some.tilt * 0.6);
+    check('at 1 they stack, clear of the ground', full.tilt > 80 && full.tilt < 100 && full.clear > 0, JSON.stringify(full));
+    check('at 0 they stay level', Math.abs(off.tilt) < 3 && off.twist === 0, JSON.stringify(off));
   },
 
   async water(browser, errors) {

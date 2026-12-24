@@ -13,8 +13,10 @@
  *   - the cables limit how far apart the parts can drift: they go taut and yank the cockpit along
  *     under power, and droop and swing when it eases off. Struts and bars hold their length
  *   - the cockpit turns to face its tow point and leans into its swing
+ *   - in a hard turn the engine pair rolls round the line down the pod's middle, outside engine on top, which
+ *     twists the cables and rolls the cockpit after it, less and later. The engines still point along their thrust
  *
- * Strength is set by two tuning values: Visual > Pod sway and Visual > Engine shake.
+ * Strength is set by tuning values: Visual > Pod sway, Engine shake and Turn roll.
  */
 import * as THREE from 'three';
 import { tuning } from '../shared/tuning.js';
@@ -31,6 +33,12 @@ const HAUL = 24;                 // forward pull per unit of engine thrust
 const YAW = { k: 40, c: 4.5 }, ROLL = { k: 32, c: 3.5 }, PITCH = { k: 45, c: 5 };
 // Engines stay pointed along their thrust: a stiff, well damped yaw that can only twist a few degrees.
 const ENGINE_YAW = { k: 90, c: 14, max: 0.14 }, ENGINE_ROLL_MAX = 0.4, ENGINE_PITCH_MAX = 0.15;
+
+// Roll of the engine pair in a turn. At Turn roll 1 the hardest turns stack the engines one over the other.
+const HARD_TURN = 75;            // sideways pull (turn rate x speed, units/s²) that gets the whole roll
+const PAIR_ROLL = { k: 38, c: 8.5 }, COCKPIT_TWIST = { k: 24, c: 6 };
+const COCKPIT_TWIST_SHARE = 0.5; // how much of the pair's roll the twisted cables pass on to the cockpit
+const GROUND_GAP = 0.45;         // air kept under the lower engine: the pod rises as it rolls if it has to
 
 // Constraint stiffness: what share of a cable correction the cockpit takes (the rest goes to the engine).
 const COCKPIT_SHARE = 0.68;
@@ -62,13 +70,15 @@ export class PodRig {
     this.cockpit = newPiece();
     this.prev = null;
     this.accF = this.accR = this.alpha = 0;
+    this.turnRoll = { angle: 0, v: 0 };        // the engine pair, on top of the body's own bank
+    this.twist = { angle: 0, v: 0 };           // the cockpit, following it
     this.time = 0;
     this.whip = this.model.linkList.map(() => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
   }
 
   /**
    * Runs once per rendered frame, after the pod's root is placed.
-   * baseY: [left engine, right engine, cockpit] hover heights including bob.
+   * baseY: [left engine, right engine, cockpit] hover heights including bob. The body's bank counts towards the roll.
    */
   update(pod, dt, baseY) {
     if (dt <= 0) return this.apply(baseY);
@@ -98,6 +108,7 @@ export class PodRig {
       this.time += h;
       this.engines.forEach((piece, e) => this.stepEngine(piece, this.engineBase[e], sim[e], pod, h, sway, shake, running));
       this.stepCockpit(pod, h, sway);
+      this.stepTurnRoll(pod, h);
       this.applyLimits(baseY);
     }
     this.stepCables(pod, dt, sway);
@@ -171,6 +182,22 @@ export class PodRig {
     p.pitch += p.pitchV * h;
   }
 
+  /** Rolls the engine pair into the turn, and the cockpit after it. */
+  stepTurnRoll(pod, h) {
+    const hard = clamp(pod.angVel * pod.speed / HARD_TURN, -1, 1);
+    const want = tuning.turnRoll * hard * Math.PI / 2, bank = this.model.body.rotation.x;
+    // The bank the whole body already has is part of the roll, not added to it.
+    const target = want * bank > 0 ? Math.sign(want) * Math.max(0, Math.abs(want) - Math.abs(bank)) : want;
+    follow(this.turnRoll, target, PAIR_ROLL, h);
+    follow(this.twist, this.turnRoll.angle * COCKPIT_TWIST_SHARE, COCKPIT_TWIST, h);
+  }
+
+  /** How far the pod must rise to keep the lower engine off the ground when the pair is rolled this far. */
+  riseFor(roll, height) {
+    const drop = this.engineBase[1].z * Math.abs(Math.sin(roll));
+    return Math.max(0, drop - Math.max(0, height - this.model.engineRadius - GROUND_GAP));
+  }
+
   /** Keeps parts within reach: soft bounds on each spring, then the cables and struts. */
   applyLimits(baseY) {
     const bound = (p, K) => {
@@ -214,16 +241,30 @@ export class PodRig {
   /** Moves the model's parts to match the rig. */
   apply(baseY) {
     const m = this.model;
+    const roll = this.turnRoll.angle, twist = this.twist.angle, bank = m.body.rotation.x;
+    // Everything turns round a line down the middle of the pod, at the engines' height.
+    const axis = (baseY[0] + baseY[1]) / 2;
+    const rise = Math.max(0, this.riseFor(bank + roll, axis) - this.riseFor(bank, axis));
+    const place = (group, x, y, z, angle) => {
+      const c = Math.cos(angle), s = Math.sin(angle), up = y - axis;
+      group.position.set(x, axis + rise + up * c - z * s, up * s + z * c);
+    };
     m.engines.forEach((visual, e) => {
       const p = this.engines[e], b = this.engineBase[e];
-      visual.group.position.set(b.x + p.x, baseY[e] + p.y, b.z + p.z);
-      visual.group.rotation.set(p.roll, -p.yaw, p.pitch);
+      place(visual.group, b.x + p.x, baseY[e] + p.y, b.z + p.z, roll);
+      visual.group.rotation.set(p.roll + roll, -p.yaw, p.pitch);
     });
     const c = this.cockpit, cb = this.cockpitBase;
-    m.cockpit.position.set(cb.x + c.x, baseY[2] + c.y, cb.z + c.z);
-    m.cockpit.rotation.set(c.roll, -c.yaw, c.pitch);
+    place(m.cockpit, cb.x + c.x, baseY[2] + c.y, cb.z + c.z, twist);
+    m.cockpit.rotation.set(c.roll + twist, -c.yaw, c.pitch);
     m.updateLinks();
   }
+}
+
+/** One step of an angle on a damped spring towards target. */
+function follow(p, target, { k, c }, h) {
+  p.v += (k * (target - p.angle) - c * p.v) * h;
+  p.angle += p.v * h;
 }
 
 /**

@@ -18,6 +18,7 @@ export const COCKPIT_FOV = 70;
 const NEAR = 0.3;                // the lens sits this close to the dashboard; the other cameras use OUTSIDE_NEAR
 const OUTSIDE_NEAR = camera.near;
 const SWAY = 0.35;               // share of the cockpit's swing the view turns and leans with
+const MAX_LEAN = 0.35;           // radians: the view's lean eases off towards this, so a hard turn doesn't tip the horizon right over
 const DASH_SWAY = 0.25;          // share of the rest the dashboard leans with, so it stirs in front of you
 const EYE_OVER_ENGINES = 0.65;   // seat height over the top of the engine bodies
 const EYE_BACK = 0.15;           // how far behind the cockpit's middle, in cockpit lengths
@@ -139,7 +140,8 @@ export function sitInCockpit(podView) {
   camera.position.copy(model.cockpit.localToWorld(_v));
   model.cockpit.getWorldQuaternion(_strapped).multiply(_turn);
   _level.setFromEuler(_e.set(0, -pod.heading - Math.PI / 2, 0));
-  _view.copy(_level).slerp(_strapped, SWAY);
+  const swing = _level.angleTo(_strapped);
+  _view.copy(_level).slerp(_strapped, swing > 1e-4 ? MAX_LEAN * Math.tanh(swing * SWAY / MAX_LEAN) / swing : 0);
   camera.quaternion.copy(_view).multiply(_nod.setFromEuler(_e.set(-LOOK_DOWN, 0, 0)));
 
   dash.position.copy(camera.position);
