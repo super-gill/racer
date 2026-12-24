@@ -16,6 +16,16 @@ Versions stay below 1.0 until the first full release.
 ### Fixed
 - After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
 
+## [0.78.0] - 2026-12-24
+
+### Added
+- **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the pod turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
+- **Keys: steadied**, for flying without a mouse. A tap turns a little, holding turns harder, and when you let go the nose stays where it is pointing instead of swinging on. The keyboard choice in the flying lesson now uses it. Linked and manual levers are unchanged
+- **Air brakes on the keyboard**: hold Down, with steadied keys or linked levers
+
+### Changed
+- The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
+
 ## [0.77.0] - 2026-12-24
 
 ### Added

@@ -19,7 +19,7 @@ Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors,
 | Host machine | Windows: nothing, with `PodRacer.exe` (section 3.0). Otherwise, or to change the code: Node.js 18 or later (current LTS recommended) |
 | Players | Current Chrome, Edge or Firefox with WebGL 2. Nothing to install |
 | Network | None needed to play. `npm install` needs internet access once to fetch Three.js and ws |
-| Input | Mouse and keyboard (keyboard-only schemes on M), or a PS5 or other controller (section 4.2.3) |
+| Input | Mouse and keyboard, keyboard only (M switches), or a PS5 or other controller (section 4.2.3) |
 
 ## 3. Running
 
@@ -133,13 +133,13 @@ Turning comes only from the engines: run the left engine harder to turn right, a
 
 A pod going flat out in a straight line is always faster than a turning one.
 
-### 4.1 Mouse steering (default): right hand drives, left hand runs the engines
+### 4.1 Mouse: right hand drives, left hand runs the engines
 
-The main scheme. A steering wheel made from the mouse, for analogue steering, while the left hand stays on W A S D and the number row to run the engines: throttle, the cooler's target heat and the fuel map. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again. M switches to a keyboard scheme (saved in this browser).
+Two schemes, with the same buttons and keys. **Point to steer** (the default, 4.1.1) is the easier one. **Steering wheel** is a steering wheel made from the mouse, for analogue steering that stays where you leave it. In both, the left hand stays on W A S D and the number row to run the engines: throttle, the cooler's target heat and the fuel map. Click the game to capture the mouse (the browser hides the pointer); Esc frees it again. M switches to a keyboard scheme (saved in this browser).
 
 | Input | Action |
 |---|---|
-| Mouse left / right | Turn the "wheel": asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
+| Mouse left / right | Point to steer: where the nose should go. Steering wheel: turn the "wheel", which asks for a turn rate, anywhere from none to the assist's full rate. It stays where you leave it |
 | Right mouse button (hold) | Air brakes: only their drag (section 5.9). Steering and thrust carry on as they are |
 | Middle mouse button (press the scroll wheel) | Wheel back to centre |
 | Scroll wheel | Steering amount up / down, 15% to 200% (see below) |
@@ -150,7 +150,7 @@ The main scheme. A steering wheel made from the mouse, for analogue steering, wh
 | Space / X | Both levers full / cut |
 | Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
 
-Mouse steering runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
+The steering wheel runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the pod straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
 
 **Steering amount** (src/client/steerRate.js) is how hard the pod turns for a given turn of the wheel. Scroll during a race, or set it on the Settings page. Circuits and sprints each keep their own, saved in this browser and never the LAN host's.
 
@@ -158,9 +158,28 @@ Mouse steering runs through assisted steering (section 4.2): the wheel position 
 - **Above 100%** the wheel gets to its end with less mouse travel. The end is still the full turn rate: the engines and the pod's build set what it can really do.
 - **Defaults:** circuits 100%, sprints 30%. AI drivers held to 30% run Salt Dash, Salt Flat Sprint and Slag Run about as fast as with full steering. **Canyon Dash** needs about 70% for its bends, so sprints tagged technical use the circuits amount.
 
+### 4.1.1 The easier schemes: point to steer, and steadied keys
+
+For players without a controller (src/client/steadySteer.js). The wheel is quick if you are disciplined about bringing it back, and linked levers swing the pod about because the engines lag. These two do that part for you.
+
+- **Point to steer** (mouse): moving the mouse moves where the nose should point, like looking round in a shooter. 400 pixels is about 57 degrees at sensitivity 1. The wheel on the panel unwinds by as much as the pod turns, so it is back in the centre when the nose gets there and the pod flies straight. In a long bend, keep moving the mouse. No dead zone or self-centre.
+- **Steadied keys** (keyboard): W and S as linked levers. A tap of A or D asks for 20% of full steering, building to all of it over 1.5 seconds. Let go, and it holds the nose where it was about to end up. **Down** (hold) is the air brakes, here and with linked levers. Shift is the afterburner.
+
+Both only work out a turn to ask the steering assist for, the same as the wheel, a steadied controller and the AI do. So they turn no harder than those, and the simulation and a LAN host see plain mouse steering. The steering amounts (above) apply, so sprints start at 30%.
+
+They were set with simulated pilots flying two laps alone, not yet by people. Times are totals over the Desert, Flats, Foundry and Mirror Lake circuits, and crashes include getting stuck:
+
+| Pilot | Point to steer | Steering wheel | Steadied keys | Linked levers |
+|---|---|---|---|---|
+| Never late, never wrong | 312 s | 317 s | 331 s | 786 s |
+| Reacts 0.15 s late, a little rough | 353 s, 0 crashes | 494 s, 4 | 404 s, 0 | 885 s, 12 |
+| Reacts 0.25 s late, clumsy | 435 s, 2 crashes | 837 s, 21 | 463 s, 2 | 847 s, 11 |
+
+Pointing hardly helps a perfect pilot: 1 to 2% over these four circuits and over Desert, Foundry, Mesa and Smelter, from not swinging past, not from turning harder. The late ones gain a lot. Read the table as which way things go: real players learn, and these pilots never do.
+
 ### 4.2 Assisted steering
 
-No longer a control scheme you can pick (December 2026): keyboard players use linked levers (4.2.1), and a saved Assisted choice becomes linked levers. The assist itself stays, because mouse steering (above) and the AI drivers steer through it. As a keyboard scheme it used the same keys as linked levers. The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
+No longer a control scheme you can pick (December 2026): steadied keys (4.1.1) took its place, and a saved Assisted choice becomes those. The assist itself stays, because the mouse, steadied keys and the AI drivers steer through it. As a keyboard scheme it used the same keys as linked levers. The difference is how A and D move the levers: holding a key builds up to full steering over a quarter of a second and asks for a turn rate, and the assist sets the lever split to get it. It watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. It never pulls a lever as far back as classic full lock, so classic levers turn tighter.
 
 Why it exists: a key is all or nothing and the engines lag, so with classic levers a short tap keeps the pod turning long after the key is let go, and new players over-correct into a fishtail. The physics and engines are the same in every scheme; only the lever split differs. Every number is in the tuning panel under "Assisted steering" (src/shared/steeringAssist.js).
 
@@ -233,7 +252,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | G (hold) | Slide catch, in every scheme (section 4.4) |
 | F (hold) | Water injection, in every scheme, on a pod with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: mouse steering (default), linked levers, manual levers, controller if one is connected (saved in this browser; also on the main menu's Settings page) |
+| M | Switch control scheme: mouse point to steer (default), mouse steering wheel, steadied keys, linked levers, manual levers, controller if one is connected (saved in this browser; also on the main menu's Settings page) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
@@ -980,6 +999,7 @@ pod-racer/
     input.js              keyboard to raw input
     gamepad.js            controller: layouts, sticks and triggers to levers, buttons to keys
     mouse.js              mouse steering: pointer lock, the wheel, afterburner button
+    steadySteer.js        point to steer and steadied keys: the easier ways to steer
     steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)

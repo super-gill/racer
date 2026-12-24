@@ -18,13 +18,27 @@ import { showCentre } from './hud.js';
 import { mouse } from './mouse.js';
 import { padLayout, ventsByHand } from './gamepad.js';
 import { $ } from './dom.js';
-import { client } from './state.js';
+import { client, usesMouse } from './state.js';
 import { markLesson } from './lessons.js';
 
 const key = (name) => `<kbd>${name}</kbd>`;
 
 /** What to press for each job, by control scheme. */
 const HOW = {
+  point: {
+    full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
+    turn: `Move the mouse towards where you want to go, like looking round in a shooter. The pod turns that way and straightens up by itself. In a long bend, keep moving it.`,
+    slow: `Hold ${key('right mouse')} for the air brakes. For more, ${key('S')} pulls the levers back, and past the middle the engines push backwards.`,
+    burn: `Levers at full (${key('W')}), then hold ${key('left mouse')}.`,
+    again: `${key('W')} takes the levers back to full.`,
+  },
+  steady: {
+    full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
+    turn: `Tap ${key('A')} or ${key('D')} to turn a little, hold for more. Let go just before the nose gets where you want it, and it stays there.`,
+    slow: `Hold ${key('Down')} for the air brakes. For more, ${key('S')} pulls the levers back, and past the middle the engines push backwards.`,
+    burn: `Levers at full (${key('W')}), then hold ${key('Shift')}.`,
+    again: `${key('W')} takes the levers back to full.`,
+  },
   mouse: {
     full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
     turn: `Move the mouse left or right, like turning a steering wheel. It stays where you leave it: bring it back to fly straight, or press ${key('scroll wheel')} to centre it.`,
@@ -35,7 +49,7 @@ const HOW = {
   linked: {
     full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
     turn: `Hold ${key('A')} or ${key('D')} to turn, in short presses. The engines take a moment to answer, so let go before the pod points where you want it.`,
-    slow: `Hold ${key('S')} to pull the levers back. Past the middle the engines push backwards.`,
+    slow: `Hold ${key('Down')} for the air brakes. For more, ${key('S')} pulls the levers back, and past the middle the engines push backwards.`,
     burn: `Levers at full (${key('W')}), then hold ${key('Shift')}.`,
     again: `${key('W')} takes the levers back to full.`,
   },
@@ -88,7 +102,7 @@ const TO_THE_RIGHT_HANDER = 0.55;        // of a lap: how far the steering step 
 const STEPS = [
   {
     title: 'Take the controls', grid: true, read: 0, look: ['hud-balance'],
-    skip: () => client.controlMode !== 'mouse',
+    skip: () => !usesMouse(client.controlMode),
     says: () => `The game needs your mouse to steer with. ${key('Esc')} gives it back at any time, and pauses.`,
     goal: (s) => (s.time > 15 ? `Click anywhere. If nothing happens, press ${key('M')} to fly on the keyboard.` : 'Click anywhere on the game.'),
     done: () => (mouse.locked ? 1 : 0),

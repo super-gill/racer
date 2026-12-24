@@ -35,14 +35,14 @@ import { audio } from './audio.js';
 import { alarms } from './alarms.js';
 import { music, settingForTrack } from './music.js';
 import { onKeyPress, readLocalInput } from './input.js';
-import { mouse, updateMouse, wheelBalance } from './mouse.js';
+import { mouse, updateMouse, wheelBalance, pointWheel } from './mouse.js';
 import { padWheel, ventsByHand } from './gamepad.js';
 import { steerRateName, steerLimit } from './steerRate.js';
 import { savedPod, savedTrack, savedDifficulty } from './lobby.js';
 import { openPage, menuPage } from './menu.js';
 import { initHangar, drawHangarFrame } from './hangar.js';
 import { $ } from './dom.js';
-import { client } from './state.js';
+import { client, usesMouse } from './state.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
 import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
@@ -101,7 +101,7 @@ let visualTime = 0;
 function stepSimulation(dt) {
   accumulator += dt;
   while (accumulator >= FIXED_DT) {
-    const input = readLocalInput(client.controlMode, client.recoverRequested);
+    const input = readLocalInput(client.controlMode, client.recoverRequested, client.localPod);
     client.recoverRequested = false;
     simStep(FIXED_DT, new Map([[client.localPod.id, input]]));
     accumulator -= FIXED_DT;
@@ -121,7 +121,7 @@ function frame(now) {
   lastTime = now;
   padButtons();
   handleCommands();
-  updateMouse(dt, mouseWanted());
+  updateMouse(dt, mouseWanted(), client.controlMode === 'mouse' ? tuning.mouseSelfCentre : 0);
   updateSteerRate();
 
   const running = client.mode === 'lan' || (client.screen === 'race' && !client.paused);
@@ -150,7 +150,7 @@ function frame(now) {
     control: controlName(),
     pad: client.controlMode === 'pad',
     handVents: client.controlMode === 'pad' && client.screen === 'race' && ventsByHand(),
-    mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : client.controlMode === 'mouse' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
+    mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : usesMouse(client.controlMode) ? { wheel: mouse.wheel, balance: client.controlMode === 'point' && client.localPod ? pointWheel(client.localPod) : wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: client.controlMode === 'point' ? 0 : tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown' && !heldOnGrid(),
   });
@@ -172,7 +172,7 @@ requestAnimationFrame(frame);
   get track() { return track; }, views: client.views,
   fastForward(seconds) {
     if (client.mode !== 'solo') return;
-    for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[client.localPod.id, readLocalInput(client.controlMode)]]));
+    for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[client.localPod.id, readLocalInput(client.controlMode, false, client.localPod)]]));
     handleEvents();
   },
   start: startRace,
