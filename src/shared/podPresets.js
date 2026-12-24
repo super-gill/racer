@@ -7,6 +7,7 @@
  */
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
+import { BRANDS, cleanAds } from './brands.js';
 
 /** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
@@ -150,6 +151,10 @@ export function sanitizeSpec(input) {
       out[group][field] = value.toLowerCase();
     }
   }
+  // Whose names are on it (brands.js): there only if there are any.
+  const { brand, banner, ads } = input?.livery ?? {}, stickers = cleanAds(ads);
+  if (typeof brand === 'string' && Object.hasOwn(BRANDS, brand)) Object.assign(out.livery, { brand }, banner === true ? { banner } : {});
+  if (stickers.length) out.livery.ads = stickers;
   return applyParts(out);
 }
 

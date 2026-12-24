@@ -420,7 +420,7 @@ const parts = {
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'board']) {
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'sponsors', 'board']) {
       await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
       await shown('#hangar-panel');
       await click('#hangar-panel [data-do="close"]');
@@ -491,6 +491,12 @@ const parts = {
     await page.keyboard.press('Enter');
     await shown('#hangar');
 
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="sponsors"]').click());
+    await click('#hangar-panel [data-do="stick"]');
+    const [sticker] = (await career()).sponsors;
+    check('a small sponsor is stuck on the pod', !!sticker && (await text('#hangar-panel')).includes('6 races left'));
+    await click('#hangar-panel [data-do="close"]');
+
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
@@ -500,6 +506,7 @@ const parts = {
     await finish();
     const paid = await career();
     check('a career race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
+    check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
     await page.keyboard.press('Enter');
     await shown('#hangar');
     check('and goes back to the hangar', true);

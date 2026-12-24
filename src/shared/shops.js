@@ -8,8 +8,8 @@
  *
  * Data only, no browser, so the tests can run it.
  */
-import { PARTS, SLOT_KEYS } from './parts.js';
-import { addItem, buyListing, isFreePart, newPrice } from './garage.js';
+import { PARTS, SLOT_KEYS, isSold } from './parts.js';
+import { addItem, buyListing, newPrice } from './garage.js';
 
 /** The makers with a mail order page, in the order they are listed: cheapest first. */
 export const SHOPS = {
@@ -28,14 +28,14 @@ const newOffer = (slot, part) => ({ id: `${NEW_ID}:${slot}:${part}`, slot, part,
 
 /** Everything a maker sells, in workshop order. */
 export const catalogue = (maker) => SLOT_KEYS.flatMap((slot) => Object.keys(PARTS[slot])
-  .filter((part) => PARTS[slot][part].maker === maker && !isFreePart(slot, part)).map((part) => newOffer(slot, part)));
+  .filter((part) => PARTS[slot][part].maker === maker && isSold(slot, part)).map((part) => newOffer(slot, part)));
 
 /** What is for sale under an id, or null if there is no such thing (an ad may have gone). */
 export function findOffer(g, id) {
   const [kind, slot, part] = String(id).split(':');
   if (kind !== NEW_ID) return g.shop.stock.find((l) => l.id === id) ?? null;
   const known = SLOT_KEYS.includes(slot) && Object.hasOwn(PARTS[slot], part) && Object.hasOwn(SHOPS, PARTS[slot][part].maker);
-  return known && !isFreePart(slot, part) ? newOffer(slot, part) : null;
+  return known && isSold(slot, part) ? newOffer(slot, part) : null;
 }
 
 /** Everything for sale anywhere for a slot, cheapest first. */
