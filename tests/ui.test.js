@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
  * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -257,6 +257,35 @@ const parts = {
     check('a pile-up stays within the limit', made.pileUp.bits <= 900 && made.pileUp.scraps <= 60 && made.pileUp.dust <= 36, JSON.stringify(made.pileUp));
     check('nothing is made out of sight', made.far.bits === 0);
     check('and it all clears away', made.gone.bits === 0 && made.gone.scraps === 0, JSON.stringify(made.gone));
+  },
+
+  async dry(browser, errors) {
+    // The last of the fuel: the engines cut out and catch, then die, and the pod comes down and skids to a stop.
+    const { page } = await open(browser, '?solo&autodrive', errors);
+    const got = await page.evaluate(() => {
+      const { pods, views, tuning, fastForward } = /** @type {any} */ (window).__dev;
+      fastForward(12);
+      const pod = pods.find((p) => p.human), view = views.get(pod.id);
+      let time = 1000;
+      const heights = () => view.pieces.map((p) => p.object.position.y);
+      const run = (seconds, each) => { for (let t = 0; t < seconds; t += 1 / 60) { fastForward(1 / 60); view.update(1 / 60, time += 1 / 60); each?.(); } };
+      let cuts = 0;
+      const countCuts = () => { if (view.splutter.voice < 0.75) cuts++; };
+      pod.fuel = 20; run(3, countCuts);
+      const plenty = cuts;
+      cuts = 0; pod.fuel = 1; run(1.5, countCuts);
+      const nearly = cuts;
+      pod.fuel = 1e-6; run(0.1);
+      let drop = 0, last = heights();
+      run(12, () => { const now = heights(); drop = Math.max(drop, ...now.map((y, i) => last[i] - y)); last = now; });
+      return { plenty, nearly, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
+    });
+    check('no splutter with fuel to spare', got.plenty === 0, got.plenty);
+    check('the engines splutter on the last of it', got.nearly > 5, `${got.nearly} frames`);
+    if (got.state === 'dead') {
+      check('it ends lying on the ground, stopped', got.speed === 0 && got.down.every((y) => y > 0.2 && y < got.hover * 0.55), JSON.stringify(got.down));
+      check('without dropping there in one jump', got.drop < 0.5, got.drop.toFixed(2));
+    } else check('it hit something on the way down', got.state === 'crashed', got.state);
   },
 
   async water(browser, errors) {

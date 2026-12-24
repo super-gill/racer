@@ -68,7 +68,7 @@ export function handleEvents() {
         }
         break;
       case 'dry':
-        if (mine) { showWarning('Out of fuel: coasting', 3); alarms.powerDown(); }
+        if (mine) { showWarning('Out of fuel: going down', 3); alarms.powerDown(); }
         break;
       case 'out':
         if (mine) {
@@ -77,9 +77,6 @@ export function handleEvents() {
           client.resultsTimer = 1.5;
           payRace(true);
         }
-        break;
-      case 'grounded':
-        effects.dustBurst(e.pod.x, e.pod.y, 25);
         break;
       case 'jump':
         effects.dustBurst(e.x, e.y, 8);

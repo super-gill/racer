@@ -315,13 +315,14 @@ function land(pod) {
   hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
-/** A pod with its engines off for good: it glides, losing speed slowly, then settles to the ground and slides to a stop. */
+/** A pod with its engines off for good: it glides, losing speed slowly, then crash lands and skids to a stop. */
 export function stepDeadPod(pod, dt) {
-  const gliding = pod.coasting;
-  const friction = Math.exp(-(gliding ? tuning.coastDrag : 1.6) * dt);
-  pod.vx *= friction; pod.vy *= friction;
-  if (gliding && !pod.coasting) emit('grounded', { pod });   // slow enough to settle
-  pod.angVel *= Math.exp(-3 * dt);
+  const gliding = pod.coasting, speed = pod.speed;
+  // In the air the drag grows with speed; the ground takes off the same speed every second, so it comes to a dead stop.
+  const kept = gliding ? Math.exp(-tuning.coastDrag * dt) : speed > 0 ? Math.max(0, 1 - tuning.skidDrag * dt / speed) : 0;
+  pod.vx *= kept; pod.vy *= kept;
+  if (gliding && !pod.coasting) pod.touchDown();
+  pod.angVel *= Math.exp(-(!pod.coasting && speed > 5 ? 1.5 : 4) * dt);
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
   pod.y += pod.vy * dt;

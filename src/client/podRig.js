@@ -79,8 +79,9 @@ export class PodRig {
   /**
    * Runs once per rendered frame, after the pod's root is placed.
    * baseY: [left engine, right engine, cockpit] hover heights including bob. The body's bank counts towards the roll.
+   * starved: what running out of fuel does to each engine's pull (splutter.js).
    */
-  update(pod, dt, baseY) {
+  update(pod, dt, baseY, starved) {
     if (dt <= 0) return this.apply(baseY);
     const sway = tuning.podSway, shake = tuning.engineShake;
 
@@ -106,7 +107,7 @@ export class PodRig {
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       this.time += h;
-      this.engines.forEach((piece, e) => this.stepEngine(piece, this.engineBase[e], sim[e], pod, h, sway, shake, running));
+      this.engines.forEach((piece, e) => this.stepEngine(piece, this.engineBase[e], sim[e], pod, h, sway, shake, running, starved[e]));
       this.stepCockpit(pod, h, sway);
       this.stepTurnRoll(pod, h);
       this.applyLimits(baseY);
@@ -124,14 +125,15 @@ export class PodRig {
     ];
   }
 
-  stepEngine(p, base, engine, pod, h, sway, shake, running) {
+  stepEngine(p, base, engine, pod, h, sway, shake, running, { cut, surge }) {
     const K = ENGINE;
     const [px, pz] = this.frameForce(pod, base.x + p.x, base.z + p.z, p.vx, p.vz, K.inertia, sway);
-    const thrust = running ? engine.thrust : 0;
+    // An engine cutting out drops back on its cables, and lunges as it catches.
+    const thrust = (running ? engine.thrust * (1 - cut) : 0) + 0.7 * surge;
     // Revs and afterburner drive the shaking. Smooth wandering noise plus random kicks.
     const lit = engine.afterburner;
     const revs = running && engine.flameout <= 0 ? engine.power : 0;
-    const fury = shake * (revs * revs * (1 + 0.9 * lit) + (engine.flameout > 0 ? 0.6 : 0));
+    const fury = shake * (revs * revs * (1 + 0.9 * lit) + (engine.flameout > 0 ? 0.6 : 0) + 0.5 * surge);
     const t = this.time, ph = p.phase;
     const wander = (k, f) => Math.sin(t * f + ph[k]) * 0.6 + Math.sin(t * f * 2.7 + ph[k] * 1.7) * 0.4;
     let kx = 0, ky = 0, kz = 0, kyaw = 0;
@@ -158,6 +160,15 @@ export class PodRig {
     const pitchTarget = (thrust * 0.045 + lit * 0.05) * sway + 0.05 * fury * wander(2, 2.1);
     p.pitchV += (-PITCH.k * (p.pitch - pitchTarget) - PITCH.c * p.pitchV) * h + ky * 0.15;
     p.pitch = clamp(p.pitch + p.pitchV * h, -ENGINE_PITCH_MAX, ENGINE_PITCH_MAX);
+  }
+
+  /** A piece (0 left engine, 1 right engine, 2 cockpit) hits the ground: it is knocked back and out of line. */
+  knock(i, strength) {
+    const p = i < 2 ? this.engines[i] : this.cockpit, k = strength * tuning.podSway;
+    p.vx -= 5 * k;
+    p.vz += (Math.random() - 0.5) * 8 * k;
+    p.rollV += (Math.random() - 0.5) * 6 * k;
+    p.pitchV += (Math.random() - 0.3) * 3 * k;
   }
 
   stepCockpit(pod, h, sway) {

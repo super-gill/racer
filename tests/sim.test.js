@@ -343,6 +343,10 @@ function dryTankChecks() {
     }
     if (speed >= 60 && r.dist < speed) errors.push(`running dry at ${speed} only coasted ${r.dist.toFixed(0)}`);
   }
+  // It crash lands at a random speed, but that mustn't be what decides whether it reaches the line: it gets about as far every time.
+  const runs = Array.from({ length: 20 }, () => runDry(100).dist), far = Math.max(...runs), short = Math.min(...runs);
+  console.log(`\n=== Running dry at 100 ===\n  rolls ${short.toFixed(0)} to ${far.toFixed(0)} units`);
+  if (short < 160 || far > 205) errors.push(`running dry at 100 rolls anything from ${short.toFixed(0)} to ${far.toFixed(0)}`);
   const wall = runDry(100, { turn: Math.PI / 2 });
   if (wall.pod.state !== 'crashed' || wall.crashes !== 1 || wall.outs !== 1 || wall.pod.dnf !== 'Out of fuel') errors.push('coasting hard into a wall did not destroy the pod');
   const bump = runDry(35, { turn: Math.PI / 2 });

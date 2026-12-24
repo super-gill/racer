@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.70.0] - 2026-12-24
+
+### Added
+- **Engines splutter on the last of the fuel.** Below 4% of the tank they cut out and catch again with a bang, a spit of flame and a puff of smoke, more and more often until they die. Rivals do it too. It is looks and sound only: no speed is lost before the tank is empty
+- Sounds for the way down: engines winding down, rushing air, thumps and the scrape along the ground
+
+### Changed
+- **Running dry is now one crash landing** instead of a coast followed by a drop. The engines cough and die one after the other, the pod sinks trailing smoke, hits the ground one corner first, slews round, skips and skids to a stop in sparks and dust. It is different every time, but it gets about as far as before, and sliding over the line still counts
+
 ## [0.69.0] - 2026-12-24
 
 ### Removed
