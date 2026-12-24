@@ -469,8 +469,9 @@ const parts = {
     });
     await go('?solo&autodrive');
     const guard = () => page.evaluate(() => { const { steps, changed } = /** @type {any} */ (window).__guard; return { steps, changed }; });
-    // Little fuel, so that pods splutter, run dry and crash land within the half minute.
-    await page.evaluate(() => { __dev.tuning.startFuel = 9; });
+    // Little fuel, so that pods splutter, run dry and crash land within the half minute. The test changes this one itself, and
+    // a step can come before the restart below, so the watch takes a new picture first.
+    await page.evaluate(() => { __dev.tuning.startFuel = 9; /** @type {any} */ (window).__guard.last = null; });
     await page.keyboard.press('r');
     /** Some seconds of the race, with a frame drawn every half second of them. */
     const fly = (seconds) => page.evaluate(async (s) => {
