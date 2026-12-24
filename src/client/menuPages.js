@@ -21,6 +21,8 @@ import { $, focused, ordinal } from './dom.js';
 import { desktop } from './storage.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
 import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
+import { setOwnTuning } from './tuningPanel.js';
+import { tuning } from '../shared/tuning.js';
 import { hadLesson, markLesson, isNewPilot } from './lessons.js';
 import { startLan } from './lanPlay.js';
 import { CONTROL_MODE_NOTES, setControlMode } from './controls.js';
@@ -48,6 +50,7 @@ export function initMainMenu() {
       else if (name === 'steer-circuit') setSteerRate('circuit', Number(value));
       else if (name === 'steer-sprint') setSteerRate('sprint', Number(value));
       else if (name === 'camera') setCameraView(value);
+      else if (name === 'head') setOwnTuning('headMovement', Number(value));
       else if (name === 'hud') setHudSize(value);
       else if (name === 'music') music.setVolume(Number(value));
       else if (name === 'alarms') alarms.setVolume(value);
@@ -76,6 +79,9 @@ export function initMainMenu() {
   });
 }
 
+/** Head movement in the cockpit view. The tuning panel's slider goes in between. @type {[number, string][]} */
+const HEAD_MOVEMENT = [[0, 'Off'], [0.5, 'Half'], [1, 'Normal'], [1.5, 'Strong']];
+
 /** A row of setting buttons: [value, label] pairs, the one in use lit. */
 const settingRow = (setting, options, current) => options.map(([value, label]) =>
   `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('');
@@ -97,6 +103,8 @@ export function renderSettings() {
   $('set-camera').innerHTML = settingRow('camera',
     [...CHASE_VIEWS.map((v, i) => [i, v.cockpit ? v.name : `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
     view.cameraMode === 'north' ? 'north' : view.chaseView);
+  const amount = HEAD_MOVEMENT.reduce((a, b) => (Math.abs(b[0] - tuning.headMovement) < Math.abs(a[0] - tuning.headMovement) ? b : a))[0];
+  $('set-head').innerHTML = settingRow('head', HEAD_MOVEMENT, amount);
   $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
   const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
   $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());

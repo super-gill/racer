@@ -1,0 +1,316 @@
+/**
+ * The cockpit's window: faint reflections while it is sound, and cracks that say the cockpit itself is being
+ * damaged. Drawn from photographs of broken laminated glass (the kind in a windscreen, which cracks but holds):
+ *
+ *   - one hit does it: a crushed white middle in a haze of fine splinters, and long cracks from there that
+ *     bend gently, jog sideways here and there, and run on to the edge
+ *   - a crack is a thin wall through the glass seen at a slant, so it is a bright line beside a dark one, and
+ *     how bright depends on which way it faces. It thins out to nothing at its end
+ *   - each piece between two cracks sits at its own slight angle, so the view jumps from one to the next
+ *
+ * It starts below FIRST condition, on the side the pod was hit from, and grows as things get worse, with a
+ * second hit below SECOND and a third below THIRD, when the next knock could finish you. New cracks stop at old
+ * ones. Every break is worked out afresh, so no two are alike. Mending the cockpit mends the window.
+ *
+ * Stones and scraps only chip it (chipWindow), however many there are.
+ *
+ * It is cheap: the cracks are drawn into a picture only when they change. Each frame costs one copy of the
+ * view, for the pieces to bend, and one plain pass over the pane; nothing at all while the window is sound.
+ *
+ * It stands just past the dashboard's edge and moves with it.
+ */
+import * as THREE from 'three';
+import { clamp, lerp } from '../shared/utils.js';
+
+const WIDTH = 3.4, HEIGHT = 1.3, FOOT = -0.46, DISTANCE = 0.96;   // the pane, at the eye
+const PX = 800;                  // canvas pixels per unit, for the cracks
+const BEND_PX = 400;             // and for how the pieces bend the view
+const BEND = 0.01;               // the most a piece shifts the view behind it, as a share of the window's height
+const FIRST = 0.8, SECOND = 0.45, THIRD = 0.22;
+const STEP = 0.05;               // it is drawn again each time the condition moves by this much
+const STRIDE = 0.03;             // length of the straight bits a crack is made of
+const LIGHT = [0.5, 0.87];       // where the light comes from, across the pane
+
+/** The hits, first to last: the condition below which each lands, the one it is at its worst at, how many cracks it has and how far they get. */
+const HITS = [
+  { below: FIRST, worst: 0.1, cracks: 34, from: 0.16, to: 2.6 },
+  { below: SECOND, worst: 0.05, cracks: 24, from: 0.2, to: 1.1 },
+  { below: THIRD, worst: 0, cracks: 20, from: 0.2, to: 0.7 },
+];
+
+/** The same "random" numbers every time for a seed, so a crack stays where it is as it grows. */
+function seeded(seed) {
+  let n = seed * 7919 + 13;
+  return () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+}
+
+/* ---------- The shape of a break ---------- */
+
+/**
+ * A hit: where it is (0, 0 is dead ahead) and its cracks, by angle. Each crack is a list of points, and the
+ * share of the hit's reach it gets. A crack stops at one that was there before it (older: their points, by cell).
+ */
+function breakGlass({ cracks, to }, x, y, seed, older) {
+  const random = seeded(seed), rays = [];
+  for (let i = 0; i < cracks; i++) {
+    let angle = ((i + 0.8 * (random() - 0.5)) / cracks) * Math.PI * 2, px = x, py = y, drift = 0;
+    const heading = angle, share = random() < 0.4 ? 1 : 0.25 + 0.6 * random(), points = [[px, py]], bright = [];
+    for (let far = 0; far < to * share; far += STRIDE) {
+      drift = clamp(drift + (random() - 0.5) * 0.05, -0.09, 0.09);
+      angle += drift + (heading - angle) * 0.06;
+      const jog = far > 0.12 && random() < 0.035 ? (random() < 0.5 ? -0.8 : 0.8) : 0;
+      px += Math.cos(angle + jog) * STRIDE; py += Math.sin(angle + jog) * STRIDE;
+      bright.push(random());
+      const met = far > 0.1 && older.get(cell(px, py));
+      points.push(met || [px, py]);
+      if (met || Math.abs(px) > WIDTH / 2 || py < FOOT || py > FOOT + HEIGHT) break;
+    }
+    rays.push({ points, bright, share, order: random(), tilt: [random() * 2 - 1, random() * 2 - 1, random()] });
+  }
+  return { x, y, seed, rays };
+}
+const cell = (x, y) => Math.floor(x / STRIDE) * 1000 + Math.floor(y / STRIDE);
+
+/* ---------- What has hit it ---------- */
+
+/** @type {ReturnType<typeof breakGlass>[]} */
+let hits = [];
+let side = 0;                    // which side the last knock came from, -1 the left to 1 the right
+
+/** The pod took a knock from a side. If it cracks the window, that is where. */
+export function knockWindow(from) { side = from; }
+
+/** Lands the next hit: out to the side the knock came from, a different place and pattern every time. */
+function land(at) {
+  const spec = HITS[hits.length], older = new Map();
+  hits.forEach((hit, i) => {
+    const reach = reachOf(HITS[i], grownTo(HITS[i], at));
+    for (const ray of hit.rays) for (const p of ray.points.slice(0, stepsOf(ray, reach) + 1)) older.set(cell(p[0], p[1]), p);
+  });
+  const way = Math.abs(side) > 0.2 ? Math.sign(side) : Math.random() < 0.5 ? -1 : 1;
+  // Clear of the last one, and not dead ahead.
+  let x = 0, y = 0;
+  for (let i = 0; i < 12; i++) {
+    x = way * (0.3 + 0.5 * Math.random()); y = 0.02 + 0.38 * Math.random();
+    if (hits.every((hit) => Math.hypot(hit.x - x, hit.y - y) > 0.35)) break;
+  }
+  hits.push(breakGlass(spec, x, y, 1 + Math.floor(Math.random() * 1e5), older));
+}
+
+/** How far a hit has grown at a condition, 0 to 1, and how far its cracks reach then. */
+const grownTo = (spec, at) => clamp((spec.below - at) / (spec.below - spec.worst), 0.05, 1);
+const reachOf = (spec, grown) => lerp(spec.from, spec.to, grown * grown);
+const stepsOf = (ray, reach) => Math.min(ray.points.length - 1, Math.floor(reach * ray.share / STRIDE));
+
+/* ---------- Drawing it ---------- */
+
+function sheet(px) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(WIDTH * px); canvas.height = Math.round(HEIGHT * px);
+  const g = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
+  return { canvas, g, texture };
+}
+/** @type {{ lines: ReturnType<typeof sheet>, bend: ReturnType<typeof sheet>} | null} */
+let drawn = null;                // made at the first crack
+
+/** One stretch of crack: a bright sliver beside a dark one, w0 wide at one end and w1 at the other. */
+function drawStretch(g, [x0, y0], [x1, y1], w0, w1, bright, strength) {
+  const long = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / long, ny = (x1 - x0) / long;
+  const facing = nx * LIGHT[0] + ny * LIGHT[1], lit = clamp(0.2 + 0.6 * Math.abs(facing) + 0.45 * (bright - 0.4), 0.1, 1);
+  const s = facing < 0 ? -1 : 1;                      // the lit side is towards the light
+  const sliver = (a, b, color) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(x0 + nx * a * w0, y0 + ny * a * w0); g.lineTo(x1 + nx * a * w1, y1 + ny * a * w1);
+    g.lineTo(x1 + nx * b * w1, y1 + ny * b * w1); g.lineTo(x0 + nx * b * w0, y0 + ny * b * w0);
+    g.fill();
+  };
+  sliver(-s * 1.1, 0, `rgba(24, 34, 32, ${(0.5 * strength).toFixed(3)})`);
+  sliver(0, s * (0.5 + 0.7 * lit), `rgba(240, 250, 247, ${(lit * strength).toFixed(3)})`);
+}
+
+/** Splinters: a haze, hundreds of hair-fine cracks, and the crushed middle. size: radius of the haze, in pixels. */
+function drawCrush(g, cx, cy, size, random) {
+  const haze = g.createRadialGradient(cx, cy, 0, cx, cy, size);
+  haze.addColorStop(0, 'rgba(226, 240, 236, 0.75)'); haze.addColorStop(0.18, 'rgba(205, 225, 219, 0.4)');
+  haze.addColorStop(0.5, 'rgba(190, 214, 207, 0.12)'); haze.addColorStop(1, 'rgba(190, 214, 207, 0)');
+  g.fillStyle = haze;
+  g.fillRect(cx - size, cy - size, size * 2, size * 2);
+  for (let i = 0; i < 150; i++) {
+    const a = random() * Math.PI * 2, from = size * 0.5 * random() ** 2, to = from + size * (0.1 + 0.5 * random()), turn = a + (random() - 0.5) * 0.12;
+    drawStretch(g, [cx + Math.cos(a) * from, cy + Math.sin(a) * from], [cx + Math.cos(turn) * to, cy + Math.sin(turn) * to], 0.9, 0.2, random(), 0.65);
+  }
+  for (let i = 0; i < 130; i++) {
+    const a = random() * Math.PI * 2, r = size * 0.24 * Math.sqrt(random()), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = size * (0.012 + 0.035 * random());
+    g.fillStyle = random() < 0.3 ? `rgba(36, 52, 48, ${0.3 + 0.4 * random()})` : `rgba(248, 255, 253, ${0.35 + 0.6 * random()})`;
+    g.beginPath();
+    for (let k = 0; k < 3; k++) { const t = a + k * 2.1 + random(); g.lineTo(x + Math.cos(t) * s, y + Math.sin(t) * s); }
+    g.fill();
+  }
+}
+
+/** Draws a hit grown to a share (0 to 1) of its worst. */
+function drawHit(hit, spec, grown) {
+  const { lines: { g }, bend: { g: b } } = drawn;
+  const random = seeded(hit.seed + 1), reach = reachOf(spec, grown), few = lerp(0.4, 1, grown);
+  /** A point of the pane in a sheet's pixels. @returns {[number, number]} */
+  const at = ([x, y], px) => [(x + WIDTH / 2) * px, (FOOT + HEIGHT - y) * px];
+  const shown = hit.rays.map((ray) => ({ ...ray, steps: stepsOf(ray, reach) })).filter((ray) => ray.order < few);
+
+  // The pieces: from one crack to the next, as far as the shorter of the two.
+  shown.forEach((ray, i) => {
+    const next = shown[(i + 1) % shown.length], steps = Math.min(ray.steps, next.steps);
+    const [tx, ty, glint] = ray.tilt, level = (v) => Math.round(128 + 127 * v);
+    b.fillStyle = `rgb(${level(tx)}, ${level(ty)}, ${Math.round(18 * Math.max(0, glint - 0.55) / 0.45)})`;
+    b.beginPath();
+    for (let k = 0; k <= steps; k++) b.lineTo(...at(ray.points[k], BEND_PX));
+    for (let k = steps; k >= 0; k--) b.lineTo(...at(next.points[k], BEND_PX));
+    b.fill();
+    // Here and there a short crack across, from one long one to the next. Closer together nearer the hit.
+    for (let k = 3; k < steps; k++) {
+      if (random() > 0.5 / k) continue;
+      const over = Math.min(steps, Math.max(1, k + Math.round((random() - 0.5) * 3)));
+      const p = at(ray.points[k], PX), q = at(next.points[over], PX);
+      const mid = /** @type {[number, number]} */ ([(p[0] + q[0]) / 2 + (random() - 0.5) * 10, (p[1] + q[1]) / 2 + (random() - 0.5) * 10]);
+      const bright = random();
+      drawStretch(g, p, mid, 1.3, 0.9, bright, 0.8); drawStretch(g, mid, q, 0.9, 1.3, bright, 0.8);
+    }
+  });
+  // The long cracks, thinning to nothing.
+  for (const ray of shown) {
+    for (let k = 0; k < ray.steps; k++) {
+      const width = (s) => 0.35 + (1.2 + 1.2 * ray.share) * Math.sqrt(1 - s / ray.steps);
+      drawStretch(g, at(ray.points[k], PX), at(ray.points[k + 1], PX), width(k), width(k + 1), ray.bright[k >> 2], 0.9);
+    }
+  }
+  drawCrush(g, ...at([hit.x, hit.y], PX), lerp(0.05, 0.17, grown) * PX, random);
+}
+
+/* ---------- The pane ---------- */
+
+const view = new THREE.FramebufferTexture(1, 1);     // what has been drawn so far this frame, to bend
+const size = new THREE.Vector2(), corner = new THREE.Vector2();
+const glass = new THREE.ShaderMaterial({
+  uniforms: { lines: { value: null }, bend: { value: null }, view: { value: view }, size: { value: size }, most: { value: BEND }, pane: { value: new THREE.Vector2(WIDTH, HEIGHT) } },
+  vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D lines, bend, view; uniform vec2 size; uniform float most; uniform vec2 pane; varying vec2 at;
+    void main() {
+      vec3 piece = texture2D(bend, at).rgb;
+      vec2 tilt = (piece.xy * 255.0 - 128.0) / 127.0;
+      // Not over the rev counters, which stand on this side of the glass and would be seen twice.
+      vec2 place = (at - 0.5) * pane;
+      tilt *= max(smoothstep(0.14, 0.3, abs(place.x)), smoothstep(-0.32, -0.2, place.y));
+      vec2 seen = gl_FragCoord.xy / size + tilt * most * vec2(size.y / size.x, 1.0);
+      vec4 crack = texture2D(lines, at);
+      gl_FragColor = vec4(mix(texture2D(view, seen).rgb + piece.b, crack.rgb, crack.a), 1.0);
+    }`,
+  transparent: true, depthWrite: false, fog: false, toneMapped: false,
+});
+const pane = new THREE.PlaneGeometry(WIDTH, HEIGHT);
+const broken = new THREE.Mesh(pane, glass);
+broken.renderOrder = 10;         // after smoke and glow, which are outside
+broken.visible = false;
+broken.onBeforeRender = (renderer) => {
+  renderer.getDrawingBufferSize(size);
+  const image = /** @type {any} */ (view.image);
+  if (image.width !== size.x || image.height !== size.y) { view.dispose(); image.width = size.x; image.height = size.y; view.needsUpdate = true; }
+  renderer.copyFramebufferToTexture(corner, view);
+};
+
+/** Soft bands of sky in the glass, so there is a window there before it breaks. */
+const reflections = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 340; canvas.height = 130;
+  const g = canvas.getContext('2d');
+  g.transform(1, 0, -0.55, 1, 0, 0);
+  for (const [x, w, a] of [[95, 34, 0.1], [136, 9, 0.07], [292, 52, 0.09], [352, 12, 0.06]]) {
+    const band = g.createLinearGradient(x, 0, x + w, 0);
+    band.addColorStop(0, 'rgba(255, 248, 232, 0)'); band.addColorStop(0.25, `rgba(255, 248, 232, ${a})`);
+    band.addColorStop(0.8, `rgba(255, 248, 232, ${a * 0.7})`); band.addColorStop(1, 'rgba(255, 248, 232, 0)');
+    g.fillStyle = band;
+    g.fillRect(x, 0, w, 130);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  mesh.renderOrder = 11;
+  return mesh;
+})();
+
+/* ---------- Chips ---------- */
+
+// Stones and scraps leave chips: a few small ones, which never grow. Only the cockpit's condition does worse.
+const MOST_CHIPS = 10, CHIP_KINDS = 3;
+const chips = [];                // small panes over the big one, made when the first stone hits
+let chipped = 0;
+
+/** A chip: a crushed dot with a few short legs. */
+function drawChip(kind) {
+  const canvas = document.createElement('canvas'), random = seeded(kind + 401);
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d'), legs = 3 + kind;
+  for (let i = 0; i < legs; i++) {
+    const a = ((i + 0.6 * random()) / legs) * Math.PI * 2, long = 10 + 18 * random();
+    drawStretch(g, [32, 32], [32 + Math.cos(a) * long, 32 + Math.sin(a) * long], 2.2, 0.3, random(), 0.9);
+  }
+  g.fillStyle = 'rgba(20, 28, 26, 0.55)'; g.beginPath(); g.arc(33, 33.5, 6.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(238, 248, 245, 0.85)'; g.beginPath(); g.arc(32, 32, 5, 0, Math.PI * 2); g.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+}
+
+/** A stone or a scrap off something hits the window. */
+export function chipWindow() {
+  if (chipped >= MOST_CHIPS) return;
+  if (!chips.length) {
+    const kinds = Array.from({ length: CHIP_KINDS }, (_, i) => drawChip(i)), plane = new THREE.PlaneGeometry(0.045, 0.045);
+    for (let i = 0; i < MOST_CHIPS; i++) {
+      const chip = new THREE.Mesh(plane, kinds[i % CHIP_KINDS]);
+      chip.renderOrder = 12;
+      windowPane.add(chip);
+      chips.push(chip);
+    }
+  }
+  const chip = chips[chipped++];
+  chip.position.set((Math.random() - 0.5) * 2, FOOT + 0.36 + 0.55 * Math.random() - (FOOT + HEIGHT / 2), 0.001);
+  chip.rotation.z = Math.random() * Math.PI * 2;
+  chip.scale.setScalar(0.6 + 0.7 * Math.random());
+  chip.visible = true;
+}
+
+/** A new window: every race starts with one, though not without the cracks of a cockpit that is still damaged. */
+export function newWindow() {
+  for (const chip of chips) chip.visible = false;
+  chipped = 0;
+}
+
+/** The window, for the dashboard to carry. */
+export const windowPane = new THREE.Group();
+windowPane.add(broken, reflections);
+windowPane.position.set(0, FOOT + HEIGHT / 2, -DISTANCE);
+
+let shown = 1;
+/** integrity: the cockpit's condition, 1 sound to 0 gone. */
+export function crackWindow(integrity) {
+  const at = Math.ceil(integrity / STEP - 1e-6) * STEP;
+  if (at === shown) return;
+  if (at > shown) newWindow();     // mended
+  shown = at;
+  const due = HITS.filter((spec) => at < spec.below - 1e-6).length;
+  hits.length = Math.min(hits.length, due);              // mended
+  while (hits.length < due) land(at);
+  broken.visible = due > 0;
+  if (!due) return;
+  drawn ??= { lines: sheet(PX), bend: sheet(BEND_PX) };
+  const { lines, bend } = drawn;
+  glass.uniforms.lines.value = lines.texture; glass.uniforms.bend.value = bend.texture;
+  lines.g.clearRect(0, 0, lines.canvas.width, lines.canvas.height);
+  bend.g.fillStyle = 'rgb(128, 128, 0)';
+  bend.g.fillRect(0, 0, bend.canvas.width, bend.canvas.height);
+  hits.forEach((hit, i) => drawHit(hit, HITS[i], grownTo(HITS[i], at)));
+  lines.texture.needsUpdate = bend.texture.needsUpdate = true;
+}
+/** Whether any of it is cracked. */
+export const isCracked = () => broken.visible;

@@ -78,7 +78,7 @@ const OVERHEAT = 0.85;           // engine heat that shows the Overheating warni
 /** What's going wrong with the HUD's pod this frame, for the alarms (alarms.js); null when it isn't racing. */
 export let hudWarnings = null;
 /** What the race display worked out this frame, for the dashboard (dashboard.js) to show too. Its texts are in hudText. */
-export const hudState = { fuelPct: 0, needPct: 0, short: false, heatTarget: 0, handVents: false, course: '', heatTag: '', wash: '', tow: 0, warning: '', mapDot: 1, mouse: /** @type {any} */ (null) };
+export const hudState = { fuelPct: 0, needPct: 0, short: false, heatTarget: 0, handVents: false, course: '', heatTag: '', wash: '', tow: 0, warning: '', mouse: /** @type {any} */ (null) };
 /** A text on the race display by element id, as last set. */
 export const hudText = (id) => hudCache[id] ?? '';
 let stallTimer = 0, stallText = '';
@@ -222,7 +222,7 @@ function updateMinimap() {
     const [x, y] = toMap(pod.x, pod.y);
     minimap.fillStyle = '#' + new THREE.Color(pod.color).getHexString();
     minimap.beginPath();
-    minimap.arc(x, y, (pod === localPod ? 4.5 : 3.5) * hudState.mapDot, 0, Math.PI * 2);
+    minimap.arc(x, y, (pod === localPod ? 4.5 : 3.5), 0, Math.PI * 2);
     minimap.fill();
     if (pod === localPod) { minimap.strokeStyle = '#fff'; minimap.lineWidth = 1.5; minimap.stroke(); }
   }

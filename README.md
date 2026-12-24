@@ -71,7 +71,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -237,7 +237,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
-| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with a dashboard in place of the race display. If the pod crashes you see it from outside |
+| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a screen for each engine shows its health, heat and fuel, and the window cracks as the cockpit gets damaged. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -829,7 +829,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
-| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
+| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll, head movement | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. Head movement: how much your head moves in the cockpit view with bumps, acceleration and braking (also on the Settings page). 0 turns any of them off |
 | Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -966,7 +966,11 @@ pod-racer/
     podRig.js             loose, visual-only swinging, bucking and turn roll of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
     cockpitView.js        the cockpit camera: seat, share of the sway
-    dashboard.js          the cockpit's instruments, in place of the race display in that view
+    cockpitHead.js        your head moving a little with bumps, acceleration and braking
+    dashboard.js          the cockpit's instruments, in place of the pod's readings in that view
+    engineGauge.js        the engine displays on it: health, heat, fuel
+    cockpitHands.js       the thrust levers and the gloved hands on them
+    windowCracks.js       cracks in the cockpit's window as the cockpit is damaged
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts

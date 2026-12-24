@@ -5,7 +5,7 @@
  */
 
 export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.74.0';
+export const VERSION = '0.75.0';
 // LAN races are mothballed for v1: no Multiplayer button, and the host only answers this computer. true brings them back.
 // They still work with the host started with --lan and ?lan in the address, which is how the tests keep them working.
 export const MULTIPLAYER = false;

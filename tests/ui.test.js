@@ -194,6 +194,10 @@ const parts = {
     const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
     await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).click();
+    const headOf = () => page.evaluate(() => __dev.tuning.headMovement);
+    await click('[data-setting="head"][data-value="0"]');
+    check('head movement can be turned off on the Settings page', await headOf() === 0);
+    await click('[data-setting="head"][data-value="1"]');
     await go('?autodrive');
     // Your own cockpit isn't drawn while you are sitting in it.
     const inside = (is) => page.waitForFunction((want) => {
@@ -206,18 +210,28 @@ const parts = {
     await click('#setup-start');
     await hidden('#title-screen');
     await inside(true);
-    const hudUp = () => page.evaluate(() => ['hud-top', 'hud-right', 'minimap', 'hud-damage', 'hud-speed', 'hud-heat', 'hud-levers', 'hud-modes'].filter((id) => getComputedStyle(document.getElementById(id)).display !== 'none').length);
-    check('with the dashboard in place of the race display', await hudUp() === 0, String(await hudUp()));
+    const hudUp = () => page.evaluate(() => ['hud-damage', 'hud-speed', 'hud-heat', 'hud-levers', 'hud-modes'].filter((id) => getComputedStyle(document.getElementById(id)).display !== 'none').length);
+    const raceUp = () => page.evaluate(() => ['hud-top', 'hud-right', 'minimap'].every((id) => getComputedStyle(document.getElementById(id)).display !== 'none'));
+    check('with the dashboard in place of the pod\'s readings', await hudUp() === 0, String(await hudUp()));
+    check('the map, lap and times stay on the screen', await raceUp());
     check('but still asking for the mouse', await page.locator('#hud-balance').isVisible());
     check('a race starts in the cockpit', (await text('#mode-cam')) === 'Cockpit', await text('#mode-cam'));
     await page.keyboard.press('c'); await toast('North-up'); await inside(false);
-    check('the race display is back in the other views', await hudUp() === 8);
+    check('the race display is back in the other views', await hudUp() === 5 && await raceUp());
     await page.keyboard.press('c'); await toast('Cockpit'); await inside(true);
     await page.keyboard.press('v'); await toast('Chase (High)'); await inside(false);
     for (const name of ['Mid', 'Low', 'Cockpit']) { await page.keyboard.press('v'); await toast(name); }
     await inside(true);
     check('C and V go out of it and back', true);
-    await page.evaluate(() => { __dev.fastForward(5); __dev.pods.find((p) => p.human).crash(); });
+    // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
+    const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
+      .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
+    await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
+    check('the window cracks with the cockpit, not the engines', true);
+    await page.evaluate(() => __dev.fastForward(5));
+    await page.waitForFunction(async () => (await import(new URL('client/cockpitHead.js', document.baseURI).href)).head.z !== 0);
+    check('your head moves with the pod', true);
+    await page.evaluate(() => __dev.pods.find((p) => p.human).crash());
     await inside(false);
     check('a crash is seen from outside', true);
     await page.keyboard.press('r');

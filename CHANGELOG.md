@@ -3,6 +3,18 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.75.0] - 2026-12-24
+
+### Added
+- **Thrust levers with gloved hands on them** in the cockpit view, in place of the ones drawn on the panel. They move with each engine's lever, pull back past the middle for reverse, and the thumbs press for the afterburner
+- **The cockpit's window cracks** as the cockpit gets damaged, like a windscreen: a crushed white hit on the side you were hit from, long cracks that run on to the edge as it gets worse, and pieces that bend the view. When the next knock could finish you there are three hits. Every break is worked out afresh, so no two are alike. A pit crew mends it
+- **Chips in the window** from stones, knocks and other pods wrecking close by. They stay small
+- **Your head moves a little** in the cockpit view: back when you accelerate, forward when you brake, and with bumps, landings and hits. **Head movement in the cockpit** on the Settings page turns it off or up, and the tuning panel has a slider
+
+### Changed
+- **A display for each engine** on the dashboard, in place of the condition diagram and the heat dials: a knocked-about little colour screen with the engine cut open on it, in the shape of the one fitted. Its sections go green, amber, red as it wears and its chambers glow with heat, with blocks for heat and fuel either side and one word under it: OK, WORN, DAMAGE, HOT, STALL or OUT
+- In the cockpit view the map, the lap, the place and the times are back on the screen, as in the other views
+
 ## [0.74.0] - 2026-12-24
 
 ### Added

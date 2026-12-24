@@ -1003,5 +1003,5 @@ export const PodFactory = (() => {
   /** How far the air brake petals swing out when fully open (radians). */
   const AIR_BRAKE_SWING = 1.15;
 
-  return { buildPod, buildPart, buildPiece, AIR_BRAKE_SWING };
+  return { buildPod, buildPart, buildPiece, engineProfile, AIR_BRAKE_SWING };
 })();
