@@ -2,7 +2,7 @@
 
 The code in this repository is under the MIT license (see `LICENSE`). From version 0.70.0 on, that license does **not** cover:
 
-- **The music**: everything in `public/music/`. It was made with AI music services, whose terms still apply to it. Please don't reuse it outside this game.
+- **The music**: everything in `public/music/`. It was made with ElevenLabs, whose terms (https://elevenlabs.io/music-terms) still apply to it. Please don't reuse it outside this game.
 - **The artwork**: the game's icon and logo (`desktop/icon.png`, `public/favicon.svg`), and pictures and videos of the game. Copyright (c) 2026 super-gill, all rights reserved.
 - **The game's name**, whatever it ends up being. If you publish your own version, call it something else and use your own icon.
 

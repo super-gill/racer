@@ -757,10 +757,36 @@ export const TRACKS = [
   },
 ];
 
+/**
+ * The flying school: where the flying lesson and its first race are (client/flightLesson.js). Wide and smooth, with a long
+ * straight, bends both ways and nothing to hit. It is not one of the TRACKS, so no menu, cup or season has it.
+ */
+export const SCHOOL_TRACK = {
+  id: 'school',
+  kinds: ['all-rounder'],
+  style: 'berms',
+  music: 'desert',      // playlist in public/music/playlist.json
+  name: 'Flying School',
+  blurb: 'A wide, easy circuit to learn on.',
+  halfWidth: 32,
+  laps: 2,
+  dryLapSeconds: 40,
+  controlPoints: layout([0, -330], 0, [
+    ['straight', 480], ['left', 90, 190], ['straight', 160], ['left', 100, 190], ['straight', 225.3], ['right', 70, 200],
+    ['straight', 120], ['left', 150, 170], ['straight', 423.9], ['left', 90, 190], ['straight', 170],
+  ]),
+  obstacles: [],
+  shortcuts: [],
+  ramps: [],
+  hotZones: [],
+  crust: [],
+  look: { ...DESERT_LOOK, walls: 'berm', fogNear: 320, fogFar: 1200 },
+};
+
 export const DEFAULT_TRACK = 'desert';
 /** Is this a sprint (point to point, one run) rather than a circuit? */
 export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 /** A track's tags in words, e.g. 'Technical + Heat · Canyon'. */
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}`;
-export const trackDef = (id) => TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK);
+export const trackDef = (id) => TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK);
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

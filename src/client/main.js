@@ -10,6 +10,7 @@
  *   careerRace.js  what a race pays and costs the career
  *   lanPlay.js     LAN races, this browser's side
  *   raceEvents.js  what happened in the race, as effects, sound and messages
+ *   flightLesson.js, hangarTour.js  the tutorial: flying, then round the hangar
  *   raceView.js    the scenery and pod models
  *
  * Two modes:
@@ -38,7 +39,7 @@ import { mouse, updateMouse, wheelBalance } from './mouse.js';
 import { padWheel, ventsByHand } from './gamepad.js';
 import { steerRateName, steerLimit } from './steerRate.js';
 import { savedPod, savedTrack, savedDifficulty } from './lobby.js';
-import { openPage } from './menu.js';
+import { openPage, menuPage } from './menu.js';
 import { initHangar, drawHangarFrame } from './hangar.js';
 import { $ } from './dom.js';
 import { client } from './state.js';
@@ -47,7 +48,8 @@ import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, 
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
 import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
-import { initMainMenu } from './menuPages.js';
+import { initMainMenu, showLessonPad } from './menuPages.js';
+import { updateLesson, heldOnGrid } from './flightLesson.js';
 import { handleCommands } from './commands.js';
 
 loadSavedTuning();
@@ -126,6 +128,8 @@ function frame(now) {
   if (client.mode === 'lan') stepLan(now);
   else if (running) stepSimulation(dt);
   handleEvents();
+  updateLesson(running ? dt : 0);
+  if (client.screen === 'title' && menuPage() === 'lesson') showLessonPad();
 
   if (client.resultsTimer > 0) {
     client.resultsTimer -= dt;
@@ -148,7 +152,7 @@ function frame(now) {
     handVents: client.controlMode === 'pad' && client.screen === 'race' && ventsByHand(),
     mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : client.controlMode === 'mouse' ? { wheel: mouse.wheel, balance: wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
-    onGrid: client.screen === 'race' && race.phase === 'countdown',
+    onGrid: client.screen === 'race' && race.phase === 'countdown' && !heldOnGrid(),
   });
   audio.update(client.followed, client.paused || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
   // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
@@ -164,7 +168,8 @@ requestAnimationFrame(frame);
 
 // Developer hook for testing in the browser console, e.g. __dev.fastForward(60).
 /** @type {any} */ (window).__dev = {
-  pods, race, track, tuning, views: client.views,
+  pods, race, tuning,
+  get track() { return track; }, views: client.views,
   fastForward(seconds) {
     if (client.mode !== 'solo') return;
     for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[client.localPod.id, readLocalInput(client.controlMode)]]));

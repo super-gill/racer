@@ -3,6 +3,34 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.75.1] - 2026-12-24
+
+### Changed
+- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
+
+### Fixed
+- After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
+
+## [0.75.0] - 2026-12-24
+
+### Added
+- **Thrust levers with gloved hands on them** in the cockpit view, in place of the ones drawn on the panel. They move with each engine's lever, pull back past the middle for reverse, and the thumbs press for the afterburner
+- **The cockpit's window cracks** as the cockpit gets damaged, like a windscreen: a crushed white hit on the side you were hit from, long cracks that run on to the edge as it gets worse, and pieces that bend the view. When the next knock could finish you there are three hits. Every break is worked out afresh, so no two are alike. A pit crew mends it
+- **Chips in the window** from stones, knocks and other pods wrecking close by. They stay small
+- **Your head moves a little** in the cockpit view: back when you accelerate, forward when you brake, and with bumps, landings and hits. **Head movement in the cockpit** on the Settings page turns it off or up, and the tuning panel has a slider
+
+### Changed
+- **A display for each engine** on the dashboard, in place of the condition diagram and the heat dials: a knocked-about little colour screen with the engine cut open on it, in the shape of the one fitted. Its sections go green, amber, red as it wears and its chambers glow with heat, with blocks for heat and fuel either side and one word under it: OK, WORN, DAMAGE, HOT, STALL or OUT
+- In the cockpit view the map, the lap, the place and the times are back on the screen, as in the other views
+
+## [0.74.0] - 2026-12-24
+
+### Added
+- **A flying lesson for new players**, first on the main menu until you have flown it, raced a career race or skipped it, and one of the small buttons after that. Pick how you want to fly (mouse and keyboard, controller or keyboard only), then learn one thing at a time on an empty track: the levers, steering, slowing down, the afterburner, engine heat, fuel and crashing. A card says what to do, in the words of the controls you picked, and the gauge it is talking about lights up. A crash only puts you back
+- **A first race** at the end of it: two laps against five rivals who take it easy, with a tip now and then
+- **A hangar tour** for a new career: the parts, the pod rating, the shops, the race board and the season board, ending with your first event ready to go
+- **Flying School**, a wide, easy track for the lesson. It isn't in any menu, cup or season
+
 ## [0.72.0] - 2026-12-24
 
 ### Changed

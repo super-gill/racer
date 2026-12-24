@@ -9,18 +9,21 @@ import { toast, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
 import { alarms, ALARM_VOLUMES } from './alarms.js';
 import { music, VOLUME_STEPS } from './music.js';
 import { takePressed } from './input.js';
-import { PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents } from './gamepad.js';
+import { padConnected, PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents } from './gamepad.js';
 import { STEER_RATES, steerRate, steerRateName, setSteerRate } from './steerRate.js';
 import { choosePod, fillPodSelect, savedDifficulty, saveDifficulty } from './lobby.js';
 import { loadCareer, resetCareer } from './careerStore.js';
 import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
-import { initMenu, menuPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
+import { initMenu, menuPage, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { resetRaceBoard } from './hangar.js';
 import { $, focused, ordinal } from './dom.js';
 import { desktop } from './storage.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
-import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack } from './soloRace.js';
+import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
+import { setOwnTuning } from './tuningPanel.js';
+import { tuning } from '../shared/tuning.js';
+import { hadLesson, markLesson, isNewPilot } from './lessons.js';
 import { startLan } from './lanPlay.js';
 import { CONTROL_MODE_NOTES, setControlMode } from './controls.js';
 
@@ -35,6 +38,8 @@ export function initMainMenu() {
   $('title-pod').addEventListener('change', () => { setSoloPod($('title-pod').value); $('setup-start').focus(); });
   setMenuTrack(trackInfo.id);
   setMenuDifficulty(savedDifficulty());
+  $('lesson-race').addEventListener('click', () => startLessonRace());
+  $('lesson-leave').addEventListener('click', () => finishLesson());
   initMenu({
     trackPicked: (id) => setSoloTrack(id),
     difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
@@ -45,13 +50,15 @@ export function initMainMenu() {
       else if (name === 'steer-circuit') setSteerRate('circuit', Number(value));
       else if (name === 'steer-sprint') setSteerRate('sprint', Number(value));
       else if (name === 'camera') setCameraView(value);
+      else if (name === 'head') setOwnTuning('headMovement', Number(value));
       else if (name === 'hud') setHudSize(value);
       else if (name === 'music') music.setVolume(Number(value));
       else if (name === 'alarms') alarms.setVolume(value);
       renderSettings();
     },
     pageShown: (name) => {
-      if (name === 'home') showCareerButton();
+      if (name === 'home') { showCareerButton(); showLessonButton(); }
+      else if (name === 'lesson') showLessonPad();
       else if (name === 'setup') setupPod();
       else if (name === 'settings') renderSettings();
       else if (name === 'reset') showResetNote();
@@ -63,11 +70,17 @@ export function initMainMenu() {
       else if (name === 'transfer') desktop.transfer().then((text) => toast(text));
       else if (name === 'hangar') goHangar();
       else if (name === 'reset-career') startCareerAgain();
+      else if (name === 'lesson-skip') { markLesson('flight'); showPage('home'); }
+      else if (name === 'tour') finishLesson();
+      else if (name.startsWith('lesson-')) { setControlMode(name.slice('lesson-'.length)); startLesson(); }
       else if (name === 'start' && setupMode() === 'cup') startTournament(setupCup());
       else if (name === 'start') startRace();
     },
   });
 }
+
+/** Head movement in the cockpit view. The tuning panel's slider goes in between. @type {[number, string][]} */
+const HEAD_MOVEMENT = [[0, 'Off'], [0.5, 'Half'], [1, 'Normal'], [1.5, 'Strong']];
 
 /** A row of setting buttons: [value, label] pairs, the one in use lit. */
 const settingRow = (setting, options, current) => options.map(([value, label]) =>
@@ -90,6 +103,8 @@ export function renderSettings() {
   $('set-camera').innerHTML = settingRow('camera',
     [...CHASE_VIEWS.map((v, i) => [i, v.cockpit ? v.name : `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
     view.cameraMode === 'north' ? 'north' : view.chaseView);
+  const amount = HEAD_MOVEMENT.reduce((a, b) => (Math.abs(b[0] - tuning.headMovement) < Math.abs(a[0] - tuning.headMovement) ? b : a))[0];
+  $('set-head').innerHTML = settingRow('head', HEAD_MOVEMENT, amount);
   $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
   const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
   $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());
@@ -107,6 +122,21 @@ export function showMusicVolume() {
 /** Home page: the Career button shows your credits. */
 function showCareerButton() {
   $('menu-career').firstChild.textContent = `Career · ${loadCareer().credits} cr`;
+}
+
+/** Home page: the flying lesson comes first for someone new, and is one of the small buttons after that. */
+function showLessonButton() {
+  const fresh = !hadLesson('flight') && isNewPilot(loadCareer());
+  $('menu-lesson').hidden = $('lesson-skip').hidden = !fresh;
+  $('menu-lesson-again').hidden = fresh;
+}
+
+/** Lesson page: a browser only shows a page the controller once a button on it is pressed, so say that. Every frame while it is up. */
+export function showLessonPad() {
+  const on = padConnected(), button = $('lesson-pad');
+  if (button.disabled !== on && $('lesson-pad-note').textContent) return;
+  button.disabled = !on;
+  $('lesson-pad-note').textContent = on ? 'One stick for each engine. Yours is connected' : 'One stick for each engine. Connect it and press any button on it';
 }
 
 /** Start career again page: what you would lose, and what stays. */

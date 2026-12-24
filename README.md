@@ -71,7 +71,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -237,7 +237,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
-| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with a dashboard in place of the race display. If the pod crashes you see it from outside |
+| V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a screen for each engine shows its health, heat and fuel, and the window cracks as the cockpit gets damaged. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -258,6 +258,15 @@ A button for catching a fishtail: hold **G**, in any scheme.
 - The engines still take their moment to even out, so letting go early lets a little of the swing back.
 
 AI drivers don't use it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
+
+### 4.5 The flying lesson and the hangar tour
+**Flying lesson** on the main menu teaches the game to someone new. It is the first button until they have flown it, skipped it or raced a career race, then one of the small ones. It asks how you want to fly (which sets the control scheme), then goes through eight steps (seven without the mouse) alone on the Flying School track:
+
+- The pod is held on the grid until the mouse is captured and both levers are at full, so there is no hurry to read.
+- Each step ends when the pilot has done it: followed the road past a bend each way, slowed down, lit the afterburner for two seconds, run the engines to the red line and let them cool. Fuel and crashing are only told.
+- A crash that would destroy the pod only wrecks it, and it comes back mended. The tank never gets low. A pod that is stuck or facing backwards is told how to recover.
+
+Then two laps against five slow rivals (AI level `school`: below Easy, no afterburner), which earn nothing, and on to the hangar. The **hangar tour** starts there, and also the first time anyone with no career races opens the hangar. Esc ends it. Which of the two a player has had is saved in the browser (`pod-proto.lessons`).
 
 ## 5. Gameplay rules in this build
 
@@ -820,7 +829,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
-| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
+| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll, head movement | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 / 1 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. Head movement: how much your head moves in the cockpit view with bumps, acceleration and braking (also on the Settings page). 0 turns any of them off |
 | Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
@@ -938,6 +947,9 @@ pod-racer/
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
+    lessons.js            which parts of the tutorial this player has had
+    flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
+    hangarTour.js         the tour of the hangar
     lanPlay.js            LAN races, this browser's side
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
@@ -954,7 +966,11 @@ pod-racer/
     podRig.js             loose, visual-only swinging, bucking and turn roll of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
     cockpitView.js        the cockpit camera: seat, share of the sway
-    dashboard.js          the cockpit's instruments, in place of the race display in that view
+    cockpitHead.js        your head moving a little with bumps, acceleration and braking
+    dashboard.js          the cockpit's instruments, in place of the pod's readings in that view
+    engineGauge.js        the engine displays on it: health, heat, fuel
+    cockpitHands.js       the thrust levers and the gloved hands on them
+    windowCracks.js       cracks in the cockpit's window as the cockpit is damaged
     hud.js                HUD, warnings, minimap, results
     tuningPanel.js        tuning panel (T), saved in the browser
     audio.js              synthesised engine, whine, afterburner, impacts
@@ -1032,7 +1048,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 ### 7.8 Checks
 
 - `npm test`: races every track without graphics, and the LAN race room. A few minutes.
-- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. About a minute. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
 - `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.

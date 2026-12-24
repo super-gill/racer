@@ -13,6 +13,7 @@ import { Splutter } from './splutter.js';
 import { CrashLanding } from './crashLanding.js';
 import { audio } from './audio.js';
 import { client } from './state.js';
+import { thump } from './cockpitHead.js';
 import { engineRunning } from '../shared/physics.js';
 import { hasReheatMode } from '../shared/flaps.js';
 import { tanksOn } from '../shared/podBuild.js';
@@ -364,7 +365,9 @@ export class PodView {
     const pod = this.pod;
     this.model.engines[i].exhaust.getWorldPosition(_world);
     effects.fuelCough(_world.x, _world.y, _world.z, pod.vx, pod.vy, Math.cos(pod.heading), Math.sin(pod.heading), strength);
-    if (client.followed === pod && client.screen === 'race') audio.bang(0.1 + 0.25 * strength, 0.25, 420);
+    if (client.followed !== pod || client.screen !== 'race') return;
+    audio.bang(0.1 + 0.25 * strength, 0.25, 420);
+    thump(0.15 * strength, i ? 0.7 : -0.7);
   }
 
   /** Part of the pod hits the ground with the engines off (crashLanding.js). i: left engine, right engine, cockpit. */
@@ -376,7 +379,9 @@ export class PodView {
       grit.scrape(at.x, at.z, pod.vx, pod.vy, 30 * strength);
       grit.thump(at.x, at.z, pod.vx, pod.vy, 14 * strength);
     }
-    if (client.followed === pod && client.screen === 'race') audio.bang(0.08 + 0.35 * strength, 0.4, 500);
+    if (client.followed !== pod || client.screen !== 'race') return;
+    audio.bang(0.08 + 0.35 * strength, 0.4, 500);
+    thump((i === 2 ? 0.7 : 0.4) * strength, [-0.7, 0.7, 0][i]);       // your own seat hitting the ground is the one you feel
   }
 
   /** Engines short of fuel smoke in puffs as they cut out, then trail it all the way down (splutter.js). */

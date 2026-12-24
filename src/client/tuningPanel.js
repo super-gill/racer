@@ -65,6 +65,13 @@ function saveTuning() {
   } catch { /* storage unavailable */ }
 }
 
+/** Sets one of your own values from outside the panel (the Settings page), and saves it. */
+export function setOwnTuning(key, value) {
+  tuning[key] = value;
+  saveTuning();
+  refreshTuningPanel();
+}
+
 export function buildTuningPanel() {
   const panel = $('tuning');
   panel.innerHTML = '';

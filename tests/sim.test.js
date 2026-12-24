@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset' or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'school' (the flying lesson's track) or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -16,7 +16,8 @@ import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
-import { TRACKS } from '../src/shared/tracks.js';
+import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
+import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
 import { hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
@@ -2345,9 +2346,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'school'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -2630,6 +2631,35 @@ for (const def of TRACKS.filter((t) => wanted(t.id))) {
   if (def.id === 'desert') failures.push(...runRace('4 humans + 2 AI', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[i] }))));
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
+
+/** The flying school: not in the game's list of tracks, slow rivals that all get round, and crashes that don't count. */
+function schoolChecks() {
+  console.log('\n=== Flying school ===');
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`Flying school: ${what}`); };
+  check(!isTrackId(SCHOOL_TRACK.id), 'no menu, cup or season can pick it');
+  const [me] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { drivers: AI_DRIVERS.map((d) => ({ ...d, level: 'school' })) });
+  check(trackInfo === SCHOOL_TRACK, 'it loads');
+  me.autodrive = true;
+  let lit = false;
+  while (pods.some((p) => p.active) && race.time < 200) {
+    simStep(FIXED_DT);
+    lit ||= pods.some((p) => p !== me && p.components.engineL.afterburner > 0);
+  }
+  const rivals = pods.filter((p) => p !== me).map((p) => p.finishTime);
+  check(pods.every((p) => p.finished && !p.crashCount), 'the whole field finishes without a crash');
+  check(!lit && Math.min(...rivals) > me.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${me.finishTime?.toFixed(0)})`);
+  const [pupil] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
+  pupil.training = true;
+  while (race.phase === 'countdown') simStep(FIXED_DT);
+  hitPod(pupil, pupil.x, pupil.y, 500, 'Hit a wall', true);
+  check(pupil.state === 'crashed' && !pupil.dnf, 'a crash on the lesson wrecks the pod but not the race');
+  for (let t = 0; t < 3; t += FIXED_DT) simStep(FIXED_DT);
+  check(pupil.state === 'racing' && pupil.components.cockpit.integrity === 1, 'and it comes back as new');
+  drainEvents();
+  return fails;
+}
+if (wanted('school')) failures.push(...schoolChecks());
 
 /**
  * A full solo tournament the way the client plays it: each race runs until the human is done, the
