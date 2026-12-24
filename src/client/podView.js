@@ -158,10 +158,10 @@ export class PodView {
     // Engines off: it sinks, hits the ground and skids (crashLanding.js), held up a little by each last cough.
     else this.landing.update(pod, dt, baseY, [0.5 * starved[0].surge, 0.5 * starved[1].surge, 0], (i, strength) => this.onGroundHit(i, strength));
 
-    // Whole pod banks into the turn and pitches with acceleration; the parts swing and buck on top (podRig.js).
+    // Whole pod banks into the turn and dips its nose under braking; the parts swing and buck on top (podRig.js).
     this.bank = damp(this.bank, clamp(pod.angVel * T.bankAmount * (0.3 + speedNorm), -0.5, 0.5), 6, dt);
     // In a jump the nose follows the climb and the fall.
-    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : !alive ? 0 : clamp(pod.forwardAccel * 0.004, -0.12, 0.12);
+    const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : !alive ? 0 : clamp(pod.forwardAccel * 0.004, -0.12, 0);
     this.pitch = damp(this.pitch, pitchTarget, pod.z > 0 ? 6 : 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
     this.rig.update(pod, dt, baseY, starved);

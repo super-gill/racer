@@ -445,6 +445,22 @@ const parts = {
     check('the cockpit follows, less', some.twist > 10 && some.twist < some.tilt * 0.6);
     check('at 1 they stack, clear of the ground', full.tilt > 80 && full.tilt < 100 && full.clear > 0, JSON.stringify(full));
     check('at 0 they stay level', Math.abs(off.tilt) < 3 && off.twist === 0, JSON.stringify(off));
+    // Engines level at a steady speed, whatever the thrust, with a short lift of the nose as it comes on.
+    const noses = await page.evaluate(() => {
+      const me = __dev.pods.find((p) => p.human), { rig, model } = __dev.views.get(me.id), c = me.components;
+      const pod = { ...me, state: 'racing', heading: 0, speed: 90, angVel: 0, vx: 90, vy: 0, x: 0, y: 0 };
+      const nose = () => model.engines[0].group.rotation.z * 180 / Math.PI;
+      const run = (thrust, seconds) => {
+        pod.components = { ...c, engineL: { ...c.engineL, thrust, afterburner: thrust > 1 ? 1 : 0 }, engineR: { ...c.engineR, thrust, afterburner: thrust > 1 ? 1 : 0 } };
+        let most = 0;
+        for (let i = 0; i < seconds * 60; i++) { rig.update(pod, 1 / 60, [1.6, 1.6, 1.28]); most = Math.max(most, nose()); }
+        return { most, end: nose() };
+      };
+      rig.reset(); run(0, 1);
+      return { throttle: run(1, 4), afterburner: run(1.45, 4) };
+    });
+    check('the engines nose up as the throttle opens, then level off', noses.throttle.most > 1.5 && noses.throttle.most < 4 && Math.abs(noses.throttle.end) < 0.3, JSON.stringify(noses.throttle));
+    check('and as the afterburner lights', noses.afterburner.most > 1 && noses.afterburner.most < 4 && Math.abs(noses.afterburner.end) < 0.3, JSON.stringify(noses.afterburner));
   },
 
   async grit(browser, errors) {

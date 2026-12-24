@@ -36,6 +36,7 @@ const HAUL = 24;                 // forward pull per unit of engine thrust
 const YAW = { k: 40, c: 4.5 }, ROLL = { k: 32, c: 3.5 }, PITCH = { k: 45, c: 5 };
 // Engines stay pointed along their thrust: a stiff, well damped yaw that can only twist a few degrees.
 const ENGINE_YAW = { k: 90, c: 14, max: 0.14 }, ENGINE_ROLL_MAX = 0.4, ENGINE_PITCH_MAX = 0.15;
+const NOSE_UP = 0.12, NOSE_UP_MAX = 0.045;   // radians the nose lifts for each unit of thrust just gained, and at most
 
 // Roll of the engine pair in a turn. At Turn roll 1 the hardest turns stack the engines one over the other.
 const HARD_TURN = 75;            // sideways pull (turn rate x speed, units/s²) that gets the whole roll
@@ -181,7 +182,7 @@ export class PodRig {
     p.vy += (-K.k * (p.y - 0.25 * lit * sway) - K.c * p.vy + K.k * 0.18 * fury * wander(2, 3.7) + buzz() * 0.6) * h + ky;
     p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
 
-    // Yaw leads into turns and lags when the turn rate changes; roll leans into the corner; pitch noses up under power.
+    // Yaw leads into turns and lags when the turn rate changes; roll leans into the corner.
     const yawTarget = (pod.angVel * 0.06 + 0.02 * fury * wander(3, 1.9)) * sway;
     p.yawV += (-ENGINE_YAW.k * (p.yaw - yawTarget) - ENGINE_YAW.c * p.yawV - this.alpha * 0.03 * sway) * h + kyaw;
     p.yaw += p.yawV * h;
@@ -194,7 +195,8 @@ export class PodRig {
     const rollTarget = clamp(this.accR * 0.004, -0.4, 0.4) * sway + 0.12 * fury * wander(0, 2.9) + wallow;
     p.rollV += (-ROLL.k * (p.roll - rollTarget) - ROLL.c * p.rollV + buzz() * 0.4) * h - kz * 0.25;
     p.roll = clamp(p.roll + p.rollV * h, -ENGINE_ROLL_MAX, ENGINE_ROLL_MAX);
-    const pitchTarget = (thrust * 0.045 + lit * 0.05) * sway + 0.05 * fury * wander(2, 2.1);
+    // Level at a steady speed. The nose lifts for a moment as the engine picks up or the afterburner lights.
+    const pitchTarget = clamp((thrust - p.wound) * NOSE_UP, 0, NOSE_UP_MAX) * sway + 0.025 * fury * wander(2, 2.1);
     p.pitchV += (-PITCH.k * (p.pitch - pitchTarget) - PITCH.c * p.pitchV) * h + ky * 0.15;
     p.pitch = clamp(p.pitch + p.pitchV * h, -ENGINE_PITCH_MAX, ENGINE_PITCH_MAX);
   }

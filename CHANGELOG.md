@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.86.2] - 2026-12-24
+
+### Changed
+- **The engines sit level.** They used to point up by about 3 degrees all the time, and by 7 or 8 on the afterburner. Now the nose lifts by 2 or 3 degrees for a moment as the throttle opens or the afterburner lights, and settles again. The nose still dips under braking and follows the climb on ramps and jumps. Looks only: pods fly as they did
+- **A clearer view from the cockpit.** Speeding up and climbing no longer lift the engines in front of you: on a ramp or a jump your view tips back with the pod
+
 ## [0.86.1] - 2026-12-24
 
 ### Fixed

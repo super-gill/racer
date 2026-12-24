@@ -70,7 +70,9 @@ export function sitInCockpit(podView, dt) {
   _v.set(-length * EYE_BACK, tuning.hoverHeight * 0.2 + pod.spec.engine.bodyRadius + EYE_OVER_ENGINES, 0);
   camera.position.copy(model.cockpit.localToWorld(_v));
   model.cockpit.getWorldQuaternion(_strapped).multiply(_turn);
-  _level.setFromEuler(_e.set(0, -pod.heading - Math.PI / 2, 0));
+  // On a ramp or a climb you tip back with the whole pod. With only a share of that, the engines would rise into the view.
+  _level.setFromEuler(_e.set(Math.max(0, model.body.rotation.z), -pod.heading - Math.PI / 2, 0, 'YXZ'));
+  _e.order = 'XYZ';
   const swing = _level.angleTo(_strapped);
   _view.copy(_level).slerp(_strapped, swing > 1e-4 ? MAX_LEAN * Math.tanh(swing * SWAY / MAX_LEAN) / swing : 0);
   camera.quaternion.copy(_view).multiply(_nod.setFromEuler(_e.set(-LOOK_DOWN, 0, 0)));
