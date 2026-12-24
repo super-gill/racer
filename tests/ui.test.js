@@ -415,34 +415,16 @@ const parts = {
     check('which starts', await page.evaluate(() => __dev.race.phase === 'countdown'));
   },
 
-  async career(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+  /** The engine bench, mothballed for now: opened here, so that it still works when it comes back. */
+  async bench(browser, errors) {
+    const { page, go, text, shown, click, career } = await open(browser, '', errors);
+    await page.route('**/engineBuild.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace('ENGINE_BENCH = { open: false }', 'ENGINE_BENCH = { open: true }') });
+    });
+    await go('?autodrive&menu=hangar');
     await shown('#hangar');
-    const start = await career();
-    check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
-    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'build', 'sponsors', 'pods', 'board']) {
-      await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
-      await shown('#hangar-panel');
-      await click('#hangar-panel [data-do="close"]');
-      await hidden('#hangar-panel');
-    }
-    check('every place in it opens', true);
-
-    // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
-    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
-      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
-      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
-    }
-    check('every shop shows its parts', true);
-    await click('[data-do="add"][data-id="new:compressor:stock"]');
-    await click('[data-do="site"][data-id="basket"]');
-    await click('[data-do="orderfit"]');
-    const shopped = await career();
-    check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
-    await click('#hangar-panel [data-do="close"]');
-
-    // The engine bench: a setting and a name, tried on the stand, then built into the engine on the pod.
+    // A setting and a name, tried on the stand, then built into the engine on the pod.
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
     await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
@@ -474,12 +456,59 @@ const parts = {
     await click('#hangar-panel [data-do="shelf"]');
     await click('#hangar-panel [data-do="piecesell"]');
     check('and a loose piece can be sold', (await career()).pieces.length === 1);
-    // Back to the same career as before for what follows.
-    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), built);
+  },
+
+  async career(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    await shown('#hangar');
+    const start = await career();
+    check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
+    for (const place of ['season', 'shop', 'mail', 'bench', 'home', 'crew', 'sponsors', 'pods', 'board']) {
+      await page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), place);
+      await shown('#hangar-panel');
+      await click('#hangar-panel [data-do="close"]');
+      await hidden('#hangar-panel');
+    }
+    check('every place in it opens', true);
+
+    // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
+    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
+      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    }
+    check('every shop shows its parts', true);
+    await click('[data-do="add"][data-id="new:compressor:stock"]');
+    await click('[data-do="site"][data-id="basket"]');
+    await click('[data-do="orderfit"]');
+    const shopped = await career();
+    check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
+    await click('#hangar-panel [data-do="close"]');
+
+    // The engine bench is shut (ENGINE_BENCH): no way to it, but what it made still races and sells.
+    check('there is no engine bench', await page.locator('[data-tag="build"]').count() === 0);
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="engines"]').click());
+    check('nor a button to it', await page.locator('[data-do="openup"]').count() === 0);
+    await page.evaluate(async () => {
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), piece = (part) => ({ part, cond: 0.8, used: true });
+      const engine = saved.items.find((it) => it.id === saved.fitted.engines);
+      Object.assign(engine, { name: 'Old Smokey', build: { burner: piece('warden'), turbine: piece('strada'), set: { burner: -1, turbine: 0, compressor: 0 } } });
+      saved.pieces = [{ id: 'q900', kind: 'burner', ...piece('strada') }];
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
     await go('?autodrive&menu=hangar');
     await shown('#hangar');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
-    await click('#hangar-panel [data-do="close"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="engines"]').click());
+    check('an engine built before is still on the pod', (await text('#hangar-panel')).includes('Old Smokey'));
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="shop"]').click());
+    const loose = await career();
+    await click('#hangar-panel [data-do="piecesell"]');
+    const sold = await career();
+    check('and a loose piece sells at the junk yard', loose.pieces.length === 1 && sold.pieces.length === 0 && sold.credits > loose.credits);
+    // Back to the same career as before for what follows.
+    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), shopped);
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');
     await click('#hangar-panel [data-do="visit"][data-id="salt-mile"]');

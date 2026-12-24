@@ -496,7 +496,7 @@ export function showEngine(item) {
   testStand.add(model.root);
   testEngine = { key, model };
 }
-/** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js). */
+/** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js), or the bench is shut. */
 export function showStand(there) { if (testStand) testStand.visible = there; }
 
 /** Fills the racks: items is every spare, each { id, slot, part }. */
@@ -568,7 +568,7 @@ export function spotAt(x, y) {
   if (!built || !pod) return null;
   pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(pointer, camera);
-  for (const hit of ray.intersectObjects(scene.children, true)) {
+  for (const hit of ray.intersectObjects(scene.children.filter((o) => o.visible), true)) {
     if (hit.object === outline) continue;
     let slot = null;
     for (let o = hit.object; o; o = o.parent) {

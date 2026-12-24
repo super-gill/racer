@@ -31,7 +31,7 @@
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, isSold, COND_MIN, MULTIPLY_STATS, partStats, engineStats } from './parts.js';
-import { PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
+import { ENGINE_BENCH, PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
 import { podRating, STOCK_RATING } from './podBuild.js';
 import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
@@ -40,7 +40,7 @@ import { legendDef, isBodySlot } from './legends.js';
 export const STARTING_CREDITS = 600;
 export const SHOP_SIZE = 12;
 export const SHOP_RESTOCK_RACES = 3;
-/** Wrecked engines in the junk yard's ads, on top of SHOP_SIZE: one good piece in each. */
+/** Wrecked engines in the junk yard's ads while the engine bench is open, on top of SHOP_SIZE: one good piece in each. */
 export const SHOP_WRECKS = 2;
 
 /** What a new part costs, before its maker: the engines are the big buy. */
@@ -149,8 +149,8 @@ const YARD_MIX = { backyard: 4, stock: 2.5, garrison: 2.5, deepcut: 2.5, vellani
 
 /**
  * A fresh page of ads for the junk yard: SHOP_SIZE used parts, at least one for every slot, from any maker, at
- * 35% to 90%. A Backyard part's roll is fixed in the ad, so what you see is what you get. Then SHOP_WRECKS
- * wrecked engines, with one good piece each.
+ * 35% to 90%. A Backyard part's roll is fixed in the ad, so what you see is what you get. Then, if the
+ * engine bench is open, SHOP_WRECKS wrecked engines with one good piece each.
  */
 export function stockShop(seed) {
   const r = rng(seed);
@@ -168,6 +168,7 @@ export function stockShop(seed) {
     const listing = { id: `${AD_ID}${seed}-${i}`, slot, part, cond, price: priceAt(slot, part, cond, true, roll) };
     return roll ? { ...listing, roll } : listing;
   });
+  if (!ENGINE_BENCH.open) return ads;
   // Every engine but the stock one turns up wrecked as often as any other: the racing ones break the most.
   const kinds = Object.keys(PARTS.engines).filter((id) => isSold('engines', id) && PARTS.engines[id].maker !== 'stock');
   for (let i = 0; i < SHOP_WRECKS; i++) {
@@ -202,7 +203,7 @@ export const BAYS_MAX = 5;
 /** A new garage: some credits, a worn and heavy pod (STARTER_PARTS), and a stocked shop. */
 export function newGarage(shopSeed = newShopSeed()) {
   const g = { credits: STARTING_CREDITS, nextId: 1, items: [], pieces: [], fitted: {},
-    shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: true, podGone: false },
+    shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: ENGINE_BENCH.open, podGone: false },
     look: defaultLook(), races: 0, earned: 0, pod: { id: 'k0', name: FIRST_POD, body: null, works: null }, parked: [], bays: 1 };
   for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: STARTER_PARTS[slot] ?? BASE_PARTS[slot], cond: STARTER_COND }).id;
   return g;
@@ -461,7 +462,7 @@ export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, 
   g.races += 1;
   g.shop.racesLeft -= 1;
   const restocked = g.shop.racesLeft <= 0;
-  if (restocked) g.shop = { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: true, podGone: false };
+  if (restocked) g.shop = { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: ENGINE_BENCH.open, podGone: false };
   return { prize, restocked };
 }
 
@@ -525,12 +526,12 @@ export function sanitizeGarage(raw) {
   const shop = raw.shop;
   const seed = Number.isInteger(shop?.seed) && shop.seed > 0 ? shop.seed : newShopSeed();
   // The stock is rebuilt from its seed (so prices can't be edited), less what was already bought.
-  // A yard from before the wrecked engines (v0.49) gets its two.
+  // A yard from before the wrecked engines (v0.49), or from while the engine bench was shut, gets its two once it is open.
   // A junk shop from before the yard (v0.41) has other parts under other ids: it gets the yard's ads in full.
   const saved = Array.isArray(shop?.stock) ? shop.stock.map((l) => String(l?.id)) : null;
   const keep = saved && !saved.some((id) => !id.startsWith(AD_ID)) ? new Set(saved) : null;
   g.shop = { seed, racesLeft: Number.isInteger(shop?.racesLeft) ? Math.min(SHOP_RESTOCK_RACES, Math.max(1, shop.racesLeft)) : SHOP_RESTOCK_RACES,
-    stock: stockShop(seed).filter((l) => !keep || keep.has(l.id) || (l.build && !shop.wrecks)), wrecks: true, podGone: false };
+    stock: stockShop(seed).filter((l) => !keep || keep.has(l.id) || (l.build && !shop.wrecks)), wrecks: ENGINE_BENCH.open, podGone: false };
   // The look goes through the spec sanitizer, which knows every livery field's range.
   g.look = validLook(raw.look);
   g.shop.podGone = shop?.podGone === true;

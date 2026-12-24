@@ -20,6 +20,14 @@
  * Only numbers in and out: parts.js looks the pieces up, garage.js keeps the ones you own.
  */
 
+/**
+ * Is the engine bench in the game? Mothballed for v1, to come back in a later expansion: set open to true and it is
+ * all there again, with its place in the hangar and the junk yard's wrecked engines. While it is shut nobody can
+ * build an engine, but the ones in a career already still race, wear, repair and sell, and loose pieces can be sold
+ * at the junk yard. The tests open it, so it keeps working in the meantime.
+ */
+export const ENGINE_BENCH = { open: false };
+
 /** @type {Record<string, { name: string, does: string }>} */
 export const PIECES = {
   burner: { name: 'Burner', does: 'push, heat and fuel burn' },
