@@ -1,6 +1,6 @@
 /**
- * The desktop app (Electron): the game in a window of its own, with the LAN host inside. Other players
- * still join from their browsers, at the address the lobby shows.
+ * The desktop app (Electron): the game in a window of its own, with the host inside, answering only
+ * this computer (LAN races are mothballed: MULTIPLAYER in src/shared/config.js).
  *
  * The career and settings are in a save file (saves.js), not the window's browser storage, so they don't
  * depend on the port and are easy to back up.

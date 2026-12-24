@@ -101,7 +101,7 @@
       <div class="menu-buttons">
         <button data-action="hangar" id="menu-career">Career<span>Into your hangar: race your own pod for credits, fit parts, mend it</span></button>
         <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
-        <button id="menu-multi" data-go="multi">Multiplayer<span>LAN race: up to 4 players on this network</span></button>
+        <button id="menu-multi" data-go="multi" hidden>Multiplayer<span>LAN race: up to 4 players on this network</span></button>
       </div>
       <div class="menu-small">
         <button data-go="settings">Settings</button>
@@ -205,10 +205,11 @@
         <button data-tab="heat">Heat and fuel</button>
         <button data-tab="damage">Damage</button>
         <button data-tab="sprint">Sprint</button>
+        <button data-tab="credits">Credits</button>
       </div>
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing. In the LAN lobby pick "My garage pod" to earn there too.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing.</div>
         <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
@@ -268,6 +269,11 @@
       <div class="menu-tab" data-tab-page="sprint">
         <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast. Most have a lane each and little steering to do; the Canyon Dash bends, and flat out is too fast for it. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank, which keeps the pod light but won't run the afterburner the whole way on the longer ones, so save some for the end if you want a big trap speed. A water injection kit (hold F with the afterburner lit) is made for this: spent off the line it gains the most time, saved for the finish it adds the most trap speed. The Slag Run's glowing stretches heat the engines faster: spend the afterburner in the gaps. Salt Week is a cup of all four sprints.</div>
         <div class="sub" style="margin-top:8px">The finish line is a speed trap: your speed across it is shown as you cross, with your top speed, on the HUD and in the results. You win on time; the trap speed is for bragging. Past the finish the reversers bring you to a stop in the run-off. The AI keeps to its own lane and only pulls out to pass.</div>
+      </div>
+      <div class="menu-tab" data-tab-page="credits">
+        <div class="sub">A game by super-gill. Code written with Claude (Anthropic).</div>
+        <div class="sub" style="margin-top:8px">Race music created in collaboration with ElevenLabs. 3D graphics by Three.js.</div>
+        <div class="sub" style="margin-top:8px"><a href="notices.txt" target="_blank" rel="noopener" style="color:inherit">Licenses and notices</a></div>
       </div>
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
@@ -352,12 +358,12 @@
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Camera view (chase high / mid / low, cockpit). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>
-      <tr><td>T</td><td>Tuning panel (changes apply live to every pod; in a LAN race, for everyone)</td></tr>
-      <tr><td>P / Esc</td><td>Pause (solo only)</td></tr>
+      <tr><td>T</td><td>Tuning panel (changes apply live to every pod)</td></tr>
+      <tr><td>P / Esc</td><td>Pause</td></tr>
       <tr><td>N</td><td>Mute all sound</td></tr>
       <tr><td>B</td><td>Music volume (off / 20% ... 100%)</td></tr>
       <tr><td>L</td><td>Alarm volume (off / quiet / normal / loud)</td></tr>
-      <tr><td>R</td><td>Restart race (solo only)</td></tr>
+      <tr><td>R</td><td>Restart race</td></tr>
     </table>
     <div class="prompt">Press H to close</div>
   </div>

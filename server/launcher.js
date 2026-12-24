@@ -1,22 +1,22 @@
 /**
  * Entry point of the Windows .exe (npm run build:exe). Starts the host with the game's files
- * built into the program, then opens the game in the default browser. Other players still join
- * from their own browsers at the address it shows.
+ * built into the program, then opens the game in the default browser.
  *
  *   PodRacer.exe                  port 8080, or the next free one up to 8089
  *   PodRacer.exe --no-browser     don't open a browser (PORT works as with npm start)
+ *   PodRacer.exe --lan            with LAN races, which are mothballed for v1 (MULTIPLAYER in config.js)
  *
  * If the game is already running on this machine it just opens the browser on that one.
  */
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { getAsset } from 'node:sea';
-import { startHost, lanAddresses } from './host.js';
+import { startHost, lanAddresses, LAN } from './host.js';
 import { VERSION } from '../src/shared/config.js';
 
 const FIRST_PORT = Number(process.env.PORT) || 8080;
 const PORTS_TO_TRY = 10;
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || undefined;
 
 /** The game's files, built into the .exe by tools/build-exe.mjs. The manifest lists them. */
 function embeddedFiles() {
@@ -84,20 +84,20 @@ async function main() {
       }
       continue;                              // something else has this port: try the next one
     }
-    const url = `http://localhost:${port}/`;
+    const url = `http://localhost:${port}/`, page = LAN ? `${url}?lan` : url;
     console.log(`Pod Racer ${VERSION} host running.`);
     console.log('');
-    console.log(`  You:             ${url}`);
-    const ips = lanAddresses();
-    for (const ip of ips) console.log(`  Other players:   http://${ip}:${port}/`);
-    if (!ips.length) console.log('  Other players:   no network found, so solo only');
+    console.log(`  You:             ${page}`);
+    const ips = LAN ? lanAddresses() : [];
+    for (const ip of ips) console.log(`  Other players:   http://${ip}:${port}/?lan`);
+    if (LAN && !ips.length) console.log('  Other players:   no network found, so solo only');
     console.log(`  Pod Workshop:    ${url}workshop.html`);
     console.log('');
-    console.log('Everyone who opens the address can join the LAN race lobby.');
-    console.log('If Windows asks about the firewall, allow private networks so others can join.');
+    if (LAN) console.log('Everyone who opens the address can join the LAN race lobby.');
+    if (LAN) console.log('If Windows asks about the firewall, allow private networks so others can join.');
     console.log('Close this window (or press Ctrl+C) to stop the host.');
     console.log('');
-    openBrowser(url);
+    openBrowser(page);
     return;
   }
   failAndWait(`Ports ${FIRST_PORT} to ${FIRST_PORT + PORTS_TO_TRY - 1} are all in use. Close something using them, or set PORT.`);

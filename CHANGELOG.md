@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.70.0] - 2026-12-24
+
+### Added
+- **Credits** tab under How to play, and `notices.txt` with the licenses of the software inside the game. It goes out with the website, the app and the .exe
+
+### Changed
+- **Multiplayer is out for v1.** The main menu is Career and Practice, in the desktop app and from `npm start` as on the website. LAN races are still in the code and still tested: `npm start -- --lan` runs them, and `MULTIPLAYER` in `src/shared/config.js` brings them back for everyone
+- The game now only answers the computer it runs on, so Windows Firewall has no reason to ask about it. Other machines can't open it unless it is started with `--lan`
+- **The MIT license now covers the code only.** The music, the icon and logo, and the game's name are left out from this version on (`LICENSE-ASSETS.md`). Earlier copies keep the terms they came with
+
 ## [0.69.0] - 2026-12-24
 
 ### Removed
