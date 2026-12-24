@@ -46,9 +46,6 @@ export const HUMAN_AI = { lane: 0, pace: 1, phase: 0, shortcut: 0.5, difficulty:
 // Its length is the field size: 2 to 4 humans plus AI to fill.
 export const GRID = [[-10, -7], [-10, 7], [-22, -7], [-22, 7], [-34, -7], [-34, 7]];
 
-// Collision circles in pod-local space [forward offset, radius]: engine pair and cockpit.
+// Collision circles for walls and rocks, in pod-local space [forward offset, radius]: engine pair and cockpit. A little
+// smaller than the pod looks, and the same for every pod. What pods have for each other is in podShape.js.
 export const COLLISION_CIRCLES = [[2.6, 2.6], [-4.4, 1.5]];
-
-// The same shape for pod against pod, with the gap between the engines and the cockpit (the cables) filled
-// in. With only the two circles above, one pod's nose drops into the other's gap and the pair lock together.
-export const POD_CONTACT_CIRCLES = [[2.6, 2.6], [0.9, 2.33], [-0.9, 2.05], [-2.7, 1.77], [-4.4, 1.5]];

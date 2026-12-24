@@ -43,6 +43,7 @@ import { openPage, menuPage } from './menu.js';
 import { initHangar, drawHangarFrame } from './hangar.js';
 import { $ } from './dom.js';
 import { client, usesMouse } from './state.js';
+import { makeRoom } from './podRig.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
 import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
@@ -140,6 +141,7 @@ function frame(now) {
   if (!inHangar) {
     const visualDt = running ? dt : 0;
     visualTime += visualDt;
+    makeRoom(client.views.values());
     for (const v of client.views.values()) v.update(visualDt, visualTime);
     updateHazardView(race.time, visualDt, camera, { particles, COLORS });
     particles.update(visualDt);

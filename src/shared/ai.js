@@ -15,6 +15,7 @@
  * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
+import { podShape } from './podShape.js';
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
 import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, avoidRocks, ramps, vents, roadAt, pitLane, startIndex, faults, trackInfo } from './track.js';
 import { podCondition } from './damage.js';
@@ -398,14 +399,18 @@ function mustYieldAtPit(pod, field) {
   });
 }
 
-/** Sideways gap (centre to centre) that is just clear of another pod: two engine pairs (config.js, COLLISION_CIRCLES) and a little. */
-const CLEAR_SIDE = 6;
-/** Sideways gap that counts as touching (contact is at 5.2). */
-const TOUCHING = 5.5;
-/** Sideways gap an AI tries to keep from a pod beside it. */
-const COMFORT_SIDE = 8;
-/** Nose to tail gap (centre to centre) with one pod's nose at the other's cockpit. */
-const NOSE_TO_TAIL = 11.5;
+/**
+ * The gaps an AI goes by round another pod, centre to centre. Pods are as wide as they look (podShape.js), so they
+ * depend on the pair:
+ *   touch    sideways gap that counts as touching        clear   just clear of it
+ *   comfort  sideways gap it tries to keep beside it     tail    nose to tail, its nose at the other's cockpit
+ *   beside   along the road, how far off the other can be and still have any of itself alongside
+ */
+function gapsBetween(pod, other) {
+  const a = podShape(pod.spec), b = podShape(other.spec);
+  const wide = a.half + b.half;
+  return { touch: wide + 0.3, clear: wide + 0.8, comfort: wide + 2.5, tail: a.front + b.back, beside: Math.max(a.front + b.back, a.back + b.front) };
+}
 /** How far ahead (units) an AI looks for a slower pod to go round. */
 const PASS_RANGE = 60;
 /** How far under the other pod's speed an AI drops when the two are side by side and there isn't room for both. */
@@ -441,10 +446,11 @@ function lookAtTraffic(pod, from, field, skill, time, dt, free) {
     if (pitLane && (other.route === pitLane.id || pod.route === pitLane.id)) continue;   // no contact in the pit lane
     const dx = other.x - pod.x, dy = other.y - pod.y;
     const ahead = dx * p.tx + dy * p.ty, side = dx * p.nx + dy * p.ny;
-    if (ahead < -NOSE_TO_TAIL || ahead > PASS_RANGE || Math.abs(side) > 30) continue;
+    const gap = gapsBetween(pod, other);
+    if (ahead < -gap.beside || ahead > PASS_RANGE || Math.abs(side) > 30) continue;
     const speed = other.vx * p.tx + other.vy * p.ty;
     const drift = other.vx * p.nx + other.vy * p.ny;
-    near.push({ other, ahead, side, lat: myLat + side, closing: mySpeed - speed, speed, drift });
+    near.push({ other, gap, ahead, side, lat: myLat + side, closing: mySpeed - speed, speed, drift });
   }
   if (!near.length) { ai.passSide = null; return { lat: myLat, crowded: false, passing: false, keepClear: (lane) => lane, speedLimit: () => Infinity }; }
 
@@ -456,27 +462,27 @@ function lookAtTraffic(pod, from, field, skill, time, dt, free) {
   const walls = [];
   for (const n of near) {
     if (n.other.id === target) continue;
-    if (Math.abs(n.ahead) < NOSE_TO_TAIL + 1 && Math.abs(n.side) > CLEAR_SIDE * 0.5) {
+    if (Math.abs(n.ahead) < n.gap.beside + 1 && Math.abs(n.side) > n.gap.clear * 0.5) {
       // Beside it. Where the other will be in a moment, if it is coming this way.
       const dir = n.side > 0 ? -1 : 1;
       const coming = Math.max(0, n.drift * dir) * 0.35;
-      walls.push({ dir, at: n.lat + dir * (COMFORT_SIDE + coming) });
+      walls.push({ dir, at: n.lat + dir * (n.gap.comfort + coming) });
       if (ai.passSide?.id === n.other.id) passSide = { id: n.other.id, dir };
       continue;
     }
     // Ahead and slower: go round it.
-    if (!free || n.ahead <= 0 || Math.abs(n.side) > COMFORT_SIDE + 1) continue;
+    if (!free || n.ahead <= 0 || Math.abs(n.side) > n.gap.comfort + 1) continue;
     const held = ai.passSide?.id === n.other.id ? ai.passSide.dir : 0;
     const slow = n.closing > (skill.pass ? 2 : 10) || n.speed < 25;
     if (!slow && !held) continue;
     if (n.ahead > 16 + Math.max(0, n.closing) * 1.6) continue;
     let dir = held || (n.side > 0 ? -1 : 1);
     const room = (d) => (d > 0 ? road.hi - n.lat : n.lat - road.lo);
-    if (room(dir) < (held ? CLEAR_SIDE + 3 : COMFORT_SIDE + 4)) dir = room(-dir) > room(dir) ? -dir : dir;
-    if (room(dir) < CLEAR_SIDE + 3) continue;                  // no way past: wait behind
+    if (room(dir) < (held ? n.gap.clear + 3 : n.gap.comfort + 4)) dir = room(-dir) > room(dir) ? -dir : dir;
+    if (room(dir) < n.gap.clear + 3) continue;                  // no way past: wait behind
     passSide = { id: n.other.id, dir };
     passing = true;
-    walls.push({ dir, at: n.lat + dir * COMFORT_SIDE });
+    walls.push({ dir, at: n.lat + dir * n.gap.comfort });
   }
   ai.passSide = passSide;
 
@@ -497,18 +503,18 @@ function lookAtTraffic(pod, from, field, skill, time, dt, free) {
       const courtesy = n.other.human && !n.other.autodrive ? 3 : 0;
       const lead = courtesy + dx * (Math.cos(pod.heading) + Math.cos(n.other.heading)) + dy * (Math.sin(pod.heading) + Math.sin(n.other.heading));
       if (lead <= 0) continue;
-      const gap = Math.abs(n.side);
-      if (n.ahead < NOSE_TO_TAIL) {
+      const beside = Math.abs(n.side);
+      if (n.ahead < n.gap.tail) {
         // Overlapping. Touching or as good as, or its lane goes through the other pod: drop back.
-        const crossing = (lane - n.lat) * Math.sign(-n.side || 1) < CLEAR_SIDE - 1;
-        if (gap < TOUCHING || (crossing && gap < COMFORT_SIDE + 2)) limit = Math.min(limit, n.speed - YIELD);
+        const crossing = (lane - n.lat) * Math.sign(-n.side || 1) < n.gap.clear - 1;
+        if (beside < n.gap.touch || (crossing && beside < n.gap.comfort + 2)) limit = Math.min(limit, n.speed - YIELD);
         continue;
       }
       // Behind it: no faster than it can slow down from in the space left, if it would still be in the way.
-      const until = (n.ahead - NOSE_TO_TAIL) / Math.max(1, n.closing);
-      const then = gap + (n.drift - myDrift) * Math.sign(n.side || 1) * Math.min(until, 0.8);
-      if (then > TOUCHING) continue;
-      limit = Math.min(limit, Math.max(0, n.speed) + Math.sqrt(2 * skill.brake * 0.7 * Math.max(0, n.ahead - NOSE_TO_TAIL - 1)));
+      const until = (n.ahead - n.gap.tail) / Math.max(1, n.closing);
+      const then = beside + (n.drift - myDrift) * Math.sign(n.side || 1) * Math.min(until, 0.8);
+      if (then > n.gap.touch) continue;
+      limit = Math.min(limit, Math.max(0, n.speed) + Math.sqrt(2 * skill.brake * 0.7 * Math.max(0, n.ahead - n.gap.tail - 1)));
     }
     return limit;
   };
@@ -525,13 +531,13 @@ function shove(pod, near, road, skill, time, dt, free) {
   const ai = pod.ai;
   if (ai.shove) {
     const n = near.find((o) => o.other.id === ai.shove.id);
-    const over = !n || !free || time > ai.shove.until || Math.abs(n.ahead) > 9 || Math.hypot(n.ahead, n.side) < CLEAR_SIDE - 0.5;
+    const over = !n || !free || time > ai.shove.until || Math.abs(n.ahead) > 9 || Math.abs(n.side) < n.gap.touch;
     if (!over) return;
     ai.shove = null;
     ai.shoveRest = time + SHOVE_REST;
   }
   if (!free || !(ai.rough > 0) || !(skill.shove > 0) || pod.finished || time < (ai.shoveRest ?? 10)) return;
-  const n = near.find((o) => o.other.active && o.other.state !== 'dead' && Math.abs(o.ahead) < 8 && Math.abs(o.side) > CLEAR_SIDE && Math.abs(o.side) < 12);
+  const n = near.find((o) => o.other.active && o.other.state !== 'dead' && Math.abs(o.ahead) < 8 && Math.abs(o.side) > o.gap.clear && Math.abs(o.side) < o.gap.clear + 6);
   if (!n) return;
   const beyond = n.side > 0 ? road.hi - n.lat : n.lat - road.lo;
   if (beyond < 10 || podCondition(pod) < 0.5) return;
