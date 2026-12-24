@@ -152,7 +152,7 @@ export const PARTS = {
   flaps: {
     thermostat: { name: 'Thermostat', maker: 'stock', blurb: 'Holds the engines at a middling heat. Does nothing badly.',
       look: { cooler: 'vents' }, stats: {} },
-    gills: { name: 'Fixed gills', maker: 'garrison', blurb: 'Small, slippery slots. Quick through the air, but the heat has nowhere to go on a long reheat.',
+    gills: { name: 'Sliding gills', maker: 'garrison', blurb: 'Small, slippery slots. Quick through the air, but the heat has nowhere to go on a long reheat.',
       look: { cooler: 'gills' }, stats: { flapOpen: -0.6, drag: -0.012, mass: -0.01 } },
     louvres: { name: 'Big louvres', maker: 'deepcut', blurb: 'Mining-rig radiators. Long reheats and no fear of slag, but they run cool and catch the air.',
       look: { cooler: 'louvres' }, stats: { flapTop: -0.05, flapOpen: 1, flapDrag: 0.5, mass: 0.01 } },

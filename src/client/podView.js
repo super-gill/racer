@@ -23,6 +23,12 @@ const WATER_PUFF = 1.3, WATER_SMOKE_BACK = 3.5;
 const GRIT_RATE = 170;              // stones a second off each engine on full rough at 60 units/s
 /** How fast the metal inside an engine heats up and cools down to the engine's own heat (share a second), vents shut and open. */
 const SOAK = { up: 3, downShut: 0.25, downOpen: 0.8 };
+/**
+ * A cooler drifts its vents between about 40% and all the way open in a race, and hardly ever shuts them. On the
+ * model that stretch is the whole way from shut to open, so that they are seen to move. The heat gauge has the true figure.
+ */
+const VENTS_LOOK_SHUT = 0.38, VENTS_LOOK_OPEN = 0.74;
+const VENT_SPRING = { k: 160, c: 14 };       // quick, with a small bounce at the end
 const GLOW_FROM = 0.25, GLOW_FULL = 0.85;     // engine heat where the inside starts to glow, and where it is nearly white
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
@@ -36,6 +42,8 @@ export class PodView {
     this.smokeCarry = [0, 0, 0];     // left engine, right engine, cockpit
     this.inside = [0, 0];            // heat of the metal behind each engine's vents: it lags the engine, so it glows on a while
     this.ventShut = [true, true];    // each engine's vents have been shut, so opening them lets out a gust
+    this.ventOpen = [0, 0];          // how far open the vents are drawn, and how fast they are moving
+    this.ventSpeed = [0, 0];
     this.steamCarry = 0;
     this.brakeOpen = [0, 0];         // air brake petals as drawn, left and right engine (0 shut to 1 open)
     this.streakCarry = 0;
@@ -200,7 +208,7 @@ export class PodView {
   }
 
   /**
-   * Cooling vents stand as far open as the simulation has them (engine.flapPos), and show how hot it is inside. The
+   * Cooling vents follow the simulation's (engine.flapPos), with the movement made bigger, and show how hot it is inside. The
    * metal in there soaks up heat faster than it loses it, so vents that open on a hot engine glow until it cools.
    */
   updateVents(dt, time, speed) {
@@ -208,7 +216,14 @@ export class PodView {
     this.engines().forEach(([visual, engine], i) => {
       const vents = visual.vents;
       if (!vents) return;
-      const open = engine.flapPos, hot = engine.heat + 0.1 * engine.afterburner;
+      const want = clamp((engine.flapPos - VENTS_LOOK_SHUT) / (VENTS_LOOK_OPEN - VENTS_LOOK_SHUT), 0, 1);
+      for (let left = dt; left > 1e-6; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        this.ventSpeed[i] += (VENT_SPRING.k * (want - this.ventOpen[i]) - VENT_SPRING.c * this.ventSpeed[i]) * h;
+        this.ventOpen[i] += this.ventSpeed[i] * h;
+        if (this.ventOpen[i] < 0) { this.ventOpen[i] = 0; this.ventSpeed[i] *= -0.3; }
+      }
+      const open = this.ventOpen[i], hot = engine.heat + 0.1 * engine.afterburner;
       this.inside[i] = damp(this.inside[i], hot, hot > this.inside[i] ? SOAK.up : SOAK.downShut + (SOAK.downOpen - SOAK.downShut) * open, dt);
       const glow = clamp((this.inside[i] - GLOW_FROM) / (GLOW_FULL - GLOW_FROM), 0, 1);
       vents.set(open, glow, clamp(speed / 80, 0, 1), time);

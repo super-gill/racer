@@ -400,19 +400,19 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 | Cooler | Working heat | Reheat from there to the red line | What it is for |
 |---|---|---|---|
 | Thermostat (stock) | 60% | 2.4 s | The middle of everything |
-| Fixed gills (Garrison) | 60% | 2.1 s | 1.2% less drag and light, but little cooling when it matters |
+| Sliding gills (Garrison) | 60% | 2.1 s | 1.2% less drag and light, but little cooling when it matters |
 | Big louvres (Deepcut) | 55% | 3.7 s | Long reheats and safe on slag. Runs cool, so less push, and drags with the vents open |
 | Fuel-spray cooler (Deepcut) | 60% | 4.1 s | Reheat mode paid for in fuel: 8% more reheat push, 6% more reheat fuel |
 | Quick shutters (Vellani) | 75% | 1.0 s | The most push without the afterburner, and the shortest reheats |
 | Bleed-air cooler (Vellani) | 75% | 2.2 s | Runs hot, with a reheat mode paid for in engine wear: 4% for every 10 s of reheat |
 | Rattle vents (Backyard) | 50% to 70% | varies | Working heat, cooling and speed are all rolled |
 
-- **The vents show it.** Each cooler has its own vents on the engines, between the nozzle and the front of the fins. They stand as far open as the cooler has them, each engine its own, and the hot core glows through them: dull red, then orange, then nearly white. The metal in there cools more slowly than it heats, so it glows on for a while. Looks only (`src/client/vents.js`).
+- **The vents show it.** Each cooler has its own vents on the engines, between the nozzle and the front of the fins. They open and shut as the cooler works them, each engine its own. A cooler keeps its vents between about 40% and fully open in a race, so the model shows that stretch as the whole way from shut to open, with a quick sweep along each row; the strip over the heat bar has the true figure. As they open, the hot core glows through them: dull red, then orange, then nearly white. The metal in there cools more slowly than it heats, so it glows on for a while. Looks only (`src/client/vents.js`).
 
 | Cooler | Vents |
 |---|---|
-| Thermostat | A pair of NACA ducts: the floor of each drops open |
-| Fixed gills | Four slits a side. Nothing moves; the glow behind them comes and goes |
+| Thermostat | A pair of NACA ducts, each under two leaves that slide apart |
+| Sliding gills | Four slits a side, each with a cover that slides back off it |
 | Big louvres | A bank of six slats a side |
 | Fuel-spray | Two doors a side, sucked inwards, under a spray bar. They steam on reheat |
 | Quick shutters | Cowl flaps: a ring of eight petals |
@@ -423,7 +423,7 @@ The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/
 - **Running cooler:** **Q** and **E** move the target heat down and up 5% a press during a race (tuning "Q / E heat target step"), from 30% up to the cooler's working heat, never past it. The next race starts from the workshop or workbench setting "Run cooler by" (0 to 30%). Cooler engines push less but leave more room for the afterburner or a slag stretch.
 - **A low red line caps the cooler:** it never holds the engines closer than 5% under it, so a hot cooler does less for a Strada 9.
 - **Heat gauge:** each heat bar has a green sweet-spot band from 60% heat up to the red line, where the bonus is big and the engines don't wear, and a green marker at the target heat. Over each heat bar a small strip fills green as that engine's vents open. Under the fuel bar in the centre cluster: each engine's vents (shut, part or open) and the current power bonus.
-- **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Fixed gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
+- **AI drivers** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Sliding gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
 
 ### 5.4.2 Water injection
 A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. It comes with a compressor part, so it takes the place of one that helps all race:

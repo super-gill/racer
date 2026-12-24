@@ -621,7 +621,7 @@ const parts = {
     const { page } = await open(browser, 'workshop.html?mode=free', errors);
     await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
     check('the workshop opens', true);
-    // Every cooler on every engine and set of fins: sound shapes, and panels that move (or, on the gills, light up).
+    // Every cooler on every engine and set of fins: sound shapes, and panels that move.
     const bad = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
       const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js')]);
@@ -636,9 +636,9 @@ const parts = {
           const pod = PodFactory.buildPod(applyParts({ ...base, parts: { ...base.parts, flaps, engines, fins } }), { textureSize: 64 });
           const { vents } = pod.engines[0], panels = vents.group.children.find((o) => o.isInstancedMesh);
           vents.set(0, 1);
-          const shut = panels ? [...panels.instanceMatrix.array].join() : '';
+          const shut = panels && [...panels.instanceMatrix.array].join();
           vents.set(1, 1);
-          if (!sound(pod.root) || (panels ? [...panels.instanceMatrix.array].join() === shut : flaps !== 'gills')) wrong.push(`${flaps} on ${engines} with ${fins}`);
+          if (!sound(pod.root) || !panels || [...panels.instanceMatrix.array].join() === shut) wrong.push(`${flaps} on ${engines} with ${fins}`);
           pod.dispose();
         }
       }

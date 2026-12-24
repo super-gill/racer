@@ -3,9 +3,9 @@
  * 'flaps'). The openings are real holes, cut out of the paint, with the hot core of the engine behind them, so
  * how hot it is and how far the vents stand open can be read off the pod itself.
  *
- *   vents     NACA duct: a sunken wedge whose floor drops open from flush
+ *   vents     NACA duct: a wedge covered by two leaves that slide apart round the body
  *   louvres   a long bank of slats that tilt open
- *   gills     fixed slits, like a shark's. Nothing moves: a shutter behind them shows or hides the glow
+ *   gills     slits like a shark's, each with a cover that slides back off it
  *   shutters  cowl flaps: a ring of petals that fans open, as on old propeller planes
  *   spray     blow-in doors, pulled inwards by the engine's own suction, under a fuel spray bar
  *   bleed     bleed doors: small hatches that snap right open
@@ -34,13 +34,15 @@ const nacaWidth = (t) => {
 /**
  * The openings and moving panels of each design. room: the length there is to fill; r: the body's radius.
  * An opening is { x: its front edge, back from the front of the room, angle, l, w: length and width, shape? }.
- * swing: radians a panel turns through when fully open, about its front edge unless it is hinged at the back.
- * Outwards is positive. A panel covers one opening, or `slats` of them share it.
+ * A panel covers one opening, or `slats` of them share it. How it opens, one of:
+ *   swing  radians it turns through, outwards if positive, about its front edge unless it is hinged at the back
+ *   slide  how far back it slides, in lengths of itself
+ *   part   it is split down the middle, and the halves slide apart round the body
  */
 const DESIGNS = {
-  vents: (room, r) => ({ swing: -0.3, metal: 'cone', openings: SIDES.map((angle) => ({ x: 0, angle, l: Math.min(1.35, room), w: r * 0.95, shape: 'naca' })) }),
+  vents: (room, r) => ({ part: true, metal: 'cone', openings: SIDES.map((angle) => ({ x: 0, angle, l: Math.min(1.35, room), w: r * 0.74, shape: 'naca' })) }),
   louvres: (room, r) => ({ swing: 0.7, metal: 'dark', slats: 6, openings: SIDES.map((angle) => ({ x: 0, angle, l: Math.min(1.4, room), w: r * 0.85 })) }),
-  gills: (room, r) => ({ swing: 0, metal: 'dark', openings: SIDES.flatMap((angle) => [0, 1, 2, 3].map((i) => ({ x: room * 0.1 + i * 0.25, angle, l: 0.13, w: r * (0.8 - i * 0.07), shape: 'slit' }))) }),
+  gills: (room, r) => ({ slide: 1.1, metal: 'cone', openings: SIDES.flatMap((angle) => [0, 1, 2, 3].map((i) => ({ x: i * 0.33, angle, l: 0.16, w: r * 0.8, shape: 'slit' }))) }),
   // Eight round the engine, spaced so that none of them is on a fin.
   shutters: (room, r) => ({ swing: 0.6, metal: 'paint', openings: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: room - 0.6, angle: i * 45 - 157.5, l: 0.5, w: r * 0.66 })) }),
   spray: (room, r) => ({ swing: -0.62, hingeBack: true, metal: 'cone', bar: true, openings: SIDES.flatMap((angle) => [0, 1].map((i) => ({ x: i * 0.6, angle, l: 0.44, w: r * 0.66 }))) }),
@@ -112,12 +114,18 @@ function wrap(geo, radius, x, angle) {
   return geo;
 }
 
-/** A panel l long and w wide, curved to a body of radius r, hinged at x = 0 and lying back from there. */
-function panel({ l, w, shape }, r, thick) {
+/**
+ * A panel l long and w wide, curved to a body of radius r, hinged at x = 0 and lying back from there.
+ * half: -1 or 1 for only the left or right half of it, 0 for all of it.
+ */
+function panel({ l, w, shape }, r, thick, half = 0) {
   const geo = new THREE.BoxGeometry(l, thick, w, shape === 'naca' ? 18 : 1, 1, 6).translate(-l / 2, thick / 2, 0);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i) * (shape === 'naca' ? nacaWidth(1 + x / l) : 1), out = r + pos.getY(i);
+    let x = pos.getX(i), z = half ? (pos.getZ(i) + half * w / 2) / 2 : pos.getZ(i);
+    if (shape === 'naca') z *= nacaWidth(1 + x / l);
+    if (shape === 'slit') { const t = 2 * z / w; x = x * (1 - 0.6 * t * t) - l * 0.9 * t * t; }     // as in outline()
+    const out = r + pos.getY(i);
     pos.setXYZ(i, x, out * Math.cos(z / r) - r, out * Math.sin(z / r));
   }
   geo.computeVertexNormals();
@@ -192,19 +200,20 @@ function glowColor(heat, out) {
 
 /* ---------- The model ---------- */
 
+const WAVE = 0.7;                // how far the last panel of a row trails the first, in whole openings
 const _at = new THREE.Matrix4(), _turn = new THREE.Matrix4(), _color = new THREE.Color();
 
 /**
  * Builds an engine's vents. radius(x): the body's radius there. metals: { dark, cone, rust, chrome, paint },
- * the pod factory's materials. Four draw calls an engine: the core, the rims, the panels and the haze.
+ * the pod factory's materials. Four draw calls an engine: the core, the rims, the panels (one more if they are split) and the haze.
  * Returns { group, mouths, steams, set }: mouths are the middles of the openings, for smoke, steams is whether
  * fuel is sprayed into them, and
- * set(open, glow, shake, time) moves the panels (0 shut to 1 open), lights the inside (0 cold to 1 white hot) and
+ * set(open, glow, shake, time) moves the panels (0 shut to 1 open, a little over for a bounce), lights the inside (0 cold to 1 white hot) and
  * makes the panels flutter (shake, 0 to 1).
  */
 export function buildVents(layout, radius, metals) {
   const group = new THREE.Group();
-  const { openings, swing, slats = 0, hingeBack = false, loose = false, from, to } = layout;
+  const { openings, swing = 0, slide = 0, part = false, slats = 0, hingeBack = false, loose = false, from, to } = layout;
   const middle = radius((from + to) / 2);
 
   const coreMaterial = new THREE.MeshStandardMaterial({ color: 0x2b2725, metalness: 0.5, roughness: 0.7, emissive: 0x000000, emissiveMap: ribs });
@@ -234,7 +243,7 @@ export function buildVents(layout, radius, metals) {
 
   // The panels: copies of one shape, each on its own hinge, so they are drawn together.
   const hinges = [];
-  if (swing) for (const o of openings) {
+  for (const o of openings) {
     const each = o.l / (slats || 1);
     for (let i = 0; i < (slats || 1); i++) {
       const x = o.front - (i + (hingeBack ? 1 : 0)) * each, r = radius(x);
@@ -246,21 +255,25 @@ export function buildVents(layout, radius, metals) {
       hinges.push(matrix);
     }
   }
-  let panels = null, panelMaterial = null;
-  if (hinges.length) {
-    const o = openings[0], each = o.l / (slats || 1), inwards = swing < 0;
+  const o = openings[0], long = o.l / (slats || 1), inwards = swing < 0;
+  const panelMaterial = metals[layout.metal].clone();
+  panelMaterial.emissiveMap = lit;
+  const panels = (part ? [-1, 1] : [0]).map((half) => {
     // Slats overlap a little, like tiles. Doors that open inwards are a touch smaller than their hole.
-    const geo = panel({ ...o, l: each * (slats ? 1.12 : inwards ? 0.97 : 1.03), w: o.w * (inwards ? 0.96 : 1.03) }, radius(o.front - o.l / 2), 0.025);
+    const geo = panel({ ...o, l: long * (slats ? 1.12 : inwards ? 0.97 : 1.03), w: o.w * (inwards ? 0.96 : 1.03) }, radius(o.front - o.l / 2), 0.025, half);
     if (inwards) geo.translate(0, -0.02, 0);
-    if (hingeBack) geo.scale(-1, 1, 1).index.array.reverse();         // mirrored, so its faces are turned round again
-    if (hingeBack) geo.computeVertexNormals();
+    if (slide || part) geo.translate(0, 0.012, 0);                    // over the paint as it slides
+    if (hingeBack) {
+      geo.scale(-1, 1, 1).index.array.reverse();                       // mirrored, so its faces are turned round again
+      geo.computeVertexNormals();
+    }
     lightFaces(geo, inwards);
-    panelMaterial = metals[layout.metal].clone();
-    panelMaterial.emissiveMap = lit;
-    panels = new THREE.InstancedMesh(geo, panelMaterial, hinges.length);
-    panels.frustumCulled = false;
-    group.add(panels);
-  }
+    const mesh = new THREE.InstancedMesh(geo, panelMaterial, hinges.length);
+    mesh.frustumCulled = false;
+    mesh.userData.half = half;
+    group.add(mesh);
+    return mesh;
+  });
 
   // Light spilling out over the bodywork. Not drawn while there is none.
   const spots = SIDES.map((angle) => {
@@ -279,24 +292,35 @@ export function buildVents(layout, radius, metals) {
     return new THREE.Vector3(x, r * Math.cos(a), r * Math.sin(a));
   });
 
+  const perSide = hinges.length / (openings.length / openings.filter((v) => v.angle === openings[0].angle).length);
+  /** How far open one panel is. They go one after another from the front, so opening runs down the row like a wave. */
+  function openness(i, open) {
+    // The scrap ones each stick at a different place, and one never shuts.
+    if (loose) return clamp(open * (1.25 - 0.3 * (i % 3)) + (i % 3 === 1 ? 0.12 : 0), 0, 1.1);
+    const late = perSide > 1 ? (i % perSide) / (perSide - 1) : 0;
+    return clamp(open * (1 + WAVE) - WAVE * late, 0, Math.max(1, open));
+  }
+
   let shown = -1;
   function set(open, glow, shake = 0, time = 0) {
-    if (panels && (shake || Math.abs(open - shown) > 0.002)) {
+    if (shake || Math.abs(open - shown) > 0.002) {
       shown = shake ? -1 : open;
-      hinges.forEach((hinge, i) => {
-        // The scrap ones each stick at a different place, and one never shuts.
-        const own = loose ? clamp(open * (1.25 - 0.3 * (i % 3)) + (i % 3 === 1 ? 0.12 : 0), 0, 1) : open;
-        const angle = own * swing * (hingeBack ? -1 : 1) + shake * (loose ? 0.16 : 0.05 * own) * Math.sin(time * 41 + i * 2.3);
-        panels.setMatrixAt(i, _at.multiplyMatrices(hinge, _turn.makeRotationZ(-angle)));
-      });
-      panels.instanceMatrix.needsUpdate = true;
+      for (const mesh of panels) {
+        hinges.forEach((hinge, i) => {
+          const own = openness(i, open), flutter = shake * (loose ? 0.16 : 0.05 * own) * Math.sin(time * 41 + i * 2.3);
+          if (part) _at.multiplyMatrices(_turn.makeRotationX(mesh.userData.half * own * o.w * 0.52 / middle), hinge);
+          else if (slide) _at.multiplyMatrices(hinge, _turn.makeTranslation(-own * slide * long, 0, 0));
+          else _at.multiplyMatrices(hinge, _turn.makeRotationZ(own * swing * (hingeBack ? 1 : -1) - flutter));
+          mesh.setMatrixAt(i, _at);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     }
     const heat = clamp(glow, 0, 1);
     glowColor(heat, _color);
-    // Gills have nothing to move: the shutter behind them hides most of the glow instead.
-    coreMaterial.emissive.copy(_color).multiplyScalar(swing ? 1.7 : 0.25 + 1.45 * open);
-    if (panelMaterial) panelMaterial.emissive.copy(_color).multiplyScalar(0.75 * open);     // lit up from inside
-    const light = heat * open * 0.42;
+    coreMaterial.emissive.copy(_color).multiplyScalar(1.7);
+    panelMaterial.emissive.copy(_color).multiplyScalar(0.75 * Math.min(1, open));     // lit up from inside
+    const light = heat * Math.min(1, open) * 0.42;
     spill.visible = light > 0.03;
     spill.material.color.copy(_color);
     spill.material.opacity = light;
