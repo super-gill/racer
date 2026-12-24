@@ -8,13 +8,13 @@
   Working Title (placeholder name). Top-down twin-engine pod racer.
   Served by the Node host: run "npm start" and open the address it prints. See README.md.
 -->
-<link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/css/game.css">
-<link rel="stylesheet" href="/css/hangar.css">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/hangar.css">
 <script type="importmap">
   { "imports": {
-      "three": "/vendor/three/build/three.module.js",
-      "three/addons/": "/vendor/three/examples/jsm/"
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
   } }
 </script>
 </head>
@@ -101,7 +101,7 @@
       <div class="menu-buttons">
         <button data-action="hangar" id="menu-career">Career<span>Into your hangar: race your own pod for credits, fit parts, mend it</span></button>
         <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
-        <button data-go="multi">Multiplayer<span>LAN race: up to 4 players on this network</span></button>
+        <button id="menu-multi" data-go="multi">Multiplayer<span>LAN race: up to 4 players on this network</span></button>
       </div>
       <div class="menu-small">
         <button data-go="settings">Settings</button>
@@ -117,7 +117,7 @@
         <button data-go="setup" data-mode="practice">Single race<span>One race on any circuit</span></button>
         <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
         <div data-cups></div>
-        <button data-href="/workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
+        <button data-href="workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -322,7 +322,7 @@
     <div class="sub" id="lobby-status">Connecting to the host...</div>
     <div class="lobby-buttons">
       <button id="lobby-ready" disabled>Ready</button>
-      <a href="/" class="sub">Main menu</a>
+      <a href="./" class="sub">Main menu</a>
     </div>
     <div class="sub">Enter: ready / not ready. While your window isn't focused the AI drives your pod.</div>
   </div>
@@ -388,6 +388,6 @@
 <div id="tuning" class="panel"></div>
 
 
-<script type="module" src="/client/main.js"></script>
+<script type="module" src="client/main.js"></script>
 </body>
 </html>

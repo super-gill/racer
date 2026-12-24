@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.59.0] - 2026-12-24
+
+### Added
+- **The game as a website**: `npm run build:site` puts it together in `dist/site`, and each merge to `main` publishes it on GitHub Pages. Career, Practice, the workshop, music and saves all work there. LAN races need the host, so the website has no Multiplayer button
+- The screen checks also run against the built website (`npm run test:ui -- --site`)
+
+### Changed
+- The pages find their files by relative paths, so the game also runs from a subfolder of a web address
+
 ## [0.57.0] - 2026-12-24
 
 ### Changed

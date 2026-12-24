@@ -18,7 +18,7 @@ import { storage } from './storage.js';
 /** The playlist a race track uses: its music field in shared/tracks.js. */
 export const settingForTrack = (trackId) => trackDef(trackId).music || 'desert';
 
-const BASE = '/music/';
+const BASE = 'music/';
 const CROSSFADE = 4;            // seconds: one play into the next
 const SWITCH_FADE = 1.5;        // seconds: into another setting's music
 const TICK = 100;               // ms between volume updates
