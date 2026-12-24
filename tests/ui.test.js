@@ -277,7 +277,8 @@ const parts = {
       const countCuts = () => { if (view.splutter.voice < 0.75) cuts++; };
       pod.fuel = 20; run(3, countCuts);
       const plenty = cuts;
-      cuts = 0; pod.fuel = 1; run(1.5, countCuts);
+      // Held at the last 1%: when each cough comes is random, so it is watched for long enough to count on several.
+      cuts = 0; pod.fuel = 1; run(6, () => { countCuts(); pod.fuel = 1; });
       const nearly = cuts;
       pod.fuel = 1e-6; run(0.1);
       let drop = 0, last = heights();
@@ -285,7 +286,7 @@ const parts = {
       return { plenty, nearly, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
     });
     check('no splutter with fuel to spare', got.plenty === 0, got.plenty);
-    check('the engines splutter on the last of it', got.nearly > 5, `${got.nearly} frames`);
+    check('the engines splutter on the last of it', got.nearly > 20, `${got.nearly} frames`);
     if (got.state === 'dead') {
       check('it ends lying on the ground, stopped', got.speed === 0 && got.down.every((y) => y > 0.2 && y < got.hover * 0.55), JSON.stringify(got.down));
       check('without dropping there in one jump', got.drop < 0.5, got.drop.toFixed(2));
