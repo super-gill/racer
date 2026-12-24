@@ -49,7 +49,7 @@
     <div class="label" style="writing-mode: vertical-rl; transform: rotate(180deg);">Engine heat</div>
   </div>
   <div id="hud-middle">
-  <!-- Mouse steering only: where the "wheel" sits. Chevrons run out from the centre towards the side the
+  <!-- Mouse steering and controllers only: where the "wheel" sits. Chevrons run out from the centre towards the side the
        pod is turning; the thin red marker under them is the exact position. -->
   <div id="hud-balance" class="hud panel"><div id="balance-text"></div><div id="balance-dead"></div><div id="balance-mark"></div></div>
   <div id="hud-speed" class="hud panel">
@@ -74,7 +74,7 @@
   </div>
 </div>
 <div id="hud-modes" class="hud panel">
-  <div><span>Controls [M]</span> <b id="mode-ctrl">Mouse steering</b></div>
+  <div><span>Controls [M]</span> <b id="mode-ctrl"></b></div>
   <div id="mode-steer-row"><span>Steering [scroll]</span> <b id="mode-steer">100%</b></div>
   <div><span>Camera [C] view [V]</span> <b id="mode-cam">Chase (High)</b></div>
   <div id="mode-buttons-row"><span>Air brakes [right mouse] &nbsp;Centre [middle]</span></div>
@@ -118,9 +118,9 @@
       <h2>Flying lesson</h2>
       <div class="sub">A few minutes on an empty track, then a short race. Nothing you break here counts. How do you want to fly?</div>
       <div class="menu-buttons">
-        <button data-action="lesson-mouse" id="lesson-mouse">Mouse and keyboard<span>The mouse steers, your left hand works the engines. Pick this if you are not sure</span></button>
+        <button data-action="lesson-point" id="lesson-mouse">Mouse and keyboard<span>Point the mouse where you want to go, your left hand works the engines. Pick this if you are not sure</span></button>
         <button data-action="lesson-pad" id="lesson-pad">Controller<span id="lesson-pad-note"></span></button>
-        <button data-action="lesson-linked">Keyboard only<span>No mouse needed, but harder to fly smoothly</span></button>
+        <button data-action="lesson-steady">Keyboard only<span>No mouse needed. The steering is steadied for you</span></button>
         <button data-action="tour" class="back">Just show me round the hangar</button>
         <button data-action="lesson-skip" id="lesson-skip" class="back">I can fly: skip the lesson</button>
         <button data-back class="back">Back</button>
@@ -232,21 +232,24 @@
         <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
-        <h2>Mouse steering (default): right hand drives, left hand runs the engines</h2>
+        <h2>Mouse: right hand drives, left hand runs the engines</h2>
         <table>
           <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
-          <tr><td>Mouse left right</td><td>Steer like a wheel: how far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it</td></tr>
-          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right (hold): air brakes, which slow you without touching the steering or the engines. Middle (press the scroll wheel): wheel straight back to centre. Dead zone and self-centre in tuning [T]</td></tr>
+          <tr><td>Point to steer (default)</td><td>Move the mouse towards where you want the nose to go. The pod turns there and straightens up by itself; keep moving it through a long bend</td></tr>
+          <tr><td>Steering wheel [M]</td><td>How far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it, so you bring it back yourself</td></tr>
+          <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right (hold): air brakes, which slow you without touching the steering or the engines. Middle (press the scroll wheel): stop turning. Sensitivity, and the wheel's dead zone and self-centre, in tuning [T]</td></tr>
           <tr><td>Scroll wheel</td><td>More or less steering, 15% to 200%. Circuits and sprints each keep their own (also in Settings); sprints start at 30%, for small corrections at speed</td></tr>
           <tr><td>W / S</td><td>Push both levers forward / pull them back, past zero into reverse (they stay where you leave them)</td></tr>
           <tr><td>Q / E</td><td>Lower / raise the heat your cooler holds during the race, up to the cooler's own limit</td></tr>
           <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich (see Heat and fuel)</td></tr>
           <tr><td>Shift</td><td>Afterburner, same as the left mouse button</td></tr>
         </table>
-        <h2>Linked levers: keyboard only [M to switch, or Settings]</h2>
+        <h2>Keyboard only [M to switch, or Settings]</h2>
         <table>
           <tr><td>W / S</td><td>Both levers forward / back, as above</td></tr>
-          <tr><td>A / D</td><td>Pull the inside lever all the way back while held. The engines lag, so you catch the spin yourself</td></tr>
+          <tr><td>A / D, steadied</td><td>Tap to turn a little, hold to turn harder. Let go and the nose stays where it is pointing</td></tr>
+          <tr><td>A / D, linked levers</td><td>Pull the inside lever all the way back while held. The engines lag, so you catch the spin yourself</td></tr>
+          <tr><td>Down (hold)</td><td>Air brakes, with either</td></tr>
         </table>
         <h2>Manual levers [M again]</h2>
         <table>
@@ -361,10 +364,11 @@
     <h1>Controls</h1>
     <table>
 
-      <tr><td>Mouse steering (default)</td><td>Click to capture the mouse. Move it left and right to set how fast you turn, through the steering assist (it stays where you leave it), W S throttle, left button afterburner, right button air brakes, middle button back to centre. Esc frees the mouse (and pauses, solo). Dead zone and self-centre in tuning [T]</td></tr>
+      <tr><td>Mouse</td><td>Click to capture it. Point to steer (default): move it towards where you want to go, and the pod straightens up by itself. Steering wheel: it stays where you leave it. W S throttle, left button afterburner, right button air brakes, middle button stops the turn. Esc frees the mouse (and pauses, solo)</td></tr>
       <tr><td>Scroll wheel (mouse)</td><td>More or less steering, saved separately for circuits and sprints</td></tr>
-      <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
-      <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
+      <tr><td>Keys, steadied</td><td>W and S move both levers. Tap A D to turn a little, hold for more, let go and the nose stays put. Down: air brakes</td></tr>
+      <tr><td>Keys, linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
+      <tr><td>Keys, manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
 
       <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
@@ -374,7 +378,7 @@
       <tr><td>Q / E</td><td>Cooler: target heat down / up</td></tr>
       <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: mouse, linked levers, manual, controller if there is one (also in Settings on the main menu)</td></tr>
+      <tr><td>M</td><td>Switch control scheme: two for the mouse, three for the keys, a controller if there is one (also in Settings on the main menu)</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Camera view (chase high / mid / low, cockpit). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>

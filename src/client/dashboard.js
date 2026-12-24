@@ -21,7 +21,7 @@ import { wreckSpeed } from '../shared/damage.js';
 import { tankLevel } from '../shared/fuelTanks.js';
 import { waterCapacity } from '../shared/water.js';
 import { clamp } from '../shared/utils.js';
-import { drawEngine, engineReading, readingKey } from './engineGauge.js';
+import { drawEngine, engineNumbers, engineReading, readingKey } from './engineGauge.js';
 import { controls, moveHands } from './cockpitHands.js';
 import { audio } from './audio.js';
 import { windowPane, crackWindow, isOpen } from './windowCracks.js';
@@ -244,7 +244,8 @@ export function updateDash(pod, dt) {
     const out = engine.flameout > 0;
     revs[i].turn(engine.power);
     revs[i].lamp.color.set(racing && (out || engine.heat > redLine) ? 0xff3010 : 0x3a1a12);
-    const reading = engineReading(engine, i ? 1 : -1, redLine, hudState.handVents ? null : hudState.heatTarget, tankLevel(pod, i ? 'engineR' : 'engineL'), pod.spec);
+    const tank = tankLevel(pod, i ? 'engineR' : 'engineL'), side = i ? 1 : -1;
+    const reading = { ...engineReading(engine, side, redLine, hudState.handVents ? null : hudState.heatTarget, tank, pod.spec), ...engineNumbers(engine, side, tank, dt) };
     engineGauges[i](readingKey(reading), reading);
   });
 

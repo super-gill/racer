@@ -6,21 +6,24 @@ import { lobbyChoice } from './lobby.js';
 import { YOU } from '../shared/season.js';
 import { storage } from './storage.js';
 
-// Mouse steering is the main scheme: the right hand drives, the left hand runs the engines (fuel map, heat target).
-// Linked levers is the keyboard way to play. Keyboard assisted steering was dropped from the choices (December 2026);
-// its code stays in levers.js because mouse steering and the AI drive through the same assist.
-export const CONTROL_MODE_NAMES = { mouse: 'Mouse steering', linked: 'Linked levers', manual: 'Manual levers', pad: 'Controller' };
+// With a mouse the right hand drives and the left hand runs the engines (fuel map, heat target). Point to steer and
+// steadied keys are the easier of each pair (steadySteer.js). The first keyboard assist ('assisted' in levers.js) was
+// dropped from the choices (December 2026); steadied keys took its place.
+export const CONTROL_MODE_NAMES = { point: 'Mouse: point to steer', mouse: 'Mouse: steering wheel', steady: 'Keys: steadied', linked: 'Keys: linked levers', manual: 'Keys: manual levers', pad: 'Controller' };
+
+/** Schemes that capture the mouse. */
+export const usesMouse = (mode) => mode === 'point' || mode === 'mouse';
 
 export const CONTROL_MODES = Object.keys(CONTROL_MODE_NAMES);   // M cycles them in this order
 
-const DEFAULT_CONTROL_MODE = 'mouse';
+const DEFAULT_CONTROL_MODE = 'point';
 
 export const CONTROL_MODE_KEY = 'pod-proto.control-mode';
 
 const savedControlMode = () => {
   try {
     const m = storage.getItem(CONTROL_MODE_KEY);
-    if (m === 'assisted') return 'linked';   // the old keyboard default: the nearest keyboard scheme
+    if (m === 'assisted') return 'steady';   // the old keyboard default: what replaced it
     return CONTROL_MODES.includes(m) ? m : DEFAULT_CONTROL_MODE;
   } catch { return DEFAULT_CONTROL_MODE; }
 };
@@ -28,7 +31,7 @@ const savedControlMode = () => {
 /** Client-only settings and screen state. */
 export const client = {
   mode: 'solo',              // 'solo' | 'lan'
-  controlMode: savedControlMode(), // 'mouse' (default) | 'linked' | 'manual' | 'pad', saved in this browser
+  controlMode: savedControlMode(), // 'point' (default) | 'mouse' | 'steady' | 'linked' | 'manual' | 'pad', saved in this browser
   screen: 'title',           // 'title' | 'hangar' | 'race' | 'standings' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out

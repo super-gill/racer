@@ -190,6 +190,53 @@ const parts = {
     check('Q leaves for the main menu', true);
   },
 
+  /** The two easier ways to steer, in a race alone on the salt. */
+  async steering(browser, errors) {
+    const { page, hidden, click, menuPage, toast, text } = await open(browser, '', errors);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('[data-track="flats"]');
+    await click('#setup-start');
+    await hidden('#title-screen');
+    check('a new player points the mouse to steer', (await text('#mode-ctrl')) === 'Mouse: point to steer', await text('#mode-ctrl'));
+    // Everything here waits for the game, not the clock: a slow machine draws few frames a second.
+    // On the road at speed with the levers at full. What it has turned since is __turned().
+    const setOff = async () => {
+      await page.evaluate(() => {
+        const p = __dev.pods.find((q) => q.human), at = __dev.track.pts[p.trackIndex];
+        __dev.race.countdown = 0;
+        Object.assign(p, { x: at.x, y: at.y, heading: at.angle, vx: at.tx * 30, vy: at.ty * 30, angVel: 0, ghostTimer: 60 });
+        window.__turned = () => Math.atan2(Math.sin(p.heading - at.angle), Math.cos(p.heading - at.angle));
+      });
+      await page.keyboard.down('Space');
+      await page.waitForFunction(() => __dev.race.phase === 'racing' && __dev.pods.find((p) => p.human).levers.base === 1);
+      await page.keyboard.up('Space');
+    };
+    // The game takes the mouse from its next frame on, so the first click can be too early.
+    for (let i = 0; i < 20 && !await page.evaluate(() => document.pointerLockElement != null); i++) {
+      await page.mouse.click(640, 200);
+      await page.waitForTimeout(300);
+    }
+    check('a click gives the game the mouse', await page.evaluate(() => document.pointerLockElement != null));
+    await setOff();
+    // A captured mouse only reports how far it moved, which a test can't do the same way on every system: say it directly.
+    await page.evaluate(() => { document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 200 })); });
+    await page.waitForFunction(() => __turned() > 0.2);
+    check('moving it right turns the pod right', true);
+    if (process.env.STEER_SHOT) await page.screenshot({ path: process.env.STEER_SHOT });
+    await page.keyboard.press('m'); await toast('steering wheel');
+    await page.keyboard.press('m'); await toast('steadied');
+    check('M goes on to the wheel and the steadied keys', true);
+    await setOff();
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => __turned() < -0.1);
+    await page.keyboard.up('a');
+    check('A turns it left', true);
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(() => __dev.pods.find((p) => p.human).airBrake > 0.5);
+    await page.keyboard.up('ArrowDown');
+    check('Down opens the air brakes', true);
+  },
+
   async cockpit(browser, errors) {
     const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
@@ -223,6 +270,11 @@ const parts = {
     for (const name of ['Mid', 'Low', 'Cockpit']) { await page.keyboard.press('v'); await toast(name); }
     await inside(true);
     check('C and V go out of it and back', true);
+    const numbers = await page.evaluate(async () => {
+      const { engineNumbers } = await import(new URL('client/engineGauge.js', document.baseURI).href), at = (heat, fuel, dt) => Object.values(engineNumbers({ heat }, -1, fuel, dt)).join(' ');
+      return [at(0.5, 1, 60), at(0.97, 0.501, 1), at(0.6, 0.5, 8), at(0.6, 0, 3)];
+    });
+    check('an engine display holds the peak heat for a while, and shows the fuel left', String(numbers) === '50 50 100,97 97 51,60 97 50,60 60 0', String(numbers));
     // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
     const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
@@ -300,7 +352,8 @@ const parts = {
   async dry(browser, errors) {
     // The last of the fuel: the engines cut out and catch, then die, and the pod comes down and skids to a stop.
     const { page } = await open(browser, '?solo&autodrive', errors);
-    const got = await page.evaluate(() => {
+    const got = await page.evaluate(async () => {
+      const { engineReading } = await import('./client/engineGauge.js'), { tankLevel } = await import('./shared/fuelTanks.js');
       const { pods, views, tuning, fastForward } = /** @type {any} */ (window).__dev;
       fastForward(12);
       const pod = pods.find((p) => p.human), view = views.get(pod.id);
@@ -317,10 +370,11 @@ const parts = {
       pod.fuel = 1e-6; run(0.1);
       let drop = 0, last = heights();
       run(12, () => { const now = heights(); drop = Math.max(drop, ...now.map((y, i) => last[i] - y)); last = now; });
-      return { plenty, nearly, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
+      return { plenty, nearly, gauge: engineReading(pod.components.engineL, -1, 0.85, null, tankLevel(pod, 'engineL'), pod.spec).word, flameout: pod.components.engineL.flameout, state: pod.state, speed: pod.speed, drop, down: heights(), hover: tuning.hoverHeight };
     });
     check('no splutter with fuel to spare', got.plenty === 0, got.plenty);
-    check('the engines splutter on the last of it', got.nearly > 5, `${got.nearly} frames`);
+    if (got.state === 'dead') check('a dry engine stays out on its display', got.flameout === 0 && got.gauge === 'OUT', got.gauge);
+    check('the engines splutter on the last of it', got.nearly > 20, `${got.nearly} frames`);
     if (got.state === 'dead') {
       check('it ends lying on the ground, stopped', got.speed === 0 && got.down.every((y) => y > 0.2 && y < got.hover * 0.55), JSON.stringify(got.down));
       check('without dropping there in one jump', got.drop < 0.5, got.drop.toFixed(2));
@@ -477,7 +531,7 @@ const parts = {
     await page.keyboard.press('Enter');
     await menuPage('lesson');
     check('a controller has to be there to be picked', await page.locator('#lesson-pad').isDisabled());
-    await click('[data-action="lesson-linked"]');
+    await click('[data-action="lesson-steady"]');
     const step = (title) => page.waitForFunction((t) => document.querySelector('#lesson-card h2')?.textContent === t, title);
     const says = (part) => page.waitForFunction((t) => document.getElementById('lesson-card').textContent.includes(t), part);
     await step('Two engines, two levers');

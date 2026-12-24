@@ -5,6 +5,8 @@
  * wheel asks the steering assist for that fraction of its full turn rate (Levers.mouse in shared/levers.js): it stays where you leave it, so you
  * can hold a gentle 20% for a long sweeper instead of tapping a key on and off.
  *
+ * Point to steer (steadySteer.js) uses the same wheel, but it unwinds as the pod turns, so there is no bringing it back.
+ *
  * Click the game to capture the mouse, Esc frees it. While captured:
  *   left button (held)  afterburner
  *   right button (held) air brakes: drag only, steering and thrust carry on as they are
@@ -17,6 +19,7 @@
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
 import { steerLimit, steerTravel } from './steerRate.js';
+import { PointSteer, pointBalance } from './steadySteer.js';
 
 const PIXELS_TO_FULL_LOCK = 400;   // at sensitivity 1
 const SCROLL_NOTCH = 50;           // scroll distance (pixels) that counts as one step; a mouse notch is 100 or more
@@ -87,11 +90,11 @@ addEventListener('contextmenu', (e) => { if (mouse.locked) e.preventDefault(); }
 addEventListener('blur', letGo);
 document.addEventListener('pointerlockchange', () => { if (!mouse.locked) letGo(); });
 
-/** Every frame: lets go of the mouse when it isn't wanted, and drifts the wheel back if self-centre is on. */
-export function updateMouse(dt, wanted) {
+/** Every frame: lets go of the mouse when it isn't wanted, and drifts the wheel back at the self-centre speed, if any. */
+export function updateMouse(dt, wanted, selfCentre = tuning.mouseSelfCentre) {
   mouse.wanted = wanted;
   if (!wanted && mouse.locked) releaseMouse();
-  if (tuning.mouseSelfCentre > 0 && mouse.locked) mouse.wheel *= Math.exp(-tuning.mouseSelfCentre * dt);
+  if (selfCentre > 0 && mouse.locked) mouse.wheel *= Math.exp(-selfCentre * dt);
 }
 
 /** Scroll steps since the last call. */
@@ -111,5 +114,13 @@ export function wheelBalance(wheel = mouse.wheel) {
   return amount <= dead ? 0 : Math.sign(wheel) * steerLimit(mouse.rate) * (amount - dead) / (1 - dead);
 }
 
+const pointing = new PointSteer();
+/** Point to steer, once a step: unwinds the wheel by what the pod has turned, and returns the turn it asks for. */
+export function pointSteer(pod) {
+  mouse.wheel = pointing.unwind(mouse.wheel, pod.heading);
+  return pointWheel(pod);
+}
+export const pointWheel = (pod) => pointBalance(mouse.wheel, pod.angVel, steerLimit(mouse.rate));
+
 /** Back to centre (a new race, or switching to mouse steering). */
-export function centreWheel() { mouse.wheel = 0; }
+export function centreWheel() { mouse.wheel = 0; pointing.reset(); }
