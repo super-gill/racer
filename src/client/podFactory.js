@@ -837,6 +837,63 @@ export const PodFactory = (() => {
     });
   }
 
+  /**
+   * One piece of an engine taken apart, for the engine bench: 'turbine', 'burner' (id: an engine) or
+   * 'compressor' (id: a compressor). Centred, lying along X like the engine, open at the front so its
+   * insides show. wheel turns on X, glow is the fire's material, flame shows while it runs; any may be null.
+   * @param {'turbine' | 'burner' | 'compressor'} kind @param {string} id
+   */
+  function buildPiece(kind, id) {
+    const part = kind === 'compressor' ? PARTS.compressor[id] : PARTS.engines[id], finish = MAKER_FINISH[part.maker];
+    const root = new THREE.Group(), wheel = kind === 'burner' ? null : new THREE.Group();
+    const add = (geo, material, x = 0, parent = root) => {
+      const m = new THREE.Mesh(geo, material);
+      m.position.x = x;
+      parent.add(m);
+      return m;
+    };
+    const ring = (r, tube, x, material) => add(new THREE.TorusGeometry(r, tube, 10, 48).rotateY(Math.PI / 2), material, x);
+    /** Copies of a shape set round the X axis, merged into one mesh. */
+    const around = (count, shape, material, x = 0, parent = root) => {
+      const pieces = Array.from({ length: count }, (_, i) => shape().rotateX((i / count) * Math.PI * 2));
+      add(mergeGeometries(pieces), material, x, parent);
+      pieces.forEach((g) => g.dispose());
+    };
+    /** Blades from a hub out to radius r. */
+    const blades = (r, x, material) => {
+      around(24, () => new THREE.BoxGeometry(0.05, r * 0.66, 0.15).rotateY(0.7).translate(0, r * 0.65, 0), material, 0, wheel);
+      add(new THREE.ConeGeometry(r * 0.36, 0.42, 24).rotateZ(-Math.PI / 2), chrome, 0.1, wheel);
+      wheel.position.x = x;
+      root.add(wheel);
+    };
+    let glow = null, flame = null;
+    if (kind === 'turbine') {
+      const R = part.look.bodyRadius, L = part.look.length * 0.36, back = -L / 2, exit = R * 0.8;
+      add(latheAlongX([[exit * 0.86, back + 0.12], [exit, back], [R * 0.88, back + 0.5], [R * 0.9, back + 0.8], [R, back + 1.1], [R, L / 2]], 48), finish);
+      around(14, () => new THREE.BoxGeometry(0.42, 0.035, (2 * Math.PI * exit / 14) * 1.08).rotateZ(0.18).translate(0, exit * 1.02, 0), darkMetal, back - 0.1);
+      blades(R * 0.93, L / 2 - 0.08, coneMetal);
+      ring(R, 0.04, L / 2, darkMetal);
+      flame = add(new THREE.ConeGeometry(exit * 0.9, 2.2, 20, 1, true).rotateZ(Math.PI / 2), additive(0xff8a3a, 0), back - 1.15);
+      flame.visible = false;
+    } else if (kind === 'burner') {
+      const R = part.look.bodyRadius, L = part.look.length * 0.32;
+      add(latheAlongX([[R, -L / 2], [R * 1.02, 0], [R, L / 2]], 48), finish);
+      add(new THREE.CircleGeometry(R * 0.97, 40).rotateY(Math.PI / 2), intakeDark, L / 2 - 0.16);
+      glow = new THREE.MeshBasicMaterial({ color: 0xff7a1c });
+      ring(R * 0.62, R * 0.13, L / 2 - 0.1, glow);
+      around(10, () => new THREE.SphereGeometry(R * 0.09, 12, 8).translate(0, R * 0.62, 0), chrome, L / 2);
+      ring(R, 0.04, L / 2, darkMetal);
+    } else {
+      const r = 0.6 * (1 + part.look.bulge);
+      add(latheAlongX([[0.6, -0.95], [r, -0.35], [0.62, 0.45], [0.76, 0.8], [0.78, 0.9], [0.72, 0.95], [0.64, 0.83], [0.58, 0.4]], 48), finish);
+      ring(0.6, 0.04, -0.95, darkMetal);
+      ring(0.75, 0.045, 0.93, chrome);
+      add(new THREE.CircleGeometry(0.6, 32).rotateY(Math.PI / 2), intakeDark, 0.5);
+      blades(0.6, 0.72, coneMetal);
+    }
+    return { root, wheel, glow, flame, dispose() { freeModel(root); } };
+  }
+
   /* ---------- Whole pod ---------- */
 
   /**
@@ -897,5 +954,5 @@ export const PodFactory = (() => {
   /** How far the air brake petals swing out when fully open (radians). */
   const AIR_BRAKE_SWING = 1.15;
 
-  return { buildPod, buildPart, AIR_BRAKE_SWING };
+  return { buildPod, buildPart, buildPiece, AIR_BRAKE_SWING };
 })();

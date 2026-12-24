@@ -603,6 +603,8 @@ Struts make a pod a little heavier and tougher than cables. **Pod build effect**
 ### 5.8.4 The engine bench: building an engine out of two
 You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (5 in the hangar).
 
+The engine stands there taken apart, in the order the air goes through it: compressor on the right, then burner, then turbine. Under each piece are the arrows to swap it for another you own, what it does and its setting. The arrow between the compressor and the burner is green when they suit each other. What the engine would do to your pod runs along the bottom.
+
 - **Two pieces.** The **burner** makes the push, the heat and the fuel burn. The **turbine** sets the spool-up, the red line, the wear and how the engine takes a beating. Weight is half and half. Both pieces of one engine add up to exactly that engine. The compressor is a part of its own.
 - **Airflow.** Once an engine has been changed, its burner has to suit the compressor: each burner wants so much air and each compressor gives so much (100 on the stock parts). Within 4 they are **balanced** and give all they have. A burner too big is **starved**: less push, more heat. A compressor too big is **surging**: it stalls easily and the pod twitches. The further apart, the worse.
 - **Settings.** The burner, the turbine and the compressor each go up to three steps either way: push against cooling, spool-up against red line, air against stalls. A step is worth about one rating point, and the burner's and compressor's move the airflow too, so a near miss can be brought into balance.
@@ -872,6 +874,7 @@ pod-racer/
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
     engineBench.js        the engine bench's page: the plan on the stand and what it would make
+    benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of the parts for the shops, taken from their 3D models

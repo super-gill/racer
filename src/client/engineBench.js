@@ -6,17 +6,20 @@
  * The bench holds a plan: the engine on the stand, where each piece comes from, the settings and a name. Everything
  * shown is what the plan would make. Nothing changes until it is built.
  *
- * hangar.js shows the page in its panel and passes on the clicks (benchActions), like the parts shops.
+ * The page fills the screen: the engine in three pieces, in the order the air goes through them (it comes in on the
+ * right), each with what it is and its setting right under it. The pieces themselves are drawn by benchView.js in the
+ * boxes marked data-piece. hangar.js shows the page in its panel and passes on the clicks (benchActions), like the
+ * parts shops.
  */
-import { PARTS, engineAir } from '../shared/parts.js';
-import { PIECES, PIECE_KINDS, TUNING, TUNE_KEYS, TUNE_MAX, cleanTuning } from '../shared/engineBuild.js';
+import { PARTS, engineAir, rolledStats, describeStats } from '../shared/parts.js';
+import { PIECES, PIECE_KINDS, TUNING, TUNE_MAX, cleanTuning, pieceStats } from '../shared/engineBuild.js';
 import { ENGINE_NAME_MAX, garageSpec, specWith, fittedItem, spareItems, pieceSources, draftEngine, changesEngine, repairItem, repairCost, sellPiece, sellPrice, itemTitle } from '../shared/garage.js';
 import { benchLocked, buildEngineFor, fitPart } from '../shared/career.js';
-import { ratingAsNew, compareBuilds, podBuild } from '../shared/podBuild.js';
+import { ratingAsNew, compareBuilds, podBuild, podStats, topSpeedKmh } from '../shared/podBuild.js';
 import { openCooling } from '../shared/flaps.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { leagueEntry, LEAGUES, leagueOf } from '../shared/season.js';
-import { changeLines, condClass, credits, partHead } from './partCards.js';
+import { condClass, credits } from './partCards.js';
 import { entryWarnings } from './shopPages.js';
 import { escapeHtml } from './dom.js';
 
@@ -28,6 +31,8 @@ const NEW = 'new';
 let plan = { into: null, burner: null, turbine: null, set: cleanTuning(null), name: '' };
 /** Has this plan's engine been run on the stand? */
 let fired = false;
+/** Is the list of loose pieces open? */
+let shelfOpen = false;
 
 /** Puts an engine on the stand as it is now: one of yours by id, the one on the pod if there is none, or a new one from spares. */
 export function openBench(career, id = null) {
@@ -47,12 +52,6 @@ export function benchDraft(career) {
   return draftEngine(career, plan);
 }
 
-/** Your pod with the plan's engine on it, for the stats, or null if that is the engine it has. */
-export function benchSpec(career) {
-  const draft = benchDraft(career);
-  return draft && (plan.into !== career.fitted.engines || changesEngine(career, plan)) ? specWith(career, 'engines', draft) : null;
-}
-
 const own = (career) => career.items.find((it) => it.id === plan.into) ?? null;
 /** Is there anything to build, if only a new name? */
 function canBuild(career) {
@@ -62,83 +61,117 @@ function canBuild(career) {
 
 /* ---------- The page ---------- */
 
-export function benchPage(career) {
-  const draft = benchDraft(career), engines = career.items.filter((it) => it.slot === 'engines'), canMake = PIECE_KINDS.every((kind) => pieceSources(career, kind).length);
-  const intro = '<div class="sub">Build an engine out of two. You never have to: an engine as it was sold suits any compressor.</div>';
-  if (!draft) return `${intro}<div class="sub">There is no engine here to work on. The shops have some, and so does the junk yard.</div>${shelf(career)}`;
-  const stand = [...engines.map((it) => [it.id, itemTitle(it), it.id === career.fitted.engines ? 'on your pod' : `spare, ${percent(it.cond)}`]),
-    ...(canMake ? [[NEW, 'A new engine', 'from spares and the shelf']] : [])];
-  const spec = specWith(career, 'engines', draft), locked = benchLocked(career, plan), changes = changesEngine(career, plan);
-  const spare = plan.into !== career.fitted.engines, off = canBuild(career) ? '' : ' disabled';
-  return `${intro}
-    ${engines.length === 1 && !career.pieces.length ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap.</div><button class="small" data-do="open" data-id="shop">Look in the junk yard</button>' : ''}
-    <h2>On the stand</h2><div class="menu-buttons bench-list">${stand.map(([id, label, note]) => pickButton('stand', id, id === (plan.into ?? NEW), label, note)).join('')}</div>
-    ${PIECE_KINDS.map((kind) => pieceList(career, kind)).join('')}
-    <h2>Airflow</h2>${airflowBars(spec)}
-    <h2>Settings</h2><div class="sub">Each step is worth about a point of rating, or moves the airflow.</div>${TUNE_KEYS.map(settingRow).join('')}
-    <h2>What it makes</h2><div class="card-part fitted">${partHead(draft)}
-      <div class="against">${spare ? 'On your pod, against the engine it has:' : 'On your pod, against now:'}</div>${changeLines(compareBuilds(garageSpec(career), spec), spare || changes ? undefined : 'Nothing changed yet.')}${fired ? readings(spec) : ''}</div>
-    <div class="bench-row name-row"><label for="engine-name">Name it</label><input id="engine-name" data-bench="name" type="text" maxlength="${ENGINE_NAME_MAX}" value="${escapeHtml(plan.name)}" placeholder="${escapeHtml(itemTitle({ ...draft, name: '' }))}"></div>
-    ${locked ? '<div class="cost">Your build is locked until this championship ends, so the engine on your pod stays as it is.</div>' : ''}
-    ${shelf(career)}
-    <div class="menu-buttons stay">${limitLine(career, spec)}<button data-do="fire">Fire it up</button><button data-do="buildit" class="primary"${off}>Build it</button>
-    ${spare ? '<button data-do="buildfit">Build it and fit it</button>' : ''}${changes && plan.into ? '<button data-do="benchreset" class="back">Put it back as it was</button>' : '<button data-do="open" data-id="home" class="back">Take the pod for a test run</button>'}</div>`;
+/** The models to draw: { turbine, burner, compressor } as ids from parts.js, or null with no engine to work on. */
+export function benchPieces(career) {
+  const draft = benchDraft(career);
+  if (!draft) return null;
+  const part = (kind) => draft.build?.[kind].part ?? draft.part;
+  return { turbine: part('turbine'), burner: part('burner'), compressor: garageSpec(career).parts.compressor };
 }
 
-const pickButton = (action, id, on, label, note, warn = '') => `<button data-do="${action}" data-id="${escapeHtml(id)}"${on ? ' class="on"' : ''}>${escapeHtml(label)}<span class="tags ${warn}">${escapeHtml(note)}</span></button>`;
+/** Beside the title: the engine on the stand, its name and the shelf. */
+export function benchHead(career) {
+  const draft = benchDraft(career), n = career.pieces.length;
+  const shelfButton = n ? `<button data-do="shelf" class="small${shelfOpen ? ' on' : ''}" aria-expanded="${shelfOpen}">Loose pieces (${n})</button>` : '';
+  if (!draft) return shelfButton;
+  const canMake = PIECE_KINDS.every((kind) => pieceSources(career, kind).length);
+  const stand = [...career.items.filter((it) => it.slot === 'engines').map((it) => [it.id, `${itemTitle(it)} (${it.id === career.fitted.engines ? 'on your pod' : `spare, ${percent(it.cond)}`})`]),
+    ...(canMake ? [[NEW, 'A new engine from spares']] : [])];
+  return `<label for="engine-stand">On the stand</label><select id="engine-stand" data-bench="stand">${stand.map(([id, label]) =>
+    `<option value="${escapeHtml(id)}"${id === (plan.into ?? NEW) ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>
+    <label for="engine-name">Name</label><input id="engine-name" data-bench="name" type="text" maxlength="${ENGINE_NAME_MAX}" value="${escapeHtml(plan.name)}" placeholder="${escapeHtml(itemTitle({ ...draft, name: '' }))}">${shelfButton}`;
+}
 
-/** Where a kind of piece could come from: the engine's own, the shelf, or a spare engine, which would be opened for it. */
-function pieceList(career, kind) {
-  const { name, does } = PIECES[kind];
-  return `<h2>${name}: ${does}</h2><div class="menu-buttons bench-list">${pieceSources(career, kind, plan.into).map(({ id, item, piece }) => {
-    const from = id === plan.into ? 'its own' : item.kind ? 'on the shelf' : 'out of a spare engine';
-    const air = kind === 'burner' ? `, wants ${PARTS.engines[piece.part].flow} air` : '';
-    return pickButton(`pick${kind}`, id, plan[kind] === id, PARTS.engines[piece.part].name, `${percent(piece.cond)}, ${from}${air}`, condClass(piece.cond));
-  }).join('')}</div>`;
+export function benchPage(career) {
+  const draft = benchDraft(career);
+  if (!draft) return `<div class="sub">There is no engine here to work on. The shops have some, and so does the junk yard.</div>${shelf(career)}`;
+  const spec = specWith(career, 'engines', draft), changes = changesEngine(career, plan), spare = plan.into !== career.fitted.engines, air = engineAir(spec);
+  const compressor = PARTS.compressor[spec.parts.compressor], fitted = fittedItem(career, 'compressor');
+  return `${shelf(career)}
+    <div class="bench-pieces">
+      ${pieceColumn(career, 'turbine')}
+      ${flowArrow('heat', 'heat')}
+      ${pieceColumn(career, 'burner')}
+      ${flowArrow(air ? String(air.gets) : 'air', !air || air.state === 'balanced' ? 'good' : 'poor')}
+      ${column('compressor', 'Compressor', 'feeds air to the burner', `<div class="piece-name">${escapeHtml(compressor.name)}${fitted ? ` <span class="cond ${condClass(fitted.cond)}">${percent(fitted.cond)}</span>` : ''}</div>
+        <button class="small" data-do="slot" data-id="compressor">Change it</button>`)}
+    </div>
+    ${verdict(career, spec, air)}
+    <div class="bench-foot">${results(career, spec, spare)}
+      <div class="bench-buttons">${changes && plan.into ? '<button data-do="benchreset">Put it back</button>' : '<button data-do="open" data-id="home">Test run</button>'}
+        <button data-do="fire">Fire it up</button>${spare ? '<button data-do="buildfit">Build it and fit it</button>' : ''}<button data-do="buildit" class="primary"${canBuild(career) ? '' : ' disabled'}>Build it</button></div>
+    </div>`;
+}
+
+/** One piece of the engine: its name, the box it is drawn in, what it is and its setting. */
+const column = (kind, name, does, what) => `<div class="bench-col"><h2>${name}</h2><div class="sub">${does}</div><div class="bench-spot" data-piece="${kind}"></div>
+  <div class="card-part">${what}${setting(kind)}</div></div>`;
+
+/** A burner or turbine: the arrows go through everywhere one could come from (the engine's own, the shelf, a spare engine). */
+function pieceColumn(career, kind) {
+  const sources = pieceSources(career, kind, plan.into), k = sources.findIndex((s) => s.id === plan[kind]), { id, item, piece } = sources[k];
+  const engine = PARTS.engines[piece.part], from = id === plan.into ? 'its own' : item.kind ? 'loose piece' : 'from a spare engine';
+  const { gains, costs } = describeStats(pieceStats(kind, rolledStats(engine, piece.roll)));
+  const arrow = (d, mark, label) => `<button data-do="swap" data-id="${kind}:${d}" aria-label="${label} ${kind}"${sources.length > 1 ? '' : ' disabled'}>${mark}</button>`;
+  return column(kind, PIECES[kind].name, PIECES[kind].does, `<div class="piece-swap">${arrow(-1, '&#8249;', 'Previous')}
+    <div><div class="piece-name">${escapeHtml(engine.name)} <span class="cond ${condClass(piece.cond)}">${percent(piece.cond)}</span></div><div class="sub">${k + 1} of ${sources.length}, ${from}</div></div>${arrow(1, '&#8250;', 'Next')}</div>
+    <div class="piece-does">${gains.length || costs.length ? `<span class="gain">${escapeHtml(gains.join(', '))}</span> <span class="cost">${escapeHtml(costs.join(', '))}</span>` : '<span class="even">The baseline.</span>'}</div>`);
+}
+
+/** Between two pieces: what goes from one to the next. */
+const flowArrow = (label, look) => `<div class="bench-flow ${look}"><svg viewBox="0 0 100 50" aria-hidden="true"><path d="M98 12H34V2L3 25l31 23V38h64z"/></svg><span>${label}</span></div>`;
+
+/** A piece's setting: a step down, where it stands, a step up. */
+function setting(key) {
+  const { label, down, up } = TUNING[key], v = plan.set[key];
+  const step = (d, text) => `<button data-do="tune" data-id="${key}:${d}" aria-label="${label}: ${d < 0 ? down : up}"${Math.abs(v + d) > TUNE_MAX ? ' disabled' : ''}>${text}</button>`;
+  const pips = Array.from({ length: TUNE_MAX * 2 + 1 }, (_, i) => i - TUNE_MAX).map((at) => `<i class="${at === v ? 'on' : at === 0 ? 'mid' : ''}"></i>`).join('');
+  return `<div class="tune-row">${step(-1, '&#8722;')}<div class="pips" role="img" aria-label="${label} setting ${v} of ${TUNE_MAX}">${pips}</div>${step(1, '+')}</div><div class="tune-ends"><span>${down}</span><span>${up}</span></div>`;
 }
 
 const VERDICTS = {
-  balanced: ['gain', 'Balanced. Both give all they have.'],
-  starved: ['cost', 'Starved. The burner wants more air than the compressor has: it runs hot and loses push. Fit a bigger compressor, turn the compressor up or the burner down.'],
-  surging: ['cost', 'Surging. The compressor gives more air than the burner can use: the engine stalls easily and the pod twitches. Fit a smaller compressor, turn the compressor down or the burner up.'],
+  balanced: ['gain', 'Balanced', 'Both give all they have.'],
+  starved: ['cost', 'Starved: runs hot, loses push', 'Turn the compressor up or the burner down, or fit a bigger compressor.'],
+  surging: ['cost', 'Surging: stalls easily, twitchy', 'Turn the compressor down or the burner up, or fit a smaller compressor.'],
 };
 
-/** How much air the burner wants and the compressor gives, side by side. */
-function airflowBars(spec) {
-  const air = engineAir(spec), compressor = PARTS.compressor[spec.parts.compressor];
-  if (!air) return `<div class="sub">As it was sold: its maker matched it to every compressor. Change a piece or a setting and the burner has to suit your ${escapeHtml(compressor.name)}.</div>`;
-  const bar = (label, v) => `<div class="air"><label>${escapeHtml(label)}</label><div class="bar"><i style="width:${Math.max(4, Math.min(100, (v - 75) * 1.8))}%"></i></div><span>${v}</span></div>`;
-  const [cls, says] = VERDICTS[air.state];
-  return `<div class="airflow ${cls}-air">${bar('Burner wants', air.wants)}${bar(`${compressor.name} gives`, air.gets)}</div><div class="${cls}">${says}</div>`;
-}
-
-function settingRow(key) {
-  const { label, down, up } = TUNING[key], v = plan.set[key];
-  const step = (d, text) => `<button data-do="tune" data-id="${key}:${d}" aria-label="${label}: ${d < 0 ? down : up}"${Math.abs(v + d) > TUNE_MAX ? ' disabled' : ''}>${text}</button>`;
-  return `<div class="tune-row"><label>${label}</label><span class="tags">${down}</span>${step(-1, '&#8722;')}<b>${v > 0 ? '+' : ''}${v}</b>${step(1, '+')}<span class="tags">${up}</span></div>`;
-}
-
-/** The points left under your league's limit, or the warnings if it is over it or breaks your next event's rule. */
-function limitLine(career, spec) {
-  const { limit } = leagueEntry(career.season), rating = ratingAsNew(spec), left = limit - rating;
-  return entryWarnings(career, spec, ['engines']) + (limit && left >= 0
-    ? `<div class="limit">Rates <b>${rating}</b> as new: <b>${left === 0 ? 'right on' : `${left} point${left === 1 ? '' : 's'} under`}</b> the ${escapeHtml(LEAGUES[leagueOf(career.season)].name)}'s limit of ${limit}.</div>`
-    : '');
+/** Under the pieces: how the burner and the compressor get on, what the stand's dials say, and anything in the way of building. */
+function verdict(career, spec, air) {
+  const [cls, short, more] = air ? VERDICTS[air.state] : ['gain', 'As it was sold', 'Its maker matched it to every compressor. You never have to change it.'];
+  const engines = career.items.filter((it) => it.slot === 'engines');
+  const alone = engines.length === 1 && !career.pieces.length
+    ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap. <button class="small" data-do="open" data-id="shop">Look in the junk yard</button></div>' : '';
+  const locked = benchLocked(career, plan) ? '<div class="cost">Your build is locked until this championship ends, so the engine on your pod stays as it is.</div>' : '';
+  return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines'])}</div>`;
 }
 
 /** What the stand's dials say once it has run. */
-function readings(spec) {
-  const T = TUNING_DEFAULTS, b = podBuild(spec, 1), air = engineAir(spec);
+function readings(spec, air) {
+  const T = TUNING_DEFAULTS, b = podBuild(spec, 1);
   const heat = Math.min(1, T.heatRate * b.heat / (T.coolRate * b.cooling * openCooling(b, T))), red = T.overstressHeat + b.redLine - 1;
   const sound = !air || air.state === 'balanced' ? 'It runs clean.' : air.state === 'starved' ? 'It gasps at full revs.' : 'It coughs when the revs drop.';
-  return `<div class="against">On the stand:</div><div>${sound} Flat out with the vents open it holds ${percent(heat)} heat, and its red line is ${percent(red)}.</div>`;
+  return `${sound} Flat out it holds ${percent(heat)} heat, red line ${percent(red)}.`;
 }
 
-/** Loose burners and turbines: repair them or sell them. */
+/** What the plan's engine does to your pod: the figures that matter most, then whatever else moves. */
+const HEADLINES = { cooling: 'Cooling', response: 'Spool-up', redLine: 'Red line', durability: 'Hard wearing' };
+function results(career, spec, spare) {
+  const before = garageSpec(career), now = podStats(before, 1), then = podStats(spec, 1), { limit } = leagueEntry(career.season);
+  const rating = ratingAsNew(spec), left = limit - rating, speed = topSpeedKmh(then) - topSpeedKmh(now);
+  const figure = (label, change, text) => `<div class="figure"><label>${label}</label><b class="${change > 0 ? 'gain' : change < 0 ? 'cost' : ''}">${change ? `${change > 0 ? '+' : ''}${text}` : 'same'}</b></div>`;
+  const points = (key) => (key === 'redLine' ? Math.round(then.redLineHeat * 100) - Math.round(now.redLineHeat * 100) : Math.round((then[key] / now[key] - 1) * 100));
+  const { better, worse } = compareBuilds(before, spec), rest = [...better, ...worse].filter((r) => r.key !== 'speed' && !(r.key in HEADLINES)).map((r) => r.text);
+  return `<div class="bench-results"><div class="figures"><div class="figure"><label>Pod rating, as new</label><b>${rating}</b>${limit && left >= 0
+    ? ` <span class="sub" title="${escapeHtml(LEAGUES[leagueOf(career.season)].name)}">${left === 0 ? 'right on' : `${left} under`} the limit of ${limit}</span>` : ''}</div>
+    ${figure('Top speed', speed, `${speed} km/h`)}${Object.entries(HEADLINES).map(([key, label]) => figure(label, points(key), `${points(key)}%`)).join('')}</div>
+    <div class="sub" title="${escapeHtml(rest.join(', '))}">${spare ? 'On your pod, against the engine it has.' : 'Against your pod now.'}${rest.length ? ` Also ${escapeHtml(rest.join(', '))}.` : ''}</div></div>`;
+}
+
+/** Loose burners and turbines, while the list is open: repair them or sell them. */
 function shelf(career) {
-  if (!career.pieces.length) return '';
-  return `<h2>On the shelf</h2>${career.pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${percent(p.cond)}</div>
-    ${repairCost(p) ? `<button data-do="piecefix" data-id="${p.id}"${career.credits ? '' : ' disabled'}>Repair &#183; ${credits(repairCost(p))}</button>` : ''}<button data-do="piecesell" data-id="${p.id}">Sell &#183; ${credits(sellPrice(p))}</button></div>`).join('')}`;
+  if (!career.pieces.length || !shelfOpen) return '';
+  return `<div class="bench-shelf">${career.pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${percent(p.cond)}</div>
+    ${repairCost(p) ? `<button data-do="piecefix" data-id="${p.id}"${career.credits ? '' : ' disabled'}>Repair &#183; ${credits(repairCost(p))}</button>` : ''}<button data-do="piecesell" data-id="${p.id}">Sell &#183; ${credits(sellPrice(p))}</button></div>`).join('')}</div>`;
 }
 
 /* ---------- Clicks ---------- */
@@ -166,8 +199,12 @@ function build(career, fit) {
  */
 export const benchActions = {
   stand: (career, id) => openBench(career, id),
-  pickburner: (_, id) => { plan.burner = id; fired = false; },
-  pickturbine: (_, id) => { plan.turbine = id; fired = false; },
+  swap: (career, id) => {
+    const [kind, d] = id.split(':'), ids = pieceSources(career, kind, plan.into).map((s) => s.id);
+    plan[kind] = ids[(ids.indexOf(plan[kind]) + Number(d) + ids.length) % ids.length];
+    fired = false;
+  },
+  shelf: () => { shelfOpen = !shelfOpen; },
   tune: (_, id) => { const [key, d] = id.split(':'); plan.set = cleanTuning({ ...plan.set, [key]: plan.set[key] + Number(d) }); fired = false; },
   benchreset: (career) => openBench(career, plan.into),
   fire: () => { fired = true; },

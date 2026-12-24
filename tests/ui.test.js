@@ -446,13 +446,39 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     check('the bench leaves an engine as it was sold alone', (await text('#hangar-panel')).includes('As it was sold') && await page.locator('[data-do="buildit"]').isDisabled());
     await click('#hangar-panel [data-do="tune"][data-id="turbine:1"]');
+    check('with one engine there is nothing to swap in', await page.locator('[data-do="swap"]').evaluateAll((all) => all.length === 4 && all.every((b) => b.disabled)));
     await click('#hangar-panel [data-do="fire"]');
     check('it shows the airflow, the limit and how it runs', await text('#hangar-panel').then((page) => ['Burner wants', 'under', 'It runs clean'].every((said) => page.includes(said))));
     check('and builds nothing until told to', !(await career()).items.some((it) => it.build));
     await page.fill('#engine-name', 'Old Smokey');
     await click('#hangar-panel [data-do="buildit"]');
-    const engine = await career().then((c) => c.items.find((it) => it.id === c.fitted.engines));
+    const built = await career(), engine = built.items.find((it) => it.id === built.fitted.engines);
     check('a built engine is saved, on the pod', engine.name === 'Old Smokey' && engine.build.set.turbine === 1, JSON.stringify(engine));
+    // A second engine: its burner goes into a new one, built and fitted in one go.
+    await page.evaluate(async () => {
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), { addItem } = await import('/shared/garage.js');
+      addItem(saved, { slot: 'engines', part: 'warden', cond: 0.7 });
+      addItem(saved, { slot: 'engines', part: 'strada', cond: 0.6 });
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
+    await page.selectOption('#engine-stand', 'new');
+    await click('#hangar-panel [data-do="swap"][data-id="burner:1"]');
+    await click('#hangar-panel [data-do="swap"][data-id="turbine:1"]');
+    await click('#hangar-panel [data-do="buildfit"]');
+    const mixed = await career().then((c) => ({ on: c.items.find((it) => it.id === c.fitted.engines), loose: c.pieces.map((p) => `${p.part} ${p.kind}`).sort() }));
+    check('two spares make a new engine, fitted, with the rest loose', mixed.on.build?.burner.part === 'strada' && mixed.on.build.turbine.part === 'warden'
+      && mixed.loose.join() === 'strada turbine,warden burner', JSON.stringify(mixed));
+    await click('#hangar-panel [data-do="shelf"]');
+    await click('#hangar-panel [data-do="piecesell"]');
+    check('and a loose piece can be sold', (await career()).pieces.length === 1);
+    // Back to the same career as before for what follows.
+    await page.evaluate((c) => localStorage.setItem('pod-proto.career.v2', JSON.stringify(c)), built);
+    await go('?autodrive&menu=hangar');
+    await shown('#hangar');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="build"]').click());
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="home"]').click());
     await click('#hangar-panel [data-do="tracks"]');

@@ -67,28 +67,77 @@
 .bench-row input[type=color] { height: 24px; padding: 0; }
 .bench-row .val { text-align: right; color: #fff2dc; }
 
-/* The engine bench: where each piece comes from, the air it gets and the settings. */
-#hangar .bench-list { gap: 4px; }
-#hangar .bench-list button { padding: 6px 10px; font-size: 13px; letter-spacing: 0.04em; text-transform: none; }
-#hangar .bench-list button.on { border-color: var(--hud-fg); background: rgba(255, 207, 138, 0.16); }
-#hangar .bench-list button .tags { display: block; margin-top: 2px; font-size: 11px; }
-#hangar .bench-list .worn { color: #ffb347; }
-#hangar .bench-list .bad { color: #ff7a55; }
-.air { display: grid; grid-template-columns: 1fr 120px 28px; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
-.air .bar { height: 10px; background: #2a1d12; border: 1px solid var(--hud-line); }
-.air .bar i { display: block; height: 100%; background: #b98a4e; }
-.air span { text-align: right; color: #fff2dc; }
-.gain-air .bar i { background: var(--hud-ok); }
-.cost-air .bar i { background: #ff7a55; }
-.tune-row { display: grid; grid-template-columns: 78px 1fr 28px 24px 28px 1fr; gap: 5px; align-items: center; margin: 5px 0; font-size: 12px; }
-#hangar .tune-row button { padding: 3px 0; font-size: 14px; }
-.tune-row b { text-align: center; color: #fff2dc; font-weight: normal; }
-.tune-row .tags { font-size: 11px; }
-.tune-row label + .tags { text-align: right; }
-#hangar .limit { color: var(--hud-dim); line-height: 1.4; }
-#hangar .limit b { color: #fff2dc; }
-#hangar .name-row { grid-template-columns: 70px 1fr; margin: 12px 0; }
-#hangar .name-row input { width: 100%; padding: 5px 7px; }
+/* The engine bench (client/engineBench.js) fills the screen: three columns, one per piece, each drawn in 3D in its .bench-spot. */
+#hangar[data-panel="build"] :is(#hangar-stats, #hangar-bar) { display: none; }
+#hangar[data-panel="build"] #hangar-panel { width: 100%; display: flex; flex-direction: column; padding: 12px 24px 0; background: none; border: 0; overflow: hidden; }
+#hangar[data-panel="build"] .hangar-head { justify-content: flex-start; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
+#hangar[data-panel="build"] .hangar-head h1 { margin-right: 10px; }
+.hangar-head label { color: var(--hud-dim); }
+.hangar-head :is(input, select) { height: 32px; box-sizing: border-box; padding: 0 9px; background: #1c130b; color: #fff2dc; border: 1px solid var(--hud-line); font-family: var(--mono); font-size: 13px; }
+.hangar-head select { max-width: 280px; }
+.hangar-head input { width: 200px; }
+#hangar[data-panel="build"] .hangar-head button { height: 32px; margin: 0; padding: 0 14px; font-size: 13px; color: #fff2dc; }
+#hangar[data-panel="build"] .hangar-head [data-do="close"] { margin-left: auto; }
+#hangar .hangar-head button.on { background: #4a3218; border-color: var(--hud-fg); }
+.bench-pieces { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template: auto auto minmax(120px, 1fr) auto / minmax(0, 1fr) 84px minmax(0, 1fr) 84px minmax(0, 1fr); width: 100%; max-width: 1500px; margin: 0 auto; }
+.bench-col { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; text-align: center; }
+.bench-spot { grid-row: 3; }
+#hangar .bench-col h2 { margin: 4px 0 0; font-size: 19px; letter-spacing: 0.04em; color: var(--hud-fg); }
+.bench-col .card-part { grid-row: 4; margin: 0; padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; background: rgba(24, 16, 10, 0.93); }
+.bench-col .card-part:is(:hover, :focus-within) { border-color: var(--hud-line); }
+#hangar .bench-col .card-part button { margin: 0; }
+#hangar .bench-col .card-part > button { align-self: center; margin-top: 6px; }
+.piece-swap { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 8px; align-items: center; }
+#hangar .piece-swap button, #hangar .tune-row button { height: 36px; padding: 0; font-size: 20px; line-height: 1; }
+.piece-name { color: #fff2dc; font-size: 16px; }
+.piece-name .cond { font-size: 13px; }
+.piece-does { min-height: 32px; margin: 5px 0 6px; font-size: 12px; line-height: 16px; }
+.tune-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--hud-line); }
+.pips { display: flex; align-items: center; justify-content: space-evenly; }
+.pips i { width: 7px; height: 9px; background: rgba(255, 207, 138, 0.3); }
+.pips i.mid { height: 16px; }
+.pips i.on { height: 26px; background: var(--hud-fg); }
+.tune-ends { display: flex; justify-content: space-between; margin-top: 3px; color: var(--hud-dim); }
+.bench-flow { grid-row: 3; position: relative; display: flex; align-items: center; justify-content: center; }
+.bench-flow svg { width: 84px; fill: var(--hud-ok); stroke: #17100a; stroke-width: 2; }
+.bench-flow.poor svg { fill: #ff7a55; }
+.bench-flow.heat svg { fill: #ff9a3c; }
+.bench-flow span { position: absolute; padding-left: 20px; color: #17100a; font-size: 15px; font-weight: bold; }
+.bench-verdict { width: 100%; max-width: 1500px; box-sizing: border-box; margin: 10px auto; padding: 9px 16px; text-align: center; font-size: 14px; line-height: 1.5; background: rgba(24, 16, 10, 0.93); border: 1px solid var(--hud-ok); }
+#hangar .bench-verdict.cost { border-color: #ff7a55; color: inherit; }
+#hangar .bench-verdict.gain { color: inherit; }
+.bench-verdict b { color: #fff2dc; }
+.bench-verdict > div > span { margin: 0 8px; }
+#hangar .bench-verdict button.small { margin: 0 0 0 8px; padding: 3px 10px; }
+.bench-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 -24px; padding: 9px 24px 11px; background: #17100a; border-top: 1px solid var(--hud-line); }
+.bench-results { flex: 1 1 520px; min-width: 0; }
+.bench-results > .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.figures { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-bottom: 3px; }
+.figure label { display: block; color: var(--hud-dim); }
+#hangar .figure b { font-size: 17px; font-weight: normal; color: #fff2dc; }
+#hangar .figure b.gain { color: var(--hud-ok); }
+#hangar .figure b.cost { color: #ff7a55; }
+.bench-buttons { display: flex; gap: 10px; }
+#hangar .bench-buttons button { height: 42px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+#hangar .bench-buttons button.primary { min-width: 130px; font-size: 17px; }
+@media (max-width: 1150px), (max-height: 640px) {
+  .hangar-head label, #hangar .bench-col h2 + .sub { display: none; }
+  .hangar-head select { max-width: 220px; }
+  .hangar-head input { width: 150px; }
+  #hangar[data-panel="build"] #hangar-panel { padding-top: 8px; }
+  .bench-pieces { grid-template-rows: auto auto minmax(80px, 1fr) auto; }
+  .bench-col .card-part { padding: 6px 10px; }
+  .bench-verdict { margin: 6px auto; padding: 4px 10px; font-size: 12px; }
+  .bench-verdict > div > span { margin: 0 4px; }
+  .bench-foot { padding-block: 5px 6px; }
+  .bench-results { flex-basis: 420px; }
+  .figures { gap: 2px 10px; font-size: 11px; }
+  #hangar .figure b { font-size: 14px; }
+  .bench-buttons { gap: 6px; }
+  #hangar .bench-buttons button { height: 34px; padding: 0 9px; font-size: 12px; }
+  #hangar .bench-buttons button.primary { min-width: 90px; font-size: 14px; }
+}
+.bench-shelf { position: absolute; z-index: 1; top: 54px; right: 24px; width: 380px; max-height: 60%; overflow-y: auto; box-sizing: border-box; padding: 12px 12px 4px; background: #1c130b; border: 1px solid var(--hud-fg); }
 
 /* Stats: a bar from the middle (stock parts), and the change a part would make on top of it. */
 #hangar-stats h2 { margin: 10px 0 4px; }

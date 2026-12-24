@@ -40,6 +40,14 @@ Versions stay below 1.0 until the first full release.
 ### Changed
 - The pages find their files by relative paths, so the game also runs from a subfolder of a web address
 
+## [0.58.0] - 2026-12-24
+
+### Changed
+- **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
+- What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
+- Loose pieces are behind a button at the top, to repair or sell
+- **Fire it up** spins the turbine and lights the burner
+
 ## [0.57.0] - 2026-12-24
 
 ### Changed
