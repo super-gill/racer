@@ -7,18 +7,16 @@
  * re-emitted into the local event list, so the HUD, effects and pod drawing work exactly as they do
  * in a solo race.
  */
-import { NET_PATH, SIM_TUNING_KEYS, unpackPod, unpackRace, unpackEvent, versionMismatchText } from '../shared/netState.js';
+import { NET_PATH, SIM_TUNING_KEYS, unpackPod, blendPod, unpackRace, unpackEvent, versionMismatchText } from '../shared/netState.js';
 import { VERSION } from '../shared/config.js';
 import { pods, race } from '../shared/race.js';
 import { emit } from '../shared/events.js';
-import { wrapAngle } from '../shared/utils.js';
 
 const TOKEN_KEY = 'pod-proto.lan-token';     // per tab (sessionStorage), so a refresh gets your seat back
 // Play back this far behind the host. Enough to cover snapshots arriving unevenly: Node's timers on
 // Windows only fire every 15.6 ms, so the host sends in uneven bursts.
 const DELAY = 0.05;
 const OFFSET_WINDOW = 1;                     // seconds of arrivals used to judge the host's clock
-const TELEPORT = 25;                         // don't slide a pod across a jump this big (respawns)
 
 export const net = {
   ws: null,
@@ -181,16 +179,7 @@ export function applySnapshots() {
     if (!pb) continue;
     unpackPod(pod, pb);
     const pa = a.pods.get(pod.id);
-    if (!pa || k >= 1 || Math.hypot(pb[1] - pa[1], pb[2] - pa[2]) > TELEPORT) continue;
-    pod.x = pa[1] + (pb[1] - pa[1]) * k;
-    pod.y = pa[2] + (pb[2] - pa[2]) * k;
-    pod.heading = wrapAngle(pa[3] + wrapAngle(pb[3] - pa[3]) * k);
-    // Velocity, spin and acceleration too: the bank, pitch and pod rig read them every frame.
-    pod.vx = pa[4] + (pb[4] - pa[4]) * k;
-    pod.vy = pa[5] + (pb[5] - pa[5]) * k;
-    pod.angVel = pa[6] + (pb[6] - pa[6]) * k;
-    pod.forwardAccel = pa[7] + (pb[7] - pa[7]) * k;
-    pod.z = pa[8] + (pb[8] - pa[8]) * k;                   // height in a jump (see packPod for the order)
+    if (pa && k < 1) blendPod(pod, pa, pb, k);
   }
 
   // Keep a little history behind the playback point, drop the rest.

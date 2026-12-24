@@ -506,7 +506,7 @@ function buildRamps(defs) {
     // A fault's ramps give their own place and width (lateral, halfWidth).
     const { lo, hi } = roadAt(route.id, index);
     const centre = def.lateral ?? (lo + hi) / 2;
-    const halfWidth = def.halfWidth ?? (openCourse && route.id === 0 ? (hi - lo) / 2 + 2 : route.halfWidth);
+    const halfWidth = def.halfWidth ?? (openCourse && route.id === 0 ? (hi - lo) / 2 + 2 : (hi - lo) / 2);
     return {
       route: route.id, index, x: p.x + p.nx * centre, y: p.y + p.ny * centre, centre, tx: p.tx, ty: p.ty, nx: p.nx, ny: p.ny, angle: p.angle, halfWidth, rubble: def.rubble, fault: !!def.fault,
       launch, length: RAMP_LENGTH * launch, rise: RAMP_RISE * launch * launch,

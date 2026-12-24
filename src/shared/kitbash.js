@@ -14,6 +14,8 @@
  */
 /** @type {Record<string, any>} */
 export const KITBASHES = {
+  /* ---------- Yard League ---------- */
+
   // A gun turret between a cow shed's fan and half an airliner.
   mongrel: {
     body: 'garrison', paint: '#6a6a48',
@@ -111,9 +113,310 @@ export const KITBASHES = {
   bulldog: {
     body: 'garrison',
     engines: [
-      { intake: 'shutters', tank: 'garrison', detail: 'garrison', bits: [['teeth', [0.7, 90], { lean: 0 }], ['stacks', [0.1, 10]]] },
-      { intake: 'cyclones', tank: 'bottles', detail: 'deepcut', paint: '#d9a21b', bits: [['jib', [0.2, 14], { size: 0.8 }]] },
+      { fat: 0.88, intake: 'shutters', tank: 'garrison', detail: 'garrison', bits: [['teeth', [0.7, 90], { lean: 0 }], ['stacks', [0.1, 10]]] },
+      { fat: 0.9, intake: 'cyclones', tank: 'bottles', detail: 'deepcut', paint: '#d9a21b', bits: [['jib', [0.2, 14], { size: 0.8 }]] },
     ],
     bits: [['barrels', [0.35, 1.02, 0], { size: 0.8 }], ['sandbags', [-1.35, 0.4, 0], { turn: 90 }]],
   },
+
+  /* ---------- Territory Series ---------- */
+
+  // It was a farm truck. Then Dusk got hold of it.
+  hotrod: {
+    body: 'pickup',
+    engines: { intake: 'grille', tank: 'bottles', detail: 'coach', accent: '#d9a441', bits: [['pipes', [0.1, 60]], ['scoop', [0.5, 0], { color: '#d9a441' }]] },
+    bits: [['mascot', [1.3, 0.38, 0]], ['blade', [-1.3, 1.32, 0], { size: 0.7 }]],
+  },
+  // Two pints, please, and first place.
+  pinta: {
+    body: 'milkfloat',
+    engines: [
+      { intake: 'churn', tank: 'haybarrel', detail: 'backyard', bits: [['crate', [0.0, 4]]] },
+      { intake: 'barnfan', tank: 'cans', detail: 'backyard', paint: '#f0ead8', bits: [['horn', [0.4, 8], { size: 1.3, color: '#5aa27a' }]] },
+    ],
+  },
+  // Cuts a neat line and leaves straw on the racing one.
+  reaper: {
+    body: 'combine',
+    engines: [
+      { intake: 'barnfan', tank: 'haybarrel', detail: 'backyard', bits: [['saw', [0.2, 10]]] },
+      { intake: 'backyard', tank: 'backyard', detail: 'backyard', paint: '#4d6b38', bits: [['stacks', [0.35, 6]], ['weathercock', [-0.6, 0]]] },
+    ],
+  },
+  // Fairground engine. The organ was too heavy.
+  showman: {
+    body: 'roller',
+    engines: [
+      { intake: 'cowls', tank: 'boiler', detail: 'shipyard', bits: [['funnel', [-0.1, 10], { size: 0.8, color: '#241c1c' }]] },
+      { intake: 'churn', tank: 'boiler', detail: 'coach', paint: '#1f5a5a', bits: [['clock', [0.25, 0]], ['parasol', [-0.5, 12]]] },
+    ],
+  },
+  // Grins before it bites.
+  piranha: {
+    body: 'scout',
+    engines: [
+      { intake: 'gasmask', tank: 'cans', detail: 'garrison', bits: [['teeth', [0.55, 92], { lean: 0 }]] },
+      { intake: 'shutters', tank: 'garrison', detail: 'garrison', paint: '#5a5a3a', bits: [['barrels', [0.25, 0]], ['roll', [-0.65, 30]]] },
+    ],
+    bits: [['teeth', [1.05, -0.5, 0.96], { both: true, size: 0.8 }]],
+  },
+  // Goes anywhere, stops nowhere.
+  mudskipper: {
+    body: 'hovercraft',
+    engines: [
+      { intake: 'gasmask', tank: 'cans', detail: 'garrison', bits: [['drum', [0.05, 0], { color: '#c8401e' }]] },
+      { intake: 'prop', tank: 'boiler', detail: 'shipyard', paint: '#4a4a3a', bits: [['aerials', [-0.1, 16], { color: '#c8b070' }]] },
+    ],
+  },
+  // The river ferry, with half a plane to help.
+  packet: {
+    body: 'wheelhouse', paint: '#305070',
+    engines: [
+      { intake: 'prop', tank: 'boiler', detail: 'shipyard', paint: '#305070', bits: [['funnel', [-0.1, 6], { size: 0.85, color: '#d8d0b8' }]] },
+      { intake: 'turbofan', tank: 'droptank', detail: 'boneyard', bits: [['ladder', [0.0, 20], { color: '#c8321e' }]] },
+    ],
+  },
+  // Breaks big rocks into small ones.
+  gravel: {
+    body: 'deepcut',
+    engines: [
+      { intake: 'hopper', tank: 'deepcut', detail: 'deepcut', bits: [['lamps', [0.25, 0], { size: 0.8 }]] },
+      { intake: 'cyclones', tank: 'bottles', detail: 'deepcut', paint: '#5a5e62', bits: [['saw', [0.1, 12], { color: '#d08a20' }]] },
+    ],
+    bits: [['drum', [-1.35, 1.72, 0], { size: 0.7 }]],
+  },
+  // The mobile library. Overdue.
+  bookmobile: {
+    body: 'lorry',
+    engines: [
+      { fat: 0.92, intake: 'garrison', tank: 'garrison', detail: 'garrison', bits: [['crate', [0.15, 6]]] },
+      { intake: 'churn', tank: 'cans', detail: 'backyard', paint: '#5a3020', bits: [['luggage', [0.0, 4], { size: 0.8, color: '#305a50' }]] },
+    ],
+    bits: [['clock', [0.55, 1.24, -0.4]]],
+  },
+  // Shoreside holidays, every one of them at 400 km/h.
+  regatta: {
+    body: 'lifeboat',
+    engines: [
+      { intake: 'cowls', tank: 'boiler', detail: 'shipyard', bits: [['parasol', [-0.1, 6], { size: 1.1, color: '#f0c8a0' }]] },
+      { intake: 'churn', tank: 'haybarrel', detail: 'shipyard', paint: '#e8ddc8', bits: [['anchor', [0.1, 60], { size: 0.85 }]] },
+    ],
+    bits: [['parasol', [-1.2, 0.22, 0.42], { size: 0.8, color: '#c8321e' }]],
+  },
+  // Wendel has not been home for years. Wendel is home.
+  homestead: {
+    body: 'caravan',
+    engines: [
+      { intake: 'churn', tank: 'haybarrel', detail: 'backyard', bits: [['gnome', [0.35, 0], { color: '#c8321e' }], ['weathercock', [-0.4, 0]]] },
+      { intake: 'backyard', tank: 'backyard', detail: 'backyard', paint: '#8a7a4a', bits: [['hen', [0.4, 0], { turn: 30 }], ['hen', [0.0, 8], { turn: 200, size: 0.85 }], ['ladder', [-0.6, 26], { color: '#b0a080' }]] },
+    ],
+    bits: [['gnome', [0.55, 1.22, 0.35], { color: '#f0a030' }]],
+  },
+
+  /* ---------- Homeworld Championship ---------- */
+
+  // One works engine, one from an air force. Guess which was cheaper.
+  oddcouple: {
+    body: 'vellani',
+    engines: [
+      { intake: 'gills', tank: 'vellani', detail: 'vellani', bits: [['scoop', [0.0, 0]]] },
+      { intake: 'ramp', tank: 'droptank', detail: 'boneyard', paint: '#7a7e80', bits: [['blade', [-0.3, 16], { color: '#a85a2c' }]] },
+    ],
+  },
+  // Four hundred passengers had to get off first.
+  jumbo: {
+    body: 'airliner',
+    engines: [
+      { intake: 'turbofan', tank: 'droptank', detail: 'boneyard', bits: [['blade', [-0.4, 10]]] },
+      { intake: 'ramp', tank: 'droptank', detail: 'boneyard', paint: '#8f9a5a', bits: [['tailfin', [-0.3, 10], { size: 0.8 }]] },
+    ],
+    bits: [['dish', [-0.5, 1.1, 0], { color: '#e8e0d0' }]],
+  },
+  // Flattens the opposition, given time.
+  steamroller: {
+    body: 'roller',
+    engines: [
+      { intake: 'hopper', tank: 'deepcut', detail: 'deepcut', bits: [['stacks', [0.2, 8]]] },
+      { intake: 'deepcut', tank: 'boiler', detail: 'deepcut', paint: '#3a3632', bits: [['jib', [0.4, 10], { size: 0.85 }]] },
+    ],
+  },
+  // Two seats. He tells people the other one is for the trophy.
+  wingman: {
+    body: 'trainer',
+    engines: [
+      { intake: 'ramp', tank: 'droptank', detail: 'boneyard', bits: [['blade', [-0.4, 12], { size: 1.1 }]] },
+      { intake: 'bullet', tank: 'vellani', detail: 'boneyard', paint: '#9a9ea2', bits: [['scoop', [0.1, 0], { color: '#d94f30' }]] },
+    ],
+  },
+  // Northern waters, no water.
+  icebreaker: {
+    body: 'hovercraft',
+    engines: [
+      { intake: 'prop', tank: 'boiler', detail: 'shipyard', bits: [['lamps', [0.2, 0], { size: 0.75 }], ['anchor', [-0.4, 72], { size: 0.8 }]] },
+      { intake: 'choppernose', tank: 'droptank', detail: 'boneyard', bits: [['propeller', [-0.1, 6], { color: '#e0b020' }]] },
+    ],
+  },
+  // The boat train, minus the boat and the train.
+  sunliner: {
+    body: 'zephyr',
+    engines: [
+      { intake: 'grille', tank: 'coach', detail: 'coach', bits: [['mascot', [0.6, 0], { size: 1.2 }]] },
+      { intake: 'turbofan', tank: 'droptank', detail: 'boneyard', bits: [['horn', [0.3, 10], { color: '#c9963a', size: 1.2 }]] },
+    ],
+  },
+  // Sees more down there than she lets on.
+  nautilus: {
+    body: 'bell',
+    engines: [
+      { fat: 0.95, intake: 'prop', tank: 'boiler', detail: 'shipyard', bits: [['coil', [0.1, 6]]] },
+      { intake: 'cowls', tank: 'bottles', detail: 'shipyard', paint: '#4a3a52', bits: [['drum', [0.05, 0], { color: '#7a2f5f' }]] },
+    ],
+  },
+  // Supplies must get through. So must the rest of it.
+  convoy: {
+    body: 'lorry',
+    engines: [
+      { fat: 0.92, intake: 'garrison', tank: 'garrison', detail: 'garrison', bits: [['sandbags', [0.35, 4]], ['aerials', [-0.35, 14], { color: '#c8321e' }]] },
+      { fat: 0.92, intake: 'gasmask', tank: 'cans', detail: 'garrison', bits: [['barrels', [0.2, 0]]] },
+    ],
+    bits: [['roll', [1.05, 0.42, 0], { turn: 90, size: 0.7 }]],
+  },
+  // Forty tonnes when full. It is always full.
+  avalanche: {
+    body: 'dumper',
+    engines: { intake: 'hopper', tank: 'deepcut', detail: 'deepcut', bits: [['stacks', [0.15, 8]], ['lamps', [-0.5, 0], { size: 0.7 }]] },
+  },
+  // Runs silent. Well, quieter.
+  periscope: {
+    body: 'submarine',
+    engines: [
+      { fat: 0.95, intake: 'prop', tank: 'boiler', detail: 'shipyard', bits: [['blade', [-0.35, 0], { size: 0.9 }]] },
+      { intake: 'cowls', tank: 'boiler', detail: 'shipyard', bits: [['dish', [0.1, 6], { color: '#e8e0c0' }]] },
+    ],
+  },
+  // Swims upriver, bites helicopters. Is a helicopter.
+  bullshark: {
+    body: 'chopper',
+    engines: [
+      { intake: 'choppernose', tank: 'droptank', detail: 'boneyard', bits: [['teeth', [0.4, 92], { lean: 0 }]] },
+      { intake: 'ramp', tank: 'cans', detail: 'garrison', paint: '#8a8a7a', bits: [['barrels', [0.2, 0]], ['tailfin', [-0.75, 20], { size: 0.65 }]] },
+    ],
+  },
+  // Bought at the laboratory's closing down sale.
+  surplusX: {
+    body: 'lab',
+    engines: [
+      { intake: 'rings', tank: 'lab', detail: 'lab', bits: [['coil', [0.0, 4]]] },
+      { intake: 'cyclones', tank: 'bottles', detail: 'deepcut', bits: [['dish', [0.35, 0], { color: '#80c0d0' }]] },
+    ],
+  },
+
+  /* ---------- Sector Tour ---------- */
+
+  // Sunday best.
+  azzurra: { body: 'barchetta', engines: { intake: 'vellani', tank: 'vellani', detail: 'vellani', bits: [['blade', [-0.3, 0], { size: 0.8 }]] } },
+  // Nobody has seen it switched off.
+  halcyon: { body: 'torus', engines: { intake: 'rings', tank: 'lab', detail: 'lab', bits: [['coil', [0.1, 4], { color: '#f2c14e' }]] } },
+  // Do not stand behind it, in front of it or near it.
+  reentry: {
+    body: 'capsule',
+    engines: [
+      { intake: 'comb', tank: 'lab', detail: 'lab', bits: [['dish', [0.2, 0], { color: '#f0f1ee' }]] },
+      { intake: 'hopper', tank: 'bottles', detail: 'deepcut', bits: [['lamps', [0.15, 0], { size: 0.75 }]] },
+    ],
+  },
+  // Ex air force. The teeth came later.
+  hammerhead: {
+    body: 'trainer', paint: '#4d6a78',
+    engines: { intake: 'ramp', tank: 'droptank', detail: 'boneyard', bits: [['teeth', [0.35, 92], { lean: 0 }], ['blade', [-0.4, 14]]] },
+    bits: [['teeth', [1.2, -0.42, 0.33], { both: true, size: 0.7, turn: 12 }]],
+  },
+  // Lighter than its own paperwork.
+  feather: { body: 'halo', engines: { intake: 'bullet', tank: 'vellani', detail: 'vellani', bits: [['blade', [-0.2, 0], { size: 0.7 }]] } },
+  // Older than the league. Still quicker than half of it.
+  thunderer: { body: 'record', engines: { intake: 'gills', tank: 'coach', detail: 'coach', bits: [['pipes', [0.15, 50]], ['pipes', [0.15, -40], { lean: -10 }]] } },
+  // Built to be hard to see. Everybody has seen it.
+  viper: { body: 'needle', engines: { intake: 'ramp', tank: 'droptank', detail: 'vellani', bits: [['blade', [-0.35, 20]], ['scoop', [0.2, -10]]] } },
+  // Her grandmother won the first Tour in it.
+  heirloom: { body: 'coach', engines: { intake: 'grille', tank: 'coach', detail: 'coach', bits: [['mascot', [0.5, 0], { size: 1.3 }]] } },
+  // Volker does not go round things.
+  bunker: {
+    body: 'casemate',
+    engines: { intake: 'gasmask', tank: 'garrison', detail: 'garrison', bits: [['barrels', [0.25, 0]], ['sandbags', [-0.45, 4]]] },
+    bits: [['aerials', [-1.4, 0.8, -0.5], { color: '#c8b070' }]],
+  },
+  // Champagne in the boot, chauffeur in the rain.
+  soiree: {
+    body: 'towncar',
+    engines: { intake: 'coach', tank: 'coach', detail: 'coach', bits: [['parasol', [0.0, 8]], ['mascot', [0.55, 0]]] },
+  },
+  // Launched twice, landed once.
+  sputter: {
+    body: 'probe',
+    engines: [
+      { intake: 'comb', tank: 'lab', detail: 'lab', bits: [['dish', [0.2, 0], { size: 1.2, color: '#f0e0c0' }]] },
+      { intake: 'turbofan', tank: 'lab', detail: 'boneyard', bits: [['coil', [0.0, 4]]] },
+    ],
+  },
+  // Deep, cold and patient.
+  leviathan: {
+    body: 'submarine',
+    engines: { intake: 'prop', tank: 'bottles', detail: 'shipyard', bits: [['blade', [-0.3, 12]], ['scoop', [0.35, -8]]] },
+  },
+
+  /* ---------- Grand Circuit ---------- */
+
+  // The one to beat.
+  nocturne: { body: 'needle', engines: { intake: 'gills', tank: 'vellani', detail: 'vellani', bits: [['blade', [-0.3, 0]]] } },
+  // Records are there to be read out.
+  bluestreak: { body: 'record', engines: { intake: 'bullet', tank: 'coach', detail: 'coach', bits: [['pipes', [0.15, 52]]] } },
+  // Arrives late, leaves first.
+  duchess: { body: 'towncar', engines: { intake: 'grille', tank: 'coach', detail: 'coach', bits: [['mascot', [0.55, 0], { size: 1.3 }], ['blade', [-0.4, 14], { size: 0.8 }]] } },
+  // Every bolt weighed, twice.
+  apex: { body: 'halo', engines: { intake: 'gills', tank: 'vellani', detail: 'vellani', bits: [['blade', [-0.3, 24], { size: 0.8 }], ['blade', [-0.3, -24], { size: 0.8 }]] } },
+  // Loud, low and orange.
+  scorpion: { body: 'barchetta', engines: { intake: 'bullet', tank: 'vellani', detail: 'vellani', bits: [['pipes', [0.2, 55]], ['scoop', [0.3, 0]]] } },
+  // White coats in the pit lane.
+  protocol: { body: 'lab', engines: { intake: 'rings', tank: 'lab', detail: 'lab', bits: [['dish', [0.15, 0], { color: '#f0f1ee' }]] } },
+  // Claret, and plenty of it.
+  claret: { body: 'coach', engines: { intake: 'bullet', tank: 'coach', detail: 'coach', bits: [['pipes', [0.1, 52]], ['clock', [0.45, 0], { size: 0.8 }]] } },
+  // Has been round the planet the other way.
+  splashdown: { body: 'capsule', engines: { intake: 'rings', tank: 'lab', detail: 'lab', bits: [['blade', [-0.35, 0], { size: 0.8 }]] } },
+  // It hums. Do not ask it to stop.
+  eventide: { body: 'torus', engines: { intake: 'comb', tank: 'lab', detail: 'lab', bits: [['coil', [0.25, 4]], ['coil', [-0.35, 4], { size: 0.8 }]] } },
+  // Phones home every lap.
+  pathfinder: { body: 'probe', engines: { intake: 'lab', tank: 'lab', detail: 'lab', bits: [['dish', [0.1, 0], { size: 1.2, color: '#f0f1ee' }]] } },
+  // Built for one driver, and measured twice.
+  greenback: { body: 'vellani', engines: { intake: 'vellani', tank: 'vellani', detail: 'vellani', bits: [['blade', [-0.25, 18], { size: 0.9 }], ['scoop', [0.25, -6]]] } },
+  // The night express. Mind the doors.
+  express: { body: 'zephyr', engines: { intake: 'coach', tank: 'coach', detail: 'coach', bits: [['horn', [0.45, 0], { size: 1.3, color: '#c9963a' }], ['blade', [-0.4, 0], { size: 0.8 }]] } },
 };
+
+/**
+ * Prototypes: factory built, one a maker, drawn the same way (client/protoBodies.js). name, maker, livery: what it is
+ * shown in. A maker that lends works pods (deals.js) lends its prototype, in its own works colours. The rest are
+ * waiting for their makers.
+ */
+/** @type {Record<string, any>} */
+export const PROTOTYPES = {
+  citadel: { name: 'Citadel', maker: 'garrison', body: 'citadel', engines: { intake: 'citadel', tank: 'garrison', detail: 'garrison' },
+    livery: { base: '#3c4236', accent: '#ff5a2a', trim: '#14160f', pattern: 'plain', number: 1, font: 'stencil', metal: 0.3, wear: 0 } },
+  manta: { name: 'Manta', maker: 'vellani', body: 'manta', engines: { intake: 'manta', tank: 'vellani', detail: 'vellani' },
+    livery: { base: '#a8101c', accent: '#f4f1ea', trim: '#152238', pattern: 'plain', number: 1, font: 'race', metal: 0.5, wear: 0 } },
+  mole: { name: 'Mole', maker: 'deepcut', body: 'mole', engines: { intake: 'mole', tank: 'deepcut', detail: 'deepcut' },
+    livery: { base: '#f0b21a', accent: '#f0eee6', trim: '#1a1814', pattern: 'plain', number: 1, font: 'stencil', metal: 0.2, wear: 0 } },
+  champion: { name: 'Champion', maker: 'backyard', body: 'champion', engines: { intake: 'champion', tank: 'coach', detail: 'coach' },
+    livery: { base: '#1f5a30', accent: '#e0b040', trim: '#c8281e', pattern: 'plain', number: 1, font: 'race', metal: 0.35, wear: 0 } },
+  launch: { name: 'Admiral', maker: 'shipyard', body: 'launch', engines: { intake: 'launch', tank: 'coach', detail: 'coach' },
+    livery: { base: '#7a2f16', accent: '#f0e6cc', trim: '#1f3f6a', pattern: 'plain', number: 1, font: 'race', metal: 0.35, wear: 0 } },
+  dart: { name: 'Dart', maker: 'boneyard', body: 'dart', engines: { intake: 'dart', tank: 'droptank', detail: 'boneyard' },
+    livery: { base: '#b9bec2', accent: '#ff6a1a', trim: '#1c1e22', pattern: 'plain', number: 1, font: 'stencil', metal: 0.8, wear: 0 } },
+  gyro: { name: 'X-9', maker: 'lab', body: 'gyro', engines: { intake: 'gyro', tank: 'lab', detail: 'lab' },
+    livery: { base: '#f0f1ee', accent: '#f0c020', trim: '#1d1f22', pattern: 'plain', number: 9, font: 'stencil', metal: 0.2, wear: 0 } },
+  comet: { name: 'Comet', maker: 'coach', body: 'comet', engines: { intake: 'comet', tank: 'coach', detail: 'coach' },
+    livery: { base: '#4a1a40', accent: '#f0e4c4', trim: '#c9963a', pattern: 'plain', number: 1, font: 'race', metal: 0.4, wear: 0 } },
+};
+/** Every pod drawn from its own list of pieces, by spec.kit. */
+export const KITS = { ...KITBASHES, ...PROTOTYPES };
+/** The prototype a maker lends, or undefined. */
+export const prototypeOf = (/** @type {string | null | undefined} */ maker) => Object.keys(PROTOTYPES).find((id) => PROTOTYPES[id].maker === maker);

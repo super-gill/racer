@@ -218,3 +218,62 @@ export function stripes(kit, x, y, w, h, count) {
   }
 }
 
+/** Someone in the seat, from the waist up. at: the seat. */
+export function pilot(kit, [x, y, z], { suit, helmet, visor = 0x14232c, scarf = null, goggles = false }) {
+  kit.put([x, y + 0.3, z], new THREE.CapsuleGeometry(0.2, 0.3, 4, 12).scale(0.85, 1, 1.15), suit, true);
+  for (const s of [-1, 1]) {
+    kit.rod([x + 0.02, y + 0.46, z + s * 0.24], [x + 0.2, y + 0.2, z + s * 0.32], 0.075, suit, true);
+    kit.rod([x + 0.2, y + 0.2, z + s * 0.32], [x + 0.5, y + 0.26, z + s * 0.2], 0.06, suit, true);
+    kit.put([x + 0.52, y + 0.27, z + s * 0.19], new THREE.SphereGeometry(0.075, 8, 6), 0x3a2417, true);
+  }
+  // A face, a helmet round the back and top of it, and a visor or a pair of goggles.
+  const head = [x + 0.04, y + 0.78, z];
+  kit.put([head[0] + 0.02, head[1] - 0.02, z], new THREE.SphereGeometry(0.155, 16, 12), 0xa8744e, true);
+  kit.put(head, new THREE.SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateZ(0.5), helmet, true);
+  if (goggles) for (const s of [-1, 1]) {
+    kit.put([head[0] + 0.15, head[1] + 0.01, z + s * 0.068], ringX(0.052, 0.018, 14, 6), BRASS);
+    kit.put([head[0] + 0.16, head[1] + 0.01, z + s * 0.068], discX(0.05, 14), 0x1a2a30);
+  } else kit.put([head[0] + 0.005, head[1] + 0.0, z], new THREE.SphereGeometry(0.205, 22, 8, Math.PI * 0.62, Math.PI * 0.76, Math.PI * 0.36, Math.PI * 0.22), visor);
+  if (scarf) for (const [i, k] of [[0, 0], [1, 0.09]]) kit.put([x - 0.32, y + 0.58 + k, z + 0.06 - i * 0.1], rounded(0.55, 0.03, 0.12).rotateZ(-0.18 - i * 0.15), scarf, true);
+  if (scarf) kit.put([x, y + 0.58, z], new THREE.TorusGeometry(0.12, 0.05, 6, 14).rotateX(Math.PI / 2), scarf, true);
+}
+
+/** Fills in between a loft's sections, so that a hull is one sweep and not a row of cones. */
+export function sweep(sections, steps = 5) {
+  const curve = (k) => sections.map((s) => s[k] ?? (k === 3 ? 2 : 0));
+  const cols = [0, 1, 2, 3, 4].map(curve), out = [];
+  for (let i = 0; i + 1 < sections.length; i++) for (let j = 0; j < steps; j++) {
+    const t = j / steps;
+    out.push(cols.map((v, k) => {
+      const [a, b, c, d] = [v[Math.max(0, i - 1)], v[i], v[i + 1], v[Math.min(v.length - 1, i + 2)]];
+      const y = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+      return k === 1 || k === 2 ? Math.max(0.005, y) : y;
+    }));
+  }
+  out.push(cols.map((v) => v[v.length - 1]));
+  return out;
+}
+
+/** A piece of skin lifted off a round body: from x0 to x1, and from angle a0 to a1 round it (degrees from the top, positive to the right). */
+export function skin(radius, x0, x1, a0, a1, lift = 0.01, along = 6, round = 6) {
+  const pos = [], index = [];
+  for (let i = 0; i <= along; i++) for (let k = 0; k <= round; k++) {
+    const x = x0 + (x1 - x0) * i / along, a = THREE.MathUtils.degToRad(a0 + (a1 - a0) * k / round), r = radius(x) + lift;
+    pos.push(x, r * Math.cos(a), r * Math.sin(a));
+  }
+  for (let i = 0; i < along; i++) for (let k = 0; k < round; k++) {
+    const a = i * (round + 1) + k, b = a + 1, c = a + round + 1, d = c + 1;
+    index.push(a, b, c, b, d, c);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A flat shape in the XY plane, width thick, centred on z. */
+export const slab = (points, width, z = 0) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: false }).translate(0, 0, z - width / 2);
+
+/** A bent tube through points. */
+export const tube = (kit, points, r, color, painted = true, sides = 7) => kit.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), points.length * 5, r, sides), color, painted);

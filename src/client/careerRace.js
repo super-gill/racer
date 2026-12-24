@@ -116,7 +116,8 @@ export function settleAbandoned() {
   toast('Race abandoned: the damage stays on your pod');
 }
 
-addEventListener('pagehide', () => { settleAbandoned(); settleSeasonRace(); });
+// A replay stands in for the race while it is watched, so it is put away first: the race itself is what counts.
+addEventListener('pagehide', () => { client.replay?.leave(); settleAbandoned(); settleSeasonRace(); });
 
 /**
  * Leaving a season race that has started, by quitting or closing the page: it counts. Out part way, you

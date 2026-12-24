@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey, resetSteering } from './input.js';
-import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, pauseKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -58,7 +58,7 @@ export function setPaused(paused) {
 
 /** Capturing the mouse is allowed while driving with nothing on top of the race. */
 export function mouseWanted() {
-  return usesMouse(client.controlMode) && client.screen === 'race' && !client.paused && client.localPod != null && client.localPod.active
+  return usesMouse(client.controlMode) && client.screen === 'race' && !client.paused && !client.replay && client.localPod != null && client.localPod.active
     && !['tuning', 'help-screen', 'results-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
 }
 
@@ -86,7 +86,7 @@ addEventListener('mousedown', (e) => {
 export function updateSteerRate() {
   const kind = steerKind(trackInfo);
   const steps = takeScroll();
-  if (steps) {
+  if (steps && !client.replay) {
     stepSteerRate(kind, steps);
     toast(`Steering: ${steerRateName(steerRate(kind))} (${kind === 'sprint' ? 'sprints' : 'circuits'})`);
   }
@@ -121,6 +121,7 @@ export function padButtons() {
   const me = client.localPod;
   if (me && (me.state !== 'racing' || me.components.engineL.flameout > 0 || me.components.engineR.flameout > 0)) dropBurners();
   if (!pressed.size) return;
+  if (client.replay) { for (const key of replayKeysOf(pressed)) pressKey(key); return; }
   const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
   if (!driving) {
     for (const key of menuKeysOf(pressed)) {

@@ -614,7 +614,7 @@ export const PodFactory = (() => {
     const group = new THREE.Group();
     if (look) {
       group.add(makerBody(look, spec.livery, { armour: c.armour, paintwork: looks.paint, bits: looks.bits }));
-      if (fit.tow !== undefined) group.userData.towY = fit.tow;
+      if (fit.tow !== undefined) group.userData.tow = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });
       const hull = new THREE.Mesh(latheAlongX(cockpitProfile(c), 24), material);
@@ -678,6 +678,12 @@ export const PodFactory = (() => {
   /* ---------- Links between the parts ---------- */
 
   const CABLE_SEGMENTS = 8;     // a cable is drawn as a chain of short pieces so it can droop and whip
+  /**
+   * What a maker ties its pods together with: a material for rods and fittings, and whether it would rather have a rod
+   * than a cable between the engines where the rigging doesn't say. By the look of the engine's detail.
+   */
+  const RIGGING = { stock: [darkMetal, false], garrison: [coneMetal, true], vellani: [chrome, true], deepcut: [hazardYellow, true], backyard: [rust, false],
+    shipyard: [rust, false], boneyard: [coneMetal, false], lab: [coneMetal, true], coach: [brass, true] };
   const CABLE_SLACK = 0.035;    // a cable is this much longer than the gap it spans at rest, so it hangs a little
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
   const _dir = new THREE.Vector3(), _p0 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _sag = new THREE.Vector3();
@@ -700,43 +706,43 @@ export const PodFactory = (() => {
    *   sagDir    unit vector the slack hangs towards (default straight down)
    *   sagExtra  extra bow, for whipping and flutter (default none)
    */
-  function buildLinks(spec, engines, cockpit) {
+  function buildLinks(spec, engines, cockpit, looks) {
     const group = new THREE.Group();
     group.userData.slot = 'rigging';
     const links = [];
     const e = spec.engine, c = spec.cockpit;
+    const [fitting, rods] = RIGGING[engineLooks(looks, -1)?.detail] ?? RIGGING.stock;
     const strut = spec.links.tether === 'struts';
-    const tetherGeo = new THREE.CylinderGeometry(strut ? 0.09 : 0.06, strut ? 0.09 : 0.06, 1, strut ? 8 : 5);
-    const tetherMat = strut ? darkMetal : cable;
+    const tetherGeo = new THREE.CylinderGeometry(strut ? 0.09 : 0.07, strut ? 0.09 : 0.07, 1, strut ? 8 : 5);
+    const tetherMat = strut ? fitting : cable;
     const addLink = (kind, geo, mat, partA, offsetA, partB, offsetB, joints, flexible) => {
       const segments = flexible ? CABLE_SEGMENTS : 1;
       const mesh = new THREE.InstancedMesh(geo, mat, segments);
       mesh.frustumCulled = false;          // instances move every frame; the pod is always near the camera anyway
       group.add(mesh);
-      const link = { kind, mesh, segments, flexible, partA, offsetA, partB, offsetB, joints: [],
+      const link = { kind, mesh, segments, flexible, partA, offsetA, partB, offsetB, joints: null,
         length: 0, sagDir: new THREE.Vector3(0, -1, 0), sagExtra: new THREE.Vector3() };
-      if (joints) for (let i = 0; i < 2; i++) {
-        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), chrome);
-        group.add(joint);
-        link.joints.push(joint);
+      if (joints) {
+        link.joints = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), fitting === darkMetal ? chrome : fitting, 2);
+        link.joints.frustumCulled = false;
+        group.add(link.joints);
       }
       links.push(link);
     };
-    // Engine tail to cockpit nose, one each side.
+    // Engine tail to cockpit nose, one each side. A cockpit may say where it is towed from: a height, or a place.
+    const tow = cockpit.userData.tow ?? 0.1, [tx, ty, tz] = Array.isArray(tow) ? tow : [c.length * 0.3, tow, c.width * 0.45];
     engines.forEach((engine, i) => {
       const side = i === 0 ? -1 : 1;
       addLink('tether', tetherGeo, tetherMat,
         engine.group, new THREE.Vector3(-e.length / 2 + e.nozzleLength + 0.2, 0, -side * e.bodyRadius * 0.6),
-        cockpit, new THREE.Vector3(c.length * 0.3, cockpit.userData.towY ?? 0.1, side * c.width * 0.45), strut, !strut);
+        cockpit, new THREE.Vector3(tx, ty, side * tz), true, !strut);
     });
-    // Coupling between the engines.
-    if (spec.links.coupling !== 'none') {
-      const bar = spec.links.coupling === 'bar';
-      const x = e.length * 0.25;
-      addLink('coupling', new THREE.CylinderGeometry(bar ? 0.08 : 0.05, bar ? 0.08 : 0.05, 1, 6), bar ? darkMetal : cable,
-        engines[0].group, new THREE.Vector3(x, 0, e.bodyRadius * 0.9),
-        engines[1].group, new THREE.Vector3(x, 0, -e.bodyRadius * 0.9), false, !bar);
-    }
+    // Between the engines, under the tanks and low enough to see the road over from the cockpit. Every pod has one, or it
+    // looks as if it is coming apart: rigging with no coupling ('none', which handles differently) gets whatever its maker would use.
+    const bar = spec.links.coupling === 'bar' || (spec.links.coupling === 'none' && rods), r = e.bodyRadius, x = e.length * 0.2;
+    addLink('coupling', new THREE.CylinderGeometry(bar ? 0.09 : 0.07, bar ? 0.09 : 0.07, 1, 8), bar ? fitting : cable,
+      engines[0].group, new THREE.Vector3(x, r * -0.55, r * 0.82),
+      engines[1].group, new THREE.Vector3(x, r * -0.55, -r * 0.82), true, !bar);
     const a = new THREE.Vector3(), b = new THREE.Vector3();
     /** Anchor point of a link on a part, in pod space, following the part's position and rotation. */
     const anchor = (out, part, offset) => out.copy(offset).applyEuler(part.rotation).add(part.position);
@@ -746,7 +752,11 @@ export const PodFactory = (() => {
         anchor(b, link.partB, link.offsetB);
         const gap = a.distanceTo(b);
         if (!link.length) link.length = gap * (link.flexible ? 1 + CABLE_SLACK : 1);
-        if (link.joints.length) { link.joints[0].position.copy(a); link.joints[1].position.copy(b); }
+        if (link.joints) {
+          link.joints.setMatrixAt(0, _m.makeTranslation(a.x, a.y, a.z));
+          link.joints.setMatrixAt(1, _m.makeTranslation(b.x, b.y, b.z));
+          link.joints.instanceMatrix.needsUpdate = true;
+        }
         if (link.segments === 1) {
           link.mesh.setMatrixAt(0, stretchMatrix(a, b, _m));
           link.mesh.instanceMatrix.needsUpdate = true;
@@ -1031,7 +1041,7 @@ export const PodFactory = (() => {
     const cockpitBase = new THREE.Vector3(cockpitX, 0, 0);
     cockpit.group.position.copy(cockpitBase);
     body.add(cockpit.group);
-    const links = buildLinks(spec, engines, cockpit.group);
+    const links = buildLinks(spec, engines, cockpit.group, looks);
     body.add(links.group);
     // A legendary pod: whatever makes it look like nothing else.
     if (spec.body) dressLegend(spec, engines.map((e) => e.group), cockpit.group);

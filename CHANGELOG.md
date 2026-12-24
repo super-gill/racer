@@ -3,17 +3,29 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.80.0] - 2026-12-24
+## [0.84.0] - 2026-12-24
 
 ### Added
+- **Replays.** Every solo race is kept on tape as you fly it, cups, season races and the tutorial's first race included. On the results, press I (Square on a controller) or the button to watch it back
+- **Trackside cameras**, on every track: fixed cameras along the road that turn and zoom to follow a pod and hand over to the next one as it goes by. C changes to any of the views you can race in: chase, the cockpit, or from above
+- Pause, skip 5 seconds, drag to any moment, and play at 0.1 to 4 times the speed. Tab watches another pod
+- H clears everything off the screen, mouse pointer too, for filming
+- The race waits while you watch, and its results, prize money and points stay as they were. A replay lasts until your next race: it can't be saved yet.
+- **Every racer in the ranking flies a pod of their own**, 59 of them, no two alike, and they keep it whatever league they are in. The top of the ranking flies factory machines: land speed record cars, a space capsule, a state limousine, the nose of an express train, needles and open racers. Further down it is whatever was in the yard: a milk float, a combine harvester, a road roller, a caravan with gnomes, the mobile library, a midget submarine, a hovercraft. Looks only: everyone is as quick as they were
+- **Kit for building more of them:** 27 cockpits, 16 intakes, 5 tanks and 33 things to bolt on, from funnels and jibs to a hen and a garden parasol. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
+- **The pods makers lend you look like nothing else on the grid.** Win a works drive and you get the maker's prototype: Garrison's has no curves anywhere, Deepcut's is a tunnelling machine with cutter heads for intakes, and Vellani's is a flying wing. Looks only: they are the same pods to fly
+- Five more prototypes are drawn and waiting for their makers: Backyard, the shipyard, the aircraft boneyard, the test lab and the coachbuilder
 - **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the pod turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
 - **Keys: steadied**, for flying without a mouse. A tap turns a little, holding turns harder, and when you let go the nose stays where it is pointing instead of swinging on. The keyboard choice in the flying lesson now uses it. Linked and manual levers are unchanged
 - **Air brakes on the keyboard**: hold Down, with steadied keys or linked levers
-- **Twelve racers fly pods bolted together from whatever was in the yard**, no two alike: a diving bell, an ore tub, a tug, a lifeboat, the nose of an airliner, a helicopter on oil drums, a farm truck, a scout car and more, mostly with two engines that don't match. All eleven Yard League rivals and Roscoe Finch have one. Looks only: they are as quick as they were. Anyone who makes the top league gets a works pod like everybody else there
-- **Kit for building more of them:** 8 cockpits, 6 intakes, 5 tanks, 2 kinds of engine detail and 19 things to bolt on, from funnels and jibs to a hen. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
 - **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
 
 ### Changed
+- **Foundry Canyon has more room**: 40 to 50 wide instead of 36, widest on the start straight, through the first bend and over the jumps, where six pods bunch up. The S-bends by the mine are still the tightest part. The Mine Tunnel is 24 wide instead of 20. Same layout, and the rocks and rubble are spread to match
+- **You can see where Foundry Canyon goes**: a lamplit line along the foot of both walls, lit arrow boards round the outside of the tight bends, yellow paint and red lamps on the rock pillars, and painted rubble after the jumps. The colours and light are as they were, and orange edges still mean slag heat
+- The AI flies it at the same pace as before, and touches the walls less
+- **Every pod's engines are tied to each other**, legendary ones included: a cable or a solid rod between them as well as the ones to the cockpit. Some rigging showed nothing there, and the pod looked as if it was coming apart. All the tethers are a little thicker, and the rods match the maker. Looks only: rigging handles as it did
+- No kitbashed pod is wider than the widest pod was before
 - The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
 - Small flat pieces on the pods are plain boxes, which nobody can see and which draws faster
 - In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
