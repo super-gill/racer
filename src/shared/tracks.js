@@ -34,6 +34,10 @@
  *   vents                  furnace vents: { from, to, lo, hi, period, on, phase }. Gratings that blast hot air for
  *                          the first on seconds of every period. Only change heat, like hotZones. Leave road beside them
  *   crust                  stretches [from, to] of cracked salt crust: pods kick up spray there (visual only)
+ *   walls                  [lap fraction, negative side, positive side] keyframes: walls that open out and close in
+ *                          along the lap, instead of halfWidth all the way (see also Open courses below)
+ *   marked                 true: the wall feet, tight bends and rocks are marked with lamps and paint, for a track
+ *                          too dark to read without (client/trackMarks.js, looks only)
  *   look                   colours and set dressing for the client (see scene.js). wideScenery: spread the mesas over
  *                          the whole track's ground (a big circuit). lake: water inside the lap { color, inset }
  *
@@ -264,6 +268,13 @@ export const TRACKS = [
     name: 'Foundry Canyon',
     blurb: 'Mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
     halfWidth: 18,
+    // Opened out where six pods bunch up: the start and first bend, both jumps and the bends after the first of
+    // them. Still pinched at the tunnel's mouths, and closer than anywhere else through the S-bends beside it.
+    walls: [
+      [0, 25, 25], [0.08, 25, 25], [0.15, 20, 20], [0.185, 20, 20], [0.225, 21, 21], [0.285, 21, 21], [0.32, 20, 20],
+      [0.37, 23, 23], [0.60, 23, 23], [0.63, 21, 21], [0.67, 23, 23], [0.75, 23, 23], [0.79, 21, 21], [0.83, 22, 22], [0.90, 23, 23], [0.94, 25, 25],
+    ],
+    marked: true,
     dryLapSeconds: 50,
     controlPoints: [
       [0, -330], [170, -340], [300, -280], [340, -160], [255, -70], [172, -38],
@@ -272,17 +283,17 @@ export const TRACKS = [
       [-380, 60], [-410, -80], [-330, -210], [-180, -310],
     ],
     obstacles: [
-      [0.10, 7, 2.6], [0.32, -5.5, 2.4], [0.605, 5.5, 2.6], [0.70, -7, 2.4], [0.785, 5.5, 2.5],
+      [0.10, 14, 2.6], [0.32, -5.5, 2.4], [0.605, 8, 2.6], [0.70, -10.5, 2.4], [0.785, 7.5, 2.5],
     ],
     shortcuts: [
       // Straight through the ridge instead of round the loop: shorter, but narrow and dark.
-      { name: 'Mine Tunnel', from: 0.14, to: 0.345, halfWidth: 10, covered: true, via: [[352, -120], [347, -30], [337, 70]] },
+      { name: 'Mine Tunnel', from: 0.14, to: 0.345, halfWidth: 12, covered: true, via: [[352, -120], [347, -30], [337, 70]] },
     ],
     ramps: [
       // Each on one of the few straight runs, so a pod in the air lands before the next bend. None on the
       // start straight, where it would sit among the grid.
-      { route: 0, at: 0.457, rubble: [[5, [-10, -5.5, -1, 3.5, 8]], [6, [-12, -7.5, -3, 1.5, 6]]] },
-      { route: 0, at: 0.862, rubble: [[5, [-8, -3.5, 1, 5.5, 10]], [6, [-6, -1.5, 3, 7.5, 12]]] },
+      { route: 0, at: 0.457, rubble: rubbleRows(23, 1) },
+      { route: 0, at: 0.862, rubble: rubbleRows(22, -1) },
     ],
     hotZones: [[0.36, 0.47], [0.72, 0.80]],
     heatMult: 1.4,

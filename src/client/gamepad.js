@@ -179,10 +179,14 @@ export function raceKeys(pressed, fuelMap) {
   return keys;
 }
 
-const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape', triangle: 'KeyR' };
-/** And on every other screen: the d-pad moves, Cross picks, Circle goes back, Triangle is R (repairs between cup races). */
+const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape', triangle: 'KeyR', square: 'KeyI' };
+/** And on every other screen: the d-pad moves, Cross picks, Circle goes back, Triangle is R (repairs between cup races) and Square I (the replay, from the results). */
 export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MENU_KEYS).map((name) => MENU_KEYS[name]);
 
 const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
 /** Paused: Cross or Options carry on, Square leaves the race, Triangle starts it again. */
 export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);
+
+const REPLAY_KEYS = { cross: 'Space', circle: 'Escape', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', triangle: 'KeyC', square: 'Tab', options: 'KeyH' };
+/** Watching a replay: Cross plays and pauses, the d-pad skips and sets the speed, Triangle changes camera, Square pod, Options hides the bar. */
+export const replayKeysOf = (pressed) => [...pressed].filter((name) => name in REPLAY_KEYS).map((name) => REPLAY_KEYS[name]);

@@ -9,6 +9,7 @@
  *   soloRace.js    solo races from setting up to leaving, and the way to the hangar and back
  *   careerRace.js  what a race pays and costs the career
  *   lanPlay.js     LAN races, this browser's side
+ *   replay.js      the race on tape, and watching it back
  *   raceEvents.js  what happened in the race, as effects, sound and messages
  *   flightLesson.js, hangarTour.js  the tutorial: flying, then round the hangar
  *   raceView.js    the scenery and pod models
@@ -20,7 +21,7 @@
  * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
 import { FIXED_DT, GAME_TITLE, VERSION } from '../shared/config.js';
-import { setupRace, simStep, pods, race } from '../shared/race.js';
+import { setupRace, pods, race } from '../shared/race.js';
 import { track, trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
@@ -51,6 +52,7 @@ import { mouseWanted, updateSteerRate, padButtons, controlName } from './control
 import { initMainMenu, showLessonPad } from './menuPages.js';
 import { updateLesson, heldOnGrid } from './flightLesson.js';
 import { handleCommands } from './commands.js';
+import { stepAndRecord, playReplay, replayPaused } from './replay.js';
 
 loadSavedTuning();
 buildTuningPanel();
@@ -103,7 +105,7 @@ function stepSimulation(dt) {
   while (accumulator >= FIXED_DT) {
     const input = readLocalInput(client.controlMode, client.recoverRequested, client.localPod);
     client.recoverRequested = false;
-    simStep(FIXED_DT, new Map([[client.localPod.id, input]]));
+    stepAndRecord(new Map([[client.localPod.id, input]]));
     accumulator -= FIXED_DT;
   }
 }
@@ -124,7 +126,7 @@ function frame(now) {
   updateMouse(dt, mouseWanted(), client.controlMode === 'mouse' ? tuning.mouseSelfCentre : 0);
   updateSteerRate();
 
-  const running = client.mode === 'lan' || (client.screen === 'race' && !client.paused);
+  const running = !client.replay && (client.mode === 'lan' || (client.screen === 'race' && !client.paused));
   if (client.mode === 'lan') stepLan(now);
   else if (running) stepSimulation(dt);
   handleEvents();
@@ -137,7 +139,8 @@ function frame(now) {
   }
 
   const inHangar = client.screen === 'hangar';
-  if (!inHangar) {
+  if (client.replay) playReplay(dt);
+  else if (!inHangar) {
     const visualDt = running ? dt : 0;
     visualTime += visualDt;
     for (const v of client.views.values()) v.update(visualDt, visualTime);
@@ -150,11 +153,11 @@ function frame(now) {
     control: controlName(),
     pad: client.controlMode === 'pad',
     handVents: client.controlMode === 'pad' && client.screen === 'race' && ventsByHand(),
-    mouse: client.screen !== 'race' ? null : client.controlMode === 'pad' ? padPanel() : usesMouse(client.controlMode) ? { wheel: mouse.wheel, balance: client.controlMode === 'point' && client.localPod ? pointWheel(client.localPod) : wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: client.controlMode === 'point' ? 0 : tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
+    mouse: client.screen !== 'race' || client.replay ? null : client.controlMode === 'pad' ? padPanel() : usesMouse(client.controlMode) ? { wheel: mouse.wheel, balance: client.controlMode === 'point' && client.localPod ? pointWheel(client.localPod) : wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: client.controlMode === 'point' ? 0 : tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
     onGrid: client.screen === 'race' && race.phase === 'countdown' && !heldOnGrid(),
   });
-  audio.update(client.followed, client.paused || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
+  audio.update(client.followed, client.paused || replayPaused() || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
   // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
   alarms.update(client.localPod, !client.paused && client.screen === 'race' && client.followed === client.localPod ? hudWarnings : null);
   // Menus, hangar, lobby and standings: menu music. Racing (results included): the track's own.
@@ -171,10 +174,11 @@ requestAnimationFrame(frame);
   pods, race, tuning,
   get track() { return track; }, views: client.views,
   fastForward(seconds) {
-    if (client.mode !== 'solo') return;
-    for (let t = 0; t < seconds; t += FIXED_DT) simStep(FIXED_DT, new Map([[client.localPod.id, readLocalInput(client.controlMode, false, client.localPod)]]));
+    if (client.mode !== 'solo' || client.replay) return;
+    for (let t = 0; t < seconds; t += FIXED_DT) stepAndRecord(new Map([[client.localPod.id, readLocalInput(client.controlMode, false, client.localPod)]]));
     handleEvents();
   },
+  get replay() { return client.replay; },
   start: startRace,
   grit,
   /** Drawing cost of the last frame: draw calls, triangles, textures and geometries in memory. */

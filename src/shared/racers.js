@@ -79,8 +79,18 @@ const ROWS = [
   ['Posy Grindle',     85, 'Scrapjack',       '#d09090', '#503040', 'checker',    -7, 0.95, 0],
 ];
 
-/** Racers whose pod is one of a kind, bolted together from whatever was in the yard (kitbash.js). Looks only. By number. */
-const KITS = { 66: 'mongrel', 42: 'lastPatrol', 14: 'fathom', 20: 'whirligig', 27: 'runaway', 36: 'steeplejack', 44: 'tugboat', 53: 'redeye', 69: 'thresher', 78: 'castaway', 85: 'posy', 75: 'bulldog' };
+/**
+ * Every racer's own pod, by number: one of a kind, bolted together from the kit (kitbash.js). Factory machines at the
+ * top of the ranking, whatever was in the yard at the bottom. They keep it whatever league they are in. Looks only.
+ */
+/** @type {Record<number, string>} */
+const KITS = {
+  1: 'nocturne', 5: 'bluestreak', 11: 'duchess', 17: 'apex', 28: 'scorpion', 33: 'protocol', 8: 'claret', 71: 'splashdown', 13: 'eventide', 19: 'pathfinder', 64: 'greenback', 90: 'express',
+  12: 'azzurra', 24: 'halcyon', 37: 'reentry', 45: 'hammerhead', 52: 'feather', 16: 'thunderer', 81: 'viper', 29: 'heirloom', 40: 'bunker', 58: 'soiree', 77: 'sputter', 92: 'leviathan',
+  3: 'oddcouple', 22: 'jumbo', 31: 'steamroller', 47: 'wingman', 55: 'icebreaker', 63: 'sunliner', 70: 'nautilus', 84: 'convoy', 96: 'avalanche', 38: 'periscope', 60: 'bullshark', 73: 'surplusX',
+  9: 'hotrod', 26: 'pinta', 34: 'reaper', 48: 'showman', 50: 'piranha', 61: 'mudskipper', 67: 'packet', 75: 'bulldog', 82: 'gravel', 87: 'bookmobile', 94: 'regatta', 99: 'homestead',
+  66: 'mongrel', 42: 'lastPatrol', 14: 'fathom', 20: 'whirligig', 27: 'runaway', 36: 'steeplejack', 44: 'tugboat', 53: 'redeye', 69: 'thresher', 78: 'castaway', 85: 'posy',
+};
 
 export const RACERS = ROWS.map(([name, number, pod, base, accent, pattern, lane, pace, rough], i) => ({
   id: name.toLowerCase().replace(/ /g, '-'), name, number, pod, paint: { number, base, accent, pattern }, lane, pace, rough, shortcut: 0.5, kit: KITS[number],
@@ -147,7 +157,7 @@ export function racerPod(racer, league, part, sprints = false) {
   const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
   const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
   Object.assign(spec.livery, racer.paint, rivalBranding(racer, league, PARTS.engines[spec.parts.engines].maker));
-  if (racer.kit && league < 4) spec.kit = racer.kit;        // the top league flies nothing but works pods
+  spec.kit = racer.kit;
   if (sprints) Object.assign(spec.parts, sprint?.[name]);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
   return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };

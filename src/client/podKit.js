@@ -271,3 +271,9 @@ export function skin(radius, x0, x1, a0, a1, lift = 0.01, along = 6, round = 6) 
   geo.computeVertexNormals();
   return geo;
 }
+
+/** A flat shape in the XY plane, width thick, centred on z. */
+export const slab = (points, width, z = 0) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: false }).translate(0, 0, z - width / 2);
+
+/** A bent tube through points. */
+export const tube = (kit, points, r, color, painted = true, sides = 7) => kit.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), points.length * 5, r, sides), color, painted);

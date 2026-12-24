@@ -8,18 +8,21 @@
  *             cowls      shipyard   ship's ventilators standing on a riveted collar
  *             turbofan   boneyard   the front of an airliner's engine
  *             choppernose boneyard  a helicopter's intake: two screened barrels side by side
+ *             and ten more, one or two a maker, in moreIntakes.js
  *   tanks     cans, bottles, haybarrel, boiler (shipyard), droptank (boneyard)
  *   detail    shipyard, boneyard
  */
 import * as THREE from 'three';
+import { MORE_INTAKES, MORE_MOUTHS } from './moreIntakes.js';
 import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, rounded, bolt, rivet, ringX, discX, drumX, lathe, loft } from './podKit.js';
 
 const { lerp } = THREE.MathUtils;
 const RUST = 0x8a4b2a, BARE = 0xa9adad, PRIMER = 0x8f9a5a, WHITE = 0xe6e2d6;
 
 export const KIT_INTAKES = {
+  ...MORE_INTAKES,
   shutters(kit, { front, R, I, colors }) {
-    const r = I * 1.3, x0 = front - 1.1, x1 = front + 0.42, eight = (a, b) => [a, b];
+    const r = I * 1.28, x0 = front - 1.1, x1 = front + 0.42, eight = (a, b) => [a, b];
     // An eight-sided shell of plate, bolted at the corners.
     const shell = (profile) => { const g = new THREE.LatheGeometry(profile.map(([q, x]) => new THREE.Vector2(...eight(q, x))), 8).rotateY(Math.PI / 8).rotateZ(-Math.PI / 2).toNonIndexed(); g.computeVertexNormals(); return g; };
     kit.add(shell([[R * 1.05, x0 - 0.5], [r, x0], [r, x1], [r * 0.93, x1 + 0.06], [r * 0.84, x1], [r * 0.84, x1 - 0.3]]), colors.base, true);
@@ -49,7 +52,7 @@ export const KIT_INTAKES = {
     kit.put([x1 - 0.2, 0, 0], discX(r * 0.88, 24), BLACK, true);
     for (let i = 0; i < 6; i++) kit.add(rounded(0.05, r * 1.7, 0.05).rotateX((i / 6) * Math.PI).translate(x1 - 0.06, 0, 0), DARK);
     // Three cones over the top: each spins the dust down into a pot, clean air goes up into the box.
-    for (const a of [-52, 0, 52]) kit.standing(a, front - 0.35, () => {
+    for (const a of [-32, 0, 32]) kit.standing(a, front - 0.35, () => {
       const h = r - R;
       kit.put([0, h + 0.2, 0], new THREE.CylinderGeometry(0.3, 0.09, 0.62, 16), yellow, true);
       kit.put([0, h + 0.7, 0], new THREE.CylinderGeometry(0.3, 0.3, 0.4, 16), yellow, true);
@@ -68,7 +71,7 @@ export const KIT_INTAKES = {
   },
 
   barnfan(kit, { front, R, I, colors }) {
-    const s = I * 1.32, x0 = front - 0.55, x1 = front + 0.32;
+    const s = I * 1.27, x0 = front - 0.55, x1 = front + 0.32;
     kit.add(loft([[x0 - 0.45, R * 1.05, R * 1.05, 2], [x0, s * 0.92, s * 0.92, 5], [x0 + 0.02, s, s, 14], [x1, s, s, 14], [x1, s, s, 14], [x1, s * 0.9, s * 0.9, 2], [x1 - 0.42, s * 0.86, s * 0.86, 2]]), colors.base, true);
     kit.put([x1 - 0.4, 0, 0], discX(s * 0.88, 28), BLACK, true);
     // Six wide blades, one a replacement, a hub, and a wire guard with a dent in it.
@@ -83,9 +86,9 @@ export const KIT_INTAKES = {
       kit.put([x1 + 0.02, y * s * 0.86, z * s * 0.86], bolt(0.045).rotateZ(-Math.PI / 2), STEEL);
     }
     kit.put([x1 + 0.12, s * 1.06, 0], rounded(0.62, 0.03, s * 2.0).rotateZ(0.22), 0x8d9290);
-    kit.put([x0 + 0.24, s * 0.3, s * 1.22], new THREE.CylinderGeometry(0.2, 0.2, 0.42, 14).rotateX(Math.PI / 2), 0x3a6ea5, true);
-    kit.put([x0 + 0.24, -s * 0.05, s * 1.1], rounded(0.08, s * 0.9, 0.05), RUBBER, true);
-    kit.put([x0 + 0.24, -s * 0.48, s * 1.1], new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14).rotateX(Math.PI / 2), STEEL);
+    kit.put([x0 + 0.24, s * 0.3, s * 1.13], new THREE.CylinderGeometry(0.2, 0.2, 0.3, 14).rotateX(Math.PI / 2), 0x3a6ea5, true);
+    kit.put([x0 + 0.24, -s * 0.05, s * 1.06], rounded(0.08, s * 0.9, 0.05), RUBBER, true);
+    kit.put([x0 + 0.24, -s * 0.48, s * 1.06], new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14).rotateX(Math.PI / 2), STEEL);
   },
 
   cowls(kit, { front, R, I, room, colors }) {
@@ -163,9 +166,9 @@ export const KIT_INTAKES = {
     for (const s of [-1, 1]) kit.put([front - 0.55, I * 1.1, s * I * 0.3], rounded(0.4, 0.03, 0.06), 0xe0b020, true);
   },
 };
-export const KIT_MOUTHS = { shutters: [0.5, 1.2, 1.2, 2.4, 0], cyclones: [0.4, 1.0, 1.0, 2, 0], barnfan: [0.45, 1.2, 1.2, 6, 0], cowls: [0.36, 1.0, 1.0, 2, 0], turbofan: [0.38, 1.35, 1.35, 2, 0], choppernose: [0.62, 0.8, 1.4, 3, 0] };
+export const KIT_MOUTHS = { ...MORE_MOUTHS, shutters: [0.5, 1.2, 1.2, 2.4, 0], cyclones: [0.4, 1.0, 1.0, 2, 0], barnfan: [0.45, 1.2, 1.2, 6, 0], cowls: [0.36, 1.0, 1.0, 2, 0], turbofan: [0.38, 1.35, 1.35, 2, 0], choppernose: [0.62, 0.8, 1.4, 3, 0] };
 /** Structures long enough to hide a third of the engine, not a quarter. */
-export const LONG_INTAKES = ['vellani', 'coach', 'turbofan', 'citadel', 'manta', 'launch', 'dart', 'comet'];
+export const LONG_INTAKES = ['vellani', 'coach', 'turbofan', 'gills', 'bullet', 'grille', 'ramp', 'citadel', 'manta', 'launch', 'dart', 'comet'];
 
 export const KIT_TANKS = {
   /** Fuel cans in a rack. */

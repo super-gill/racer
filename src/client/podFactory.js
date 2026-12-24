@@ -613,7 +613,7 @@ export const PodFactory = (() => {
     const group = new THREE.Group();
     if (look) {
       group.add(makerBody(look, spec.livery, { armour: c.armour, paintwork: looks.paint, bits: looks.bits }));
-      if (fit.tow !== undefined) group.userData.towY = fit.tow;
+      if (fit.tow !== undefined) group.userData.tow = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });
       const hull = new THREE.Mesh(latheAlongX(cockpitProfile(c), 24), material);
@@ -728,15 +728,16 @@ export const PodFactory = (() => {
       }
       links.push(link);
     };
-    // Engine tail to cockpit nose, one each side.
+    // Engine tail to cockpit nose, one each side. A cockpit may say where it is towed from: a height, or a place.
+    const tow = cockpit.userData.tow ?? 0.1, [tx, ty, tz] = Array.isArray(tow) ? tow : [c.length * 0.3, tow, c.width * 0.45];
     engines.forEach((engine, i) => {
       const side = i === 0 ? -1 : 1;
       addLink('tether', tetherGeo, tetherMat,
         engine.group, new THREE.Vector3(-e.length / 2 + e.nozzleLength + 0.2, 0, -side * e.bodyRadius * 0.6),
-        cockpit, new THREE.Vector3(c.length * 0.3, cockpit.userData.towY ?? 0.1, side * c.width * 0.45), true, !strut);
+        cockpit, new THREE.Vector3(tx, ty, side * tz), true, !strut);
     });
-    // Between the engines, under the tanks and low enough to see the road over from the cockpit. Every pod has one, or it looks as if it is coming apart: rigging
-    // with no coupling ('none', which handles differently) gets whatever its maker would use.
+    // Between the engines, under the tanks and low enough to see the road over from the cockpit. Every pod has one, or it
+    // looks as if it is coming apart: rigging with no coupling ('none', which handles differently) gets whatever its maker would use.
     const bar = spec.links.coupling === 'bar' || (spec.links.coupling === 'none' && rods), r = e.bodyRadius, x = e.length * 0.2;
     addLink('coupling', new THREE.CylinderGeometry(bar ? 0.09 : 0.07, bar ? 0.09 : 0.07, 1, 8), bar ? fitting : cable,
       engines[0].group, new THREE.Vector3(x, r * -0.55, r * 0.82),

@@ -257,6 +257,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
 | V | Camera view: chase High, Mid or Low, or Cockpit. Lower chase views sit closer behind the pod and see further up the track. Cockpit is the view from the seat, between the engines, with your hands on the thrust levers and a dashboard in place of the pod's readings: a screen for each engine shows its health, heat and fuel, and the window cracks as the cockpit gets damaged, and breaks out near the end. The map, lap and times stay on the screen. If the pod crashes you see it from outside |
+| I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
 | P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
@@ -301,7 +302,7 @@ Pick the track on the menu's race setup page (Practice, Single race) or on the h
 | Track | What it's like |
 |---|---|
 | **Desert Canyon** | The original: sandstone canyon, half width 24 (18 before 0.25.0), rock pillars, two jumps on the main track and the Gully shortcut with its own jump. Dry lap about 40 s. |
-| **Foundry Canyon** | An old mining gorge. The narrowest circuit (half width 18, 13 before 0.25.0) with tight bends, two jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 10, about 2 to 3 s quicker clean). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 40 s. |
+| **Foundry Canyon** | An old mining gorge. The narrowest walled circuit (half width 20 to 25, wider at the start and jumps and closest in the S-bends; 18 before 0.82.0) with tight bends, two jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 12, about 2 to 3 s quicker clean). It is dark, so it is marked: a lamplit line along the wall feet, lit arrow boards round the tight bends, and yellow paint and red lamps on the rock pillars (painted rubble too). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 40 s. |
 | **Salt Flats** | A wide (half width 26) white lake bed edged by low salt banks with red and white posts. Long straights and fast sweepers, so it is the fastest track (over 800 km/h on afterburner) and the longest lap: a dry race needs about 65% of the tank, leaving about 23 s of afterburner, the least of the three. One jump over a pressure ridge, and the **Crust Cut** shortcut straight across the crust outside the east kink (half width 12, its own jump, about 3 s quicker clean). Cracked crust patches throw up big sprays of salt (visual only). Dry lap about 64 s. |
 | **Crossroads Stadium** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 24 (18 before 0.25.0): two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 35 s. |
 | **Leapfrog Stadium** | The same arena, laid out as a trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls. Each straight has a **big ramp** 40 units before its first crossroads that throws you clean over it from about 350 km/h on full throttle (about 15 units high and 140 long at 600 km/h, 23 high at 770), then runs flat across its second crossroads underneath the next straight's jumpers. Come off the ramp slow and you land in the junction, in the cross traffic. Pods in the air pass over pods on the ground. Dry lap about 56 s. |
@@ -392,6 +393,23 @@ Measured alone on Redline Special, 3 laps (version 0.14.0; Desert, Foundry and C
 | Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
 
 The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
+
+### 5.1.4 Replays
+
+Every solo race is recorded, from the countdown to when you leave the results (or a minute after your own race is over). On the results, press I or the button.
+
+| Key | Controller | Action |
+|---|---|---|
+| Space | Cross | Play or pause |
+| Left / Right | D-pad | Skip 5 s. The slider goes to any moment |
+| Up / Down | D-pad | Speed: 0.1, 0.25, 0.5, 1, 2 or 4 times |
+| C | Triangle | Camera: trackside, chase High, Mid or Low, cockpit, from above. The camera you race with isn't changed |
+| Tab | Square | Watch the next pod |
+| H | Options | Clear the screen, for filming, or bring the bar back |
+| Home | | Back to the start |
+| Esc | Circle | Back to the results |
+
+The trackside cameras are placed by the game from the shape of the track, so a new track needs no work. A replay is a recording of what the pods did, not of what the drivers pressed, so it is always exact. Smoke, sparks and the way wreckage tumbles are made up afresh each time. A replay is gone once the next race starts, and the flying lesson and LAN races have none.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -958,6 +976,8 @@ pod-racer/
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
     kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
+    replayTape.js         a race on tape: every pod's state 30 times a second, and what happened
+    trackCameras.js       where the trackside cameras stand, worked out from the track's shape
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: sets up the first race, then the frame loop
@@ -971,12 +991,15 @@ pod-racer/
     flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
     hangarTour.js         the tour of the hangar
     lanPlay.js            LAN races, this browser's side
+    replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the pods
+    tracksideCamera.js    the replay's television view
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and pod models for the loaded race
     dom.js                small page helpers
     storage.js            where saves go: the browser, or the desktop app's file
     transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
+    trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Canyon)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
     grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
@@ -1022,9 +1045,13 @@ pod-racer/
     makerBodies.js        a cockpit body for each maker, with its number and stickers
     podKit.js             how the shapes on pods are made, coloured and merged
     kitBodies.js          more cockpits, for kitbashed pods
+    yardBodies.js         ten more from the workshops: a lorry, a milk float, a submarine
+    factoryBodies.js      nine more from the factories: record cars, a space capsule, an express train
     kitEngines.js         more intakes, tanks and engine detail, for the same
     protoBodies.js        the makers' prototypes: a cockpit and an intake each
     kitBits.js            funnels, jibs, tail fins and other big things to bolt on
+    moreIntakes.js        ten more intakes
+    moreBits.js           smaller things to bolt on: scoops, dishes, mascots, gnomes
     legendBodies.js       the legendary pods' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
@@ -1170,11 +1197,11 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Fins** are 2D outlines given thickness.
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
 - **Makers' looks:** `src/client/makerLooks.js` decides whose work each piece of a pod is, from its parts: the body, the intake structure, the tank and the surface detail are separate and mix freely. Most parts bring their maker's look; the standard one in a slot takes after the engine's maker, and the stock engine leaves it plain. `engineDress.js` builds what goes on the engines, `makerBodies.js` the cockpits. Both are looks only. To add a maker, give it an entry in each table (`INTAKES`, `MOUTHS`, `TANKS`, `DETAIL`, `BODIES`, `FITTINGS`). `lab` and `coach` are finished looks that no part uses yet; `buildPod(spec, { look: 'lab' })` shows one.
-- **Kitbashed pods:** `src/shared/kitbash.js` lists pods put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. The makers' **prototypes** are in the same file (`PROTOTYPES`) and drawn the same way; a works drive lends you its maker's, and the ones with no maker in the game yet are on no pod. `KITS` in `racers.js` gives them to racers by number. To make another, add an entry; the pieces are in `kitBodies.js`, `kitEngines.js` and `kitBits.js`, next to the makers' own.
+- **Kitbashed pods:** `src/shared/kitbash.js` lists pods put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. The makers' **prototypes** are in the same file (`PROTOTYPES`) and drawn the same way; a works drive lends you its maker's, and the ones with no maker in the game yet are on no pod. `KITS` in `racers.js` gives every racer one, by number, and they keep it in every league. To make another, add an entry; the cockpits are in `kitBodies.js`, `yardBodies.js` and `factoryBodies.js`, the engine pieces in `kitEngines.js` and `moreIntakes.js`, and the rest in `kitBits.js` and `moreBits.js`, next to the makers' own. Pods are as wide as the tracks can take: `npm run test:ui -- workshop` fails if a racer's is wider than the widest preset.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.
 - `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, cooling vents, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
-- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. With six different kitbashed pods at the start of a race on Desert that is about 180,000 triangles a frame against 80,000 without the makers' looks, in about the same number of draw calls (372 against 385). Not measured on a real graphics card.
+- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. With six different kitbashed pods at the start of a race on Desert that is about 180,000 triangles a frame (210,000 with the six heaviest) against 80,000 without the makers' looks, in about the same number of draw calls (372 to 399 against 385). Not measured on a real graphics card.
 
 ### 10.6 Known limitations
 - Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside is the same for every maker.
