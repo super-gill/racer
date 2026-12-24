@@ -3,13 +3,24 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.54.0] - 2026-12-24
+## [0.56.0] - 2026-12-24
 
 ### Changed
 - **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
 - What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
 - Loose pieces are behind a button at the top, to repair or sell
 - **Fire it up** spins the turbine and lights the burner
+
+## [0.55.0] - 2026-12-24
+
+### Added
+- **An afterburner for each engine** on the controller's stick layouts: press a stick in to light that engine's. It stays lit until you press again or ease the stick back. One alone turns the pod without slowing it
+- **Cooling vents by hand**, as a test: hold L1 or R1 to open that engine's. Shut, it only gets hotter. Square or the Settings page switches to automatic
+- Tuning (Afterburner) for how hard one afterburner turns the pod
+
+### Changed
+- On the stick layouts **slide catch is now Circle** and **water is Cross**, which switches it on ready for when both afterburners are lit
+- An overheating engine puts both afterburners out in the same instant
 
 ## [0.53.0] - 2026-12-24
 

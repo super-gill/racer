@@ -22,22 +22,45 @@ import { gardenDepth, rockfallAt } from './hazards.js';
 export const engineRunning = (pod, engine) => pod.fuel > 0 && engine.flameout <= 0 && !pod.dnf;
 
 /**
- * The afterburner, shared by both engines. It lights and goes out on both together, so it adds the
- * same thrust to each engine and never adds turning force. Steering comes from the dry thrust only.
- * It lights when boost is held, the leading lever is at full with its engine at top revs, both
- * engines are running and neither reverser is deployed.
+ * The afterburners. boost lights both together, so it adds the same thrust to each engine and never adds
+ * turning force: steering comes from the dry thrust only. A controller can light one engine's alone
+ * (boostL, boostR), and that does turn the pod (burnerPull).
+ * They light when the leading lever is at full with its engine at top revs, both engines are running and
+ * neither reverser is deployed.
  */
 export function updateAfterburner(pod, controls, dt) {
   const T = tuning;
   const { engineL, engineR } = pod.components;
   const lead = controls.left >= controls.right ? engineL : engineR;
-  const canLight = controls.boost && Math.max(controls.left, controls.right) >= 0.98 && lead.spool >= 0.95
+  const canLight = Math.max(controls.left, controls.right) >= 0.98 && lead.spool >= 0.95
     && engineRunning(pod, engineL) && engineRunning(pod, engineR)
     && engineL.reverser === 0 && engineR.reverser === 0
     && !limiterOn(pod);                       // a gate penalty or the pit lane speed limit holds it off
-  const lit = Math.min(engineL.afterburner, engineR.afterburner);
-  engineL.afterburner = engineR.afterburner = canLight ? Math.min(1, lit + dt * buildOf(pod).light / T.afterburnerLightTime)
-    : Math.max(0, lit - dt * 6);
+  const burn = (engine, wanted) => {
+    engine.afterburner = canLight && wanted ? Math.min(1, engine.afterburner + dt * buildOf(pod).light / T.afterburnerLightTime)
+      : Math.max(0, engine.afterburner - dt * 6);
+  };
+  burn(engineL, controls.boost || controls.boostL);
+  burn(engineR, controls.boost || controls.boostR);
+}
+
+/**
+ * How much of the thrust difference between the engines is one afterburner lit and not the other's (left ahead is
+ * positive, in dry thrusts). All of it would swing the pod harder than full steering, which is why boost was
+ * shared in the first place: only part (tuning.boostTurn) turns the pod, the rest just pushes.
+ */
+const burnerPull = (pod) => {
+  const { engineL, engineR } = pod.components, build = buildOf(pod);
+  return (engineL.afterburner - engineR.afterburner) * (tuning.afterburnerThrust - 1) * build.reheat * ramPush(build, pod.speed);
+};
+
+/** The part of the engines' thrust difference that turns the pod, in dry thrusts. */
+export const turningPull = (pod) => pod.components.engineL.thrust - pod.components.engineR.thrust - (1 - tuning.boostTurn) * burnerPull(pod);
+
+/** The spin (rad/s, right is positive) one afterburner on its own is turning the pod towards. 0 with both lit or neither. */
+export function burnerSpin(pod) {
+  const build = buildOf(pod);
+  return tuning.boostTurn * burnerPull(pod) * build.thrust * tuning.turnGain * build.turn / (podMass(pod) * tuning.angularDamping * build.damping);
 }
 
 /**
@@ -87,7 +110,7 @@ export function updateEngine(pod, engine, lever, dt) {
   const cooling = T.coolRate * build.cooling * (0.5 + 0.5 * engine.integrity) * airflow;
   engine.heat = clamp(engine.heat + (heatGain - cooling * engine.heat) * dt, 0, 1);
   const overheated = engine.heat >= 1 && engine.flameout <= 0;
-  if (overheated) { engine.flameout = T.flameoutTime * build.relight; engine.afterburner = 0; }
+  if (overheated) { engine.flameout = T.flameoutTime * build.relight; pod.components.engineL.afterburner = pod.components.engineR.afterburner = 0; }
   // Running past the red line wears the engine; an overheat flameout costs a chunk (damage.js).
   // So does a cooler whose reheat mode bleeds air off the engine (flaps.js).
   overstressEngine(pod, engine, dt, overheated, running ? reheatWear(engine, build) : 0);
@@ -163,7 +186,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   const hadTanks = tanksOn(pod);
   updateAfterburner(pod, controls, dt);
   updateWater(pod, controls, dt);
-  updateFlaps(pod, dt);
+  updateFlaps(pod, controls, dt);
   updateAirBrakes(pod, controls, dt);
   let thrustL = updateEngine(pod, pod.components.engineL, controls.left, dt);
   let thrustR = updateEngine(pod, pod.components.engineR, controls.right, dt);
@@ -207,7 +230,9 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   // The exceptions are both air brakes: one engine's open and not the other's (brakeSpin), and the slide catch,
   // which can only straighten the pod (aero.js).
   // Wider-set engines turn harder, a longer tether turns lazier but settles quicker (podBuild.js).
-  const torque = ((thrustL - thrustR) / T.engineThrust) * T.turnGain * build.turn / mass;
+  // One afterburner alone pushes with all it has but turns the pod with only part of it (burnerPull).
+  const slowed = pod.penalty > 0 ? T.gatePenaltyThrust : 1;
+  const torque = ((thrustL - thrustR) / T.engineThrust - (1 - T.boostTurn) * burnerPull(pod) * build.thrust * slowed) * T.turnGain * build.turn / mass;
   pod.angVel += (torque + (brakeSpin(pod) - pod.angVel) * T.angularDamping * build.damping + slideCatchTurn(pod, controls)) * dt;
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
 

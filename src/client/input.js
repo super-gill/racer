@@ -5,7 +5,7 @@
  */
 
 import { mouse, wheelBalance, centreWheel } from './mouse.js';
-import { readPad } from './gamepad.js';
+import { readPad, resetPad } from './gamepad.js';
 
 const keysDown = new Set();
 const keysPressed = new Set();
@@ -58,7 +58,7 @@ export function takePressed() {
  * each race. heatTarget null: the one the pod was built with.
  */
 export const systems = { fuelMap: 'normal', heatTarget: null };
-export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget = null; }
+export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget = null; resetPad(); }
 
 /**
  * The local player's raw input for this frame.
@@ -90,6 +90,8 @@ export function readLocalInput(mode, recover = false) {
     full: isDown('Space'),
     cut: isDown('KeyX'),
     boost: isDown('ShiftLeft', 'ShiftRight') || (mouseMode && mouse.boost) || pad?.boost === true,
+    boostL: pad?.boostL === true, boostR: pad?.boostR === true,
+    flapL: pad?.flapL ?? null, flapR: pad?.flapR ?? null,
     slideCatch,
     water: isDown('KeyF') || pad?.water === true,
     airBrake: (mouseMode && mouse.airBrake) || pad?.airBrake === true,

@@ -15,6 +15,7 @@ export const TUNING_DEFAULTS = {
   // Afterburner
   afterburnerThrust: 1.45, // thrust multiplier with the afterburner lit
   afterburnerLightTime: 0.3, // seconds for the afterburner to light fully
+  boostTurn: 0.5,          // one engine's afterburner alone: how much of its push turns the pod (1 = all of it)
   // Handling
   turnGain: 14,            // how strongly an engine thrust difference turns the pod
   angularDamping: 4.0,     // how quickly spin settles when thrust evens out
@@ -163,6 +164,7 @@ export const TUNING_META = [
   ['Engines', 'reverserRate', 'Reverser speed', 0.5, 10, 0.1],
   ['Afterburner', 'afterburnerThrust', 'Afterburner multiplier', 1, 2.5, 0.05],
   ['Afterburner', 'afterburnerLightTime', 'Light-up seconds', 0.05, 1.5, 0.05],
+  ['Afterburner', 'boostTurn', 'One afterburner: turn', 0, 1, 0.05],
   ['Handling', 'turnGain', 'Turn from thrust split', 2, 40, 0.5],
   ['Handling', 'angularDamping', 'Spin damping', 0.5, 12, 0.1],
   ['Handling', 'lateralGrip', 'Sideways grip', 0.2, 12, 0.1],

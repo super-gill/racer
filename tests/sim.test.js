@@ -218,6 +218,35 @@ function steeringChecks() {
   const facing = noBrakes.heading;
   for (let t = 0; t < 4; t += FIXED_DT) stepPodPhysics(noBrakes, applyHumanInput(noBrakes.levers, padIn('sticks', -1, -1, { brakeR: 1 }), FIXED_DT, noBrakes), FIXED_DT);
   if (Math.abs(wrapAngle(noBrakes.heading - facing)) > 1e-6) errors.push('one air brake turns a pod that has none');
+  // One engine's afterburner: a steady turn away from it, no harder than full steering, keeping its speed. Both, lit one
+  // by one, are the shared afterburner. An overheat puts both out.
+  for (const mode of ['sticks', 'sticksRaw']) {
+    const burn = (more) => padDrive(mode, [[5, -1, -1], [1.5, -1, -1, more], [2, -1, -1]]);
+    const [dry, one, afterOne] = burn({ boostL: true }), [, other] = burn({ boostR: true }), [, pair] = burn({ boostL: true, boostR: true }), [, shared] = burn({ boost: true });
+    console.log(`  controller, ${mode}: left afterburner alone for 1.5 s turns ${deg(one.turned)} at ${one.speed.toFixed(0)}, then ${deg(afterOne.turned)} more`);
+    if (!(one.turned > 0.5 && one.rate < tuning.assistTurnRate && Math.abs(one.turned + other.turned) < 0.01)) errors.push(`one afterburner, ${mode}: left turns ${deg(one.turned)} (${one.rate.toFixed(2)} rad/s), right ${deg(other.turned)}`);
+    if (!(one.speed > dry.speed * 0.95)) errors.push(`one afterburner, ${mode}: slows from ${dry.speed.toFixed(0)} to ${one.speed.toFixed(0)}`);
+    if (!(Math.abs(afterOne.turned) < 0.5 && Math.abs(afterOne.rate) < 0.05)) errors.push(`one afterburner, ${mode}: turns on ${deg(afterOne.turned)}`);
+    if (Math.abs(pair.turned) > 0.01 || Math.abs(pair.speed - shared.speed) > 1e-9) errors.push(`both afterburners, ${mode}: turn ${deg(pair.turned)}, ${pair.speed.toFixed(1)} against ${shared.speed.toFixed(1)} shared`);
+  }
+  // With a stick eased back as well, the afterburner doesn't add to a full steer.
+  const [, steered] = padDrive('sticks', [[4, -1, -1], [1.5, -1, 0]]), [, burned] = padDrive('sticks', [[4, -1, -1], [1.5, -1, 0, { boostL: true }]]);
+  if (!(Math.abs(burned.turned - steered.turned) < 0.15)) errors.push(`one afterburner with full steering turns ${deg(burned.turned)}, ${deg(steered.turned)} without`);
+  // Vents by hand: each engine its own, shut they climb to a flameout, and nothing given leaves them automatic.
+  const vented = (more, seconds) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    let out = false;
+    for (let t = 0; t < seconds; t += FIXED_DT) {
+      stepPodPhysics(pod, applyHumanInput(pod.levers, padIn('sticks', -1, -1, more), FIXED_DT, pod), FIXED_DT);
+      out ||= pod.components.engineL.flameout > 0 || pod.components.engineR.flameout > 0;
+    }
+    return { l: pod.components.engineL, r: pod.components.engineR, out };
+  };
+  const split = vented({ flapL: 1, flapR: 0 }, 15), shutUp = vented({ flapL: 0, flapR: 0 }, 30), alone = vented({}, 30);
+  if (!(split.l.flapPos === 1 && split.r.flapPos === 0 && split.l.heat < split.r.heat - 0.2)) errors.push(`vents by hand: left open ${split.l.heat.toFixed(2)}, right shut ${split.r.heat.toFixed(2)}`);
+  if (!shutUp.out || alone.out) errors.push(`vents shut for 30 s flame out: ${shutUp.out}, automatic: ${alone.out}`);
+  const hands = sanitizeInput({ boostL: true, boostR: 'yes', flapL: 9, flapR: 'x' });
+  if (hands.boostL !== true || hands.boostR !== false || hands.flapL !== 1 || hands.flapR !== null || sanitizeInput({}).flapL !== null) errors.push(`LAN input does not clean up afterburners and vents: ${JSON.stringify(hands)}`);
   const brakesOverLan = sanitizeInput({ brakeL: 0.5, brakeR: -4 });
   if (brakesOverLan.brakeL !== 0.5 || brakesOverLan.brakeR !== 0) errors.push('LAN input does not clean up the air brakes');
   const overLan = sanitizeInput({ ...padIn('sticks', -1, 0), leverL: 7, leverR: 'x' });

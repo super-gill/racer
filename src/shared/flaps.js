@@ -16,6 +16,9 @@
  * The driver can run cooler than the part allows, never hotter: set in the workshop (spec.flaps.ease) and
  * moved during a race with Q / E (pod.heatTarget). See client/controls.js.
  *
+ * On a controller the driver can work the vents by hand instead, each engine its own (controls.flapL, flapR), with no
+ * thermostat to catch an engine that gets too hot. That is a test (December 2026): keys and mouse are automatic only.
+ *
  * The heat bonus is the same extra push on both engines, so it never turns the pod. Every number is in
  * tuning.js (group Cooling).
  */
@@ -43,15 +46,16 @@ export const sanitizeHeatTarget = (t) => (validTarget(t) ? clamp(t, HEAT_TARGET_
  * Moves a pod's vents for one step. Each engine has its own, kept on the engine's state (pod.js): flapPos 0
  * shut to 1 open, flapSensed the thermostat's (lagging) reading of that engine's heat. So a cool engine is
  * never chilled because the other is hot. Shut while under the aim, opening further the hotter it reads.
+ * controls: flapL, flapR, 0 shut to 1 open by hand, or null (or nothing) for the thermostat.
  */
-export function updateFlaps(pod, dt) {
+export function updateFlaps(pod, controls, dt) {
   const speed = buildOf(pod).flapSpeed;
   const step = dt * speed / Math.max(0.01, tuning.flapMoveTime);
   const sense = 1 - Math.exp(-dt * speed / Math.max(0.01, tuning.flapAutoLag));
   const aim = heatTargetOf(pod) - tuning.flapAutoMargin;
-  for (const engine of [pod.components.engineL, pod.components.engineR]) {
+  for (const [engine, hand] of [[pod.components.engineL, controls.flapL], [pod.components.engineR, controls.flapR]]) {
     engine.flapSensed += (engine.heat - engine.flapSensed) * sense;
-    const want = clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
+    const want = hand ?? clamp(0.5 + tuning.flapAutoGain * (engine.flapSensed - aim), 0, 1);
     engine.flapPos += clamp(want - engine.flapPos, -step, step);
   }
 }
