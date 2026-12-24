@@ -45,6 +45,7 @@ export const client = {
   paid: false,               // this race is settled: prize money and damage are in the career save (or it wasn't a career pod)
   wrecked: null,             // the part that took the crash if the local pod was destroyed ('engineL' | 'engineR' | 'cockpit')
   careerPod: 'garage',       // career races and test runs: in the 'garage' pod or the 'loaner'
+  challenge: null,           // the legendary pod this race is for (shared/legends.js id): you against it, and it is yours if you win
   test: false,               // this race is a test run on the home track: alone, no prize, no lasting damage
 };
 

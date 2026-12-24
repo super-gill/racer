@@ -179,8 +179,8 @@
 #hangar .rating { font-size: 13px; }
 
 /* The parts shops (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
-#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
-#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"]) #hangar-bar { display: none; }
+#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
+#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-bar { display: none; }
 #hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
 #hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hangar .address b { white-space: nowrap; }
@@ -249,6 +249,8 @@
 .site-board .goods .card-part:nth-child(even) .sticker { transform: rotate(2deg); }
 .site-board .pays { margin-top: 6px; }
 .site-board .goods + .about { margin-top: 12px; }
+#hangar .site-board .buttons { margin-top: auto; padding-top: 6px; }
+#hangar .site-board .card-part.picked { outline: 3px solid var(--brand); }
 
 /* To enter: a yes or no for your pod, and a tick or a cross for each rule. */
 #hangar .event-name { color: #fff2dc; font-size: 20px; margin: 2px 0 6px; }

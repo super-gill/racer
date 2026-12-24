@@ -23,6 +23,9 @@
  * droids and the test track (FREE_TRACK) cost nothing, so nobody gets stuck: if the credits run out, you are back
  * to those, and an entry fee you can't pay comes out of what the event earns. The prices are in LEAGUES (season.js).
  *
+ * Whole pods, yours, bought, won or lent, are in podBays.js, and the legendary ones in legends.js. Racing one of those
+ * for itself, and meeting one in an ordinary race, are here (enterChallenge, legendGuest).
+ *
  * Deals with makers and small sponsors are in deals.js. They pay after races in your own pod, and may cover bills
  * and entry fees here.
  *
@@ -32,9 +35,11 @@ import { PARTS, SLOT_KEYS, COND_MIN, ROLL_MAX, ZONES, isSold, startCondition } f
 import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
-import { WORKS_PODS } from './racers.js';
+import { WORKS_PODS, legendDriver } from './racers.js';
+import { LEGENDS, isBodySlot } from './legends.js';
+import { givePod, giveLegend, hasLegend } from './podBays.js';
 import { entryFaults, entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, awardRace, fixCost, addItem, fitItem, itemTitle, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, fixCost, addItem, fitItem, itemTitle, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
@@ -218,7 +223,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
       const from = item.cond;
       let to = from - RACE_WEAR - lost[zone];
       if (wreckedZone) to -= zone === wreckedZone ? 0.3 + 0.55 * rand() : 0.1 + 0.25 * rand();
-      if (zone === wreckedZone && to <= 0) gone.push({ item, to });
+      if (zone === wreckedZone && to <= 0 && !item.bound) gone.push({ item, to });
       setCond(item, Math.max(COND_MIN, to));
       item.used = true;
       if (item.cond < from) report.worn.push({ slot, part: item.part, name: itemTitle(item), from, to: item.cond });
@@ -230,7 +235,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
     report.worn = report.worn.filter((w) => w.slot !== item.slot);
     report.scrapped.push({ slot: item.slot, part: item.part, name: itemTitle(item) });
     // A spare off the rack goes straight on, if you have one.
-    const spare = c.items.filter((it) => it.slot === item.slot).sort((a, b) => b.cond - a.cond)[0];
+    const spare = spareItems(c, item.slot).sort((a, b) => b.cond - a.cond)[0];
     c.fitted[item.slot] = spare?.id ?? null;
     if (spare) report.refitted.push({ slot: spare.slot, part: spare.part, name: itemTitle(spare) });
   }
@@ -333,16 +338,15 @@ const partsBy = (slot, makers) => Object.keys(PARTS[slot]).filter((id) => isSold
 function grantPrizes(c) {
   let words = null;
   for (const { title: id } of c.season.won) {
+    // The legendary pod is there for everyone who has won its championship, also from before it was the prize.
+    if (isCupId(id) && cupDef(id).first.legend && giveLegend(c, cupDef(id).first.legend)) words = cupDef(id).first.text;
     const first = isCupId(id) && !c.prizes.given.includes(id) ? cupDef(id).first : null;
     if (!first) continue;
     c.prizes.given.push(id);
     words = first.text;
     if (first.pick) c.prizes.owed.push(id);
     else if (first.part) addItem(c, { ...first.part, cond: 1 });
-    else {
-      const { parts, rolls } = PRESETS[first.pod.name] ?? WORKS_PODS[first.pod.name];
-      for (const slot of SLOT_KEYS) if (!isFreePart(slot, parts[slot])) addItem(c, { slot, part: parts[slot], cond: first.pod.cond, roll: rolls[slot] });
-    }
+    else if (first.pod) givePod(c, first.pod.name, PRESETS[first.pod.name] ?? WORKS_PODS[first.pod.name], first.pod.cond);
   }
   return words;
 }
@@ -381,10 +385,11 @@ export function cupPod(c, { picked = 'garage', wrecked = false, entry = null } =
 export const buildLocked = (c) => !!(c.season.run?.own && c.season.calendar[c.season.at].cup);
 
 /**
- * Can this go in a slot now? item: a part with its cond and roll, or 'none'. A maker's sealed engine stays on. With the build locked only an empty
+ * Can this go in a slot now? item: a part with its cond and roll, or 'none'. What is part of a legendary pod never comes off. A maker's sealed engine stays on. With the build locked only an empty
  * slot takes a part, or a change that puts right what keeps the pod out: after a crash the wrong part may be all there was.
  */
 export function canFit(c, slot, item) {
+  if (isBodySlot(c.pod?.body, slot)) return false;
   if (isSealed(c, slot)) return item?.loan === true;
   if (!buildLocked(c) || c.fitted[slot] === null) return true;
   const entry = eventEntry(c.season), before = entryFaults(garageSpec(c), entry), after = entryFaults(specWith(c, slot, item), entry);
@@ -396,6 +401,43 @@ export function canFit(c, slot, item) {
 export function fitPart(c, slot, id) {
   const item = id === 'none' ? id : c.items.find((it) => it.id === id);
   return !!item && canFit(c, slot, item) && fitItem(c, slot, id);
+}
+
+/* ---------- Racing the legendary pods ---------- */
+
+/** The legendary pods you could still win in a race of their own, easiest to pay for first: their ids. */
+export const openChallenges = (c) => Object.keys(LEGENDS).filter((id) => LEGENDS[id].challenge && !hasLegend(c, id))
+  .sort((a, b) => LEGENDS[a].challenge.fee - LEGENDS[b].challenge.fee);
+
+/**
+ * Pays for a race against a legendary pod: any league, any pod of yours, no limits, but not the loaner. { ok, text }.
+ */
+export function enterChallenge(c, id) {
+  if (!openChallenges(c).includes(id)) return { ok: false, text: 'It has nobody to race' };
+  if (!canRace(c)) return { ok: false, text: 'Your pod can\'t race until its empty slots are filled' };
+  const { fee } = LEGENDS[id].challenge;
+  if (fee > c.credits) return { ok: false, text: `Not enough credits: a try costs ${fee} cr` };
+  c.credits -= fee;
+  return { ok: true, text: `${LEGENDS[id].name} is waiting` };
+}
+
+/**
+ * After that race: the damage is real, and the crew mends its share. No prize money, costs or sponsors. Won, the pod is yours.
+ * Returns { damage, won }. end, wrecked: see applyDamage.
+ * @param {any} c @param {string} id @param {{ won: boolean, end: Record<string, number>, wrecked?: string | null }} how
+ */
+export function settleChallenge(c, id, { won, end, wrecked = null }, rand = Math.random) {
+  const damage = applyDamage(c, { end, wrecked }, rand);
+  mend(c, damage);
+  return { damage, won: won && giveLegend(c, id) };
+}
+
+/** One ordinary career race in this many has a guest, if one likes the track. */
+const GUEST_CHANCE = 5;
+/** A legendary pod you haven't won, come to race on this track for the show, or null. It takes no prize money from anybody. */
+export function legendGuest(c, track, rand = Math.random) {
+  const ids = Object.keys(LEGENDS).filter((id) => LEGENDS[id].guest.includes(track) && !hasLegend(c, id));
+  return ids.length && rand() < 1 / GUEST_CHANCE ? legendDriver(ids[Math.floor(rand() * ids.length)]) : null;
 }
 
 /** Is the build lock in the way of a plan for the engine bench (garage.js draftEngine)? Only on the engine that is on the pod. */

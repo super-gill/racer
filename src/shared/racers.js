@@ -8,6 +8,7 @@
 import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
 import { SLOT_KEYS, PARTS } from './parts.js';
 import { BRANDS, adsFor } from './brands.js';
+import { LEGENDS } from './legends.js';
 
 // name, number, favourite pod (a preset), base colour, accent colour, pattern, lane, pace, rough
 /** @type {[string, number, string, string, string, string, number, number, number][]} */
@@ -146,6 +147,12 @@ export function racerPod(racer, league, part, sprints = false) {
   if (sprints) Object.assign(spec.parts, sprint?.[name]);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
   return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };
+}
+
+/** A legendary pod (legends.js) on a grid, flat out. Goes by the pod's name, with its pilot's under it. guest: not one of the league. */
+export function legendDriver(id) {
+  const { name, pilot, parts, drive } = LEGENDS[id];
+  return { id: `legend-${id}`, name, title: pilot, guest: true, pod: name, level: 'hard', lane: 0, shortcut: 0.5, ...drive, spec: sanitizeSpec({ parts, body: id }) };
 }
 
 const byId = new Map(RACERS.map((r) => [r.id, r]));

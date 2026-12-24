@@ -23,7 +23,7 @@ import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POIN
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
-import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir } from '../src/shared/parts.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -38,6 +38,8 @@ import { applySystemsInput, IDLE_INPUT } from '../src/shared/race.js';
 import { updateAero, washHeat, draftDrag } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import * as Deals from '../src/shared/deals.js';
+import * as Bays from '../src/shared/podBays.js';
+import { LEGENDS, LEGEND_SLOTS } from '../src/shared/legends.js';
 import { BRANDS, SPONSORS, sponsorDef } from '../src/shared/brands.js';
 import { CREWS } from '../src/shared/crew.js';
 import { serviceTime } from '../src/shared/pits.js';
@@ -46,7 +48,7 @@ import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
 import * as Season from '../src/shared/season.js';
-import { RACERS, WORKS_PODS, racerDef, racerPod, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
+import { RACERS, WORKS_PODS, racerDef, racerPod, legendDriver, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
 import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
@@ -1981,6 +1983,171 @@ function dealChecks() {
   return errors.map((e) => `deals: ${e}`);
 }
 
+/** Whole pods (shared/podBays.js), works drives (deals.js), and the legendary pods and their races (legends.js, career.js). */
+function podChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `${what} does not load the same`);
+  const { YOU } = Season, ids = Object.keys(LEGENDS), broken = { engineL: 0.5, engineR: 0.5, cockpit: 0.5 };
+  const rich = (credits = 100000) => Object.assign(Career.newCareer(3), { credits });
+  const parked = (c, name) => c.parked.find((p) => p.name === name);
+  /** Every part is on one pod at most, and the rack has none of those. */
+  const tidy = (c) => {
+    const on = Bays.allPods(c).flatMap(({ id }) => Object.values(Bays.viewOf(c, id).fitted)).filter((id) => id && id !== 'none');
+    return new Set(on).size === on.length && on.every((id) => c.items.some((it) => it.id === id)) && Garage.spareItems(c).length === c.items.length - on.length;
+  };
+
+  // Bays: one to start with, each dearer than the last, up to a limit.
+  const c = rich();
+  same(c, 'a new career');
+  check(!Bays.buyFactory(c, 'redline').ok && Bays.freeBays(c) === 0, 'a pod was bought with no bay for it');
+  let paid = 0;
+  while (Bays.bayPrice(c) !== null) { const price = Bays.bayPrice(c); check(price > paid, 'a later bay is no dearer'); paid = price; Bays.buyBay(c); }
+  check(c.bays === Garage.BAYS_MAX && !Bays.buyBay(c).ok, 'there is no limit to the bays');
+  check(!Bays.buyBay(rich(10)).ok, 'a bay was bought with no money');
+
+  // Factory pods: every preset, complete and new, for less than its parts but more than they would sell for.
+  check(Bays.FACTORY.every(({ pod, maker }) => PRESETS[pod] && maker in Shops.SHOPS), 'a factory pod is not a preset, or its maker has no shop');
+  for (const offer of Bays.FACTORY) {
+    const g = rich(), price = Bays.factoryPrice(offer);
+    g.bays = 2;
+    check(Bays.buyFactory(g, offer.id).ok && g.credits === 100000 - price && g.pod.name === Garage.FIRST_POD, `${offer.pod} costs the wrong amount, or went straight on the stands`);
+    const view = Bays.viewOf(g, g.parked[0].id);
+    check(ratingAsNew(Garage.garageSpec(view)) === ratingAsNew(PRESETS[offer.pod]) && Career.canRace(view), `${offer.pod} is not the pod in the brochure`);
+    check(Bays.podSellPrice(g, g.parked[0].id) < price, `${offer.pod} sells for more than it cost`);
+  }
+
+  // Swapping: each pod keeps its parts and paint, and the rack is shared.
+  Bays.buyFactory(c, 'sharktooth');
+  check(tidy(c) && !Garage.spareItems(c).length, 'a parked pod\'s parts are on the rack');
+  const mine = json(c.fitted), shark = parked(c, 'Sharktooth');
+  check(!Garage.fitItem(c, 'engines', shark.fitted.engines) && !Garage.sellItem(c, shark.fitted.engines).ok, 'a part came off a parked pod');
+  check(Bays.switchPod(c, shark.id).ok && c.pod.name === 'Sharktooth' && c.look.livery.base === PRESETS.Sharktooth.livery.base, 'the other pod is not on the stands');
+  check(JSON.stringify(parked(c, Garage.FIRST_POD).fitted) === JSON.stringify(mine) && tidy(c), 'the first pod lost its parts');
+  same(c, 'a career with two pods');
+  const run = json(c);
+  while (!run.season.calendar[run.season.at].cup) Career.skipLeagueEvent(run);
+  Career.enterEvent(run);
+  run.season.run.own = true;
+  check(!Bays.switchPod(run, run.parked[0].id).ok, 'pods were swapped in a championship');
+
+  // Selling and stripping, but never the pod on the stands.
+  const count = c.items.length, old = parked(c, Garage.FIRST_POD);
+  check(!Bays.sellPod(c, c.pod.id).ok && !Bays.stripPod(c, c.pod.id).ok, 'the pod on the stands was sold');
+  const strip = json(c), parts = Object.values(old.fitted).filter((id) => id !== 'none').length;
+  check(Bays.stripPod(strip, old.id).ok && Garage.spareItems(strip).length === parts && !strip.parked.length, 'a stripped pod is not on the rack');
+  const worth = Bays.podSellPrice(c, old.id), purse = c.credits;
+  check(Bays.sellPod(c, old.id).ok && c.credits === purse + worth && c.items.length === count - parts && tidy(c), 'a pod was sold for the wrong amount, or left parts behind');
+
+  // Wrecks: a few parts short, never worth buying just to sell on, and one for each set of ads.
+  for (let seed = 1; seed <= 200; seed++) {
+    const w = Object.assign(Career.newCareer(seed), { credits: 100000, bays: 2 }), ad = Bays.wreckAd(w);
+    check(ad.missing.length === 3 && !ad.missing.includes('cockpit') && ad.price > 0, `wreck ${seed} is wrong`);
+    check(Bays.buyWreck(w).ok && Bays.wreckAd(w) === null && !Bays.buyWreck(w).ok, `wreck ${seed} was sold twice, or not at all`);
+    check(Career.missingSlots(Bays.viewOf(w, w.parked[0].id)).length === 3 && Bays.podSellPrice(w, w.parked[0].id) < ad.price, `wreck ${seed} is whole, or pays for itself`);
+    if (seed === 1) same(w, 'a career with a wreck');
+  }
+
+  // The legendary pods: whole, valid, and fixed where they are not yours to change.
+  for (const id of ids) {
+    const { name, parts: own, stats, challenge, guest, livery } = LEGENDS[id];
+    check(SLOT_KEYS.every((slot) => PARTS[slot][own[slot]] && (!PARTS[slot][own[slot]].special || !LEGEND_SLOTS.includes(slot))) && [...guest, ...(challenge ? [challenge.track] : [])].every(isTrackId), `${name} has an unknown part or track`);
+    check(Object.keys(stats).every((k) => STAT_WORDS[k]), `${name} changes a stat there is no word for`);
+    const plain = sanitizeSpec({ parts: own, body: id }), odd = sanitizeSpec({ parts: { ...own, plating: 'none', cockpit: 'tub', engines: 'warden' }, body: id, trim: { fins: 0.1, rigging: 0.1 }, livery: { base: '#ff00ff' } });
+    check(odd.parts.plating === own.plating && odd.parts.engines === 'warden' && odd.livery.base === livery.base && Object.values(odd.trim).every((t) => t === 0), `${name} can be changed where it should not be`);
+    check(specStats(plain).includes(stats), `${name} has none of its own stats`);
+    check(legendDriver(id).spec.body === id && legendDriver(id).guest === true, `${name} has no pilot`);
+  }
+
+  // Yours once: it brings its own bay, never leaves, and only LEGEND_SLOTS come off.
+  const w = rich();
+  check(ids.every((id) => Bays.giveLegend(w, id)) && !Bays.giveLegend(w, 'heron') && w.bays === 1 && w.parked.length === ids.length && tidy(w), 'the legendary pods did not all move in, once');
+  same(w, 'a career with every legendary pod');
+  for (const { id, body } of json(w.parked)) {
+    check(!Bays.sellPod(w, id).ok && !Bays.stripPod(w, id).ok, `${body} was sold or stripped`);
+    Bays.switchPod(w, id);
+    for (const slot of SLOT_KEYS) {
+      const spare = Garage.addItem(w, { slot, part: BASE_PARTS[slot], cond: 1 }), open = LEGEND_SLOTS.includes(slot);
+      check(Career.canFit(w, slot, spare) === open && Career.fitPart(w, slot, spare.id) === open, `${body}: ${slot} is ${open ? 'stuck' : 'loose'}`);
+    }
+    check(!Garage.spareItems(w).some((it) => it.bound), `${body}: a piece of it is on the rack`);
+  }
+  same(w, 'a career with changed legendary pods');
+  const thief = json(w);
+  for (const p of [thief, ...thief.parked]) p.fitted.cockpit = 'p1';
+  const caught = Career.sanitizeCareer(thief);
+  check(tidy(caught) && Bays.allPods(caught).every(({ id, body }) => !body || Garage.fittedItem(Bays.viewOf(caught, id), 'cockpit').part === LEGENDS[body].parts.cockpit), 'a tampered legendary pod lost its own cockpit');
+  // A crash wears its body out, but never scraps it.
+  for (let k = 0; k < 12; k++) Career.applyDamage(w, { end: broken, wrecked: 'cockpit' }, () => 0.99);
+  check(['cockpit', 'plating'].every((slot) => Garage.fittedItem(w, slot)), 'a crash scrapped part of a legendary pod');
+
+  // Racing for one: the fee, the damage, no prize money, and the pod if you win.
+  const r = rich(1000);
+  check(Career.openChallenges(r).length === ids.filter((id) => LEGENDS[id].challenge).length && !Career.enterChallenge(r, 'meridian').ok, 'the wrong pods will race you');
+  check(!Career.enterChallenge(r, 'nightglass').ok && r.credits === 1000, 'a try was had for too little');
+  check(Career.enterChallenge(r, 'kettle').ok && r.credits === 1000 - LEGENDS.kettle.challenge.fee, 'a try costs the wrong amount');
+  const lost = Career.settleChallenge(r, 'kettle', { won: false, end: broken }, () => 0.5);
+  check(!lost.won && lost.damage.worn.length && !r.parked.length && r.races === 0, 'losing brought the pod, or no damage');
+  const won = Career.settleChallenge(r, 'kettle', { won: true, end: broken }, () => 0.5);
+  check(won.won && Bays.hasLegend(r, 'kettle') && !Career.openChallenges(r).includes('kettle') && r.credits === 1000 - LEGENDS.kettle.challenge.fee, 'winning did not bring the pod, or brought money');
+  // Guests: only where they like it, one race in five, and never one you have.
+  let came = 0;
+  for (let k = 0; k < 2000; k++) came += Number(!!Career.legendGuest(r, 'desert'));
+  check(came > 300 && came < 500, `a guest came to ${came} races of 2000`);
+  check(!Career.legendGuest(w, 'desert', () => 0) && Career.legendGuest(r, 'leapfrog', () => 0) === null && Career.legendGuest(rich(), 'leapfrog', () => 0)?.name === LEGENDS.kettle.name, 'the wrong guest came');
+
+  // Prizes that are whole pods: the Meridian also for a career that won the Grand Championship before it was the prize.
+  const champion = json(rich(0));
+  champion.season.won = [{ season: 1, title: 'grand-championship' }, { season: 1, title: 'long-road' }];
+  champion.prizes = { given: ['grand-championship'], owed: [] };
+  const crowned = Career.sanitizeCareer(champion);
+  check(Bays.hasLegend(crowned, 'meridian') && parked(crowned, 'Grey Ghost') && crowned.bays === 2 && Garage.spareItems(crowned).length === 0, 'a whole pod prize did not come whole');
+  same(crowned, 'a champion\'s career');
+
+  // Works drives: top leagues only, earned, inside the limit and every championship's rule, and handed back.
+  const inLeague = (league, place = 2) => {
+    const k = Career.newCareer(3), from = k.season.leagues[0], to = k.season.leagues[league];
+    [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
+    Object.assign(k.season, { n: 2, calendar: null, last: { n: 1, league, place, to: league, bonus: 0 } });
+    return Object.assign(Career.sanitizeCareer(json(k)), { credits: 20000 });
+  };
+  const offers = (k) => Deals.makerOffers(k).map((o) => o.works);
+  check(offers(inLeague(2)).every((o) => o === null) && offers(inLeague(3, 9)).every((o) => o === false) && offers(inLeague(3)).every((o) => o === true), 'works drives are on offer to the wrong pilots');
+  check(!Deals.signDeal(inLeague(2), 'garrison', 'works').ok && !Deals.signDeal(inLeague(3, 9), 'garrison', 'works').ok, 'a works drive was had without earning it');
+  const limit = Season.LEAGUES[3].limit;
+  for (const maker of Object.keys(Deals.WORKS_DRIVES)) {
+    for (const rule of [null, ...CUPS.map((cup) => cup.rule).filter(Boolean)]) {
+      const spec = Deals.worksSpec(maker, rule), rating = ratingAsNew(spec);
+      check(rating <= limit && (rule || rating >= limit - 10), `${maker}'s works pod rates ${rating} against a limit of ${limit}${rule ? ` with: ${rule.text}` : ''}`);
+      check(!entryFaults(spec, { rule, limit }).length, `${maker}'s works pod may not enter with: ${rule?.text}`);
+    }
+    const k = inLeague(3), before = json({ fitted: k.fitted, items: k.items });
+    check(Deals.signDeal(k, maker, 'works').ok && k.pod.works === maker && k.parked[0].name === Garage.FIRST_POD && tidy(k), `${maker}'s works pod is not on the stands`);
+    same(k, `a career with ${maker}'s works pod`);
+    check(!Bays.switchPod(k, k.parked[0].id).ok && !Bays.sellPod(k, k.pod.id).ok && SLOT_KEYS.every((slot) => Deals.isSealed(k, slot)), `${maker}'s works pod can be swapped or taken apart`);
+    Career.settleRace(k, { place: 4, out: false, win: 300, track: 'desert', end: broken }, { rand: () => 0.5, shopSeed: 5 });
+    check(Garage.fixCost(k) === 0 && podRating(Garage.garageSpec(k)) === ratingAsNew(Garage.garageSpec(k)), `${maker} does not put its pod right`);
+    check(Deals.leaveDeal(k).ok && k.pod.name === Garage.FIRST_POD && !k.parked.length && JSON.stringify({ fitted: k.fitted, items: k.items }) === JSON.stringify(before), `${maker}'s works pod did not go back`);
+  }
+  const lender = inLeague(3);
+  Deals.signDeal(lender, 'vellani', 'works');
+  const kept = Career.sanitizeCareer({ ...json(lender), deal: null });
+  check(!kept.pod.works && !kept.parked.length && kept.items.every((it) => !it.loan), 'a works pod was kept with no deal');
+  const flies = inLeague(3);
+  Bays.giveLegend(flies, 'heron');
+  Bays.switchPod(flies, flies.parked[0].id);
+  check(!Deals.signDeal(flies, 'garrison', 'parts').ok && Deals.signDeal(flies, 'garrison', 'cash').ok, 'a legendary pod got a maker\'s parts, or no cash');
+
+  // Saves from before there were pods.
+  const before = json(Career.newCareer(3));
+  for (const key of ['pod', 'parked', 'bays']) delete before[key];
+  delete before.shop.podGone;
+  const now = Career.sanitizeCareer(before);
+  check(now.pod.name === Garage.FIRST_POD && now.bays === 1 && !now.parked.length && Career.canRace(now), 'an older save does not load');
+  return errors.map((e) => `pods: ${e}`);
+}
+
 function presetChecks() {
   const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
   console.log(`\nPresets: ${Object.keys(PRESETS).length}, ${bad.length ? 'invalid: ' + bad.map(([n]) => n).join(', ') : 'all valid'}`);
@@ -2156,7 +2323,7 @@ const failures = !general ? [] : [
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),
-  ...dealChecks(),
+  ...dealChecks(), ...podChecks(),
   ...seasonChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),

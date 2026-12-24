@@ -10,14 +10,17 @@
  * Offers come from results: see makerOffers. Without one, a parts deal can be bought (BUY_IN), and then missing the
  * podium costs nothing. At the end the parts go back and what they replaced goes on again. Keep a maker happy and
  * its parts are on offer next season; let it down and it wants money first.
- * A works drive, a whole pod on loan, will be a third kind.
+ *   works   a whole works pod on loan (WORKS_DRIVES), all of it sealed and put right for nothing, and set up by the maker
+ *           for each championship's rule. From the Sector Tour up, never for money. It wants a top three finish in the season.
+ * While you fly a maker's parts or its pod you race no other of your pods (podBays.js canSwitch).
  *
  * A small sponsor's contract is for SPONSOR_RACES career races in your own pod, or for one championship's entry fee.
  * Allowed in every league: they bring money, not parts. What each pays is a share of what a win pays in your league.
  *
  * In the career save (career.js):
- *   deal      null, or { maker, kind, n, bought, cup, met, misses, had }: n the season, cup the championship named,
- *             met whether its podium came (null until it is over), had what the loaned parts replaced, by slot
+ *   deal      null, or { maker, kind, n, bought, cup, met, misses, had, home }: n the season, cup the championship named,
+ *             met whether its podium came (null until it is over), had what the loaned parts replaced, by slot,
+ *             home the pod you left for the works one
  *   dealt     { maker: { n, ok } }: how your last deal with each maker ended
  *   sponsors  [{ id, races }]: the small ones on the pod, and how many races each has left
  *
@@ -25,10 +28,13 @@
  */
 import { SLOT_KEYS, PARTS, BASE_PARTS } from './parts.js';
 import { BRANDS, SPONSORS, sponsorDef } from './brands.js';
-import { addItem, fittedItem, isFreePart, spareItems, REPLACEMENT_COND } from './garage.js';
-import { LEAGUES, leagueOf } from './season.js';
+import { addItem, defaultLook, fittedItem, isFreePart, spareItems, REPLACEMENT_COND } from './garage.js';
+import { LEAGUES, eventEntry, leagueOf } from './season.js';
 import { crewDef, CREWS } from './crew.js';
 import { cupDef } from './cups.js';
+import { meetRule } from './entry.js';
+import { sanitizeSpec } from './podPresets.js';
+import { addPod, removePod, makeActive } from './podBays.js';
 
 /** What it takes to buy into a parts deal, by league. None in the Yard League. */
 export const BUY_IN = [null, 4000, 6000, 8000, 10000];
@@ -49,6 +55,22 @@ export const MAKER_DEALS = {
     says: 'You dig fast, we pay the gate. Standard company terms apply. Report all fires to your supervisor.' },
   vellani: { from: 2, cash: 'fees', win: 0.15, parts: { engines: 'corsa', intakes: 'aria' },
     says: 'We have watched you race. It was not unpleasant. You may carry the name, if you carry it at the front.' },
+};
+
+/** The lowest league with works drives, and what each maker lends: a pod's parts, inside that league's rating limit. */
+export const WORKS_FROM = 3;
+export const WORKS_DRIVES = {
+  garrison: { name: 'Warden Guards', number: 1, pattern: 'stripes', parts: { engines: 'guards', compressor: 'depot', intakes: 'cone', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals',
+    fins: 'swept', rigging: 'short', cockpit: 'needle', plating: 'service', tank: 'long' } },
+  deepcut: { name: 'Foreman Special', number: 2, pattern: 'hazard', parts: { engines: 'foreman', compressor: 'high', intakes: 'cone', nozzle: 'cryo', flaps: 'shutters', airBrakes: 'petals',
+    fins: 'delta', rigging: 'short', cockpit: 'needle', plating: 'service', tank: 'long' } },
+  vellani: { name: 'Corsa Ufficiale', number: 3, pattern: 'split', parts: { engines: 'corsa', compressor: 'stock', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals',
+    fins: 'swept', rigging: 'short', cockpit: 'needle', plating: 'service', tank: 'long' } },
+};
+/** A maker's works pod as it lends it, set up for a championship's rule (cups.js) if there is one. */
+export const worksSpec = (maker, rule = null) => {
+  const { number, pattern, parts } = WORKS_DRIVES[maker], { paper, ink } = BRANDS[maker];
+  return meetRule(sanitizeSpec({ parts, livery: { ...defaultLook().livery, base: paper, accent: ink, trim: '#15120f', pattern, number, metal: 0.6, wear: 0 } }), rule);
 };
 
 /** Career races in a small sponsor's contract. */
@@ -152,11 +174,13 @@ function cupAhead({ calendar, at, run }) {
 const locked = (c) => !!(c.season.run?.own && c.season.calendar[c.season.at].cup);
 
 /**
- * What each maker says to you now, in board order: [{ maker, closed, cash, parts, price, cup }].
+ * What each maker says to you now, in board order: [{ maker, closed, cash, parts, works, price, cup }].
  *   closed   why it won't talk at all, or null
  *   cash     is a cash deal on offer: you raced last season and didn't go down
  *   parts    is a parts deal on offer: a top three finish last season above the Yard League, a championship podium this
  *            season, or its last deal with you, last season, went well
+ *   works    is a works drive on offer: a top three finish last season in the Homeworld Championship or above, or its last
+ *            deal with you, last season, went well. Null in a league without them
  *   price    what the parts deal costs to buy into instead
  *   cup      the championship a parts deal would name
  * A maker you let down last season, or this one, offers neither until you have raced a season without it.
@@ -168,22 +192,29 @@ export function makerOffers(c) {
     const was = c.dealt[maker], recent = was && was.n >= s.n - 1, cold = recent && !was.ok;
     const closed = at < from ? `Signs pilots from the ${LEAGUES[from].name} up.` : !cup ? 'No championship is left this season. Come back for the next one.' : null;
     return { maker, closed, cash: !closed && !cold && !!last && last.place <= OFFER_PLACE,
-      parts: !closed && !cold && (podium || (!!last && last.league > 0 && last.place <= PODIUM) || !!(recent && was.ok)), price: BUY_IN[at], cup, cold: !!cold };
+      parts: !closed && !cold && (podium || (!!last && last.league > 0 && last.place <= PODIUM) || !!(recent && was.ok)),
+      works: at < WORKS_FROM ? null : !closed && !cold && ((!!last && last.league >= WORKS_FROM - 1 && last.place <= PODIUM) || !!(recent && was.ok)), price: BUY_IN[at], cup, cold: !!cold };
   });
 }
 
-/** Signs with a maker. kind: 'cash', 'parts' or 'buy' (a parts deal paid for). { ok, text }. */
+/** Signs with a maker. kind: 'cash', 'parts', 'works' or 'buy' (a parts deal paid for). { ok, text }. */
 export function signDeal(c, maker, kind) {
   const offer = makerOffers(c).find((o) => o.maker === maker), name = BRANDS[maker]?.name;
   if (c.deal) return { ok: false, text: 'You already fly for a maker. One at a time' };
   if (!offer || offer.closed || (kind === 'buy' ? false : !offer[kind])) return { ok: false, text: 'That isn\'t on offer' };
   if (kind !== 'cash' && locked(c)) return { ok: false, text: 'Your build is locked until this championship ends' };
+  if (['parts', 'buy'].includes(kind) && c.pod.body) return { ok: false, text: 'Its parts don\'t go on a legendary pod. Race another of your pods first' };
   if (kind === 'buy') {
     if (offer.price > c.credits) return { ok: false, text: `Not enough credits: it costs ${offer.price} cr` };
     c.credits -= offer.price;
   }
-  c.deal = { maker, kind: kind === 'cash' ? 'cash' : 'parts', n: c.season.n, bought: kind === 'buy', cup: kind === 'cash' ? null : offer.cup, met: null, misses: 0, had: {} };
+  c.deal = { maker, kind: kind === 'buy' ? 'parts' : kind, n: c.season.n, bought: kind === 'buy', cup: ['cash', 'works'].includes(kind) ? null : offer.cup, met: null, misses: 0, had: {}, home: null };
   if (kind === 'cash') return { ok: true, text: `You fly for ${name}` };
+  if (kind === 'works') {
+    c.deal.home = c.pod.id;
+    makeActive(c, addPod(c, { name: WORKS_DRIVES[maker].name, works: maker, spec: worksSpec(maker, eventEntry(c.season).rule), loan: true }));
+    return { ok: true, text: `You fly for ${name}, in its own pod` };
+  }
   for (const [slot, part] of Object.entries(MAKER_DEALS[maker].parts)) {
     c.deal.had[slot] = c.fitted[slot];
     c.fitted[slot] = addItem(c, { slot, part, cond: 1, loan: true }).id;
@@ -194,8 +225,17 @@ export function signDeal(c, maker, kind) {
 /** The parts a deal would lend, as items to compare with yours. */
 export const loanItems = (maker) => Object.entries(MAKER_DEALS[maker].parts).map(([slot, part]) => ({ slot, part, cond: 1, loan: true }));
 
-/** Is this slot's part the maker's sealed engine? It stays on while the deal lasts. */
-export const isSealed = (c, slot) => slot === 'engines' && !!fittedItem(c, slot)?.loan;
+/** Is this slot's part the maker's sealed engine, or part of its works pod? It stays on while the deal lasts. */
+export const isSealed = (c, slot) => !!c.pod?.works || (slot === 'engines' && !!fittedItem(c, slot)?.loan);
+
+/** The maker sets its works pod up for the event that is next. */
+function setUpWorks(c) {
+  if (c.deal?.kind !== 'works') return;
+  const spec = worksSpec(c.deal.maker, eventEntry(c.season).rule);
+  if (SLOT_KEYS.every((slot) => (isFreePart(slot, spec.parts[slot]) ? c.fitted[slot] === 'none' : fittedItem(c, slot)?.loan && fittedItem(c, slot).part === spec.parts[slot]))) return;
+  c.items = c.items.filter((it) => !it.loan);
+  for (const slot of SLOT_KEYS) c.fitted[slot] = isFreePart(slot, spec.parts[slot]) ? 'none' : addItem(c, { slot, part: spec.parts[slot], cond: 1, loan: true }).id;
+}
 
 /** Every loaned part goes back, and what was there before goes on again: that part, else your best spare, else a reconditioned stock one, on the house. */
 function returnParts(c, had = {}) {
@@ -210,20 +250,31 @@ function returnParts(c, had = {}) {
   }
 }
 
+/** The works pod goes back, and you are in your own again: home, or any other. */
+function returnWorks(c, home) {
+  const lent = [c.pod, ...c.parked].filter((p) => p.works).map((p) => p.id);
+  if (c.pod.works) makeActive(c, (c.parked.find((p) => p.id === home) ?? c.parked.find((p) => !p.works)).id);
+  for (const id of lent) removePod(c, id);
+}
+
 function endDeal(c, ok) {
-  const { maker, n, had } = c.deal;
+  const { maker, n, had, home } = c.deal;
   c.dealt[maker] = { n, ok };
   c.deal = null;
+  returnWorks(c, home);
   returnParts(c, had);
 }
+
+/** What goes back when a deal ends. */
+const BACK = { cash: '', parts: ' Its parts have gone back.', works: ' Its pod has gone back.' };
 
 /** Walks out on a maker before the season is over. { ok, text }. */
 export function leaveDeal(c) {
   if (!c.deal) return { ok: false, text: 'You don\'t fly for anybody' };
-  if (c.deal.kind === 'parts' && locked(c)) return { ok: false, text: 'Your build is locked until this championship ends' };
-  const { name } = BRANDS[c.deal.maker], parts = c.deal.kind === 'parts';
+  if (c.deal.kind !== 'cash' && locked(c)) return { ok: false, text: 'Your build is locked until this championship ends' };
+  const { name } = BRANDS[c.deal.maker], { kind } = c.deal;
   endDeal(c, false);
-  return { ok: true, text: `You no longer fly for ${name}.${parts ? ' Its parts have gone back' : ''}` };
+  return { ok: true, text: `You no longer fly for ${name}.${BACK[kind]}` };
 }
 
 /** A season race is over: one you didn't finish counts against a cash deal. */
@@ -259,12 +310,12 @@ export function settleDeal(c, done, pay) {
     endDeal(c, false);
     lines.push(`${name} has dropped you: ${deal.misses} races or events missed.`);
   } else if (done.season) {
-    const ok = deal.kind === 'cash' || !!deal.met;
+    const ok = deal.kind === 'works' ? done.season.place <= PODIUM : deal.kind === 'cash' || !!deal.met;
     endDeal(c, ok);
     // One that was paid for and came to nothing leaves no hard feelings.
     if (deal.bought && !ok) delete c.dealt[deal.maker];
-    lines.push(`Your deal with ${name} is over.${deal.kind === 'parts' ? ' Its parts have gone back.' : ''}${ok ? ' It wants you again next season, with its special parts.' : ''}`);
-  }
+    lines.push(`Your deal with ${name} is over.${BACK[deal.kind]}${ok ? ' It wants you again next season.' : deal.kind === 'works' ? ' It wanted a top three season, so it won\'t make you an offer next time.' : ''}`);
+  } else setUpWorks(c);
   return lines;
 }
 
@@ -287,9 +338,15 @@ export function loadDeals(c, raw) {
   const had = Object.fromEntries(SLOT_KEYS.filter((slot) => known && slot in known.parts && isObject(d.had) && (d.had[slot] === null || typeof d.had[slot] === 'string')).map((slot) => [slot, d.had[slot]]));
   const cups = c.season.calendar.map((e) => e.cup), lent = c.items.filter((it) => it.loan);
   const fits = known && d.n === c.season.n && league(c) >= known.from && (d.kind === 'cash' ? !lent.length
+    : d.kind === 'works' ? league(c) >= WORKS_FROM && c.pod.works === d.maker && c.parked.length && !c.parked.some((p) => p.works)
     : d.kind === 'parts' && cups.includes(d.cup) && lent.every((it) => known.parts[it.slot] === it.part) && fittedItem(c, 'engines')?.loan);
   if (fits) {
-    c.deal = { maker: d.maker, kind: d.kind, n: d.n, bought: d.bought === true, cup: d.kind === 'cash' ? null : d.cup,
-      met: typeof d.met === 'boolean' ? d.met : null, misses: isCount(d.misses) ? d.misses : 0, had };
-  } else returnParts(c, had);
+    c.deal = { maker: d.maker, kind: d.kind, n: d.n, bought: d.bought === true, cup: d.kind === 'parts' ? d.cup : null,
+      met: typeof d.met === 'boolean' ? d.met : null, misses: isCount(d.misses) ? d.misses : 0, had, home: typeof d.home === 'string' ? d.home : null };
+    setUpWorks(c);
+  } else {
+    if (!c.parked.some((p) => !p.works)) c.pod.works = null;      // only a works pod in the save: it stays, in its own worn-out parts
+    returnWorks(c, null);
+    returnParts(c, had);
+  }
 }

@@ -36,6 +36,7 @@
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
 
+import { legendDef } from './legends.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
@@ -477,6 +478,8 @@ export function applyParts(spec) {
   spec.cockpit = { shape: cock.shape, length: cock.length, width: cock.width, distance: round2(rig.distance * trim('rigging')),
     armour: look('plating').armour, tank: look('tank').tank };
   spec.links = { tether: rig.tether, coupling: rig.coupling };
+  // A legendary pod looks like itself, whatever is inside it.
+  for (const [group, fields] of Object.entries(legendDef(spec.body)?.look ?? {})) Object.assign(spec[group], fields);
   return spec;
 }
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -484,6 +487,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /**
  * Every stat change on a spec: one entry per part (rolled where it is a Backyard part, worn where it
  * is used, two pieces and their airflow for a built engine), then the trims.
+ * A legendary pod (spec.body, legends.js) adds its own.
  * podBuild.js adds these up into the build multipliers.
  */
 export function specStats(spec) {
@@ -491,6 +495,8 @@ export function specStats(spec) {
     : partStats(slot, partIn(spec, slot), spec?.rolls?.[slot], spec?.cond?.[slot] ?? 1)));
   const air = engineAir(spec);
   if (air) list.push(air.stats);
+  const legend = legendDef(spec?.body);
+  if (legend) list.push(legend.stats);
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
   // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;
