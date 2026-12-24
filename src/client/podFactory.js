@@ -4,9 +4,10 @@ import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
 import { ventLayout, cutVents, buildVents } from './vents.js';
 import { paintAdverts } from './adverts.js';
 import { dressLegend } from './legendBodies.js';
-import { dressEngine, hiddenBy, DRESS_MATERIALS } from './engineDress.js';
+import { DRESS_MATERIALS } from './podKit.js';
+import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
-import { looksOf } from './makerLooks.js';
+import { looksOf, engineLooks } from './makerLooks.js';
 
 /* ===========================================================================
    2. POD FACTORY
@@ -604,13 +605,14 @@ export const PodFactory = (() => {
     return shapes[c.shape];
   }
 
-  /** look: a maker's own body (makerBodies.js), or null for the plain painted hull. */
-  function buildCockpit(spec, seed, textureSize, look = null) {
+  /** looks: from makerLooks.js. With no body in it, the plain painted hull. */
+  function buildCockpit(spec, seed, textureSize, looks = null) {
+    const look = looks?.body;
     // What is bolted on below goes by the size of the body it is bolted to.
     const fit = look ? fittingsOf(look) : null, c = fit ? { ...spec.cockpit, length: fit.long * 0.85, width: fit.half } : spec.cockpit;
     const group = new THREE.Group();
     if (look) {
-      group.add(makerBody(look, spec.livery, { armour: c.armour }));
+      group.add(makerBody(look, spec.livery, { armour: c.armour, paintwork: looks.paint, bits: looks.bits }));
       if (fit.tow !== undefined) group.userData.towY = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });
@@ -969,6 +971,14 @@ export const PodFactory = (() => {
 
   /* ---------- Whole pod ---------- */
 
+  /** A spec as one engine of a kitbashed pod sees it: its own paint, and as fat as it is. The same spec for any other pod. */
+  function oneEngine(spec, looks) {
+    const { paint, accent, pattern, fat } = looks ?? {};
+    if (!paint && !accent && !pattern && !fat) return spec;
+    const e = spec.engine, livery = { ...spec.livery, ...(paint ? { base: paint } : {}), ...(accent ? { accent } : {}), ...(pattern ? { pattern } : {}) };
+    return { ...spec, livery, engine: fat ? { ...e, bodyRadius: e.bodyRadius * fat, intakeRadius: e.intakeRadius * fat } : e };
+  }
+
   /**
    * Engines are drawn this much further out than the pod's spacing, which the race uses for handling, jet wash
    * and contact. Looks only: it opens up the view between them from the cockpit.
@@ -1003,22 +1013,26 @@ export const PodFactory = (() => {
     const engineX = spec.cockpit.distance * 0.4;
     const cockpitX = -spec.cockpit.distance * 0.6;
 
-    // Both engines use the same painted texture (half the texture memory), but each has its own
-    // material so it can glow with its own heat.
-    const layout = engineVents(spec), { profile, back, front } = engineProfile(spec.engine);
+    // Both engines use the same painted texture (half the texture memory) unless they don't match, but each
+    // has its own material so it can glow with its own heat.
     const looks = looksOf(spec, look);
-    const engineMaterial = paintMaterial(spec.livery, {
-      hidden: hiddenBy(looks?.intake, spec),
-      cut: layout && ((g) => cutVents(g, layout, (x) => bodyRadiusAt(profile, x), (x) => (front - x) / (front - back - 0.12))),
-      circumference: 2 * Math.PI * spec.engine.bodyRadius, length: spec.engine.length, kind: 'engine', seed, textureSize });
+    const paintEngine = (/** @type {any} */ spec, /** @type {any} */ looks) => {
+      const layout = engineVents(spec), { profile, back, front } = engineProfile(spec.engine);
+      return paintMaterial(spec.livery, {
+        hidden: hiddenBy(looks?.intake, spec),
+        cut: layout && ((g) => cutVents(g, layout, (x) => bodyRadiusAt(profile, x), (x) => (front - x) / (front - back - 0.12))),
+        circumference: 2 * Math.PI * spec.engine.bodyRadius, length: spec.engine.length, kind: 'engine', seed, textureSize });
+    };
+    const pair = !Array.isArray(looks?.engines), shared = pair ? paintEngine(oneEngine(spec, engineLooks(looks, 1)), engineLooks(looks, 1)) : null;
     const engines = [-1, 1].map((side) => {
-      const engine = buildEngine(spec, side, side < 0 ? engineMaterial : engineMaterial.clone(), looks, { merged: race });
+      const own = engineLooks(looks, side), engineSpec = oneEngine(spec, own);
+      const engine = buildEngine(engineSpec, side, !shared ? paintEngine(engineSpec, own) : side < 0 ? shared : shared.clone(), own, { merged: race });
       engine.base = new THREE.Vector3(engineX, 0, side * (spec.engine.spacing + EXTRA_GAP));
       engine.group.position.copy(engine.base);
       body.add(engine.group);
       return engine;
     });
-    const cockpit = buildCockpit(spec, seed + 1, textureSize, looks?.body);
+    const cockpit = buildCockpit(spec, seed + 1, textureSize, looks);
     const cockpitBase = new THREE.Vector3(cockpitX, 0, 0);
     cockpit.group.position.copy(cockpitBase);
     body.add(cockpit.group);

@@ -937,6 +937,7 @@ pod-racer/
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a pod must meet to be let into a career race
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
+    kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
@@ -999,6 +1000,10 @@ pod-racer/
     makerLooks.js         whose work each piece of a pod is, from its parts
     engineDress.js        what makers build onto engines: intake structures, tanks, pipes and boxes
     makerBodies.js        a cockpit body for each maker, with its number and stickers
+    podKit.js             how the shapes on pods are made, coloured and merged
+    kitBodies.js          more cockpits, for kitbashed pods
+    kitEngines.js         more intakes, tanks and engine detail, for the same
+    kitBits.js            funnels, jibs, tail fins and other big things to bolt on
     legendBodies.js       the legendary pods' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
@@ -1144,10 +1149,11 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Fins** are 2D outlines given thickness.
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
 - **Makers' looks:** `src/client/makerLooks.js` decides whose work each piece of a pod is, from its parts: the body, the intake structure, the tank and the surface detail are separate and mix freely. Most parts bring their maker's look; the standard one in a slot takes after the engine's maker, and the stock engine leaves it plain. `engineDress.js` builds what goes on the engines, `makerBodies.js` the cockpits. Both are looks only. To add a maker, give it an entry in each table (`INTAKES`, `MOUTHS`, `TANKS`, `DETAIL`, `BODIES`, `FITTINGS`). `lab` and `coach` are finished looks that no part uses yet; `buildPod(spec, { look: 'lab' })` shows one.
+- **Kitbashed pods:** `src/shared/kitbash.js` lists pods put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. `KITS` in `racers.js` gives them to racers by number. To make another, add an entry; the pieces are in `kitBodies.js`, `kitEngines.js` and `kitBits.js`, next to the makers' own.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.
 - `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, cooling vents, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
-- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. At the start of a six-pod race on Desert that is about 190,000 triangles a frame against 80,000 without the makers' looks, in about the same number of draw calls (373 against 385). Not measured on a real graphics card.
+- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. With six different kitbashed pods at the start of a race on Desert that is about 180,000 triangles a frame against 80,000 without the makers' looks, in about the same number of draw calls (372 against 385). Not measured on a real graphics card.
 
 ### 10.6 Known limitations
 - Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside is the same for every maker.
