@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -34,6 +35,17 @@ async function launch() {
     try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
   }
   return null;
+}
+
+/**
+ * Lets everything else go before the browser's drawing process. Without a graphics card it takes every core it
+ * can get, and on Windows it runs above normal priority, which held up the game host and the pages for a minute at a time.
+ */
+async function drawLast(browser) {
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+  for (const { type, id } of processInfo) if (type === 'GPU') os.setPriority(id, os.constants.priority.PRIORITY_BELOW_NORMAL);
+  await session.detach();
 }
 
 const SITE_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg' };
@@ -766,6 +778,7 @@ const parts = {
 
 const server = await startServer();
 const browser = await launch();
+await drawLast(browser);
 try {
   // Parts don't share anything saved, so they run side by side: a few at a time, as every page loading at once
   // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE). The longest goes first.
