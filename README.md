@@ -747,7 +747,7 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
-| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 1.6 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
+| Visual | Hover height, bob, bank, pod sway, engine shake, turn roll | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 | Cosmetic only. Pod sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. 0 turns any of them off |
 | Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
