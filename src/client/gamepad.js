@@ -1,10 +1,11 @@
 /**
  * Controller (PS5 DualSense or any pad the browser knows as "standard"): one hand per engine, no steering stick.
  *
- * Three layouts to try, on the touchpad during a race or on the Settings page:
+ * Four layouts, on the touchpad during a race or on the Settings page:
  *   sticks    each stick is an engine's lever. The assist works the engines to turn as hard as the sticks are apart
  *   raw       the same sticks straight onto the levers, with no help at all
  *   triggers  L2 and R2 are the engines, L1 and R1 throw one into reverse. Steadied, like sticks
+ *   hands     sticks, with an afterburner and cooling vents for each engine to work by hand
  *
  * Unlike the keys, a stick or trigger IS the lever: let go and it goes back to idle. The input it makes is
  * read in shared/levers.js ('sticks' and 'sticksRaw'), so it works the same solo and in a LAN race.
@@ -23,21 +24,23 @@ const HELD = 0.35;            // how far a trigger has to go to count as a held 
 const STICK_EDGE = 0.08;      // full lever this far short of the end: a thumb rarely pushes dead straight
 const TRIGGER_DEAD = 0.04;
 
-export const PAD_LAYOUTS = ['sticks', 'raw', 'triggers'];
-export const PAD_LAYOUT_NAMES = { sticks: 'Twin sticks', raw: 'Twin sticks, raw', triggers: 'Twin triggers' };
-const STICK_BUTTONS = 'Press a stick in to light that engine\'s afterburner; press again or ease it back to put it out. L1 and R1 hold that engine\'s vents open, L2 and R2 its air brake. Circle slide catch, Cross water on or off, Square vents by hand or automatic.';
+export const PAD_LAYOUTS = ['sticks', 'raw', 'triggers', 'hands'];
+export const PAD_LAYOUT_NAMES = { sticks: 'Twin sticks', raw: 'Twin sticks, raw', triggers: 'Twin triggers', hands: 'Twin sticks, all by hand' };
+const STICK_BUTTONS = 'L2 and R2 open that engine\'s air brake: one swings you round it with both engines still at full, both slow you down. Hold R1 for the afterburner, L1 slide catch, press R3 for water.';
 export const PAD_LAYOUT_NOTES = {
   sticks: `Each stick is one engine: forward is thrust, back is reverse. Ease one back to turn that way, and the assist catches the spin. ${STICK_BUTTONS}`,
-  raw: `Each stick is one engine with nothing in between: you catch every spin yourself. Hardest to drive. ${STICK_BUTTONS}`,
+  raw: `Each stick is one engine with nothing in between: you catch every spin yourself. Hardest to steer. ${STICK_BUTTONS}`,
   triggers: 'L2 and R2 are the engines: ease one off to turn that way, and the assist catches the spin. L1 and R1 put that engine in reverse, both to brake. Cross afterburner, Square air brakes, Circle slide catch, Triangle water.',
+  hands: 'Twin sticks, and you work each engine\'s afterburner and cooling vents yourself: a lot to do at once. Press a stick in to light that engine\'s afterburner; press again or ease it back to put it out. L1 and R1 hold that engine\'s vents open, L2 and R2 its air brake. Circle slide catch, Cross water on or off, Square vents by hand or automatic.',
 };
-/** The button that does each job, by layout. The thumbs stay on the sticks, so what is needed
- * while steering is on the triggers, bumpers and stick presses. The stick layouts' boost, vents and water are in readPad. */
-const STICK_JOBS = { slideCatch: 'circle', view: 'triangle' };
+/** The button that does each job, by layout. The thumbs stay on the sticks, so what is needed while steering is on the
+ * triggers, bumpers and stick presses. By hand, the afterburners, vents and water are switches (padSwitches). */
+const STICK_JOBS = { boost: 'r1', slideCatch: 'l1', water: 'r3', view: 'triangle' };
 const JOBS = {
   sticks: STICK_JOBS,
   raw: STICK_JOBS,
   triggers: { boost: 'cross', airBrake: 'square', slideCatch: 'circle', water: 'triangle', view: 'l3' },
+  hands: { slideCatch: 'circle', view: 'triangle' },
 };
 
 const LAYOUT_KEY = 'pod-proto.pad-layout';
@@ -47,6 +50,7 @@ export const padLayout = () => layout;
 export function setPadLayout(name) {
   if (!PAD_LAYOUTS.includes(name)) return;
   layout = name;
+  resetPad();
   try { storage.setItem(LAYOUT_KEY, name); } catch { /* not saved, still applied */ }
 }
 export function nextPadLayout() { setPadLayout(PAD_LAYOUTS[(PAD_LAYOUTS.indexOf(layout) + 1) % PAD_LAYOUTS.length]); }
@@ -57,7 +61,7 @@ let held = new Set();
 export const padConnected = () => pad != null;
 
 /**
- * The stick layouts' switches. A stick press lights that engine's afterburner and it stays lit, because holding a stick
+ * The switches of the layout with everything by hand. A stick press lights that engine's afterburner and it stays lit, because holding a stick
  * in while steering with it is hard work; easing the stick back past BURN_OFF puts it out. Water is switched on ahead of time and
  * flows when both afterburners are lit, so no thumb has to leave its stick to hold it.
  */
@@ -68,7 +72,7 @@ const BURN_OFF = 0.7;
 const VENTS_KEY = 'pod-proto.pad-vents';
 let handVents = true;
 try { handVents = storage.getItem(VENTS_KEY) !== 'auto'; } catch { /* storage blocked: by hand */ }
-export const ventsByHand = () => handVents && layout !== 'triggers';
+export const ventsByHand = () => handVents && layout === 'hands';
 export const ventsChoice = () => (handVents ? 'hand' : 'auto');
 export function setVents(choice) {
   handVents = choice !== 'auto';
@@ -79,9 +83,9 @@ export function dropBurners() { burning.l3 = burning.r3 = false; }
 /** For a new race. */
 export function resetPad() { dropBurners(); waterOn = false; }
 
-/** The stick layouts' switches, for the buttons just pressed in a race. Returns what to tell the driver, if anything. */
+/** Works the switches, for the buttons just pressed in a race. Returns what to tell the driver, if anything. */
 export function padSwitches(pressed, hasWater) {
-  if (layout === 'triggers') return null;
+  if (layout !== 'hands') return null;
   for (const [name, axis] of [['l3', LEFT_Y], ['r3', RIGHT_Y]]) {
     if (pressed.has(name)) burning[name] = !burning[name] && stickLever(pad?.axes[axis] ?? 0) >= BURN_OFF;
   }
@@ -141,16 +145,16 @@ const tidy = (v) => Math.round(v * 100) / 100;
 
 /** The driving part of the raw input (input.js), all idle with no pad connected. */
 export function readPad(rate) {
-  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw', sticks = layout !== 'triggers', byHand = ventsByHand();
+  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw', sticks = layout !== 'triggers', hands = layout === 'hands', byHand = ventsByHand();
   return {
     mode: raw ? 'sticksRaw' : 'sticks',
     leverL: tidy(left), leverR: tidy(right),
     balance: raw ? 0 : tidy(padSteer(left, right, rate)),
-    boost: jobs.boost != null && isHeld(jobs.boost), airBrake: jobs.airBrake != null && isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: sticks ? waterOn : isHeld(jobs.water),
-    // On the stick layouts each engine has its own: air brake on the trigger, as far as it is pulled, vents on the
-    // bumper, afterburner on the stick press.
+    boost: jobs.boost != null && isHeld(jobs.boost), airBrake: jobs.airBrake != null && isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: hands ? waterOn : isHeld(jobs.water),
+    // On the stick layouts each engine has its own air brake on the trigger, as far as it is pulled. By hand, its vents
+    // are on the bumper and its afterburner on the stick press as well.
     brakeL: sticks ? tidy(trigger('l2')) : 0, brakeR: sticks ? tidy(trigger('r2')) : 0,
-    boostL: sticks && burning.l3, boostR: sticks && burning.r3,
+    boostL: hands && burning.l3, boostR: hands && burning.r3,
     flapL: byHand ? Number(isHeld('l1')) : null, flapR: byHand ? Number(isHeld('r1')) : null,
   };
 }
