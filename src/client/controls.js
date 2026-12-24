@@ -50,7 +50,9 @@ export function systemsKeys(pressed) {
   toast(`Heat target: ${Math.round(to * 100)}%${nudge > 0 && to >= top ? ', as hot as this cooler runs' : ''}`);
 }
 
+/** Pauses the race, or carries on. With the results up or a replay on there is no race to pause, whatever asks for it. */
 export function setPaused(paused) {
+  if (paused && (client.replay || $('results-screen').classList.contains('show'))) return;
   client.paused = paused;
   $('pause-screen').classList.toggle('show', paused);
   $('pause-resume').textContent = client.controlMode === 'pad' ? 'Cross: resume   Square: leave the race   Triangle: restart' : usesMouse(client.controlMode) ? 'Click, P or Esc to resume' : 'Press P or Esc to resume';

@@ -9,6 +9,7 @@
 import { FIXED_DT, SPEED_DISPLAY } from '../shared/config.js';
 import { Pod } from '../shared/pod.js';
 import { race, pods, simStep, standings } from '../shared/race.js';
+import { makeRoom } from './podRig.js';
 import { simEvents } from '../shared/events.js';
 import { ReplayTape } from '../shared/replayTape.js';
 import { isSprint } from '../shared/tracks.js';
@@ -125,6 +126,7 @@ function advance(seconds) {
     simEvents.push(...tape.eventsBetween(on.row, row, on.byId));
     on.row = row;
     handleEvents();
+    makeRoom(client.views.values());
     for (const v of client.views.values()) v.update(dt, on.time);
     particles.update(dt);
     grit.update(dt);

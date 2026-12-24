@@ -1,3 +1,4 @@
+import { EXTRA_GAP } from '../shared/podShape.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
@@ -988,12 +989,6 @@ export const PodFactory = (() => {
     const e = spec.engine, livery = { ...spec.livery, ...(paint ? { base: paint } : {}), ...(accent ? { accent } : {}), ...(pattern ? { pattern } : {}) };
     return { ...spec, livery, engine: fat ? { ...e, bodyRadius: e.bodyRadius * fat, intakeRadius: e.intakeRadius * fat } : e };
   }
-
-  /**
-   * Engines are drawn this much further out than the pod's spacing, which the race uses for handling, jet wash
-   * and contact. Looks only: it opens up the view between them from the cockpit.
-   */
-  const EXTRA_GAP = 0.45;
 
   /**
    * Builds a pod from a spec. Engines sit ahead of the centre, cockpit behind, as in the game.

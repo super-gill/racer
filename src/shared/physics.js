@@ -5,7 +5,8 @@
  * clears low rocks and other pods, and lands again under gravity (updateHeight).
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
-import { COLLISION_CIRCLES, POD_CONTACT_CIRCLES, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { podContact } from './podShape.js';
+import { COLLISION_CIRCLES, FIXED_DT, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
 import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder, rockfalls } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
@@ -341,10 +342,10 @@ export function stepDeadPod(pod, dt) {
   }
 }
 
-/** World positions of a pod's collision circles. */
-export function collisionCircles(pod, circles = COLLISION_CIRCLES) {
+/** World positions of a pod's collision circles, for walls and rocks. Other pods meet its whole outline (podShape.js). */
+export function collisionCircles(pod) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
-  return circles.map(([offset, r]) => ({ x: pod.x + fx * offset, y: pod.y + fy * offset, r }));
+  return COLLISION_CIRCLES.map(([offset, r]) => ({ x: pod.x + fx * offset, y: pod.y + fy * offset, r }));
 }
 
 /**
@@ -427,49 +428,132 @@ export function collideWithObstacles(pod, canWreck, time = 0) {
   }
 }
 
+/** The furthest one touch moves two pods apart in a step (units): 60 a second, quicker than any two lean on each other. */
+const PART_STEP = 0.5;
+/** Touches looked at in a step: an engine squeezed between two others is pushed by both. */
+const TOUCHES = 4;
+/** How far from its middle a pod's weight sits (units), for how easily a push on one end turns it. Longer than it is, so it turns only a little. */
+const TURN_ARM = 8;
+/** Speed kept after a bounce, pod off pod. */
+const POD_BOUNCE = 0.4;
+/** A pod that comes down on another always goes some way sideways as well as up (share of the push), so it slides off instead of riding there. */
+const SLIDE_OFF = 0.45;
+
 /**
- * Pod-on-pod bumps. The heavier pod is shoved less (build and fuel, see podMass).
- * Hard hits damage the part of each pod that touched (damage.js),
- * and can destroy a worn pod, but pod contact alone doesn't wreck a healthy one.
+ * Pod-on-pod bumps, engine by engine and cockpit by cockpit (podShape.js). The heavier pod is shoved less (build
+ * and fuel, see podMass). Hard hits damage the part of each pod that touched (damage.js), and can destroy a worn
+ * pod, but pod contact alone doesn't wreck a healthy one. One that comes down on another off a jump bounces off it.
  */
-export function collidePods(a, b, canDamage = true) {
+export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
   if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
-  if (Math.abs(a.z - b.z) > 2) return;                       // one is flying over the other
   if (pitLane && (a.route === pitLane.id || b.route === pitLane.id)) return;   // the crews keep the pit lane clear
-  if (Math.hypot(a.x - b.x, a.y - b.y) > 12) return;
-  // One contact a step, where they overlap most, so sliding along each other is smooth and nothing catches.
-  const theirs = collisionCircles(b, POD_CONTACT_CIRCLES);
-  let hit = null, depth = 0;
-  for (const ca of collisionCircles(a, POD_CONTACT_CIRCLES)) {
-    for (const cb of theirs) {
-      const dist = Math.hypot(ca.x - cb.x, ca.y - cb.y);
-      if (dist === 0 || ca.r + cb.r - dist <= depth) continue;
-      depth = ca.r + cb.r - dist;
-      hit = { nx: (ca.x - cb.x) / dist, ny: (ca.y - cb.y) / dist, cb };
+  const held = heldBy(a, b);
+  let clear = true;
+  for (let i = 0; i < TOUCHES; i++) {
+    const hit = podContact(a, b);
+    if (!hit) break;
+    clear = false;
+    noteTouch(held, hit);
+    if (held.time > LET_GO) break;
+    touch(a, b, hit, canDamage);
+    if (a.state !== 'racing' || b.state !== 'racing') return;
+  }
+  workFree(a, b, held, clear, dt);
+}
+
+/** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top hops off. */
+const CAUGHT = 0.5;
+/** Still caught after this long, with something hooked behind something: they are let through each other, sideways. */
+const LET_GO = 2;
+/** How nearly opposite (cosine) two pushes are for that. An engine tucked in between another's tail and cockpit is pushed at an angle, and may stay. */
+const SQUEEZE = -0.8;
+/** How hard it is eased out (units/s²), and how fast they are let through each other (units/s). */
+const EASE_BACK = 25, SLIP_THROUGH = 7;
+/** A pod left sitting on another hops off it: how fast up and to the side (units/s). */
+const HOP_OFF = { up: 15, out: 16 };
+
+/** For each pair of pods: how long they have been caught in each other, and the ways they were pushed lately. @type {WeakMap<object, WeakMap<object, any>>} */
+const pairs = new WeakMap();
+function heldBy(a, b) {
+  if (!pairs.has(a)) pairs.set(a, new WeakMap());
+  const mine = pairs.get(a);
+  if (!mine.has(b)) mine.set(b, { time: 0, pushes: [] });
+  return mine.get(b);
+}
+
+/** Leaning on a pod pushes one way. Pushed two opposite ways within a tenth of a second, or resting on top, a pod is caught. */
+function noteTouch(held, { nx, ny, nz }) {
+  if (nz !== 0 || held.pushes.some((p) => p.nx * nx + p.ny * ny < SQUEEZE)) held.squeezed = 0.1;
+  held.pushes.push({ nx, ny, age: 0 });
+}
+
+function workFree(a, b, held, clear, dt) {
+  held.pushes = held.pushes.filter((p) => (p.age += dt) < 0.1);
+  held.squeezed = Math.max(0, (held.squeezed ?? 0) - dt);
+  if (clear && held.time > LET_GO) held.time = 0;                       // through
+  else if (held.squeezed > 0 || held.time > LET_GO) held.time += dt;
+  else held.time = Math.max(0, held.time - 2 * dt);
+  if (held.time < CAUGHT) return;
+  const fx = Math.cos(a.heading) + Math.cos(b.heading), fy = Math.sin(a.heading) + Math.sin(b.heading), len = Math.hypot(fx, fy) || 1;
+  const dx = a.x - b.x, dy = a.y - b.y, side = Math.sign(dy * fx - dx * fy) || 1;       // which side of b a is on
+  const above = a.z > b.z ? a : b.z > a.z ? b : null;
+  if (above) {
+    // Come to rest on top, in the dip between two engines: it hops off, to the side it is already on.
+    const out = side * HOP_OFF.out / 2 / len;
+    a.vx -= fy * out; a.vy += fx * out; b.vx += fy * out; b.vy -= fx * out;
+    above.vz = Math.max(above.vz, HOP_OFF.up);
+    held.time = 0;
+  } else if (held.time >= LET_GO) {
+    const out = side * SLIP_THROUGH / 2 * dt / len;
+    a.x -= fy * out; a.y += fx * out; b.x += fy * out; b.y -= fx * out;
+  } else {
+    const back = Math.sign(dx * fx + dy * fy) * EASE_BACK / 2 * dt / len;
+    a.vx += fx * back; a.vy += fy * back; b.vx -= fx * back; b.vy -= fy * back;
+  }
+}
+
+/** One touch: apart, bounce, damage. n points from b to a, up as well if one is in the air. */
+function touch(a, b, { depth, nx, ny, nz, x, y }, canDamage) {
+  const above = nz > 0 ? a : b, onTop = Math.abs(nz) > 0.5;
+  if (onTop) {
+    const flat = Math.hypot(nx, ny);
+    if (flat < SLIDE_OFF) {
+      // Dead on top: off to the side it is already on.
+      const fx = Math.cos(b.heading), fy = Math.sin(b.heading), side = Math.sign((a.x - b.x) * -fy + (a.y - b.y) * fx) || 1;
+      nx = -fy * side * SLIDE_OFF; ny = fx * side * SLIDE_OFF;
+      nz = Math.sign(nz) * Math.sqrt(1 - SLIDE_OFF * SLIDE_OFF);
     }
   }
-  if (!hit) return;
-  const { nx, ny, cb } = hit;
-  a.x += nx * depth / 2; a.y += ny * depth / 2;
-  b.x -= nx * depth / 2; b.y -= ny * depth / 2;
-  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-  if (closing > 0) {
-    const impulse = closing * (1 + 0.4) / 2;            // per pod when the masses are equal
-    // Ram bars throw a pod's weight about (build.shove): the other one takes more of the bump, and the damage.
-    const ma = podMass(a) * buildOf(a).shove, mb = podMass(b) * buildOf(b).shove;
-    const ia = impulse * 2 * mb / (ma + mb), ib = impulse * 2 * ma / (ma + mb);
-    a.vx += nx * ia; a.vy += ny * ia;
-    b.vx -= nx * ib; b.vy -= ny * ib;
-    a.angVel += randRange(-0.5, 0.5) * closing * 0.05;
-    b.angVel += randRange(-0.5, 0.5) * closing * 0.05;
-    const hx = cb.x + nx * cb.r, hy = cb.y + ny * cb.r;
-    if (closing > 6) emit('impact', { pod: a, other: b, x: hx, y: hy, strength: closing, kind: 'pod' });
-    if (canDamage) {
-      // Each pod feels the speed change it takes (the impulse), not the whole closing speed.
-      // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
-      // (with a lower wreck speed, see damage.js) can be knocked out.
-      hitPod(a, hx, hy, Math.min(ia, fullWreckSpeed(a)), `Hit by ${b.name}`, true);
-      hitPod(b, hx, hy, Math.min(ib, fullWreckSpeed(b)), `Hit by ${a.name}`, true);
-    }
-  }
+  // Ram bars throw a pod's weight about (build.shove): the other one takes more of the bump, and the damage.
+  const ma = podMass(a) * buildOf(a).shove, mb = podMass(b) * buildOf(b).shove;
+  const shareA = 2 * mb / (ma + mb), shareB = 2 - shareA;
+
+  // Out of each other at once if they have only just met. Deep inside (one came back from a wreck there) they slide
+  // apart over a few steps, so neither is seen to jump. A push on one end turns the pod a little as well, so two
+  // that are wedged at an angle straighten up and come free.
+  const armA = ((x - a.x) * ny - (y - a.y) * nx) / TURN_ARM, armB = ((x - b.x) * ny - (y - b.y) * nx) / TURN_ARM;
+  const push = Math.min(depth, PART_STEP) / (2 + armA * armA + armB * armB);
+  a.x += nx * push; a.y += ny * push; a.heading = wrapAngle(a.heading + armA * push / TURN_ARM);
+  b.x -= nx * push; b.y -= ny * push; b.heading = wrapAngle(b.heading - armB * push / TURN_ARM);
+  if (above.z > 0) above.z += Math.abs(nz) * push * 2;     // the one below is held up by the ground
+
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz;
+  if (closing <= 0) return;
+  const impulse = closing * (1 + POD_BOUNCE) / 2;            // per pod when the masses are equal
+  const ia = impulse * shareA, ib = impulse * shareB;
+  a.vx += nx * ia; a.vy += ny * ia;
+  b.vx -= nx * ib; b.vy -= ny * ib;
+  if (above.z > 0) above.vz += Math.abs(nz) * impulse * 2;
+  const spin = Math.hypot(nx, ny) * closing * 0.05;
+  a.angVel += randRange(-0.5, 0.5) * spin;
+  b.angVel += randRange(-0.5, 0.5) * spin;
+  if (closing > 6) emit('impact', { pod: a, other: b, x, y, strength: closing, kind: 'pod', onto: onTop ? (above === a ? b : a).id : null });
+  if (!canDamage) return;
+  // Each pod feels the speed change it takes (the impulse), not the whole closing speed. Coming down on one, the
+  // ground is under it, so both feel all of it.
+  // Capped at the full wreck speed: contact never destroys a healthy pod, but a worn one
+  // (with a lower wreck speed, see damage.js) can be knocked out.
+  const least = onTop ? closing : 0;
+  hitPod(a, x, y, Math.min(Math.max(ia, least), fullWreckSpeed(a)), above === a && onTop ? `Landed on ${b.name}` : `Hit by ${b.name}`, true);
+  hitPod(b, x, y, Math.min(Math.max(ib, least), fullWreckSpeed(b)), above === b && onTop ? `Landed on ${a.name}` : `Hit by ${a.name}`, true);
 }

@@ -3,6 +3,35 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.86.2] - 2026-12-24
+
+### Changed
+- **The engines sit level.** They used to point up by about 3 degrees all the time, and by 7 or 8 on the afterburner. Now the nose lifts by 2 or 3 degrees for a moment as the throttle opens or the afterburner lights, and settles again. The nose still dips under braking and follows the climb on ramps and jumps. Looks only: pods fly as they did
+- **A clearer view from the cockpit.** Speeding up and climbing no longer lift the engines in front of you: on a ramp or a jump your view tips back with the pod
+
+## [0.86.1] - 2026-12-24
+
+### Fixed
+- **"Paused" no longer sits over a replay.** Circle, Esc or P on the results switched on the race's pause, and so did a controller dropping out while you watched. With the results up or a replay on, nothing can pause the race now
+- Pausing in the moment between crossing the line and the results holds the results back until you carry on, instead of putting them under the message
+
+## [0.86.0] - 2026-12-24
+
+### Added
+- **The cockpit's inside matches whoever built the pod.** Each of the eight makers has its own panel, dials, engine displays, window frame and gloves, and its own clutter on the dashboard: a riveted armour slit for Garrison, stitched black suede and white dials for Vellani, a digger cab with a hard hat and a flask for Deepcut, planks, furry dice and a hen for Backyard, a brass bell and a teak panel for the shipyard, an airliner's grab handles and overhead panel for the boneyard, bare carbon and wiring for the test lab, turned metal and leather for the coachbuilder. Standard cockpits stay as they were
+- It goes by the pod you are sitting in, so you see each racer's own from their seat in a replay. The instruments are all in the same places and read the same
+
+## [0.85.0] - 2026-12-24
+
+### Changed
+- **Pods touch where you see them touch.** Each engine and the cockpit has its own shape, in the place and at the size it is drawn, so an engine no longer ends up inside a cockpit or another engine. The gaps are open: tuck your engines in behind theirs, beside the cockpit, and lean on them. Fins and bolted-on bits can still clip a little
+- **Landing on another pod**: you bounce off it and slide away to the side, it is pushed down, and a hard landing wears you both. Before, you fell through it and the two of you jumped apart sideways. Jumping clean over someone works as it did
+- Swinging parts keep to the room there is, so a cockpit doesn't swing into the pod beside it
+- The AI allows for how wide pods really are when it passes, and when it runs side by side
+- Two pods that get caught in each other are eased apart
+- Canyon Dash's start line is wider, so six pods fit side by side
+- Walls and rocks are as they were: no track got tighter
+
 ## [0.84.0] - 2026-12-24
 
 ### Added

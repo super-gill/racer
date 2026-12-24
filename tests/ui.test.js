@@ -152,6 +152,18 @@ export function simStep(dt, inputs) {
 `;
 }
 
+/** A made-up controller: the browser's own list of pads, replaced. `press` taps a button; `__pad` in the page moves the sticks. */
+async function madeUpPad(page) {
+  await page.evaluate(() => {
+    const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad.on ? made : null];
+    window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
+  });
+  const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+  const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+  return { frames, press };
+}
+
 const parts = {
   async menus(browser, errors) {
     const { page, go, text, click, menuPage } = await open(browser, '', errors);
@@ -369,6 +381,23 @@ const parts = {
       return [at(0.5, 1, 60), at(0.97, 0.501, 1), at(0.6, 0.5, 8), at(0.6, 0, 3)];
     });
     check('an engine display holds the peak heat for a while, and shows the fuel left', String(numbers) === '50 50 100,97 97 51,60 97 50,60 60 0', String(numbers));
+    // Whoever built the pod built the inside too. Every racer's pod and every legendary one belongs to a maker, and wearing one then your own leaves nothing behind.
+    const insides = await page.evaluate(async () => {
+      const load = (path) => import(new URL(path, document.baseURI).href);
+      const [{ trimOf, buildTrim, TRIM_NAMES }, { dash, dressDash }, { RACERS, racerPod }, { LEGENDS }, { KITS, PROTOTYPES }] = await Promise.all(['client/cockpitTrim.js', 'client/dashboard.js', 'shared/racers.js', 'shared/legends.js', 'shared/kitbash.js'].map(load));
+      const wrong = [], own = __dev.pods.find((p) => p.human).spec;
+      for (const name of TRIM_NAMES) for (const group of buildTrim(name, own.livery)) group.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) wrong.push(name); });
+      const plain = (name, spec) => { if (trimOf(spec) === 'stock') wrong.push(`${name} has no maker's inside`); };
+      for (const racer of RACERS) plain(racer.name, racerPod(racer, 0, 0).spec);
+      for (const body in LEGENDS) plain(body, { ...own, body });
+      for (const kit of Object.keys(KITS)) plain(kit, { ...own, kit });
+      const count = () => { let n = 0; dash.traverse(() => n++); return n; }, before = count();
+      for (const kit in PROTOTYPES) dressDash({ ...own, kit });
+      dressDash(own);
+      if (count() !== before) wrong.push(`${count() - before} pieces left behind`);
+      return wrong;
+    });
+    check('every maker\'s pods have that maker\'s inside', !insides.length, insides.join(', '));
     // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
     const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));
@@ -416,6 +445,22 @@ const parts = {
     check('the cockpit follows, less', some.twist > 10 && some.twist < some.tilt * 0.6);
     check('at 1 they stack, clear of the ground', full.tilt > 80 && full.tilt < 100 && full.clear > 0, JSON.stringify(full));
     check('at 0 they stay level', Math.abs(off.tilt) < 3 && off.twist === 0, JSON.stringify(off));
+    // Engines level at a steady speed, whatever the thrust, with a short lift of the nose as it comes on.
+    const noses = await page.evaluate(() => {
+      const me = __dev.pods.find((p) => p.human), { rig, model } = __dev.views.get(me.id), c = me.components;
+      const pod = { ...me, state: 'racing', heading: 0, speed: 90, angVel: 0, vx: 90, vy: 0, x: 0, y: 0 };
+      const nose = () => model.engines[0].group.rotation.z * 180 / Math.PI;
+      const run = (thrust, seconds) => {
+        pod.components = { ...c, engineL: { ...c.engineL, thrust, afterburner: thrust > 1 ? 1 : 0 }, engineR: { ...c.engineR, thrust, afterburner: thrust > 1 ? 1 : 0 } };
+        let most = 0;
+        for (let i = 0; i < seconds * 60; i++) { rig.update(pod, 1 / 60, [1.6, 1.6, 1.28]); most = Math.max(most, nose()); }
+        return { most, end: nose() };
+      };
+      rig.reset(); run(0, 1);
+      return { throttle: run(1, 4), afterburner: run(1.45, 4) };
+    });
+    check('the engines nose up as the throttle opens, then level off', noses.throttle.most > 1.5 && noses.throttle.most < 4 && Math.abs(noses.throttle.end) < 0.3, JSON.stringify(noses.throttle));
+    check('and as the afterburner lights', noses.afterburner.most > 1 && noses.afterburner.most < 4 && Math.abs(noses.afterburner.end) < 0.3, JSON.stringify(noses.afterburner));
   },
 
   async grit(browser, errors) {
@@ -452,8 +497,9 @@ const parts = {
     });
     await go('?solo&autodrive');
     const guard = () => page.evaluate(() => { const { steps, changed } = /** @type {any} */ (window).__guard; return { steps, changed }; });
-    // Little fuel, so that pods splutter, run dry and crash land within the half minute.
-    await page.evaluate(() => { __dev.tuning.startFuel = 9; });
+    // Little fuel, so that pods splutter, run dry and crash land within the half minute. The test changes this one itself, and
+    // a step can come before the restart below, so the watch takes a new picture first.
+    await page.evaluate(() => { __dev.tuning.startFuel = 9; /** @type {any} */ (window).__guard.last = null; });
     await page.keyboard.press('r');
     /** Some seconds of the race, with a frame drawn every half second of them. */
     const fly = (seconds) => page.evaluate(async (s) => {
@@ -542,16 +588,59 @@ const parts = {
     check('and says when it is gone', true);
   },
 
+  async padReplay(browser, errors) {
+    const { page, text, shown, hidden, toast, finish } = await open(browser, '?solo&autodrive', errors);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, OPTIONS = 9, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
+    await toast('Controller found');
+    await press(TOUCHPAD); await toast('Controller: Twin sticks');       // so that losing the controller matters
+    await finish();
+    const wrong = [];
+    for (const [name, go] of [['Circle', () => press(CIRCLE)], ['Options', () => press(OPTIONS)], ['P', () => page.keyboard.press('p')], ['Esc', () => page.keyboard.press('Escape')]]) {
+      await go(); await frames();
+      if (await pauseShown()) { wrong.push(name); await go(); await frames(); }
+    }
+    check('nothing pauses the race once the results are up', !wrong.length, wrong.join(', '));
+    await press(SQUARE);
+    await page.waitForFunction(() => __dev.replay?.time > 0.3);
+    await page.evaluate(() => { __pad.on = false; }); await frames();
+    await page.evaluate(() => { __pad.on = true; }); await frames();
+    check('nor does losing the controller in a replay', !await pauseShown());
+    await press(CROSS);
+    await page.waitForFunction(() => document.getElementById('replay-play').textContent === 'Play');
+    const at = await page.evaluate(() => __dev.replay.time);
+    await press(RIGHT);
+    await page.waitForFunction((t) => Math.abs(__dev.replay.time - (t + 5)) < 0.1, at);
+    await press(DOWN);
+    await page.waitForFunction(() => document.getElementById('replay-speed').textContent === '0.5x');
+    const camera = await text('#replay-camera'), who = await text('#replay-who');
+    await press(TRIANGLE);
+    await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, camera);
+    await press(SQUARE);
+    await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
+    await press(OPTIONS);
+    await page.locator('#replay-bar').waitFor({ state: 'hidden' });
+    await press(OPTIONS);
+    await page.locator('#replay-bar').waitFor();
+    check('the controller works the whole replay', true);
+    // The race's own keys: retire, restart and pause.
+    for (const key of ['q', 'r', 'p']) { await page.keyboard.press(key); await frames(); }
+    check('the race keys do nothing in a replay', !await pauseShown() && await page.evaluate(() => !!__dev.replay));
+    await press(CIRCLE); await shown('#results-screen');
+    check('Circle goes back to the results, not to a pause', !await pauseShown());
+    // Pausing between the line and the results holds the results back.
+    await page.keyboard.press('r'); await hidden('#results-screen');
+    await page.evaluate(() => { while (__dev.race.phase !== 'finished') __dev.fastForward(1); });
+    await press(OPTIONS); await shown('#pause-screen');
+    await page.waitForTimeout(3000);
+    check('a pause at the line holds the results back', !await page.evaluate(() => document.getElementById('results-screen').classList.contains('show')));
+    await press(CROSS); await hidden('#pause-screen'); await shown('#results-screen');
+    check('and they come once you carry on', !await pauseShown());
+  },
   async pad(browser, errors) {
     const { page, text, shown, hidden, click, menuPage, toast } = await open(browser, '', errors);
-    // A made-up controller: the browser's own list of pads, replaced.
-    await page.evaluate(() => {
-      const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
-      navigator.getGamepads = () => [window.__pad.on ? made : null];
-      window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
-    });
-    const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
-    const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+    const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
     await press(DOWN); await press(CROSS); await menuPage('practice');

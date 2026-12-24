@@ -14,7 +14,7 @@ import { particles } from './effects.js';
 import { tuning } from '../shared/tuning.js';
 import { audio } from './audio.js';
 import { head, moveHead, resetHead } from './cockpitHead.js';
-import { dash, paintDash, updateDash } from './dashboard.js';
+import { dash, dressDash, updateDash } from './dashboard.js';
 
 export const COCKPIT_FOV = 70;
 const NEAR = 0.3;                // the lens sits this close to the dashboard; the other cameras use OUTSIDE_NEAR
@@ -40,7 +40,7 @@ function sitIn(podView) {
   inside = podView;
   if (inside) {
     inside.model.cockpit.visible = false;
-    paintDash(inside.pod.spec.livery.base);
+    dressDash(inside.pod.spec);
     resetHead();
   }
   dash.visible = !!inside;
@@ -70,7 +70,9 @@ export function sitInCockpit(podView, dt) {
   _v.set(-length * EYE_BACK, tuning.hoverHeight * 0.2 + pod.spec.engine.bodyRadius + EYE_OVER_ENGINES, 0);
   camera.position.copy(model.cockpit.localToWorld(_v));
   model.cockpit.getWorldQuaternion(_strapped).multiply(_turn);
-  _level.setFromEuler(_e.set(0, -pod.heading - Math.PI / 2, 0));
+  // On a ramp or a climb you tip back with the whole pod. With only a share of that, the engines would rise into the view.
+  _level.setFromEuler(_e.set(Math.max(0, model.body.rotation.z), -pod.heading - Math.PI / 2, 0, 'YXZ'));
+  _e.order = 'XYZ';
   const swing = _level.angleTo(_strapped);
   _view.copy(_level).slerp(_strapped, swing > 1e-4 ? MAX_LEAN * Math.tanh(swing * SWAY / MAX_LEAN) / swing : 0);
   camera.quaternion.copy(_view).multiply(_nod.setFromEuler(_e.set(-LOOK_DOWN, 0, 0)));

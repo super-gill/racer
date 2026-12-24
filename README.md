@@ -293,7 +293,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the free build you saved for the lobby and practice. Each AI driver races one of the original six presets.
-- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
+- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Walls and rocks meet every pod with the same collision shape; other pods meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
@@ -518,7 +518,8 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
-- **Pod contact:** pods bump each other and slide along each other's sides: the gap between engines and cockpit counts as solid, so they don't hook together. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
+- **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after half a second, and if something is hooked behind something, let through each other after two.
+- **Landing on a pod:** it bounces off and slides away to the side, and the one below is pushed down. If it comes to rest on top it hops off. A hard landing wears both. Clear it by about an engine's height and nothing happens. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ### 5.7 Damage
@@ -957,6 +958,7 @@ pod-racer/
     fuelTanks.js          a tank on each engine, and the crossfeed between them
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
+    podShape.js           a pod's shape for other pods, and where two touch
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
     aiLine.js             the AI's racing line and speed plan for each route of the loaded track
@@ -1013,6 +1015,7 @@ pod-racer/
     cockpitView.js        the cockpit camera: seat, share of the sway
     cockpitHead.js        your head moving a little with bumps, acceleration and braking
     dashboard.js          the cockpit's instruments, in place of the pod's readings in that view
+    cockpitTrim.js        each maker's inside: panel, dial colours, window frame, gloves, what stands on the dashboard
     engineGauge.js        the engine displays on it: health, heat and its peak, fuel
     cockpitHands.js       the thrust levers and the gloved hands on them
     windowCracks.js       the cockpit's window: chips, cracks as the cockpit is damaged, and breaking out
@@ -1122,7 +1125,7 @@ GitHub runs all of them on every pull request.
 - A Practice or LAN cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN). Career championships are.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
-- Collision shapes are two circles per pod (five in a row against another pod), the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
+- Walls and rocks go by two circles per pod, the same for every design and a little smaller than it looks, so that no pod finds a track tighter than another: engines and fins can overlap a wall a little. Between pods, fins, wings and what is bolted on don't count and may clip. In the pit lane and just after a respawn pods pass through each other, and a pod that is out of fuel can be driven through.
 - Tight corners may show small overlaps in the canyon rim mesh.
 - The sound effects are placeholders.
 - Music needs Opus in Ogg, which Chrome, Edge and Firefox play; older Safari may not.
@@ -1199,14 +1202,14 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Fins** are 2D outlines given thickness.
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
 - **Makers' looks:** `src/client/makerLooks.js` decides whose work each piece of a pod is, from its parts: the body, the intake structure, the tank and the surface detail are separate and mix freely. Most parts bring their maker's look; the standard one in a slot takes after the engine's maker, and the stock engine leaves it plain. `engineDress.js` builds what goes on the engines, `makerBodies.js` the cockpits. Both are looks only. To add a maker, give it an entry in each table (`INTAKES`, `MOUTHS`, `TANKS`, `DETAIL`, `BODIES`, `FITTINGS`). `lab` and `coach` are finished looks that no part uses yet; `buildPod(spec, { look: 'lab' })` shows one.
-- **Kitbashed pods:** `src/shared/kitbash.js` lists pods put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. The makers' **prototypes** are in the same file (`PROTOTYPES`) and drawn the same way; a works drive lends you its maker's, and the ones with no maker in the game yet are on no pod. `KITS` in `racers.js` gives every racer one, by number, and they keep it in every league. To make another, add an entry; the cockpits are in `kitBodies.js`, `yardBodies.js` and `factoryBodies.js`, the engine pieces in `kitEngines.js` and `moreIntakes.js`, and the rest in `kitBits.js` and `moreBits.js`, next to the makers' own. Pods are as wide as the tracks can take: `npm run test:ui -- workshop` fails if a racer's is wider than the widest preset.
+- **Kitbashed pods:** `src/shared/kitbash.js` lists pods put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. The makers' **prototypes** are in the same file (`PROTOTYPES`) and drawn the same way; a works drive lends you its maker's, and the ones with no maker in the game yet are on no pod. `KITS` in `racers.js` gives every racer one, by number, and they keep it in every league. To make another, add an entry; the cockpits are in `kitBodies.js`, `yardBodies.js` and `factoryBodies.js`, the engine pieces in `kitEngines.js` and `moreIntakes.js`, and the rest in `kitBits.js` and `moreBits.js`, next to the makers' own. A new cockpit also needs a line in `FAMILY` in `cockpitTrim.js`, which says whose inside it has. Pods are as wide as the tracks can take: `npm run test:ui -- workshop` fails if a racer's is wider than the widest preset.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.
 - `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, cooling vents, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
 - **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. With six different kitbashed pods at the start of a race on Desert that is about 180,000 triangles a frame (210,000 with the six heaviest) against 80,000 without the makers' looks, in about the same number of draw calls (372 to 399 against 385). Not measured on a real graphics card.
 
 ### 10.6 Known limitations
-- Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside is the same for every maker.
+- Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside goes by the maker of the pod's cockpit.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
 - Fins are placed by formula, so some part combinations can look odd.
 

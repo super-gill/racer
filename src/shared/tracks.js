@@ -718,7 +718,9 @@ export const TRACKS = [
     startAt: 120,
     runOff: 450,
     halfWidth: 22,
-    grid: [[-6, -17.5], [-6, -10.5], [-6, -3.5], [-6, 3.5], [-6, 10.5], [-6, 17.5]],
+    // Wider at the start, so that six pods fit side by side, and closing in before the first bend.
+    walls: [[0, 29, 29], [0.07, 29, 29], [0.11, 22, 22], [1, 22, 22]],
+    grid: [[-6, -23.75], [-6, -14.25], [-6, -4.75], [-6, 4.75], [-6, 14.25], [-6, 23.75]],
     fuelLoad: 0.5,
     dryLapSeconds: 44,
     dryPower: 1,

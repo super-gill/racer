@@ -16,11 +16,14 @@
  *   - in a hard turn the engine pair rolls round the line down the pod's middle, outside engine on top, which
  *     twists the cables and rolls the cockpit after it, less and later. The engines still point along their thrust
  *
+ * Close beside another pod the parts swing less, so they don't swing into it (makeRoom).
+ *
  * Strength is set by tuning values: Visual > Pod sway, Engine shake and Turn roll.
  */
 import * as THREE from 'three';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
+import { podBars, barGap } from '../shared/podShape.js';
 
 const STEP = 1 / 120;            // fixed substep, so the springs behave the same at any frame rate
 const MAX_STEPS = 10;
@@ -33,6 +36,7 @@ const HAUL = 24;                 // forward pull per unit of engine thrust
 const YAW = { k: 40, c: 4.5 }, ROLL = { k: 32, c: 3.5 }, PITCH = { k: 45, c: 5 };
 // Engines stay pointed along their thrust: a stiff, well damped yaw that can only twist a few degrees.
 const ENGINE_YAW = { k: 90, c: 14, max: 0.14 }, ENGINE_ROLL_MAX = 0.4, ENGINE_PITCH_MAX = 0.15;
+const NOSE_UP = 0.12, NOSE_UP_MAX = 0.045;   // radians the nose lifts for each unit of thrust just gained, and at most
 
 // Roll of the engine pair in a turn. At Turn roll 1 the hardest turns stack the engines one over the other.
 const HARD_TURN = 75;            // sideways pull (turn rate x speed, units/s²) that gets the whole roll
@@ -43,6 +47,30 @@ const GROUND_GAP = 0.45;         // air kept under the lower engine: the pod ris
 // Constraint stiffness: what share of a cable correction the cockpit takes (the rest goes to the engine).
 const COCKPIT_SHARE = 0.68;
 const CABLE_SLACK = 1.035;       // matches the cable length in podFactory
+
+// How much of the gap to a pod close by the engines and the cockpit may swing into, so that what is drawn doesn't end up
+// inside it. Its own parts get the same, so together they about use the gap up. TIGHT is left when they touch.
+const GAP_SHARE = { engine: 0.4, cockpit: 0.6 }, TIGHT = 0.1;
+const CLOSE = 20;                // pods further apart than this (middle to middle) don't matter
+
+/**
+ * Tells each pod's rig how far its parts can swing before they reach another pod (podShape.js). Once a frame, before
+ * the pods are drawn. views: the PodViews.
+ */
+export function makeRoom(views) {
+  const all = [...views].map(({ pod, rig }) => { rig.room = [Infinity, Infinity, Infinity]; return { pod, rig, bars: null }; });
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j];
+    if (a.pod.state === 'crashed' || b.pod.state === 'crashed' || Math.hypot(a.pod.x - b.pod.x, a.pod.y - b.pod.y) > CLOSE || Math.abs(a.pod.z - b.pod.z) > 3) continue;
+    for (const one of [a, b]) one.bars ??= podBars(one.pod).filter((bar) => bar.part !== 'coupling');     // engines, then the cockpit, as the rig has them
+    a.bars.forEach((p, k) => b.bars.forEach((q, l) => {
+      const gap = Math.max(0, barGap(p, q));
+      const room = (m) => TIGHT + gap * (m < 2 ? GAP_SHARE.engine : GAP_SHARE.cockpit);
+      a.rig.room[k] = Math.min(a.rig.room[k], room(k));
+      b.rig.room[l] = Math.min(b.rig.room[l], room(l));
+    }));
+  }
+}
 
 /** Both engines getting all the fuel they want (see splutter.js). */
 const FED = [{ cut: 0, surge: 0 }, { cut: 0, surge: 0 }];
@@ -65,6 +93,8 @@ export class PodRig {
     this.tetherFlexible = model.linkList.some((l) => l.kind === 'tether' && l.flexible);
     const coupling = model.linkList.find((l) => l.kind === 'coupling');
     this.coupling = coupling ? (coupling.flexible ? 'cable' : 'bar') : 'none';
+    /** How far each engine and the cockpit may swing sideways and along (makeRoom). */
+    this.room = [Infinity, Infinity, Infinity];
     this.reset();
   }
 
@@ -152,7 +182,7 @@ export class PodRig {
     p.vy += (-K.k * (p.y - 0.25 * lit * sway) - K.c * p.vy + K.k * 0.18 * fury * wander(2, 3.7) + buzz() * 0.6) * h + ky;
     p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
 
-    // Yaw leads into turns and lags when the turn rate changes; roll leans into the corner; pitch noses up under power.
+    // Yaw leads into turns and lags when the turn rate changes; roll leans into the corner.
     const yawTarget = (pod.angVel * 0.06 + 0.02 * fury * wander(3, 1.9)) * sway;
     p.yawV += (-ENGINE_YAW.k * (p.yaw - yawTarget) - ENGINE_YAW.c * p.yawV - this.alpha * 0.03 * sway) * h + kyaw;
     p.yaw += p.yawV * h;
@@ -165,7 +195,8 @@ export class PodRig {
     const rollTarget = clamp(this.accR * 0.004, -0.4, 0.4) * sway + 0.12 * fury * wander(0, 2.9) + wallow;
     p.rollV += (-ROLL.k * (p.roll - rollTarget) - ROLL.c * p.rollV + buzz() * 0.4) * h - kz * 0.25;
     p.roll = clamp(p.roll + p.rollV * h, -ENGINE_ROLL_MAX, ENGINE_ROLL_MAX);
-    const pitchTarget = (thrust * 0.045 + lit * 0.05) * sway + 0.05 * fury * wander(2, 2.1);
+    // Level at a steady speed. The nose lifts for a moment as the engine picks up or the afterburner lights.
+    const pitchTarget = clamp((thrust - p.wound) * NOSE_UP, 0, NOSE_UP_MAX) * sway + 0.025 * fury * wander(2, 2.1);
     p.pitchV += (-PITCH.k * (p.pitch - pitchTarget) - PITCH.c * p.pitchV) * h + ky * 0.15;
     p.pitch = clamp(p.pitch + p.pitchV * h, -ENGINE_PITCH_MAX, ENGINE_PITCH_MAX);
   }
@@ -177,6 +208,11 @@ export class PodRig {
     p.vz += (Math.random() - 0.5) * 8 * k;
     p.rollV += (Math.random() - 0.5) * 6 * k;
     p.pitchV += (Math.random() - 0.3) * 3 * k;
+  }
+
+  /** Another pod came down on this one: everything is pushed down, and springs back. */
+  press(strength) {
+    for (const p of [...this.engines, this.cockpit]) p.vy -= 9 * Math.min(1.5, strength) * tuning.podSway;
   }
 
   stepCockpit(pod, h, sway) {
@@ -219,14 +255,14 @@ export class PodRig {
 
   /** Keeps parts within reach: soft bounds on each spring, then the cables and struts. */
   applyLimits(baseY) {
-    const bound = (p, K) => {
+    const bound = (p, K, room) => {
       const lim = (key, vKey, max) => {
         if (Math.abs(p[key]) > max) { p[key] = Math.sign(p[key]) * max; if (p[vKey] * p[key] > 0) p[vKey] *= -0.3; }
       };
-      lim('x', 'vx', K.maxX); lim('z', 'vz', K.maxZ); lim('y', 'vy', K.maxY);
+      lim('x', 'vx', Math.min(K.maxX, room)); lim('z', 'vz', Math.min(K.maxZ, room)); lim('y', 'vy', K.maxY);
     };
-    this.engines.forEach((p) => bound(p, ENGINE));
-    bound(this.cockpit, COCKPIT);
+    this.engines.forEach((p, e) => bound(p, ENGINE, this.room[e]));
+    bound(this.cockpit, COCKPIT, this.room[2]);
 
     const c = this.cockpit, cb = this.cockpitBase;
     this.engines.forEach((p, e) => {
