@@ -8,6 +8,7 @@ import { WALL_PLATEAU } from '../shared/config.js';
 import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 import { buildHazards } from './hazardView.js';
+import { buildTrackMarks } from './trackMarks.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.domElement.id = 'view';
@@ -283,7 +284,7 @@ function buildScenery() {
   const spoil = look.scenery === 'spoil';
   const stackMaterial = new THREE.MeshStandardMaterial({ color: 0x5a3f34, roughness: 0.8, flatShading: true });
   let placed = 0, stacks = 0;
-  const reach = trackInfo.halfWidth + RIM_WIDTH + 11;
+  const reach = (openCourse ? trackInfo : track).halfWidth + RIM_WIDTH + 11;
   // A circuit sits in the middle of its scenery; a sprint has it down both sides, all the way along.
   const along = !track.closed;
   // A big circuit (Mesa Loop) needs the scenery spread over its own, wider ground, and more of it.
@@ -352,9 +353,11 @@ function buildLake() {
 
 function buildObstacles() {
   const material = new THREE.MeshStandardMaterial({ color: look.rock, flatShading: true, roughness: 0.9 });
+  // On a marked track (trackMarks.js) the rubble is daubed with paint, bright enough to pick out before the jump.
+  const daubed = trackInfo.marked ? new THREE.MeshStandardMaterial({ color: 0xb8893a, emissive: 0x4a3208, flatShading: true, roughness: 0.9 }) : material;
   for (const o of obstacles) {
     if (o.kind === 'wreck') { buildWreck(o); continue; }
-    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(o.radius, 0), material);
+    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(o.radius, 0), o.kind === 'rubble' ? daubed : material);
     // Pillars stand tall; ramp rubble is low and squat, about as high as a pod can clear in a jump.
     const low = o.height < o.radius * 2;
     mesh.scale.set(1, low ? 0.55 : 1.8, 1);
@@ -543,8 +546,8 @@ function buildBridges() {
   const steel = new THREE.MeshStandardMaterial({ color: 0x3b302b, metalness: 0.6, roughness: 0.55, flatShading: true });
   const rust = new THREE.MeshStandardMaterial({ color: 0x7a3e22, metalness: 0.3, roughness: 0.8, flatShading: true });
   for (const f of trackInfo.bridges ?? []) {
-    const p = track.pts[Math.round(f * N) % N];
-    const span = (track.halfWidth + RIM_WIDTH * 0.7) * 2;
+    const i = Math.round(f * N) % N, p = track.pts[i];
+    const span = (Math.max(track.edgeN[i], track.edgeP[i]) + RIM_WIDTH * 0.7) * 2;
     const h = 22;
     const group = new THREE.Group();
     for (const along of [-2.2, 2.2]) {
@@ -602,7 +605,6 @@ function buildTunnels() {
 function buildHotZones() {
   if (!trackInfo.hotZones?.length) return;
   const glow = new THREE.MeshBasicMaterial({ color: look.glow, side: THREE.DoubleSide });   // one side's strip winds the other way
-  const hw = track.halfWidth;
   for (const side of [-1, 1]) {
     const positions = [], indices = [];
     let rowCount = 0;
@@ -617,7 +619,7 @@ function buildHotZones() {
     };
     for (let i = 0; i <= (track.closed ? N : N - 1); i++) {
       if (heatAt[i % N] <= 1 || rimReach(track, i % N, side) < 3) { flush(); continue; }
-      const p = track.pts[i % N];
+      const p = track.pts[i % N], hw = wallAt(track, i % N, side);
       for (const off of [hw - 1.2, hw - 0.1]) positions.push(p.x + p.nx * side * off, 0.07, p.y + p.ny * side * off);
       if (rowCount > 0) { const a = (rowCount - 1) * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       rowCount++;
@@ -631,7 +633,7 @@ function buildHotZones() {
     if (heatAt[i] <= 1) continue;
     const p = track.pts[i];
     for (const side of [-1, 1]) {
-      const off = hw + RIM_WIDTH + worldRange(8, 22);
+      const hw = wallAt(track, i, side), off = hw + RIM_WIDTH + worldRange(8, 22);
       const x = p.x + p.nx * side * off, z = p.y + p.ny * side * off;
       const r = worldRange(5, 12);
       if (nearestGlobal(x, z).distance < hw + RIM_WIDTH + r) continue;
@@ -1211,6 +1213,7 @@ export function ensureWorld() {
   buildTunnels();
   buildHotZones();
   if (openCourse) { buildCheckpointGates(); buildArches(); }
+  if (trackInfo.marked) buildTrackMarks({ add });
   buildFaults();
   buildPits();
   buildHazards({ look, add, range: worldRange,

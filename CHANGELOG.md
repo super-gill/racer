@@ -13,6 +13,13 @@ Versions stay below 1.0 until the first full release.
 
 The race waits while you watch, and its results, prize money and points stay as they were. A replay lasts until your next race: it can't be saved yet.
 
+## [0.82.0] - 2026-12-24
+
+### Changed
+- **Foundry Canyon has more room**: 40 to 50 wide instead of 36, widest on the start straight, through the first bend and over the jumps, where six pods bunch up. The S-bends by the mine are still the tightest part. The Mine Tunnel is 24 wide instead of 20. Same layout, and the rocks and rubble are spread to match
+- **You can see where Foundry Canyon goes**: a lamplit line along the foot of both walls, lit arrow boards round the outside of the tight bends, yellow paint and red lamps on the rock pillars, and painted rubble after the jumps. The colours and light are as they were, and orange edges still mean slag heat
+- The AI flies it at the same pace as before, and touches the walls less
+
 ## [0.80.0] - 2026-12-24
 
 ### Added

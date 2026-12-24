@@ -881,6 +881,22 @@ function shortcutCheck(s) {
   return errors.map((e) => `shortcut ${s.name}: ${e}`);
 }
 
+/** Where the walls open out and close in, a ramp still spans the road exactly, and every rock stands on it. */
+function wallWidthChecks() {
+  const errors = [];
+  loadTrack('foundry');
+  const road = routes[0];
+  if (!(Math.max(...road.edgeP) > Math.min(...road.edgeP))) errors.push('the walls are one width all the way');
+  for (const r of ramps.filter((q) => q.route === 0)) {
+    if (Math.abs(r.halfWidth - road.edgeP[r.index]) > 0.01) errors.push(`a ramp reaches ${r.halfWidth.toFixed(1)} where the wall is at ${road.edgeP[r.index].toFixed(1)}`);
+  }
+  for (const o of obstacles.filter((q) => q.route === 0)) {
+    if (Math.abs(o.lateral) + o.radius > road.edgeP[o.index]) errors.push(`a ${o.kind} at ${o.lateral} is in the wall`);
+  }
+  loadTrack('desert');
+  return errors.map((e) => `foundry walls: ${e}`);
+}
+
 /** Hot zones: an engine on afterburner heats up faster there. The only other change is the hot-engine power bonus (flaps.js). */
 function hotZoneChecks() {
   const errors = [];
@@ -2446,7 +2462,7 @@ const failures = !general ? [] : [
   ...fuelChecks(),
   ...damageChecks(),
   ...aeroChecks(),
-  ...hotZoneChecks(),
+  ...wallWidthChecks(), ...hotZoneChecks(),
   ...coolerChecks(),
   ...steeringChecks(),
 ];
