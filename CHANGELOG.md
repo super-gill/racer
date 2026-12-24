@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.71.0] - 2026-12-24
+## [0.74.0] - 2026-12-24
 
 ### Added
 - **A flying lesson for new players**, first on the main menu until you have flown it, raced a career race or skipped it, and one of the small buttons after that. Pick how you want to fly (mouse and keyboard, controller or keyboard only), then learn one thing at a time on an empty track: the levers, steering, slowing down, the afterburner, engine heat, fuel and crashing. A card says what to do, in the words of the controls you picked, and the gauge it is talking about lights up. A crash only puts you back
