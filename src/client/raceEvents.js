@@ -13,6 +13,7 @@ import { audio } from './audio.js';
 import { alarms } from './alarms.js';
 import { loadCareer } from './careerStore.js';
 import { client } from './state.js';
+import { thump } from './cockpitHead.js';
 import { payRace } from './careerRace.js';
 
 /** On a test run: how a lap compares with your best on this track. */
@@ -21,10 +22,17 @@ function lapGap(time) {
   return best ? ` (${time < best ? '-' : '+'}${Math.abs(time - best).toFixed(2)})` : '';
 }
 
+/** Which side of a pod a point is on: -1 its left to 1 its right. */
+function sideOf(pod, x, y) {
+  const dx = x - pod.x, dy = y - pod.y;
+  return (dy * Math.cos(pod.heading) - dx * Math.sin(pod.heading)) / Math.max(1, Math.hypot(dx, dy));
+}
+
 /** Turns what happened in the simulation into effects, sound and messages. */
 export function handleEvents() {
   for (const e of drainEvents()) {
     const mine = !!client.localPod && e.pod === client.localPod;
+    const seat = client.followed, aboard = !!seat && (e.pod === seat || e.other === seat);   // it happened to the pod you're in
     switch (e.type) {
       case 'go':
         showCentre('Go', 0.8);
@@ -51,6 +59,7 @@ export function handleEvents() {
         break;
       case 'impact':
         grit.impact(e);
+        if (aboard) thump(0.2 + e.strength / 60, sideOf(seat, e.x, e.y));
         if ((mine || (client.localPod && e.other === client.localPod)) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
@@ -96,12 +105,14 @@ export function handleEvents() {
         // A compressor stall: a bang and a belch of flame from that engine (aero.js).
         client.views.get(e.pod.id)?.onStall(e.engine, e.smoke);
         if (mine) { audio.bang(0.3); showStall(e.engine, e.smoke); alarms.stall(e.engine); }
-        else if (client.followed === e.pod) audio.bang(0.15);
+        else if (aboard) audio.bang(0.15);
+        if (aboard) thump(0.25);
         break;
       case 'clatter':
         // Stones off the rough: a puff of grit (the gravel hiss in audio.js is the sound, not thumps,
         // which sounded like hitting a wall).
         effects.dustBurst(e.x, e.y, 3);
+        if (aboard) thump(0.1 + 0.15 * e.strength, Math.random() - 0.5);
         break;
       case 'gate':
         if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }
@@ -126,6 +137,7 @@ export function handleEvents() {
         effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
         grit.thump(e.x, e.y, e.pod.vx, e.pod.vy, clamp(e.strength + e.slip, 8, 45));
         if (mine) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
+        if (aboard) thump(0.2 + (e.strength + e.slip) / 50);
         if (mine && e.slip > tuning.impactDamageSpeed) toast('Landed sideways');
         break;
     }

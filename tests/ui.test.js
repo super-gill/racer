@@ -179,6 +179,10 @@ const parts = {
     const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
     await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).click();
+    const headOf = () => page.evaluate(() => __dev.tuning.headMovement);
+    await click('[data-setting="head"][data-value="0"]');
+    check('head movement can be turned off on the Settings page', await headOf() === 0);
+    await click('[data-setting="head"][data-value="1"]');
     await go('?autodrive');
     // Your own cockpit isn't drawn while you are sitting in it.
     const inside = (is) => page.waitForFunction((want) => {
@@ -209,7 +213,10 @@ const parts = {
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).windowPane.visible === want, is));
     await cracked(false, 0.3, 1); await cracked(true, 1, 0.4);
     check('the window cracks with the cockpit, not the engines', true);
-    await page.evaluate(() => { __dev.fastForward(5); __dev.pods.find((p) => p.human).crash(); });
+    await page.evaluate(() => __dev.fastForward(5));
+    await page.waitForFunction(async () => (await import(new URL('client/cockpitHead.js', document.baseURI).href)).head.z !== 0);
+    check('your head moves with the pod', true);
+    await page.evaluate(() => __dev.pods.find((p) => p.human).crash());
     await inside(false);
     check('a crash is seen from outside', true);
     await page.keyboard.press('r');
