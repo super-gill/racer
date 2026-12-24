@@ -20,6 +20,10 @@ import { canCatch } from './aero.js';
  *
  * Manual mode: each lever moved on its own.
  *
+ * Controller (client/gamepad.js): a stick or trigger IS its engine's lever, so the levers go where it is, at the
+ * same rate as the keys move them. 'sticksRaw' does just that. 'sticks' takes the further forward of the two
+ * as the shared throttle and gives the assist the turn asked for by how far apart they are.
+ *
  * The AI uses this same class with the same rates, so it has no reaction-time advantage.
  */
 export class Levers {
@@ -58,6 +62,20 @@ export class Levers {
     else this.base = clamp(this.base + throttle * tuning.leverRate * dt, -1, 1);
     this.moveSplit(dt, assistedSplit(this, pod, balance, dt, true));
     this.applySplit();
+  }
+
+  /** Controller, steadied: throttle from the levers held, balance (-1 to 1) asks the assist for a turn rate. */
+  sticks(dt, throttle, balance, pod) {
+    const step = tuning.leverRate * dt;
+    this.base += clamp(throttle - this.base, -step, step);
+    this.moveSplit(dt, assistedSplit(this, pod, balance, dt, true));
+    this.applySplit();
+  }
+
+  /** Controller, raw: each lever goes to where its stick is. */
+  sticksRaw(dt, left, right) {
+    const step = tuning.leverRate * dt;
+    this.manual(dt, clamp((left - this.left) / step, -1, 1), clamp((right - this.right) / step, -1, 1), false, false);
   }
 
   /** Linked mode towards analogue targets. Used by the AI. */
@@ -113,8 +131,9 @@ export class Levers {
 
 /**
  * Applies one human player's raw input to their levers.
- * input: { mode: 'assisted' | 'linked' | 'manual' | 'mouse', throttle, steer, left, right (each -1, 0 or 1),
- *          balance (mouse mode: the wheel, -1 full left to 1 full right),
+ * input: { mode: 'assisted' | 'linked' | 'manual' | 'mouse' | 'sticks' | 'sticksRaw', throttle, steer, left, right (each -1, 0 or 1),
+ *          balance (mouse mode: the wheel, -1 full left to 1 full right; sticks: the turn asked for, the same way),
+ *          leverL, leverR (controller: where each engine's stick or trigger is, -1 to 1),
  *          full, cut, boost (true / false), slideCatch (true while the slide catch key is held),
  *          water (true while the water injection key is held),
  *          airBrake (true while the air brake button is held: opens the brakes, leaves the levers alone) }
@@ -124,7 +143,14 @@ export function applyHumanInput(levers, input, dt, pod) {
   const slideCatch = input.slideCatch === true;
   const steer = slideCatch ? 0 : input.steer;
   const balance = !slideCatch && Number.isFinite(input.balance) ? input.balance : 0;
-  if (slideCatch && pod && canCatch(pod)) levers.level(dt, input.throttle, input.full, input.cut, input.mode === 'manual');
+  if (input.mode === 'sticks' || input.mode === 'sticksRaw') {
+    const left = clamp(input.leverL || 0, -1, 1), right = clamp(input.leverR || 0, -1, 1), top = Math.max(left, right);
+    const catching = slideCatch && pod && canCatch(pod);
+    if (catching && input.mode === 'sticks') levers.linkedTowards(dt, top, 0);
+    else if (catching) levers.sticksRaw(dt, top, top);
+    else if (input.mode === 'sticks' && pod) levers.sticks(dt, top, balance, pod);
+    else levers.sticksRaw(dt, left, right);
+  } else if (slideCatch && pod && canCatch(pod)) levers.level(dt, input.throttle, input.full, input.cut, input.mode === 'manual');
   else if (input.mode === 'manual') levers.manual(dt, input.left, input.right, input.full, input.cut);
   else if (input.mode === 'mouse' && pod) levers.mouse(dt, input.throttle, balance, input.full, input.cut, pod);
   else if (input.mode === 'assisted' && pod) levers.assisted(dt, input.throttle, steer, input.full, input.cut, pod);

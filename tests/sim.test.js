@@ -25,6 +25,7 @@ import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
+import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
@@ -168,6 +169,42 @@ function steeringChecks() {
   if (kinds['salt-dash'] !== 'sprint' || kinds['canyon-dash'] !== 'circuit' || kinds.desert !== 'circuit') errors.push(`steering amount: wrong kinds ${JSON.stringify(kinds)}`);
   for (let i = 0; i < 20; i++) stepSteerRate('sprint', -1);
   if (steerRate('sprint') !== STEER_RATES[0] || steerRate('circuit') !== 1) errors.push('steering amount: stepping down does not stop at the lowest, or changes circuits too');
+
+  // Controller: sticks as a thumb holds them (never quite matched, never quite to the end), y up being -1.
+  const padIn = (mode, ly, ry, more = {}) => {
+    const leverL = stickLever(ly), leverR = stickLever(ry);
+    return { ...keys(mode, 0), leverL, leverR, balance: mode === 'sticks' ? padSteer(leverL, leverR) : 0, ...more };
+  };
+  const padDrive = (mode, phases) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+    return phases.map(([seconds, ly, ry, more]) => {
+      let turned = 0, lit = 0;
+      for (let t = 0; t < seconds; t += FIXED_DT) {
+        const before = pod.heading;
+        stepPodPhysics(pod, applyHumanInput(pod.levers, padIn(mode, ly, ry, more), FIXED_DT, pod), FIXED_DT);
+        turned += wrapAngle(pod.heading - before);
+        lit = Math.max(lit, pod.components.engineL.afterburner);
+      }
+      return { turned, lit, speed: pod.speed, rate: pod.angVel };
+    });
+  };
+  const [cruise, burn] = padDrive('sticks', [[6, -0.94, -1], [2, -0.94, -1, { boost: true }]]);
+  if (Math.abs(cruise.turned) > 0.01) errors.push(`controller: thumbs a little apart turn the pod ${deg(cruise.turned)}`);
+  if (!(burn.lit > 0.9)) errors.push('controller: the afterburner needs the sticks pushed right to the end');
+  const [, right, after] = padDrive('sticks', [[4, -1, -1], [0.4, -1, 0], [3, -1, -1]]);
+  const [, rawRight, rawAfter] = padDrive('sticksRaw', [[4, -1, -1], [0.4, -1, 0], [3, -1, -1]]);
+  console.log(`  controller: right stick back for 0.4 s, steadied turns ${deg(right.turned)} then ${deg(after.turned)} more, raw ${deg(rawRight.turned)} then ${deg(rawAfter.turned)}`);
+  if (!(right.turned > 0.1 && rawRight.turned > 0.1)) errors.push('controller: easing the right stick back does not turn right');
+  if (!(Math.abs(after.turned) < 0.45 && Math.abs(after.turned) < Math.abs(rawAfter.turned))) errors.push(`controller: steadied sticks turn on ${deg(after.turned)}, raw ${deg(rawAfter.turned)}`);
+  for (const mode of ['sticks', 'sticksRaw']) {
+    const [fast, braked] = padDrive(mode, [[5, -1, -1], [1.5, 1, 1]]);
+    if (!(braked.speed < fast.speed * 0.6) || Math.abs(braked.turned) > 0.01) errors.push(`controller, ${mode}: both sticks back goes from ${fast.speed.toFixed(0)} to ${braked.speed.toFixed(0)}, turning ${deg(braked.turned)}`);
+    const [, loose] = padDrive(mode, [[4, -1, -1], [2, 0, 0]]), [, caught] = padDrive(mode, [[4, -1, -1], [1, -1, 0, { slideCatch: true }]]);
+    if (!(loose.speed < fast.speed)) errors.push(`controller, ${mode}: letting go does not drop to idle`);
+    if (!(Math.abs(caught.turned) < 0.05)) errors.push(`controller, ${mode}: slide catch still steers (${deg(caught.turned)})`);
+  }
+  const overLan = sanitizeInput({ ...padIn('sticks', -1, 0), leverL: 7, leverR: 'x' });
+  if (overLan.mode !== 'sticks' || overLan.leverL !== 1 || overLan.leverR !== 0) errors.push(`LAN input does not clean up the controller's levers: ${JSON.stringify(overLan)}`);
 
   // Slide catch: out of the same fishtail, holding it swings the pod far less and loses no speed to thrust;
   // in a straight line it only costs the brakes' drag; a tap costs next to nothing; no air brakes, no catch.

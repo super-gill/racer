@@ -78,6 +78,7 @@
   <div id="mode-steer-row"><span>Steering [scroll]</span> <b id="mode-steer">100%</b></div>
   <div><span>Camera [C] height [V]</span> <b id="mode-cam">Chase (High)</b></div>
   <div id="mode-buttons-row"><span>Air brakes [right mouse] &nbsp;Centre [middle]</span></div>
+  <div id="mode-pad-row" style="display:none"><span>Layout [touchpad] &nbsp;Recover [Create]</span></div>
   <div><span>Slide catch [hold G]</span></div>
   <div><span>Heat target [Q E]</span> <b id="mode-flaps">60%</b></div>
   <div><span>Fuel map [1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
@@ -135,12 +136,17 @@
       <h2>Controls [M]</h2>
       <div class="menu-tabs setting-row" id="set-control"></div>
       <div class="sub" id="set-control-note"></div>
+      <div id="set-pad">
+        <h2>Controller layout [touchpad]</h2>
+        <div class="menu-tabs setting-row" id="set-pad-layout"></div>
+        <div class="sub" id="set-pad-note"></div>
+      </div>
       <div id="set-steer">
-        <h2>Mouse steering, circuits [scroll wheel]</h2>
+        <h2>Steering amount, circuits [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-circuit"></div>
-        <h2>Mouse steering, sprints [scroll wheel]</h2>
+        <h2>Steering amount, sprints [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-sprint"></div>
-        <div class="sub">Lower turns the pod less for the same mouse movement, higher gets to full steering sooner. Your pod's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the circuits setting.</div>
+        <div class="sub">Lower turns the pod less for the same movement, higher gets to full steering sooner. Your pod's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the circuits setting.</div>
       </div>
       <h2>Camera [C, V]</h2>
       <div class="menu-tabs setting-row" id="set-camera"></div>
@@ -221,6 +227,13 @@
         <table>
           <tr><td>W / S</td><td>Left lever forward / back</td></tr>
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
+        </table>
+        <h2>Controller: one hand per engine [touchpad in a race, or Settings]</h2>
+        <table>
+          <tr><td>Twin sticks</td><td>Each stick is an engine: forward is thrust, let go is idle, back is reverse. Ease one back to turn that way; the assist catches the spin. R2 afterburner, L2 air brakes, L1 slide catch, R1 water</td></tr>
+          <tr><td>Twin sticks, raw</td><td>The same, straight onto the engines with no help. Hardest to drive</td></tr>
+          <tr><td>Twin triggers</td><td>L2 and R2 are the engines, L1 and R1 put that engine in reverse. Cross afterburner, Square air brakes, Circle slide catch, Triangle water</td></tr>
+          <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Touchpad: next layout. Create: recover. Options: pause. Triangle (L3 on Twin triggers): camera height</td></tr>
         </table>
         <h2>Every scheme</h2>
         <table>
@@ -320,6 +333,7 @@
       <tr><td>Scroll wheel (mouse)</td><td>More or less steering, saved separately for circuits and sprints</td></tr>
       <tr><td>Linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
       <tr><td>Manual levers</td><td>W S left lever, Up Down right lever</td></tr>
+      <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
 
       <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
@@ -328,7 +342,7 @@
       <tr><td>Q / E</td><td>Cooler: target heat down / up</td></tr>
       <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: mouse, linked levers, manual (also in Settings on the main menu)</td></tr>
+      <tr><td>M</td><td>Switch control scheme: mouse, linked levers, manual, controller if there is one (also in Settings on the main menu)</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Chase camera height (high / mid / low). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>

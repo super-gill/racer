@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, settings, practice races, the race display, water injection, the hangar,
+ * Checks the screens in a real browser: menus, settings, practice races, the race display, water injection, a controller, the hangar,
  * a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -173,6 +173,58 @@ const parts = {
     // The message comes with the event, the bar a frame later.
     await page.waitForFunction(() => document.getElementById('water-left').textContent === 'empty');
     check('and says when it is gone', true);
+  },
+
+  async pad(browser, errors) {
+    const { page, text, shown, hidden, click, menuPage, toast } = await open(browser, '', errors);
+    // A made-up controller: the browser's own list of pads, replaced.
+    await page.evaluate(() => {
+      const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.__pad.on ? made : null];
+      window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
+    });
+    const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+    const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, L2 = 6, R2 = 7, OPTIONS = 9, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    await toast('Controller found');
+    await press(DOWN); await press(CROSS); await menuPage('practice');
+    await press(CIRCLE); await menuPage('home');
+    check('its d-pad, Cross and Circle work the menus', true);
+    await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
+    await click('[data-track="flats"]');
+    await press(CROSS);
+    await hidden('#title-screen');
+    await press(TOUCHPAD); await toast('Controller: Twin sticks');
+    const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { l: p.levers.left, r: p.levers.right, base: p.levers.base, map: p.fuelMap, turn: p.angVel, speed: p.speed }; });
+    await page.evaluate(() => { __pad.axes[1] = __pad.axes[3] = -1; }); await frames();
+    await page.evaluate(() => __dev.fastForward(7));
+    const flat = await me();
+    check('both sticks forward is both engines flat out', flat.base === 1 && flat.speed > 20, JSON.stringify(flat));
+    await page.evaluate(() => { __pad.axes[3] = 0; }); await frames();
+    await page.evaluate(() => __dev.fastForward(0.3));
+    const turning = await me();
+    check('the right one back turns right', turning.r < turning.l && turning.turn > 0.1, JSON.stringify(turning));
+    await press(RIGHT); await toast('Fuel map: Rich');
+    await press(UP); await toast('Heat target');
+    await press(TOUCHPAD); await toast('raw');
+    await press(TOUCHPAD); await toast('Twin triggers');
+    await page.evaluate(([l, r]) => { __pad.axes[1] = __pad.axes[3] = 0; __pad.set(l, 0.5); __pad.set(r, 0.5); }, [L2, R2]); await frames();
+    await page.evaluate(() => __dev.fastForward(0.5));
+    const half = await me();
+    check('half triggers are half throttle', Math.abs(half.base - 0.5) < 0.02, JSON.stringify(half));
+    check('and the race display says so', (await text('#mode-ctrl')) === 'Twin triggers', await text('#mode-ctrl'));
+    await press(OPTIONS); await shown('#pause-screen');
+    await press(CROSS); await hidden('#pause-screen');
+    await page.evaluate(() => { __pad.on = false; });
+    await shown('#pause-screen');
+    check('Options pauses, and so does losing the controller', true);
+    await page.evaluate(() => { __pad.on = true; });
+    await frames();
+    await press(SQUARE); await menuPage('home');
+    await click('[data-page="home"] [data-go="settings"]'); await menuPage('settings');
+    await click('[data-setting="pad-layout"][data-value="raw"]');
+    check('Settings has the layouts', (await text('#set-pad-note')).includes('Hardest'));
+    if (process.env.PAD_SHOT) await page.screenshot({ path: process.env.PAD_SHOT });
   },
 
   async cup(browser, errors) {

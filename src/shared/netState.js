@@ -35,7 +35,7 @@ export const SNAPSHOT_RATE = 60;               // snapshots per second sent by t
  * everything else is the host's and is the same for everyone in a LAN race.
  */
 export const LOCAL_TUNING_KEYS = new Set(['hoverHeight', 'bobAmount', 'bankAmount', 'podSway', 'engineShake', 'cameraHeight', 'cameraZoomWithSpeed',
-  'mouseSensitivity', 'mouseDeadZone', 'mouseSelfCentre']);
+  'mouseSensitivity', 'mouseDeadZone', 'mouseSelfCentre', 'padDeadZone', 'padMatchBand', 'padCurve']);
 export const SIM_TUNING_KEYS = Object.keys(TUNING_DEFAULTS).filter((k) => !LOCAL_TUNING_KEYS.has(k));
 
 const STATES = ['racing', 'crashed', 'dead'];
@@ -151,10 +151,11 @@ export function versionMismatchText(host, page) {
 /** Raw input from the network, forced into the shape the simulation expects. */
 export function sanitizeInput(input) {
   const axis = (v) => (v === 1 || v === -1 ? v : 0);
+  const analogue = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
   return {
-    mode: ['assisted', 'manual', 'mouse'].includes(input?.mode) ? input.mode : 'linked',
+    mode: ['assisted', 'manual', 'mouse', 'sticks', 'sticksRaw'].includes(input?.mode) ? input.mode : 'linked',
     throttle: axis(input?.throttle), steer: axis(input?.steer),
-    balance: Number.isFinite(input?.balance) ? Math.max(-1, Math.min(1, input.balance)) : 0,
+    balance: analogue(input?.balance), leverL: analogue(input?.leverL), leverR: analogue(input?.leverR),
     left: axis(input?.left), right: axis(input?.right),
     full: input?.full === true, cut: input?.cut === true, boost: input?.boost === true,
     slideCatch: input?.slideCatch === true, airBrake: input?.airBrake === true, water: input?.water === true,

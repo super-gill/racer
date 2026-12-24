@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.51.0] - 2026-12-24
+
+### Added
+- **Controller support, on trial** (PS5 DualSense, or any standard pad): one hand per engine, no steering stick. Press the touchpad in a race to start and to change layout:
+  - **Twin sticks**: each stick is an engine, and the steering assist catches the spin
+  - **Twin sticks, raw**: the same with no help
+  - **Twin triggers**: L2 and R2 are the engines, L1 and R1 their reversers
+- The menus, hangar, pause and results screens work with a controller too
+- Tuning for the stick dead zone, the straight-on band and the steering curve
+
 ## [0.49.0] - 2026-12-23
 
 ### Added
