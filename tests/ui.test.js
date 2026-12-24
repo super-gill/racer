@@ -456,7 +456,7 @@ const parts = {
     check('a built engine is saved, on the pod', engine.name === 'Old Smokey' && engine.build.set.turbine === 1, JSON.stringify(engine));
     // A second engine: its burner goes into a new one, built and fitted in one go.
     await page.evaluate(async () => {
-      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), { addItem } = await import('/shared/garage.js');
+      const key = 'pod-proto.career.v2', saved = JSON.parse(localStorage.getItem(key)), { addItem } = await import(new URL('shared/garage.js', document.baseURI).href);
       addItem(saved, { slot: 'engines', part: 'warden', cond: 0.7 });
       addItem(saved, { slot: 'engines', part: 'strada', cond: 0.6 });
       localStorage.setItem(key, JSON.stringify(saved));
