@@ -14,6 +14,7 @@ import { alarms } from './alarms.js';
 import { loadCareer } from './careerStore.js';
 import { client } from './state.js';
 import { thump } from './cockpitHead.js';
+import { knockWindow, chipWindow, newWindow } from './windowCracks.js';
 import { payRace } from './careerRace.js';
 
 /** On a test run: how a lap compares with your best on this track. */
@@ -21,6 +22,8 @@ function lapGap(time) {
   const best = client.test ? loadCareer().times[trackInfo.id]?.best : null;
   return best ? ` (${time < best ? '-' : '+'}${Math.abs(time - best).toFixed(2)})` : '';
 }
+
+const WRECK_BITS_REACH = 45;     // units
 
 /** Which side of a pod a point is on: -1 its left to 1 its right. */
 function sideOf(pod, x, y) {
@@ -36,6 +39,7 @@ export function handleEvents() {
     switch (e.type) {
       case 'go':
         showCentre('Go', 0.8);
+        newWindow();
         break;
       case 'crash':
         if (e.cause === 'fault') {                 // down into a fault: a cloud of dust, no fireball
@@ -46,6 +50,8 @@ export function handleEvents() {
         client.views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
         effects.explosion(e.pod.x, 2, e.pod.y);
         grit.wreck(e.pod, e.vx, e.vy);
+        // Somebody else's wreck, close by: bits of it hit your window.
+        if (seat && !aboard && Math.hypot(e.pod.x - seat.x, e.pod.y - seat.y) < WRECK_BITS_REACH) { chipWindow(); chipWindow(); }
         // Out of the race (destroyed): it slams into the ground.
         if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
         if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
@@ -59,7 +65,7 @@ export function handleEvents() {
         break;
       case 'impact':
         grit.impact(e);
-        if (aboard) thump(0.2 + e.strength / 60, sideOf(seat, e.x, e.y));
+        if (aboard) { const from = sideOf(seat, e.x, e.y); thump(0.2 + e.strength / 60, from); knockWindow(from); if (e.strength > 12) chipWindow(); }
         if ((mine || (client.localPod && e.other === client.localPod)) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
@@ -113,6 +119,7 @@ export function handleEvents() {
         // which sounded like hitting a wall).
         effects.dustBurst(e.x, e.y, 3);
         if (aboard) thump(0.1 + 0.15 * e.strength, Math.random() - 0.5);
+        if (aboard && Math.random() < 0.12) chipWindow();
         break;
       case 'gate':
         if (mine) { showWarning('Missed a gate: engines held back', 2); alarms.gate(); }

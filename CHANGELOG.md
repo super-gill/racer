@@ -7,7 +7,8 @@ Versions stay below 1.0 until the first full release.
 
 ### Added
 - **Thrust levers with gloved hands on them** in the cockpit view, in place of the ones drawn on the panel. They move with each engine's lever, pull back past the middle for reverse, and the thumbs press for the afterburner
-- **The cockpit's window cracks** as the cockpit gets damaged, like a windscreen: a crushed white hit, long cracks that run on to the edge as it gets worse, and pieces that bend the view. When the next knock could finish you there are three. A pit crew mends it
+- **The cockpit's window cracks** as the cockpit gets damaged, like a windscreen: a crushed white hit on the side you were hit from, long cracks that run on to the edge as it gets worse, and pieces that bend the view. When the next knock could finish you there are three hits. Every break is worked out afresh, so no two are alike. A pit crew mends it
+- **Chips in the window** from stones, knocks and other pods wrecking close by. They stay small
 - **Your head moves a little** in the cockpit view: back when you accelerate, forward when you brake, and with bumps, landings and hits. **Head movement in the cockpit** on the Settings page turns it off or up, and the tuning panel has a slider
 
 ### Changed
