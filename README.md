@@ -426,7 +426,7 @@ A small tank of water sprayed into the engines while the afterburner is lit, as 
 - **Rating:** it counts at about what it gains on a sprint (`RATING_WATER` in `podBuild.js`), even on a circuit, so it isn't a cheap way under an entry limit.
 - **Black smoke:** a thick black trail while it flows, for everyone to see, that stops the moment it does. It is looks only: it doesn't stall whoever is behind.
 - **HUD:** a blue bar under the fuel shows the seconds left, on pods that have it.
-- **AI drivers** spend it as soon as they light the afterburner. No rival's pod carries a kit yet.
+- **AI drivers** spend it as soon as they light the afterburner. In a career, the front runners of the Homeworld Championship and the Grand Circuit carry a Water-methanol shot when every race of the event is a sprint (5.8.3).
 - Cooling, water weight and ramp are in the tuning panel under "Water injection" (`src/shared/water.js`).
 
 ### 5.5 Fuel
@@ -591,6 +591,7 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 | Grand Circuit | Hard, works pods, the quickest builds there are | The same | The same | 900 cr |
 
   A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
+- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. The Grey Ghost also changes its engines to stay under the league's limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
 - **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole pod in parts for your racks. The season board shows it. Later wins pay the money only. One ranked event win in three brings a used part.
 - **The loaner** earns full ranking points, but still half the prize money.

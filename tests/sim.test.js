@@ -943,6 +943,22 @@ function seasonChecks() {
     check(isCupId(id) && cupDef(id).title && cupDef(id).prize[0] > 0, `${l.name}: ${id} is not a championship`);
   }));
   check(LEAGUES.map((l) => 3 * l.fees[0] + 2 * l.fees[1]).join() === '0,500,750,1100,1500', 'the entry fees for a season are not the planned ones');
+  // Water injection: on the front runners' pods in the third league and the top one, for events that are all sprints, within the limit.
+  for (const [l, league] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) for (const r of RACERS) {
+    const pod = racerPod(r, l, part, true).spec, wet = pod.parts.compressor === 'methanol';
+    check(wet === (part === FRONT && (l === 2 || l === 4)), `${r.name} has ${wet ? 'a' : 'no'} water kit for sprints in the ${league.name}`);
+    check(!league.limit || ratingAsNew(pod) <= league.limit, `${r.name}'s sprint pod is over the ${league.name}'s limit`);
+    check(JSON.stringify(sanitizeSpec(pod)) === JSON.stringify(pod), `${r.name} has an invalid sprint pod`);
+  }
+  const kits = (l, event) => {
+    const s = Season.newSeason(() => 0.5);
+    [s.leagues[0], s.leagues[l]] = [s.leagues[l], s.leagues[0]];
+    s.calendar[0] = event;
+    s.field = s.leagues[l].filter((id) => id !== YOU);
+    return Season.rivals(s).filter((d) => d.spec.parts.compressor === 'methanol').length;
+  };
+  check([[2, 'salt-week'], [2, 'stadium-series'], [4, 'grand-championship']].map(([l, cup]) => kits(l, { cup })).join() === '2,0,0', 'water kits are not kept to the cups that are all sprints');
+  check([[2, 'slag-run'], [2, 'mirror'], [4, 'salt-dash'], [3, 'salt-dash']].map(([l, track]) => kits(l, { track })).join() === '2,0,2,0', 'water kits are not kept to the sprints');
   check(LEAGUES.every((l, i) => CREWS[i].pace >= (CREWS[i - 1]?.pace ?? 1) && CREWS[i].wage >= (CREWS[i - 1]?.wage ?? 0)) && CREWS[0].wage === 0, 'the crews do not get dearer and quicker, or the first is not free');
   check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track belongs to no league, or to two');
 
@@ -2363,6 +2379,16 @@ function racerChecks() {
       check(!stuck.length, `${id}: ${stuck.map((p) => `${p.name} (${p.ai.pod}) ${p.dnf ?? 'still going'}`).join(', ') || 'everyone home'}`);
     });
   });
+  // Front runners set up for sprints spend their water in the race.
+  {
+    const season = Season.newSeason(), drivers = season.leagues[2].map((id) => Season.lineUp(season, id, null, true)).filter((d) => d.spec.parts.compressor === 'methanol');
+    setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'salt-dash', undefined, { drivers });
+    pods[0].autodrive = true;
+    const kitted = pods.filter((p) => p.water > 0), full = kitted.map((p) => p.water);
+    finishField(200);
+    drainEvents();
+    check(kitted.length === 2 && kitted.every((p, i) => p.finished && p.water < full[i] * 0.7), `salt-dash: both water kits get used (${kitted.map((p, i) => `${(full[i] - p.water).toFixed(1)} of ${full[i].toFixed(1)} s`).join(', ')})`);
+  }
   console.log(`  League racers: ${raced - lost} of ${raced} finished, the rest were destroyed`);
   return fails;
 }
