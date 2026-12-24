@@ -7,6 +7,7 @@ import { track, trackInfo, raceLaps } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { effects } from './effects.js';
+import { grit } from './grit.js';
 import { showCentre, showWarning, toast, showStall } from './hud.js';
 import { audio } from './audio.js';
 import { alarms } from './alarms.js';
@@ -36,6 +37,7 @@ export function handleEvents() {
         }
         client.views.get(e.pod.id).onCrash(e.vx, e.vy, e.final);
         effects.explosion(e.pod.x, 2, e.pod.y);
+        grit.wreck(e.pod, e.vx, e.vy);
         // Out of the race (destroyed): it slams into the ground.
         if (e.final) effects.groundSplash(e.pod.x, e.pod.y, e.vx, e.vy);
         if (mine) { audio.bang(1); if (!e.final) showWarning('Wrecked', 1.6); }
@@ -48,7 +50,7 @@ export function handleEvents() {
         if (mine) toast('Recovered to track');
         break;
       case 'impact':
-        effects.sparks(e.x, e.y, e.strength);
+        grit.impact(e);
         if ((mine || (client.localPod && e.other === client.localPod)) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
@@ -85,6 +87,7 @@ export function handleEvents() {
       case 'rockfall': {
         // A rock comes down: dust all round it, and a thump if it lands near the pod you're watching.
         effects.dustBurst(e.x, e.y, 26);
+        grit.thump(e.x, e.y, 0, 0, 40);
         const near = client.followed ? Math.hypot(client.followed.x - e.x, client.followed.y - e.y) : Infinity;
         if (near < 160) audio.bang(0.4 * (1 - near / 160));
         break;
@@ -121,6 +124,7 @@ export function handleEvents() {
       case 'land':
         // A hard or crooked landing throws up more dust and thumps louder.
         effects.dustBurst(e.x, e.y, Math.round(clamp(8 + e.strength + e.slip, 8, 45)));
+        grit.thump(e.x, e.y, e.pod.vx, e.pod.vy, clamp(e.strength + e.slip, 8, 45));
         if (mine) audio.bang(clamp((e.strength + e.slip * 2) / 80, 0.08, 0.5));
         if (mine && e.slip > tuning.impactDamageSpeed) toast('Landed sideways');
         break;

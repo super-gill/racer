@@ -454,7 +454,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
-- **Scrapes:** lighter impacts bounce you off with sparks and a little speed loss, and wear the part that hit.
+- **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
 - **Pod contact:** pods bump each other and slide along each other's sides: the gap between engines and cockpit counts as solid, so they don't hook together. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
@@ -853,6 +853,7 @@ pod-racer/
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
+    grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
     podView.js            animates a Pod Factory model from a pod's state, including wreck debris
     podRig.js             loose, visual-only swinging and bucking of the engines, cockpit and cables
     camera.js             north-up and chase cameras, chase height presets
