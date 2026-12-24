@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.80.0] - 2026-12-24
+
+### Added
+- **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
+
 ## [0.77.0] - 2026-12-24
 
 ### Added

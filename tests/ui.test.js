@@ -223,6 +223,11 @@ const parts = {
     for (const name of ['Mid', 'Low', 'Cockpit']) { await page.keyboard.press('v'); await toast(name); }
     await inside(true);
     check('C and V go out of it and back', true);
+    const numbers = await page.evaluate(async () => {
+      const { engineNumbers } = await import(new URL('client/engineGauge.js', document.baseURI).href), at = (heat, fuel, dt) => Object.values(engineNumbers({ heat }, -1, fuel, dt)).join(' ');
+      return [at(0.5, 1, 60), at(0.97, 0.501, 1), at(0.6, 0.5, 8), at(0.6, 0, 3)];
+    });
+    check('an engine display holds the peak heat for a while, and shows the fuel left', String(numbers) === '50 50 100,97 97 51,60 97 50,60 60 0', String(numbers));
     // The window cracks when the cockpit is damaged, and only then. (import gives the page's own copy.)
     const cracked = (is, engine, cockpit) => page.evaluate(([e, c]) => { const p = __dev.pods.find((q) => q.human).components; p.engineL.integrity = e; p.cockpit.integrity = c; }, [engine, cockpit])
       .then(() => page.waitForFunction(async (want) => (await import(new URL('client/windowCracks.js', document.baseURI).href)).isCracked() === want, is));

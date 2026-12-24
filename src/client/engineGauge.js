@@ -7,8 +7,9 @@
  *                wears, hot end first. The two chambers in the middle glow with its heat, and a flame under it
  *                is the afterburner
  *   HEAT         blocks up the inner side, red from the red line; the white line is the heat the cooler holds,
- *                and the column gets a green frame while the vents are open
- *   FUEL         blocks up the outer side
+ *                and the column gets a green frame while the vents are open. Over it, the heat as a number and
+ *                the highest it has been in the last few seconds
+ *   FUEL         blocks up the outer side, with what is left in that engine's tank as a number over it
  *   the strip    the one word that matters most: OUT, STALL, HOT, DAMAGE, WORN or OK
  *
  * Everything is laid out in a space W by H, whatever the size of the surface it is drawn on.
@@ -20,8 +21,9 @@ const W = 308, H = 406;
 const GOOD = '#8fd14f', WORN = '#ffb02e', BAD = '#ff4b2b', FUEL = '#57c8c0', UNLIT = '#1d2a1e', LABEL = '#d9c79a', SCREEN = '#0a120c';
 const CX = W / 2, NOSE = 50, TAIL = 292;            // the engine on the screen: its middle, intake lip and nozzle
 const BODY = 45, WIDEST = 66;                       // half the width of its body, and the most the intake can flare
-const COLUMN = { top: 56, height: 236, width: 24, blocks: 10 };
+const COLUMN = { top: 92, height: 200, width: 24, blocks: 10 };
 const LOW_FUEL = 0.15;
+const HOLD = 10;                                    // seconds the highest heat stays up, to read after a burn
 /** The sections from the nozzle up: where each starts and ends along the engine, 0 the nozzle to 1 the lip. */
 const TURBINE = 0, BURNER = 1, COMPRESSOR = 2, FAN = 3;
 const SECTIONS = [[0, 0.32], [0.32, 0.55], [0.55, 0.84], [0.84, 1]];
@@ -36,8 +38,16 @@ export function engineReading(engine, side, redLine, target, fuel, spec) {
   return { side, spec, redLine, target, health, word, color, heat: engine.flameout > 0 ? 0 : pct(engine.heat), column: pct(engine.heat),
     fuel: pct(fuel), vent: engine.flapPos > 0.15, burn: Math.round(engine.afterburner * 3) / 3 };
 }
+const peaks = [{ heat: 0, age: 0 }, { heat: 0, age: 0 }];
+/** The numbers over the columns, in percent: heat now, its peak in the last HOLD seconds, and the fuel left (rounded up, so 0 is dry). */
+export function engineNumbers(engine, side, fuel, dt) {
+  const top = peaks[side < 0 ? 0 : 1];
+  top.age += dt;
+  if (engine.heat >= top.heat || top.age > HOLD) { top.heat = engine.heat; top.age = 0; }
+  return { now: Math.round(engine.heat * 100), peak: Math.round(top.heat * 100), left: Math.ceil(clamp(fuel, 0, 1) * 100) };
+}
 /** The engine doesn't change in a race, so its size stands for the spec. */
-export const readingKey = (r) => `${r.spec.engine.length}|${r.spec.engine.bodyRadius}|${r.redLine}|${r.target}|${r.health}|${r.word}|${r.heat}|${r.column}|${r.fuel}|${r.vent}|${r.burn}`;
+export const readingKey = (r) => `${r.spec.engine.length}|${r.spec.engine.bodyRadius}|${r.redLine}|${r.target}|${r.health}|${r.word}|${r.heat}|${r.column}|${r.fuel}|${r.vent}|${r.burn}|${r.now}|${r.peak}|${r.left}`;
 
 /** A section's colour: they go one after another, amber and then red, the turbine first. */
 function sectionColor(health, section) {
@@ -183,11 +193,11 @@ function drawCutaway(g, { spec, health, heat, redLine, burn }) {
   g.beginPath(); g.moveTo(CX - 12, yOf(0.125)); g.lineTo(CX + 12, yOf(0.125)); g.lineTo(CX, yOf(0.02)); g.fill();
 }
 
-/** A column of blocks, lit up to a value. color(where up the column, 0 to 1). */
-function drawColumn(g, x, value, color, label) {
+/** A column of blocks, lit up to a value. color(where up the column, 0 to 1). unlit: the same, for the rest. */
+function drawColumn(g, x, value, color, label, unlit = (_at) => UNLIT) {
   const { top, height, width, blocks } = COLUMN, each = height / blocks, lit = value > 0 ? Math.max(1, Math.round(value * blocks)) : 0;
   for (let i = 0; i < blocks; i++) {
-    g.fillStyle = i < lit ? color((i + 0.5) / blocks) : UNLIT;
+    g.fillStyle = (i < lit ? color : unlit)((i + 0.5) / blocks);
     g.fillRect(x - width / 2, top + height - (i + 1) * each + 2, width, each - 4);
   }
   write(g, label, x, top + height + 13, 18, LABEL);
@@ -200,9 +210,16 @@ export function drawEngine(g, width, height, r) {
   drawCutaway(g, r);
   const heatX = CX - r.side * 104, fuelX = CX + r.side * 104, { top, height: tall, width: wide } = COLUMN;
   drawColumn(g, fuelX, r.fuel, () => (r.fuel < LOW_FUEL ? BAD : FUEL), 'FUEL');
-  drawColumn(g, heatX, r.column, (at) => (at > r.redLine ? BAD : at > 0.55 ? WORN : GOOD), 'HEAT');
+  drawColumn(g, heatX, r.column, (at) => (at > r.redLine ? BAD : at > 0.55 ? WORN : GOOD), 'HEAT', (at) => (at > r.redLine ? '#3d1510' : UNLIT));
   if (r.vent) { g.strokeStyle = GOOD; g.lineWidth = 3; g.strokeRect(heatX - wide / 2 - 4, top - 3, wide + 8, tall + 6); }
   if (r.target != null) { g.fillStyle = '#ffffff'; g.fillRect(heatX - wide / 2 - 5, top + tall * (1 - r.target) - 2.5, wide + 10, 5); }
+  const heatColor = (percent) => (percent / 100 > r.redLine ? BAD : percent > 55 ? WORN : GOOD);
+  write(g, String(r.left), fuelX, 72, 27, r.fuel < LOW_FUEL ? BAD : FUEL);
+  write(g, String(r.now), heatX, 54, 27, heatColor(r.now));
+  // Its peak, after a small arrow up.
+  write(g, String(r.peak), heatX + 8, 79, 22, heatColor(r.peak));
+  const tip = heatX + 1 - 6 * String(r.peak).length;
+  g.beginPath(); g.moveTo(tip - 13, 85); g.lineTo(tip - 6.5, 73); g.lineTo(tip, 85); g.fill();
   const fine = r.color === GOOD;
   g.fillStyle = fine ? '#1c3118' : r.color; g.fillRect(34, 326, 240, 31);
   write(g, r.word, CX, 343, 28, fine ? GOOD : '#120603');

@@ -968,7 +968,7 @@ pod-racer/
     cockpitView.js        the cockpit camera: seat, share of the sway
     cockpitHead.js        your head moving a little with bumps, acceleration and braking
     dashboard.js          the cockpit's instruments, in place of the pod's readings in that view
-    engineGauge.js        the engine displays on it: health, heat, fuel
+    engineGauge.js        the engine displays on it: health, heat and its peak, fuel
     cockpitHands.js       the thrust levers and the gloved hands on them
     windowCracks.js       the cockpit's window: chips, cracks as the cockpit is damaged, and breaking out
     looseGlass.js         what falls out of a broken window: glass the frame no longer holds
