@@ -69,6 +69,7 @@ export function handleEvents() {
         break;
       case 'impact':
         grit.impact(e);
+        if (e.onto != null) client.views.get(e.onto)?.rig.press(e.strength / 30);   // landed on: it is pushed down on its cables
         if (aboard) { const from = sideOf(seat, e.x, e.y); thump(0.2 + e.strength / 60, from); knockWindow(from); if (e.strength > 12) chipWindow(); }
         if ((heard || (e.other && e.other === (client.replay ? seat : client.localPod))) && e.strength > 8) {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;

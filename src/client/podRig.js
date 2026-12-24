@@ -208,6 +208,11 @@ export class PodRig {
     p.pitchV += (Math.random() - 0.3) * 3 * k;
   }
 
+  /** Another pod came down on this one: everything is pushed down, and springs back. */
+  press(strength) {
+    for (const p of [...this.engines, this.cockpit]) p.vy -= 9 * Math.min(1.5, strength) * tuning.podSway;
+  }
+
   stepCockpit(pod, h, sway) {
     const p = this.cockpit, K = COCKPIT, base = this.cockpitBase;
     const [px, pz] = this.frameForce(pod, base.x + p.x, base.z + p.z, p.vx, p.vz, K.inertia, sway);

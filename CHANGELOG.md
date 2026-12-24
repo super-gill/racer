@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.85.0] - 2026-12-24
+
+### Changed
+- **Pods touch where you see them touch.** Each engine and the cockpit has its own shape, in the place and at the size it is drawn, so an engine no longer ends up inside a cockpit or another engine. The gaps are open: tuck your engines in behind theirs, beside the cockpit, and lean on them. Fins and bolted-on bits can still clip a little
+- **Landing on another pod**: you bounce off it and slide away to the side, it is pushed down, and a hard landing wears you both. Before, you fell through it and the two of you jumped apart sideways. Jumping clean over someone works as it did
+- Swinging parts keep to the room there is, so a cockpit doesn't swing into the pod beside it
+- The AI allows for how wide pods really are when it passes, and when it runs side by side
+- Two pods that get caught in each other are eased apart
+- Canyon Dash's start line is wider, so six pods fit side by side
+- Walls and rocks are as they were: no track got tighter
+
 ## [0.84.0] - 2026-12-24
 
 ### Added

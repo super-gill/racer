@@ -293,7 +293,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI pods. LAN: up to 4 players plus AI to fill. Players start at the back.
 - **Your pod:** Career races are always in your **garage pod** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, or the free build you saved in the Pod Workshop with "Race this pod" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage pod. "Race this pod" in the workshop picks the free build you saved for the lobby and practice. Each AI driver races one of the original six presets.
-- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Every pod still has the same collision shape. Livery, compressor bulge and cockpit shape are looks only.
+- **A pod's parts change how it handles** (see section 5.8): engines, intake, nozzle, fins, tethers, coupling, cockpit, armour and fuel tank. Walls and rocks meet every pod with the same collision shape; other pods meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
@@ -518,7 +518,8 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
-- **Pod contact:** pods bump each other and slide along each other's sides: the gap between engines and cockpit counts as solid, so they don't hook together. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
+- **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after half a second, and if something is hooked behind something, let through each other after two.
+- **Landing on a pod:** it bounces off and slides away to the side, and the one below is pushed down. A hard landing wears both. Clear it by about an engine's height and nothing happens. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ### 5.7 Damage
@@ -955,6 +956,7 @@ pod-racer/
     fuelTanks.js          a tank on each engine, and the crossfeed between them
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
+    podShape.js           a pod's shape for other pods, and where two touch
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
     aiLine.js             the AI's racing line and speed plan for each route of the loaded track
@@ -1120,7 +1122,7 @@ GitHub runs all of them on every pull request.
 - A Practice or LAN cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN). Career championships are.
 - Damage is not modelled: wrecks are all-or-nothing, and pod contact never wrecks.
 - The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
-- Collision shapes are two circles per pod (five in a row against another pod), the same for every design, so very glancing contacts can look slightly off. Wide or long designs may overlap a little before contact registers.
+- Walls and rocks go by two circles per pod, the same for every design and a little smaller than it looks, so that no pod finds a track tighter than another: engines and fins can overlap a wall a little. Between pods, fins, wings and what is bolted on don't count and may clip. In the pit lane and just after a respawn pods pass through each other, and a pod that is out of fuel can be driven through.
 - Tight corners may show small overlaps in the canyon rim mesh.
 - The sound effects are placeholders.
 - Music needs Opus in Ogg, which Chrome, Edge and Firefox play; older Safari may not.

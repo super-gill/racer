@@ -8,13 +8,14 @@
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
  */
-import { FIXED_DT, LAPS, POD_CONTACT_CIRCLES, SAMPLE_SPACING } from '../src/shared/config.js';
+import { FIXED_DT, LAPS, SAMPLE_SPACING } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collisionCircles, collidePods } from '../src/shared/physics.js';
+import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collidePods } from '../src/shared/physics.js';
+import { podBars, barGap } from '../src/shared/podShape.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
 import { AI_DRIVERS } from '../src/shared/config.js';
@@ -2323,10 +2324,8 @@ ${trackInfo.name}, AI alone: ${Object.entries(times).map(([d, t]) => `${d} ${for
 function contactChecks() {
   const was = trackInfo.id;
   const errors = [];
-  const touching = (a, b) => {
-    const cb = collisionCircles(b, POD_CONTACT_CIRCLES);
-    return collisionCircles(a, POD_CONTACT_CIRCLES).some((c) => cb.some((d) => Math.hypot(c.x - d.x, c.y - d.y) < c.r + d.r + 0.1));
-  };
+  const gapOf = (a, b) => Math.min(...podBars(a).flatMap((p) => podBars(b).filter((q) => p.part !== 'coupling' && q.part !== 'coupling').map((q) => barGap(p, q))));
+  const touching = (a, b) => gapOf(a, b) < 0.1;
   /** Two pods racing on the straight, the second placed relative to the first. human: the first is a player holding this throttle. */
   const pair = (back, side, seconds, { speed = 70, lead = speed, difficulty = 'normal', human = null } = {}) => {
     setupRace([{ name: 'A', spec: PRESETS['Redline Special'] }, { name: 'B', spec: PRESETS['Redline Special'] }], 'flats', difficulty);
@@ -2351,13 +2350,67 @@ function contactChecks() {
   // Locked: the second one's nose in the gap between the first one's engines and cockpit, either side.
   let longest = 0;
   for (const side of [-3.6, 3.6]) for (const speed of [40, 70, 90]) longest = Math.max(longest, pair(4, side, 5, { speed }).last);
-  if (longest > 2) errors.push(`two pods locked together were still touching after ${longest.toFixed(1)} s`);
+  if (longest > 3) errors.push(`two pods locked together were still touching after ${longest.toFixed(1)} s`);
   // A slower player dead ahead: round it, no contact.
   const round = pair(40, 0.5, 5, { speed: 90, lead: 60, human: 0.45 });
   if (round.touch > 0) errors.push(`ran into a slower player ahead (${round.touch.toFixed(2)} s of contact)`);
   if (!(round.gained > 0)) errors.push('never got past a slower player');
   const easy = pair(40, 0.5, 5, { speed: 75, lead: 60, human: 0.45, difficulty: 'easy' });
   if (easy.touch > 0) errors.push(`Easy: ran into a slower player ahead (${easy.touch.toFixed(2)} s of contact)`);
+  // Leaning on each other, held there by both drivers: nothing goes deeper than a scrape.
+  const straight = (place) => {
+    setupRace([{ name: 'A', spec: PRESETS['Redline Special'] }, { name: 'B', spec: PRESETS['Hazard Pay'] }], 'salt-mile');
+    pods.splice(0, pods.length, ...pods.filter((p) => p.human));
+    race.phase = 'racing'; race.countdown = 0; race.time = 1;
+    const p = track.pts[40];
+    pods.forEach((pod, i) => {
+      const { ahead = 0, side = 0, z = 0, heading = 0 } = i ? place : {};
+      Object.assign(pod, { x: p.x + p.tx * ahead + p.nx * side, y: p.y + p.ty * ahead + p.ny * side, z, heading: p.angle + heading, vx: p.tx * 70, vy: p.ty * 70, trackIndex: 40, routeIndex: 40, progress: 0 });
+    });
+    return pods;
+  };
+  let deepest = 0;
+  for (const heading of [-0.15, 0.15, 0.4, -0.4]) for (const ahead of [-7, 0, 7]) {
+    const [a, b] = straight({ side: -9 * Math.sign(heading), ahead, heading });
+    for (let t = 0; t < 3; t += FIXED_DT) {
+      for (const pod of [a, b]) { pod.x += pod.vx * FIXED_DT; pod.y += pod.vy * FIXED_DT; }
+      const lean = 20 * Math.sign(heading) * FIXED_DT, { nx, ny } = track.pts[40];
+      b.vx += nx * lean; b.vy += ny * lean;
+      collidePods(a, b);
+      deepest = Math.max(deepest, -gapOf(a, b));
+    }
+    drainEvents();
+  }
+  if (deepest > 0.3) errors.push(`pods leaning on each other went ${deepest.toFixed(2)} into each other`);
+  // Room to tuck in: engines behind the other's, beside its cockpit, and one either side of it.
+  for (const [ahead, side] of [[-6.8, 5.2], [-6.8, 0]]) {
+    const [a, b] = straight({ ahead, side });
+    if (touching(a, b)) errors.push(`no room to tuck in ${-ahead} behind, ${side} to the side`);
+  }
+  // Coming down on a pod: it bounces off to the side with no jump sideways, both feel it, and the one below stays down.
+  for (const [ahead, side] of [[0, 2.35], [0, 0], [-6.4, 0.4], [-3.2, 1.9]]) {
+    const [a, b] = straight({ ahead, side, z: 8 });
+    let jumped = 0, hit = 0;
+    for (let t = 0; t < 4; t += FIXED_DT) {
+      const was = [b.x - a.x, b.y - a.y];
+      simStep(FIXED_DT);
+      jumped = Math.max(jumped, Math.hypot(b.x - a.x - was[0], b.y - a.y - was[1]));
+      for (const e of drainEvents()) if (e.type === 'impact' && e.kind === 'pod') hit = Math.max(hit, e.strength);
+    }
+    if (jumped > 0.6) errors.push(`landing on a pod at ${ahead}, ${side} moved it ${jumped.toFixed(1)} in one step`);
+    if (hit < 6 && ahead === 0) errors.push(`landing on a pod at ${ahead}, ${side} was not felt`);
+    if (a.z !== 0 || b.z !== 0) errors.push(`landing on a pod at ${ahead}, ${side} left one up in the air`);
+  }
+  // Clear over it: nothing.
+  const [under, over] = straight({ z: 2.5 });
+  collidePods(under, over);
+  if (drainEvents().length || under.vx !== over.vx) errors.push('a pod flying over another touched it');
+  // Every starting grid has room for the widest pods.
+  for (const { id } of TRACKS) {
+    setupRace([{ name: 'You', spec: PRESETS['Hazard Pay'] }], id, 'normal', { drivers: AI_DRIVERS.map((d) => ({ ...d, spec: PRESETS['Hazard Pay'] })) });
+    const least = Math.min(...pods.flatMap((a, i) => pods.slice(i + 1).map((b) => gapOf(a, b))));
+    if (least < 1) errors.push(`${id}: pods ${least.toFixed(1)} apart on the grid`);
+  }
   // A whole race: seconds each pair of AI pods spends touching, added up.
   setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'flats');
   for (const pod of pods) pod.autodrive = true;

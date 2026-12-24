@@ -464,7 +464,9 @@ export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
 /** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top off to the side. */
 const CAUGHT = 0.5;
 /** Still caught after this long, with something hooked behind something: they are let through each other, sideways. */
-const LET_GO = 1.5;
+const LET_GO = 2;
+/** How nearly opposite (cosine) two pushes are for that. An engine tucked in between another's tail and cockpit is pushed at an angle, and may stay. */
+const SQUEEZE = -0.8;
 /** How hard it is eased out (units/s²), and how fast they are let through each other (units/s). */
 const EASE_BACK = 25, SLIP_THROUGH = 7;
 
@@ -480,7 +482,7 @@ function heldBy(a, b) {
 /** Leaning on a pod pushes one way. Pushed two opposite ways within a tenth of a second, or resting on top, a pod is caught. */
 function noteTouch(held, { nx, ny, nz }) {
   held.onTop = Math.abs(nz) > 0.5;
-  if (held.onTop || held.pushes.some((p) => p.nx * nx + p.ny * ny < -0.3)) held.squeezed = 0.1;
+  if (held.onTop || held.pushes.some((p) => p.nx * nx + p.ny * ny < SQUEEZE)) held.squeezed = 0.1;
   held.pushes.push({ nx, ny, age: 0 });
 }
 
