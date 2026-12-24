@@ -93,39 +93,47 @@ export const WORKS_PODS = {
   'Works Circuito': works('Night Shift', { engines: 'circuito' }),
 };
 
+/** Everyone in the top league flies a works pod, flat out. */
+const WORKS_FIELD = { level: 'hard', pods: Object.keys(WORKS_PODS), cond: [1, 1] };
+
 /**
  * Who races in each league, bottom first: its front runners, the middle of the field and the back markers. level: how
  * well they drive (ai.js). pods: what they fly. cond: the condition its parts are in (worst, best).
  * The front runners are there to give a good driver in a pod at the league's rating limit a race; the back markers
  * are there for someone new to beat. A league's front runners would hold their own in the middle of the next league up.
+ * sprint: what those pods change for an event that is nothing but sprints, by pod: a water injection kit (water.js),
+ * and whatever else has to go to stay under the league's limit.
  */
-const LEAGUE_FIELDS = [
+const LEAGUE_FIELDS = /** @type {{ level: string, pods: string[], cond: number[], sprint?: Record<string, Record<string, string>> }[][]} */ ([
   [{ level: 'hard', pods: ['Rustbucket', 'Desert Surplus'], cond: [0.9, 0.95] },
     { level: 'normal', pods: ['Rustbucket', 'Desert Surplus', 'Redline Special'], cond: [0.77, 0.86] },
     { level: 'club', pods: ['Boneyard', 'Scrapjack'], cond: [0.72, 0.84] }],
   [{ level: 'hard', pods: ['Bluebird', 'Copperhead'], cond: [0.95, 0.99] },
     { level: 'pro', pods: ['Copperhead', 'Night Shift', 'Sharktooth'], cond: [0.92, 0.97] },
     { level: 'normal', pods: ['Rustbucket', 'Desert Surplus', 'Redline Special'], cond: [0.88, 0.95] }],
-  [{ level: 'hard', pods: ['Grey Ghost', 'Bluebird'], cond: [1, 1] },
+  [{ level: 'hard', pods: ['Grey Ghost', 'Bluebird'], cond: [1, 1],
+    sprint: { 'Grey Ghost': { compressor: 'methanol', engines: 'kestrel' }, 'Bluebird': { compressor: 'methanol' } } },
     { level: 'hard', pods: ['Copperhead', 'Sharktooth'], cond: [0.95, 1] },
     { level: 'pro', pods: ['Night Shift', 'Sharktooth', 'Desert Surplus'], cond: [1, 1] }],
   [{ level: 'hard', pods: ['Cone Ranger', 'Grey Ghost'], cond: [1, 1] },
     { level: 'hard', pods: ['Grey Ghost', 'Cone Ranger', 'Bluebird'], cond: [1, 1] },
     { level: 'hard', pods: ['Bluebird', 'Copperhead'], cond: [1, 1] }],
-  Array(3).fill({ level: 'hard', pods: Object.keys(WORKS_PODS), cond: [1, 1] }),
-];
+  [{ ...WORKS_FIELD, sprint: Object.fromEntries(WORKS_FIELD.pods.map((name) => [name, { compressor: 'methanol' }])) }, WORKS_FIELD, WORKS_FIELD],
+]);
 /** The three parts of a league's field, as racerPod counts them. */
 export const FRONT = 0, MIDDLE = 1, BACK = 2;
 
 /**
  * A racer's pod in a league (0 to 4) and part of its field: their favourite if that lot flies it, in their own paint.
+ * sprints: the event is all sprints, so a front runner's pod may be set up for them.
  * Returns { name, spec, level }, level being how well they drive there.
  */
-export function racerPod(racer, league, part) {
-  const { level, pods, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
+export function racerPod(racer, league, part, sprints = false) {
+  const { level, pods, sprint, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
   const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
   const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
   Object.assign(spec.livery, racer.paint);
+  if (sprints) Object.assign(spec.parts, sprint?.[name]);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
   return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };
 }
