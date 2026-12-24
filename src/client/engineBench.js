@@ -15,6 +15,7 @@ import { PARTS, engineAir, rolledStats, describeStats } from '../shared/parts.js
 import { PIECES, PIECE_KINDS, TUNING, TUNE_MAX, cleanTuning, pieceStats } from '../shared/engineBuild.js';
 import { ENGINE_NAME_MAX, garageSpec, specWith, fittedItem, spareItems, pieceSources, draftEngine, changesEngine, repairItem, repairCost, sellPiece, sellPrice, itemTitle } from '../shared/garage.js';
 import { benchLocked, buildEngineFor, fitPart } from '../shared/career.js';
+import { isSealed } from '../shared/deals.js';
 import { ratingAsNew, compareBuilds, podBuild, podStats, topSpeedKmh } from '../shared/podBuild.js';
 import { openCooling } from '../shared/flaps.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
@@ -36,7 +37,9 @@ let shelfOpen = false;
 
 /** Puts an engine on the stand as it is now: one of yours by id, the one on the pod if there is none, or a new one from spares. */
 export function openBench(career, id = null) {
-  const own = career.items.find((it) => it.id === id) ?? (id === NEW ? null : fittedItem(career, 'engines') ?? spareItems(career, 'engines')[0] ?? null);
+  // An engine on loan is sealed: it never goes on the stand.
+  const mine = [fittedItem(career, 'engines'), ...spareItems(career, 'engines')].filter((it) => it && !it.loan);
+  const own = mine.find((it) => it.id === id) ?? (id === NEW ? null : mine[0] ?? null);
   const first = (kind) => (own ? own.id : pieceSources(career, kind)[0]?.id ?? null);
   plan = { into: own?.id ?? null, burner: first('burner'), turbine: first('turbine'), set: cleanTuning(own?.build?.set), name: own?.name ?? '' };
   // Two halves of the same spare are not a new engine: start from two different ones if there are any.
@@ -75,7 +78,7 @@ export function benchHead(career) {
   const shelfButton = n ? `<button data-do="shelf" class="small${shelfOpen ? ' on' : ''}" aria-expanded="${shelfOpen}">Loose pieces (${n})</button>` : '';
   if (!draft) return shelfButton;
   const canMake = PIECE_KINDS.every((kind) => pieceSources(career, kind).length);
-  const stand = [...career.items.filter((it) => it.slot === 'engines').map((it) => [it.id, `${itemTitle(it)} (${it.id === career.fitted.engines ? 'on your pod' : `spare, ${percent(it.cond)}`})`]),
+  const stand = [...career.items.filter((it) => it.slot === 'engines' && !it.loan).map((it) => [it.id, `${itemTitle(it)} (${it.id === career.fitted.engines ? 'on your pod' : `spare, ${percent(it.cond)}`})`]),
     ...(canMake ? [[NEW, 'A new engine from spares']] : [])];
   return `<label for="engine-stand">On the stand</label><select id="engine-stand" data-bench="stand">${stand.map(([id, label]) =>
     `<option value="${escapeHtml(id)}"${id === (plan.into ?? NEW) ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>
@@ -99,7 +102,7 @@ export function benchPage(career) {
     ${verdict(career, spec, air)}
     <div class="bench-foot">${results(career, spec, spare)}
       <div class="bench-buttons">${changes && plan.into ? '<button data-do="benchreset">Put it back</button>' : '<button data-do="open" data-id="home">Test run</button>'}
-        <button data-do="fire">Fire it up</button>${spare ? '<button data-do="buildfit">Build it and fit it</button>' : ''}<button data-do="buildit" class="primary"${canBuild(career) ? '' : ' disabled'}>Build it</button></div>
+        <button data-do="fire">Fire it up</button>${spare && !isSealed(career, 'engines') ? '<button data-do="buildfit">Build it and fit it</button>' : ''}<button data-do="buildit" class="primary"${canBuild(career) ? '' : ' disabled'}>Build it</button></div>
     </div>`;
 }
 
@@ -138,10 +141,11 @@ const VERDICTS = {
 /** Under the pieces: how the burner and the compressor get on, what the stand's dials say, and anything in the way of building. */
 function verdict(career, spec, air) {
   const [cls, short, more] = air ? VERDICTS[air.state] : ['gain', 'As it was sold', 'Its maker matched it to every compressor. You never have to change it.'];
-  const engines = career.items.filter((it) => it.slot === 'engines');
+  const engines = career.items.filter((it) => it.slot === 'engines' && !it.loan);
   const alone = engines.length === 1 && !career.pieces.length
     ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap. <button class="small" data-do="open" data-id="shop">Look in the junk yard</button></div>' : '';
-  const locked = benchLocked(career, plan) ? '<div class="cost">Your build is locked until this championship ends, so the engine on your pod stays as it is.</div>' : '';
+  const locked = benchLocked(career, plan) ? '<div class="cost">Your build is locked until this championship ends, so the engine on your pod stays as it is.</div>'
+    : isSealed(career, 'engines') ? '<div class="cost">Your pod has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
   return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines'])}</div>`;
 }
 

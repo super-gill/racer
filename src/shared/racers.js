@@ -6,7 +6,8 @@
  * number) that depends on their league and how good they are in it, driving quirks (see AI_DRIVERS in config.js) and a skill, which decides the races you don't see.
  */
 import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
-import { SLOT_KEYS } from './parts.js';
+import { SLOT_KEYS, PARTS } from './parts.js';
+import { BRANDS, adsFor } from './brands.js';
 
 // name, number, favourite pod (a preset), base colour, accent colour, pattern, lane, pace, rough
 /** @type {[string, number, string, string, string, string, number, number, number][]} */
@@ -120,6 +121,15 @@ const LEAGUE_FIELDS = /** @type {{ level: string, pods: string[], cond: number[]
     { level: 'hard', pods: ['Bluebird', 'Copperhead'], cond: [1, 1] }],
   [{ ...WORKS_FIELD, sprint: Object.fromEntries(WORKS_FIELD.pods.map((name) => [name, { compressor: 'methanol' }])) }, WORKS_FIELD, WORKS_FIELD],
 ]);
+/**
+ * The names on a racer's pod: more adverts the higher the league, and from the Homeworld Championship on some fly
+ * for whoever makes their engine. In the top league everyone that can does, in full colours. Looks only.
+ */
+function rivalBranding({ number }, league, maker) {
+  const signed = Object.hasOwn(BRANDS, maker) && (league === 4 || (league >= 2 && number % 3 === 0));
+  return { ads: adsFor(number, league + 1), ...(signed ? { brand: maker, banner: league === 4 } : {}) };
+}
+
 /** The three parts of a league's field, as racerPod counts them. */
 export const FRONT = 0, MIDDLE = 1, BACK = 2;
 
@@ -132,7 +142,7 @@ export function racerPod(racer, league, part, sprints = false) {
   const { level, pods, sprint, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
   const name = pods.includes(racer.pod) ? racer.pod : pods[racer.number % pods.length];
   const spec = clone(PRESETS[name] ?? WORKS_PODS[name]);
-  Object.assign(spec.livery, racer.paint);
+  Object.assign(spec.livery, racer.paint, rivalBranding(racer, league, PARTS.engines[spec.parts.engines].maker));
   if (sprints) Object.assign(spec.parts, sprint?.[name]);
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100;
   return { name, level, spec: sanitizeSpec({ ...spec, cond: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, cond])) }) };

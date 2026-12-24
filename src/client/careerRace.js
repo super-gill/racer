@@ -45,12 +45,13 @@ export function payRace(out) {
   const place = standings().indexOf(client.localPod) + 1;
   const outcome = raceOutcome();
   const c = loadCareer();
-  const { prize, restocked, damage, costs, fee } = settleRace(c, { ...outcome, place, out });
+  const { prize, restocked, damage, costs, fee, sponsors } = settleRace(c, { ...outcome, place, out });
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
   const lines = [`+${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''}). `
     + `You have ${c.credits} cr. ${restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  if (sponsors) lines.push(...sponsorLines(sponsors));
   lines.push(...costLines(costs, fee));
   if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
   if (damage) {
@@ -60,6 +61,12 @@ export function payRace(out) {
   showLines(el, lines);
   if (client.mode === 'solo' && !client.tournament && !outcome.loaner && !canRace(c)) $('results-prompt').textContent = 'Press Enter for the hangar';
   toast(`+${prize} cr`);
+}
+
+/** What your sponsors paid for the race, and whose contract is over. */
+function sponsorLines({ paid, done }) {
+  return [paid.length ? `Sponsors: ${paid.map(({ name, cr }) => `+${cr} cr from ${name}`).join(', ')}.` : '',
+    done.length ? `Contract over: ${done.join(', ')}.` : ''].filter(Boolean);
 }
 
 /** What the race cost you: the crew, your home track and any entry fee still owed. */
@@ -126,12 +133,13 @@ export const tableRows = (order) => order.map((pod) => ({
 }));
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
-export function eventLines({ place, points, prize, loaner, fee, title, season, gift }) {
+export function eventLines({ place, points, prize, loaner, fee, title, season, gift, deal }) {
   const c = loadCareer(), now = standingOf(c.season), lines = [];
   const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
   lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.${prize ? ` +${prize} cr${loaner ? ' (half, for using the loaner)' : ''}.` : ''}${fee ? ` ${fee} cr of it went on the entry fee you owed.` : ''}`);
   if (title) lines.push(`You are the ${named(title)}!`);
   if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : 'It is on the rack.'}`);
+  lines.push(...deal);
   if (!season) {
     lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);
     return lines;

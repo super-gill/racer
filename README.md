@@ -525,6 +525,7 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Droids (4) | Your pit crew: who you have and who you could hire |
 | Engine bench (5) | Building an engine out of two (section 5.8.4) |
+| Sponsors' cork board (6) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
 
 **What a part would do** is spelled out before you fit or buy it: for your pod as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your pod show the before and after. Fitting it says the same again.
 
@@ -626,6 +627,37 @@ The engine stands there taken apart, in the order the air goes through it: compr
 - **Rules still count.** The rating limit goes by the finished pod, a championship that bars a maker bars its pieces too, and the engine on your pod can't be changed while your build is locked.
 
 The numbers are in `src/shared/engineBuild.js`, the airflow of each part (`flow`) in `parts.js`.
+
+### 5.8.5 Sponsors: flying for a maker, and stickers
+Both are on the cork board (6 in the hangar), and neither is needed to get anywhere.
+
+**A maker** signs you until the season ends, one maker at a time, and its name goes on your pod. The Yard League is for amateurs, so nobody signs you there. Each maker offers two deals:
+
+| Maker | Signs from | Cash | Special parts, on loan |
+|---|---|---|---|
+| Garrison Works | Territory Series | Your home track, and your crew up to your league's | Warden J4 Guards engines, Depot-tuned stage |
+| Deepcut Mining Co. | Territory Series | Every entry fee | Haulmaster Foreman engines, Deep-freeze nozzle |
+| Vellani Corsa | Homeworld Championship | Every entry fee, and 15% on top for a win | Strada 9 Corsa engines, Aria intake |
+
+- **Cash** is for anyone who finished 9th or better in their league last season. The maker wants you to finish your season races: miss more than two, by dropping out or skipping an event, and it drops you.
+- **Special parts** can't be bought from any shop. They are offered after a podium in a championship this season, or a top three league finish last season (the Yard League doesn't count). Anyone else can **buy in**: 4,000 cr in the Territory Series, then 6,000, 8,000 and 10,000.
+- **Loaned parts** are kept as new for nothing and can't be sold. The engine is sealed: it stays on the pod and can't be opened at the engine bench. The maker's name goes on in bigger letters, with a band in its colours.
+- For its parts a maker wants a **podium in the next championship**, and pays as much as a race win for it. Win the championship and the part that isn't the engine is yours to keep.
+- **At the end of the season** the parts go back and your own go on again. A maker you did well for offers its parts again next season. Let it down, or walk out, and it makes no offer next season. If you bought in, missing the podium costs you nothing.
+- A maker's parts count towards the rating limit and the entry rules like any others.
+
+**Small sponsors** put a sticker on your pod and pay after career races in it (not in the loaner), in any league. There is room for 2 stickers in the Yard League and one more in each league up. Four write to you at a time, and new ones write when the junk yard has new ads. A contract is 6 races, or one championship's entry fee.
+
+| Pays for | Share of what a race win pays in your league |
+|---|---|
+| Each race you finish | 6% |
+| Each podium | 10% |
+| Each win | 20% |
+| Each finish 4th or lower | 8% |
+| Each time your pod is destroyed | 35% |
+| Your next championship's entry fee | All of it |
+
+Rivals carry stickers too, more of them the higher the league, and some fly for a maker from the Homeworld Championship up. The rules are in `src/shared/deals.js`, the names and colours in `src/shared/brands.js`.
 
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods leave behind them matters:
@@ -846,6 +878,8 @@ pod-racer/
     shops.js              the makers' mail order range, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
+    deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
+    brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a pod must meet to be let into a career race
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
@@ -889,6 +923,8 @@ pod-racer/
     engineBench.js        the engine bench's page: the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket
+    sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
+    adverts.js            paints makers' names and sponsors' stickers on a pod
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of the parts for the shops, taken from their 3D models
     hangarScene.js        the hangar room in 3D: the pod on stands, the racks, what a click lands on
@@ -986,7 +1022,7 @@ GitHub runs all of them on every pull request.
 | 0.4 | Parts and hulls changing stats: engine size, spacing, tether length, fins and weight done in 0.7.0; intakes, nozzles, coupling, armour and fuel tanks in 0.8.0 |
 | 0.5 | Race types and results flow |
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
-| 0.7 | Career and sponsorships (single player) |
+| 0.7 | Career and sponsorships (single player). Sponsorships done in 0.66.0. Still to come: whole pods |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
