@@ -20,6 +20,7 @@ const SITE = process.argv.includes('--site');       // the built website, instea
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
 const AT_ONCE = 5;                                  // parts running side by side
+const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -70,11 +71,14 @@ async function open(browser, path = '', errors = []) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
   // Everything runs except the drawing itself, which is what takes the time without a graphics card.
   // The shaders are still built, so a broken one is still reported.
-  await context.addInitScript(() => {
+  await context.addInitScript((fps) => {
+    // At full speed each page keeps more than one processor core busy, and new pages can't load in time.
+    const nextFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => nextFrame(draw), 1000 / fps);
     for (const gl of [WebGLRenderingContext, WebGL2RenderingContext]) {
       for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl.prototype[draw]) gl.prototype[draw] = () => {};
     }
-  });
+  }, FPS);
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   page.on('pageerror', (err) => errors.push(err.message));
@@ -412,7 +416,7 @@ const parts = {
     check('and the next one is offered', (await text('#standings-prompt')).includes('race 2 of'));
     await page.keyboard.press('Enter');
     await hidden('#standings-screen');
-    check('which starts', await page.evaluate(() => __dev.race.phase === 'countdown'));
+    check('which starts', await page.evaluate(() => __dev.race.phase !== 'finished'));   // the countdown may be over already
   },
 
   async career(browser, errors) {
