@@ -117,3 +117,32 @@ export const KITBASHES = {
     bits: [['barrels', [0.35, 1.02, 0], { size: 0.8 }], ['sandbags', [-1.35, 0.4, 0], { turn: 90 }]],
   },
 };
+
+/**
+ * Prototypes: factory built, one a maker, drawn the same way (client/protoBodies.js). name, maker, livery: what it is
+ * shown in. A maker that lends works pods (deals.js) lends its prototype, in its own works colours. The rest are
+ * waiting for their makers.
+ */
+/** @type {Record<string, any>} */
+export const PROTOTYPES = {
+  citadel: { name: 'Citadel', maker: 'garrison', body: 'citadel', engines: { intake: 'citadel', tank: 'garrison', detail: 'garrison' },
+    livery: { base: '#3c4236', accent: '#ff5a2a', trim: '#14160f', pattern: 'plain', number: 1, font: 'stencil', metal: 0.3, wear: 0 } },
+  manta: { name: 'Manta', maker: 'vellani', body: 'manta', engines: { intake: 'manta', tank: 'vellani', detail: 'vellani' },
+    livery: { base: '#a8101c', accent: '#f4f1ea', trim: '#152238', pattern: 'plain', number: 1, font: 'race', metal: 0.5, wear: 0 } },
+  mole: { name: 'Mole', maker: 'deepcut', body: 'mole', engines: { intake: 'mole', tank: 'deepcut', detail: 'deepcut' },
+    livery: { base: '#f0b21a', accent: '#f0eee6', trim: '#1a1814', pattern: 'plain', number: 1, font: 'stencil', metal: 0.2, wear: 0 } },
+  champion: { name: 'Champion', maker: 'backyard', body: 'champion', engines: { intake: 'champion', tank: 'coach', detail: 'coach' },
+    livery: { base: '#1f5a30', accent: '#e0b040', trim: '#c8281e', pattern: 'plain', number: 1, font: 'race', metal: 0.35, wear: 0 } },
+  launch: { name: 'Admiral', maker: 'shipyard', body: 'launch', engines: { intake: 'launch', tank: 'coach', detail: 'coach' },
+    livery: { base: '#7a2f16', accent: '#f0e6cc', trim: '#1f3f6a', pattern: 'plain', number: 1, font: 'race', metal: 0.35, wear: 0 } },
+  dart: { name: 'Dart', maker: 'boneyard', body: 'dart', engines: { intake: 'dart', tank: 'droptank', detail: 'boneyard' },
+    livery: { base: '#b9bec2', accent: '#ff6a1a', trim: '#1c1e22', pattern: 'plain', number: 1, font: 'stencil', metal: 0.8, wear: 0 } },
+  gyro: { name: 'X-9', maker: 'lab', body: 'gyro', engines: { intake: 'gyro', tank: 'lab', detail: 'lab' },
+    livery: { base: '#f0f1ee', accent: '#f0c020', trim: '#1d1f22', pattern: 'plain', number: 9, font: 'stencil', metal: 0.2, wear: 0 } },
+  comet: { name: 'Comet', maker: 'coach', body: 'comet', engines: { intake: 'comet', tank: 'coach', detail: 'coach' },
+    livery: { base: '#4a1a40', accent: '#f0e4c4', trim: '#c9963a', pattern: 'plain', number: 1, font: 'race', metal: 0.4, wear: 0 } },
+};
+/** Every pod drawn from its own list of pieces, by spec.kit. */
+export const KITS = { ...KITBASHES, ...PROTOTYPES };
+/** The prototype a maker lends, or undefined. */
+export const prototypeOf = (/** @type {string | null | undefined} */ maker) => Object.keys(PROTOTYPES).find((id) => PROTOTYPES[id].maker === maker);

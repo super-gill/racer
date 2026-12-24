@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import { KIT_INTAKES, KIT_MOUTHS, KIT_TANKS, KIT_DETAIL, LONG_INTAKES } from './kitEngines.js';
+import { PROTO_INTAKES, PROTO_MOUTHS } from './protoBodies.js';
 import { placeBits } from './kitBits.js';
 import { Kit, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft, stripes } from './podKit.js';
 
@@ -23,7 +24,7 @@ const { degToRad, lerp } = THREE.MathUtils;
 /* ---------- Intake structures ---------- */
 
 const INTAKES = {
-  ...KIT_INTAKES,
+  ...KIT_INTAKES, ...PROTO_INTAKES,
   /** An armoured box of dust-spinning tubes, as on desert helicopters, with a duct falling away behind it. */
   garrison(kit, { front, R, I, colors }) {
     const h = I * 1.16, w = I * 1.34, x0 = front - 0.95, x1 = front + 0.5;
@@ -203,7 +204,7 @@ const INTAKES = {
 };
 
 /** Where each structure's mouth is: [ahead of the engine's lip, half height, half width, squareness, up], the last four in intake radii. */
-const MOUTHS = { ...KIT_MOUTHS, garrison: [0.62, 1.04, 1.2, 7, 0], vellani: [0.03, 1.2, 1.2, 2, 0], deepcut: [0.56, 0.9, 0.98, 7, 0], backyard: [0.54, 1.02, 0.92, 3.6, 0.12], lab: [0.6, 1.4, 1.4, 2, 0], coach: [0.36, 1.0, 1.0, 2, 0] };
+const MOUTHS = { ...KIT_MOUTHS, ...PROTO_MOUTHS, garrison: [0.62, 1.04, 1.2, 7, 0], vellani: [0.03, 1.2, 1.2, 2, 0], deepcut: [0.56, 0.9, 0.98, 7, 0], backyard: [0.54, 1.02, 0.92, 3.6, 0.12], lab: [0.6, 1.4, 1.4, 2, 0], coach: [0.36, 1.0, 1.0, 2, 0] };
 
 /** A debris screen: a frame and a grid of bars bolted over a structure's mouth. */
 function screenOver(kit, look, { front, I }) {

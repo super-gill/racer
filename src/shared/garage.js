@@ -30,6 +30,7 @@
  *
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
+import { prototypeOf } from './kitbash.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, isSold, COND_MIN, MULTIPLY_STATS, partStats, engineStats } from './parts.js';
 import { ENGINE_BENCH, PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
 import { podRating, STOCK_RATING } from './podBuild.js';
@@ -239,7 +240,7 @@ export function fittedItem(g, slot) {
  * An empty slot shows as a worn-out stock part: the pod can be looked at but not raced (canRace, career.js).
  */
 export function garageSpec(g) {
-  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body };
+  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body, kit: prototypeOf(g.pod?.works) };
   for (const slot of SLOT_KEYS) {
     const item = fittedItem(g, slot);
     putOn(spec, item ?? { slot, part: g.fitted[slot] === 'none' ? 'none' : BASE_PARTS[slot], cond: g.fitted[slot] === 'none' ? 1 : COND_MIN });

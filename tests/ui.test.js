@@ -908,7 +908,7 @@ const parts = {
     // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
     const odd = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
-      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js')]);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod }, { PROTOTYPES }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
       const wrong = [], base = structuredClone(PRESETS['Redline Special']);
       const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
       const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
@@ -932,6 +932,13 @@ const parts = {
         if (!spec.kit || !sound(pod.root)) wrong.push(`${racer.name} in ${name}`);
         pod.dispose();
       }
+      // Every prototype, and the ones makers lend.
+      for (const kit in PROTOTYPES) for (const engines of ['kestrel', 'warden', 'haulmaster']) {
+        const pod = PodFactory.buildPod(sanitizeSpec({ ...base, kit, parts: { ...base.parts, engines } }), { textureSize: 64 });
+        if (!sound(pod.root) || tagged(pod.root, 'intakes') !== 2) wrong.push(`${kit} on ${engines}`);
+        pod.dispose();
+      }
+      for (const maker in WORKS_DRIVES) if (PROTOTYPES[worksSpec(maker).kit]?.maker !== maker) wrong.push(`${maker}'s works pod`);
       return wrong;
     });
     check("every maker's pieces fit every engine", !odd.length, odd.join(', '));
