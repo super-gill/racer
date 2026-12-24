@@ -198,22 +198,18 @@ const parts = {
     await click('#setup-start');
     await hidden('#title-screen');
     check('a new player points the mouse to steer', (await text('#mode-ctrl')) === 'Mouse: point to steer', await text('#mode-ctrl'));
-    const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { heading: p.heading }; });
-    // Off the walls and up to speed, on its own in the middle of nowhere, so only the steering turns it.
-    const free = () => page.evaluate(() => {
-      const p = __dev.pods.find((q) => q.human), at = __dev.track.pts[p.trackIndex];
-      __dev.race.countdown = 0;
-      Object.assign(p, { x: at.x, y: at.y, heading: at.angle, vx: at.tx * 30, vy: at.ty * 30, angVel: 0, ghostTimer: 60 });
-    });
-    const turnedBy = async (steer) => {
-      await free();
-      await page.keyboard.press('Space', { delay: 200 });      // both levers to full
-      await page.waitForTimeout(800);
-      const { heading } = await me();
-      await steer();
-      await page.waitForTimeout(700);
-      const now = await me();
-      return Math.atan2(Math.sin(now.heading - heading), Math.cos(now.heading - heading));
+    // Everything here waits for the game, not the clock: a slow machine draws few frames a second.
+    // On the road at speed with the levers at full. What it has turned since is __turned().
+    const setOff = async () => {
+      await page.evaluate(() => {
+        const p = __dev.pods.find((q) => q.human), at = __dev.track.pts[p.trackIndex];
+        __dev.race.countdown = 0;
+        Object.assign(p, { x: at.x, y: at.y, heading: at.angle, vx: at.tx * 30, vy: at.ty * 30, angVel: 0, ghostTimer: 60 });
+        window.__turned = () => Math.atan2(Math.sin(p.heading - at.angle), Math.cos(p.heading - at.angle));
+      });
+      await page.keyboard.down('Space');
+      await page.waitForFunction(() => __dev.race.phase === 'racing' && __dev.pods.find((p) => p.human).levers.base === 1);
+      await page.keyboard.up('Space');
     };
     // The game takes the mouse from its next frame on, so the first click can be too early.
     for (let i = 0; i < 20 && !await page.evaluate(() => document.pointerLockElement != null); i++) {
@@ -221,14 +217,20 @@ const parts = {
       await page.waitForTimeout(300);
     }
     check('a click gives the game the mouse', await page.evaluate(() => document.pointerLockElement != null));
-    const right = await turnedBy(async () => { await page.mouse.move(640, 200); await page.mouse.move(840, 200, { steps: 5 }); });
-    check('moving it right turns the pod right', right > 0.1, right.toFixed(2));
+    await setOff();
+    // A captured mouse only reports how far it moved, which a test can't do the same way on every system: say it directly.
+    await page.evaluate(() => { document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 200 })); });
+    await page.waitForFunction(() => __turned() > 0.2);
+    check('moving it right turns the pod right', true);
     if (process.env.STEER_SHOT) await page.screenshot({ path: process.env.STEER_SHOT });
     await page.keyboard.press('m'); await toast('steering wheel');
     await page.keyboard.press('m'); await toast('steadied');
     check('M goes on to the wheel and the steadied keys', true);
-    const left = await turnedBy(async () => { await page.keyboard.down('a'); await page.waitForTimeout(500); await page.keyboard.up('a'); });
-    check('A turns it left', left < -0.05, left.toFixed(2));
+    await setOff();
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => __turned() < -0.1);
+    await page.keyboard.up('a');
+    check('A turns it left', true);
     await page.keyboard.down('ArrowDown');
     await page.waitForFunction(() => __dev.pods.find((p) => p.human).airBrake > 0.5);
     await page.keyboard.up('ArrowDown');
