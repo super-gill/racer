@@ -3,13 +3,19 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.56.0] - 2026-12-24
+## [0.58.0] - 2026-12-24
 
 ### Changed
 - **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
 - What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
 - Loose pieces are behind a button at the top, to repair or sell
 - **Fire it up** spins the turbine and lights the burner
+
+## [0.57.0] - 2026-12-24
+
+### Changed
+- **Twin sticks is simple again**: one shared afterburner on R1, automatic vents, L1 slide catch and water on the right stick pressed in, with an air brake on each trigger. The raw layout too
+- The afterburner for each engine and the vents by hand are now a layout of their own, **Twin sticks, all by hand**. Pick it with the touchpad or in Settings
 
 ## [0.55.0] - 2026-12-24
 
