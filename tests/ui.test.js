@@ -117,6 +117,41 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   return { page, context, go, text, shown, hidden, click, menuPage, toast, career, finish };
 }
 
+/**
+ * race.js with a watch on it: the race, its pods and the tuning must be at the start of every step just as the last one left
+ * them. window.__guard has the steps taken and what changed in between (the first few). A race set up again starts afresh.
+ */
+function guardSteps(code) {
+  const edit = (from, to) => { if (!code.includes(from)) throw new Error(`race.js has no "${from}" any more: update guardSteps in ui.test.js`); code = code.replace(from, to); };
+  edit('export function simStep(', 'function unwatchedStep(');
+  edit('export function resetRace() {', 'export function resetRace() {\n  guard.last = null;');
+  return `${code}
+const guard = window.__guard = { steps: 0, changed: [], last: null };
+const picture = () => {
+  const out = {};
+  const walk = (path, v, depth) => {
+    if (v === null || typeof v !== 'object') { if (typeof v !== 'function') out[path] = v; return; }
+    if (v instanceof Pod && depth) { out[path] = 'pod ' + v.id; return; }
+    for (const [k, inner] of Object.entries(v)) if (k !== '_build') walk(path + '.' + k, inner, depth + 1);
+  };
+  walk('race', race, 0); walk('tuning', tuning, 0);
+  for (const pod of pods) walk('pod ' + pod.id, pod, 0);
+  return out;
+};
+export function simStep(dt, inputs) {
+  if (guard.last) {
+    const now = picture();
+    for (const k of new Set([...Object.keys(guard.last), ...Object.keys(now)])) {
+      if (!Object.is(now[k], guard.last[k]) && guard.changed.length < 5) guard.changed.push(k + ' from ' + guard.last[k] + ' to ' + now[k] + ' before step ' + guard.steps);
+    }
+  }
+  unwatchedStep(dt, inputs);
+  guard.steps++;
+  guard.last = picture();
+}
+`;
+}
+
 const parts = {
   async menus(browser, errors) {
     const { page, go, text, click, menuPage } = await open(browser, '', errors);
@@ -423,6 +458,39 @@ const parts = {
     check('a pile-up stays within the limit', made.pileUp.bits <= 900 && made.pileUp.scraps <= 60 && made.pileUp.dust <= 36, JSON.stringify(made.pileUp));
     check('nothing is made out of sight', made.far.bits === 0);
     check('and it all clears away', made.gone.bits === 0 && made.gone.scraps === 0, JSON.stringify(made.gone));
+  },
+
+  async split(browser, errors) {
+    // Nothing outside a simulation step may change a pod or the race: not the drawing, the display, the sound, or a replay.
+    const { page, context, go, text, shown, hidden } = await open(browser, '', errors);
+    await context.route('**/shared/race.js', async (route) => {
+      const response = await route.fetch(), code = await response.text();
+      await route.fulfill({ response, body: guardSteps(code) });
+    });
+    await go('?solo&autodrive');
+    const guard = () => page.evaluate(() => { const { steps, changed } = /** @type {any} */ (window).__guard; return { steps, changed }; });
+    // Little fuel, so that pods splutter, run dry and crash land within the half minute.
+    await page.evaluate(() => { __dev.tuning.startFuel = 9; });
+    await page.keyboard.press('r');
+    /** Some seconds of the race, with a frame drawn every half second of them. */
+    const fly = (seconds) => page.evaluate(async (s) => {
+      for (let t = 0; t < s; t += 0.5) { __dev.fastForward(0.5); await new Promise((r) => { requestAnimationFrame(r); }); }
+    }, seconds);
+    for (const key of ['v', 'v', 'v', 'c', 'c', 'u']) { await fly(3); await page.keyboard.press(key); }
+    for (let i = 0; i < 6 && !/cockpit/i.test(await text('#mode-cam')); i++) await page.keyboard.press('v');
+    check('it is flown from the cockpit too', /cockpit/i.test(await text('#mode-cam')), await text('#mode-cam'));
+    for (let i = 0; i < 20 && await page.evaluate(() => __dev.race.phase !== 'finished'); i++) await fly(3);
+    await shown('#results-screen');
+    check('pods ran dry on the way', await page.evaluate(() => __dev.pods.some((p) => p.dnf === 'Out of fuel')));
+    await page.keyboard.press('i');
+    await page.waitForFunction(() => __dev.replay?.time > 1);
+    await page.keyboard.press('Escape');
+    await hidden('body.replaying');
+    const before = await guard();
+    await fly(1);
+    const { steps, changed } = await guard();
+    check('the race was watched', before.steps > 2000 && steps > before.steps, `${steps} steps`);
+    check('only the simulation changes the race', changed.length === 0, changed.join('; '));
   },
 
   async dry(browser, errors) {

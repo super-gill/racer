@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server/server.js",
     "app": "electron .",
-    "test": "node tests/sim.test.js && node tests/lan.test.js",
+    "test": "node tests/split.test.js && node tests/sim.test.js && node tests/lan.test.js",
     "test:ui": "node tests/ui.test.js",
     "test:app": "node tests/app.test.js",
     "check": "tsc",

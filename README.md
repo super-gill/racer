@@ -917,6 +917,8 @@ Top speed at defaults is about 95 sim units per second (shown as about 665 km/h)
 
 ### 7.3 Project layout
 
+**The rule: the simulation stands on its own.** `src/shared` runs the race without knowing that anyone is watching, and drawing, sound, controls and menus (`src/client`) never change it. The rule in full is in [CLAUDE.md](CLAUDE.md), and every pull request is checked against it (section 7.8).
+
 ```
 pod-racer/
   package.json            scripts: npm start, npm test, npm run test:ui, npm run check
@@ -1107,8 +1109,8 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 
 ### 7.8 Checks
 
-- `npm test`: races every track without graphics, and the LAN race room. A few minutes.
-- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
+- `npm test`: races every track without graphics, and the LAN race room. A few minutes. First it checks that the simulation (`src/shared`) uses nothing from `src/client`, the page or the clock (`tests/split.test.js`).
+- `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. One part watches a race and its replay, and fails if anything but the simulation changed a pod on the way. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 
 - `npm run test:app`: starts the desktop app and checks its saves, the career transfer and closing mid-race.
