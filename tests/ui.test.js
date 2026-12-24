@@ -152,6 +152,18 @@ export function simStep(dt, inputs) {
 `;
 }
 
+/** A made-up controller: the browser's own list of pads, replaced. `press` taps a button; `__pad` in the page moves the sticks. */
+async function madeUpPad(page) {
+  await page.evaluate(() => {
+    const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad.on ? made : null];
+    window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
+  });
+  const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+  const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+  return { frames, press };
+}
+
 const parts = {
   async menus(browser, errors) {
     const { page, go, text, click, menuPage } = await open(browser, '', errors);
@@ -560,16 +572,59 @@ const parts = {
     check('and says when it is gone', true);
   },
 
+  async padReplay(browser, errors) {
+    const { page, text, shown, hidden, toast, finish } = await open(browser, '?solo&autodrive', errors);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, OPTIONS = 9, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
+    await toast('Controller found');
+    await press(TOUCHPAD); await toast('Controller: Twin sticks');       // so that losing the controller matters
+    await finish();
+    const wrong = [];
+    for (const [name, go] of [['Circle', () => press(CIRCLE)], ['Options', () => press(OPTIONS)], ['P', () => page.keyboard.press('p')], ['Esc', () => page.keyboard.press('Escape')]]) {
+      await go(); await frames();
+      if (await pauseShown()) { wrong.push(name); await go(); await frames(); }
+    }
+    check('nothing pauses the race once the results are up', !wrong.length, wrong.join(', '));
+    await press(SQUARE);
+    await page.waitForFunction(() => __dev.replay?.time > 0.3);
+    await page.evaluate(() => { __pad.on = false; }); await frames();
+    await page.evaluate(() => { __pad.on = true; }); await frames();
+    check('nor does losing the controller in a replay', !await pauseShown());
+    await press(CROSS);
+    await page.waitForFunction(() => document.getElementById('replay-play').textContent === 'Play');
+    const at = await page.evaluate(() => __dev.replay.time);
+    await press(RIGHT);
+    await page.waitForFunction((t) => Math.abs(__dev.replay.time - (t + 5)) < 0.1, at);
+    await press(DOWN);
+    await page.waitForFunction(() => document.getElementById('replay-speed').textContent === '0.5x');
+    const camera = await text('#replay-camera'), who = await text('#replay-who');
+    await press(TRIANGLE);
+    await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, camera);
+    await press(SQUARE);
+    await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
+    await press(OPTIONS);
+    await page.locator('#replay-bar').waitFor({ state: 'hidden' });
+    await press(OPTIONS);
+    await page.locator('#replay-bar').waitFor();
+    check('the controller works the whole replay', true);
+    // The race's own keys: retire, restart and pause.
+    for (const key of ['q', 'r', 'p']) { await page.keyboard.press(key); await frames(); }
+    check('the race keys do nothing in a replay', !await pauseShown() && await page.evaluate(() => !!__dev.replay));
+    await press(CIRCLE); await shown('#results-screen');
+    check('Circle goes back to the results, not to a pause', !await pauseShown());
+    // Pausing between the line and the results holds the results back.
+    await page.keyboard.press('r'); await hidden('#results-screen');
+    await page.evaluate(() => { while (__dev.race.phase !== 'finished') __dev.fastForward(1); });
+    await press(OPTIONS); await shown('#pause-screen');
+    await page.waitForTimeout(3000);
+    check('a pause at the line holds the results back', !await page.evaluate(() => document.getElementById('results-screen').classList.contains('show')));
+    await press(CROSS); await hidden('#pause-screen'); await shown('#results-screen');
+    check('and they come once you carry on', !await pauseShown());
+  },
   async pad(browser, errors) {
     const { page, text, shown, hidden, click, menuPage, toast } = await open(browser, '', errors);
-    // A made-up controller: the browser's own list of pads, replaced.
-    await page.evaluate(() => {
-      const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
-      navigator.getGamepads = () => [window.__pad.on ? made : null];
-      window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
-    });
-    const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
-    const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+    const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
     await press(DOWN); await press(CROSS); await menuPage('practice');

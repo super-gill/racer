@@ -3,6 +3,12 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.86.1] - 2026-12-24
+
+### Fixed
+- **"Paused" no longer sits over a replay.** Circle, Esc or P on the results switched on the race's pause, and so did a controller dropping out while you watched. With the results up or a replay on, nothing can pause the race now
+- Pausing in the moment between crossing the line and the results holds the results back until you carry on, instead of putting them under the message
+
 ## [0.86.0] - 2026-12-24
 
 ### Added
