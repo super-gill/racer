@@ -962,7 +962,7 @@ const parts = {
     // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
     const odd = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
-      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod }, { PROTOTYPES }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod, legendDriver }, { LEGENDS }, { PROTOTYPES }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/legends.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
       const wrong = [], base = structuredClone(PRESETS['Redline Special']);
       const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
       const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
@@ -984,6 +984,17 @@ const parts = {
       for (const racer of RACERS.filter((r) => r.kit)) for (let league = 0; league < 4; league++) for (const part of [0, 1, 2]) {
         const { spec, name } = racerPod(racer, league, part), pod = PodFactory.buildPod(spec, { textureSize: 64, race: true });
         if (!spec.kit || !sound(pod.root)) wrong.push(`${racer.name} in ${name}`);
+        pod.dispose();
+      }
+      // Whatever the rigging and whoever built it, both engines are tied to the cockpit and to each other.
+      for (const parts of [...Object.keys(PARTS.rigging).map((rigging) => ({ ...base.parts, rigging }))]) for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) {
+        const pod = PodFactory.buildPod(sanitizeSpec({ ...base, parts: { ...parts, engines } }), { textureSize: 64 });
+        if (pod.linkList.map((l) => l.kind).join() !== 'tether,tether,coupling') wrong.push(`${parts.rigging} on ${engines} is not tied together`);
+        pod.dispose();
+      }
+      for (const body in LEGENDS) {
+        const pod = PodFactory.buildPod(legendDriver(body).spec, { textureSize: 64 });
+        if (pod.linkList.length !== 3) wrong.push(`${body} is not tied together`);
         pod.dispose();
       }
       // Every prototype, and the ones makers lend.

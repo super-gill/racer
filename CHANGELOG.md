@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.81.0] - 2026-12-24
+
+### Added
+- **The pods makers lend you look like nothing else on the grid.** Win a works drive and you get the maker's prototype: Garrison's has no curves anywhere, Deepcut's is a tunnelling machine with cutter heads for intakes, and Vellani's is a flying wing. Looks only: they are the same pods to fly
+- Five more prototypes are drawn and waiting for their makers: Backyard, the shipyard, the aircraft boneyard, the test lab and the coachbuilder
+
+### Changed
+- **Every pod's engines are tied to each other**, legendary ones included: a cable or a solid rod between them as well as the ones to the cockpit. Some rigging showed nothing there, and the pod looked as if it was coming apart. All the tethers are a little thicker, and the rods match the maker. Looks only: rigging handles as it did
+
 ## [0.80.0] - 2026-12-24
 
 ### Added
