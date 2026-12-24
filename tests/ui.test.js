@@ -663,8 +663,17 @@ try {
   const runNext = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;
-      const errors = [], began = Date.now();
-      try { await run(browser, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      const errors = [], opened = [], began = Date.now();
+      const pages = {
+        newContext: async (options) => {
+          const context = await browser.newContext(options);
+          opened.push(context);
+          return context;
+        },
+      };
+      try { await run(pages, errors); } catch (err) { check(`${name} ran to the end`, false, err.message.split('\n').slice(0, 4).join(' ')); }
+      // A page left open keeps its game running, and slows the parts still to come until their pages time out.
+      await Promise.all(opened.map((context) => context.close()));
       check(`${name}: no errors on the page`, !errors.length, errors.slice(0, 3).join(' | '));
       console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
     }
