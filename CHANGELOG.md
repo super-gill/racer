@@ -6,37 +6,21 @@ Versions stay below 1.0 until the first full release.
 ## [0.80.0] - 2026-12-24
 
 ### Added
-- **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
-
-## [0.77.1] - 2026-12-24
-
-### Changed
-- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
-
-### Fixed
-- After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
-
-## [0.78.0] - 2026-12-24
-
-### Added
 - **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the pod turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
 - **Keys: steadied**, for flying without a mouse. A tap turns a little, holding turns harder, and when you let go the nose stays where it is pointing instead of swinging on. The keyboard choice in the flying lesson now uses it. Linked and manual levers are unchanged
 - **Air brakes on the keyboard**: hold Down, with steadied keys or linked levers
+- **Twelve racers fly pods bolted together from whatever was in the yard**, no two alike: a diving bell, an ore tub, a tug, a lifeboat, the nose of an airliner, a helicopter on oil drums, a farm truck, a scout car and more, mostly with two engines that don't match. All eleven Yard League rivals and Roscoe Finch have one. Looks only: they are as quick as they were. Anyone who makes the top league gets a works pod like everybody else there
+- **Kit for building more of them:** 8 cockpits, 6 intakes, 5 tanks, 2 kinds of engine detail and 19 things to bolt on, from funnels and jibs to a hen. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
+- **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
 
 ### Changed
 - The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
-
-## [0.79.0] - 2026-12-24
-
-### Added
-- **Twelve racers fly pods bolted together from whatever was in the yard**, no two alike: a diving bell, an ore tub, a tug, a lifeboat, the nose of an airliner, a helicopter on oil drums, a farm truck, a scout car and more, mostly with two engines that don't match. All eleven Yard League rivals and Roscoe Finch have one. Looks only: they are as quick as they were. Anyone who makes the top league gets a works pod like everybody else there
-- **Kit for building more of them:** 8 cockpits, 6 intakes, 5 tanks, 2 kinds of engine detail and 19 things to bolt on, from funnels and jibs to a hen. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
-
-### Changed
 - Small flat pieces on the pods are plain boxes, which nobody can see and which draws faster
+- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
 
 ### Fixed
 - Heavy armour no longer covers the number on a Garrison cockpit
+- After running dry, the engine displays went back to "OK" and the relight chirp sounded, with both engines dead
 
 ## [0.77.0] - 2026-12-24
 
