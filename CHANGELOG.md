@@ -14,6 +14,11 @@ Versions stay below 1.0 until the first full release.
 ### Changed
 - An engine's bodywork starts to redden at 65% heat, not 50%, so the vents stand out at normal running heat
 
+## [0.64.0] - 2026-12-24
+
+### Added
+- **Rivals use water injection.** The front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot for events that are all sprints, such as Salt Week, black smoke and all. They stay under the league's entry limit. Nobody changes pods for one sprint inside a mixed championship, and the Sector Tour has no sprints
+
 ## [0.63.0] - 2026-12-24
 
 ### Added

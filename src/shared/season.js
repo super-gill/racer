@@ -23,7 +23,7 @@
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
  *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
  */
-import { TRACKS, isTrackId, trackDef } from './tracks.js';
+import { TRACKS, isTrackId, trackDef, isSprint } from './tracks.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
@@ -175,14 +175,20 @@ export function eventInfo(event) {
   return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
-/** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. */
-export function lineUp(s, id, rule = null) {
-  const league = leagueOf(s, id), { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id));
+/** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
+export function lineUp(s, id, rule = null, sprints = false) {
+  const league = leagueOf(s, id), { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id), sprints);
   return { ...racerDef(id), pod, level, spec: meetRule(spec, rule), crew: CREWS[league].id };
 }
 
-/** The racers on your grid for the event that is next or under way. */
-export const rivals = (s) => s.field.map((id) => lineUp(s, id, eventEntry(s).rule));
+/**
+ * The racers on your grid for the event that is next or under way. Their pods are set up for the whole event, like
+ * yours: a build is locked once a championship is under way, so one sprint among other races gets no sprint pods.
+ */
+export function rivals(s) {
+  const sprints = eventInfo(s.calendar[s.at]).tracks.every((id) => isSprint(trackDef(id)));
+  return s.field.map((id) => lineUp(s, id, eventEntry(s).rule, sprints));
+}
 
 /** What a pod must meet to enter the event that is next or under way, for entry.js: { limit, rule }. */
 export const eventEntry = (s) => ({ limit: leagueEntry(s).limit, rule: cupRule(s.calendar[s.at]) });
