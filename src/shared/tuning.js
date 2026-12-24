@@ -128,7 +128,7 @@ export const TUNING_DEFAULTS = {
   rockfallHit: 45,         // a rock landing on a pod hits it like an impact at this speed
   ventHeat: 0.2,           // heat per second a blasting furnace vent adds to the engines over it (full dry revs make 0.045)
   // Visual
-  hoverHeight: 1.6,
+  hoverHeight: 2.2,
   bobAmount: 0.25,
   bankAmount: 0.12,
   podSway: 1,              // how much the engines and cockpit swing on their tethers (visual only)

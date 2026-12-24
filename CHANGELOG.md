@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.66.0] - 2026-12-24
+
+### Changed
+- **Pods ride higher, with their engines further apart**, which shows best from the cockpit: 2.2 units off the ground instead of 1.6, and each engine 0.45 further out. Looks only: handling, jet wash and collisions still go by the pod's own engine spacing. Tuning "Hover height" (Visual) still sets the height
+
 ## [0.65.0] - 2026-12-24
 
 ### Added
