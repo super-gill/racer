@@ -1,5 +1,6 @@
 /**
- * Cockpit bodies, one per maker, so that a pod's outline says who built it. Concept drawings: looks only.
+ * Cockpit bodies, one per maker, so that a pod's outline says who built it. Looks only:
+ * which cockpit gets which is in makerLooks.js, and the driver's view from the inside (cockpitView.js) doesn't use them.
  *
  *   vellani    a polished teardrop under one long sweep of glass
  *   deepcut    a digger's cab: flat glass, grab handles, a beacon, a counterweight
@@ -11,6 +12,9 @@
  * Cockpit space: +X forward, +Y up, +Z right, about 3.5 long and 2 wide.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sponsorDef, BRANDS } from '../shared/brands.js';
+import { drawSticker, drawBadge } from './adverts.js';
 import { Kit, STEEL, rounded, bolt, ringX, discX, drumX, lathe, loft } from './engineDress.js';
 
 const DARK = 0x35322f, BLACK = 0x0b0a0a, CHROME = 0xdfe3e8, BRASS = 0xc9963a, COPPER = 0xb0643a, LAMP = 0xfff2c8, LEATHER = 0x6b3a1e;
@@ -36,19 +40,6 @@ function pilot(kit, [x, y, z], { suit, helmet, visor = 0x14232c, scarf = null, g
   if (scarf) kit.put([x, y + 0.58, z], new THREE.TorusGeometry(0.12, 0.05, 6, 14).rotateX(Math.PI / 2), scarf, true);
 }
 
-/** A round or square number plate, as a texture on a flat card. */
-function numberPlate(number, { ink, paper, size, font = '900 150px "Arial Black", Arial, sans-serif', round = true }) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  if (paper) { g.fillStyle = paper; g.beginPath(); if (round) g.arc(128, 128, 122, 0, 7); else g.rect(8, 30, 240, 196); g.fill(); }
-  g.fillStyle = ink; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(number), 128, 140);
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
-}
-
 /** Fills in between a loft's sections, so that a hull is one sweep and not a row of cones. */
 function sweep(sections, steps = 5) {
   const curve = (k) => sections.map((s) => s[k] ?? (k === 3 ? 2 : 0));
@@ -66,7 +57,7 @@ function sweep(sections, steps = 5) {
 }
 
 const BODIES = {
-  vellani(kit, group, { base, accent, number }) {
+  vellani(kit, { base, accent }) {
     kit.add(loft(sweep([[-2.5, 0.02, 0.02, 2, 0.12], [-2.1, 0.17, 0.2, 2, 0.12], [-1.3, 0.38, 0.58, 2.2, 0.06], [-0.3, 0.52, 0.86, 2.4, 0], [0.5, 0.5, 0.84, 2.5, -0.02], [1.3, 0.36, 0.62, 2.4, -0.06], [1.9, 0.2, 0.34, 2.2, -0.1], [2.2, 0.08, 0.12, 2, -0.12], [2.28, 0.01, 0.01, 2, -0.12]]), 48), base, true);
     // The glass runs from the nose to the tail in one curve.
     kit.add(loft(sweep([[-1.75, 0.02, 0.02, 2, 0.32], [-1.2, 0.24, 0.24, 2, 0.32], [-0.5, 0.42, 0.42, 2, 0.32], [0.15, 0.45, 0.46, 2, 0.32], [0.8, 0.3, 0.38, 2, 0.3], [1.35, 0.06, 0.16, 2, 0.24], [1.5, 0.01, 0.01, 2, 0.2]]), 32), 0x101c26);
@@ -77,15 +68,13 @@ const BODIES = {
       kit.put([0.55, -0.12, s * 0.83], new THREE.SphereGeometry(0.2, 18, 10).scale(1.9, 0.45, 0.35), BLACK, true);
       const wing = new THREE.ExtrudeGeometry(new THREE.Shape([[0.5, 0], [-0.55, 0], [-0.95, 0.75], [-0.6, 0.75]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 });
       kit.add(wing.rotateX(s * (Math.PI / 2 + 0.12)).translate(-1.0, -0.02, s * 0.58), accent, true);
-      const n = numberPlate(number, { ink: '#152238', paper: '#f4f1ea', size: 0.52, font: 'italic 900 140px "Arial Black", Arial, sans-serif' });
-      n.position.set(-0.45, 0.07, s * 0.9); n.rotation.y = s > 0 ? 0.12 : Math.PI - 0.12; group.add(n);
     }
     const fin = new THREE.ExtrudeGeometry(new THREE.Shape([[0.7, 0], [-0.75, 0], [-1.05, 0.8], [-0.72, 0.82], [-0.1, 0.25]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.04, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 });
     kit.add(fin.translate(-1.45, 0.32, -0.02), base, true);
   },
 
-  deepcut(kit, group, { base, number }) {
-    const yellow = 0xe0a71c, black = 0x1b1916;
+  deepcut(kit, { base }) {
+    const yellow = base, black = 0x1b1916;
     // Chassis: a slab with a stepped front, a toe board, and a counterweight behind.
     kit.put([0.1, -0.42, 0], rounded(3.0, 0.5, 1.9, 0.05), 0x2b2926, true);
     kit.put([0.35, -0.12, 0], rounded(2.2, 0.2, 2.1, 0.04), yellow, true);
@@ -114,8 +103,6 @@ const BODIES = {
         kit.put([x, y1 + 0.2, s * dz], rounded(0.12, 0.2, 0.26), black, true);
         kit.put([x + 0.065, y1 + 0.2, s * dz], rounded(0.02, 0.14, 0.2), LAMP, 'glow');
       }
-      const n = numberPlate(number, { ink: '#1a1814', paper: null, size: 0.75, font: '700 190px "Courier New", monospace' });
-      n.position.set(-1.35, 0.12, s * 1.065); if (s < 0) n.rotation.y = Math.PI; group.add(n);
     }
     kit.put([(x0 + x1) / 2 + 0.03, y1 + 0.05, 0], rounded(2.15, 0.14, 1.92, 0.04), yellow, true);
     kit.put([(x0 + x1) / 2 - 0.1, y1 + 0.14, 0], rounded(1.1, 0.08, 1.2), 0x2b2926, true);
@@ -133,7 +120,7 @@ const BODIES = {
     pilot(kit, [-0.28, 0.18, 0], { suit: 0xd8641c, helmet: 0xf2efe6 });
   },
 
-  garrison(kit, group, { base, number }) {
+  garrison(kit, { base }) {
     const drab = new THREE.Color(base), dark = drab.clone().multiplyScalar(0.55);
     const prism = (points, width, color, z = 0) => {
       const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 });
@@ -150,8 +137,6 @@ const BODIES = {
       // A fuel can and a spare plate strapped on behind.
       kit.put([-1.66, 0.12, s * 0.5], rounded(0.22, 0.56, 0.42, 0.05), s > 0 ? 0x4a4d34 : dark, true);
       kit.put([-1.79, 0.12, s * 0.5], rounded(0.03, 0.05, 0.5), STEEL);
-      const n = numberPlate(number, { ink: '#d8d2b8', paper: null, size: 0.62, font: '700 190px "Courier New", monospace' });
-      n.position.set(-0.2, -0.13, s * 1.04); if (s < 0) n.rotation.y = Math.PI; group.add(n);
     }
     // Turret: eight flat sides leaning in, with a slit in each of the front ones.
     const turret = new THREE.CylinderGeometry(0.72, 0.98, 0.68, 8, 1).rotateY(Math.PI / 8).toNonIndexed();
@@ -178,7 +163,7 @@ const BODIES = {
     kit.put([1.23, 0.6, 0.0], discX(0.06, 12), BLACK, true);
   },
 
-  backyard(kit, group, { number }) {
+  backyard(kit) {
     const red = 0x9a3320, green = 0x4d6b38, rust = 0x8a4b2a, cream = 0xc9b994;
     // A tractor's spine: gearbox, narrow bonnet, footplate, one mudguard from each of two tractors.
     kit.put([-0.4, -0.25, 0], rounded(1.7, 0.5, 0.6, 0.1), 0x4a4038, true);
@@ -214,12 +199,10 @@ const BODIES = {
     kit.put([-1.45, 0.1, 0], discX(0.22, 16), 0xb9ad92);
     for (const s of BOTH) {
       kit.put([-0.45, 0.58, s * 0.9], rounded(0.78, 0.44, 0.04).rotateZ(s * 0.05), 0xa8875a, true);
-      const n = numberPlate(number, { ink: '#2a1c12', paper: null, size: 0.62, font: '900 170px "Comic Sans MS", "Arial Black", sans-serif' });
-      n.position.set(-0.45, 0.58, s * 0.925); n.rotation.set(0, s > 0 ? 0 : Math.PI, 0.05); group.add(n);
     }
   },
 
-  lab(kit, group, { number }) {
+  lab(kit) {
     const ti = 0xa7a49c, carbon = 0x1d1f22, cyan = 0x59f0ff, y = 0.42, r = 0.86;
     // The bubble, its seam ring, and the driver sitting in it.
     kit.put([0.25, y, 0], new THREE.SphereGeometry(r, 36, 24), 0xa8dfe6, 'glass');
@@ -260,13 +243,11 @@ const BODIES = {
       kit.add(rounded(0.75, 0.9, 0.03, 0.01).translate(-1.95, 0.62, 0).rotateX(s * 0.5), 0xeceae2, true);
       for (let i = 0; i < 4; i++) kit.add(new THREE.CircleGeometry(0.2, 7, i * Math.PI / 2, Math.PI / 2).translate(-1.95, 0.78, 0.021).rotateX(s * 0.5), i % 2 ? 0x15130f : 0xf0c020, true);
       for (let i = 0; i < 4; i++) kit.add(new THREE.CircleGeometry(0.2, 7, i * Math.PI / 2, Math.PI / 2).translate(-1.95, 0.78, -0.021).rotateX(s * 0.5), i % 2 ? 0x15130f : 0xf0c020, true);
-      const n = numberPlate(`X-${number}`, { ink: '#15130f', paper: '#eceae2', size: 0.5, round: false, font: '700 92px "Courier New", monospace' });
-      n.position.set(-0.12, -0.28, s * 0.86); if (s < 0) n.rotation.y = Math.PI; group.add(n);
     }
     for (let i = 0; i < 8; i++) kit.put([1.65 + i * 0.17, -0.24, 0], drumX(0.028, 0.17, 8), i % 2 ? 0xf2efe6 : 0xd2301e, true);
   },
 
-  coach(kit, group, { base, number }) {
+  coach(kit, { base }) {
     const alloy = 0xd4d7da, green = 0x1f4a36;
     // Long bonnet, open cockpit, a tail that runs away to a point.
     kit.add(loft([[-2.6, 0.02, 0.02, 2, 0.08], [-2.0, 0.22, 0.2, 2, 0.08], [-1.2, 0.42, 0.46, 2.2, 0.06], [-0.4, 0.5, 0.62, 2.6, 0.04], [0.3, 0.48, 0.6, 2.7, 0.04], [1.2, 0.43, 0.5, 2.7, 0.02], [1.75, 0.39, 0.4, 2.6, 0.02], [1.85, 0.34, 0.35, 2.6, 0.02], [1.85, 0.31, 0.32, 2.6, 0.02], [1.74, 0.3, 0.31, 2.6, 0.02]], 48), alloy);
@@ -289,8 +270,6 @@ const BODIES = {
       kit.add(lathe([[0, -0.34], [0.07, -0.22], [0.13, 0], [0.14, 0.08], [0.12, 0.1]], 18).translate(1.5, 0.36, s * 0.56), alloy);
       kit.put([1.59, 0.36, s * 0.56], discX(0.115, 16), LAMP, 'glow');
       kit.rod([1.45, 0.25, s * 0.56], [1.4, 0.05, s * 0.44], 0.02, BRASS);
-      const n = numberPlate(number, { ink: '#1f4a36', paper: '#f4efe0', size: 0.56, font: '900 140px Georgia, serif' });
-      n.position.set(-0.75, 0.1, s * 0.6); n.rotation.y = s > 0 ? -0.16 : Math.PI + 0.16; group.add(n);
     }
     for (const x of [0.58, 1.55]) kit.add(loft([[x - 0.04, x < 1 ? 0.49 : 0.425, x < 1 ? 0.6 : 0.46, 2.7, 0.035], [x + 0.04, x < 1 ? 0.488 : 0.42, x < 1 ? 0.595 : 0.45, 2.7, 0.035]], 40), LEATHER, true);
     // The hole you sit in: black inside, leather round the edge, a little split windscreen, a headrest.
@@ -310,12 +289,76 @@ const BODIES = {
   },
 };
 
-export const MAKER_BODIES = Object.keys(BODIES);
+/**
+ * What a body needs to know to carry the rest of the pod. half: its half width, for what is bolted to its sides.
+ * plates: the height of side armour. tow: the height the tethers pull from, if not the usual.
+ * number: [x, y, z, size, turn, lean, style] on the right side; the left mirrors it.
+ * ads: places for small sponsors, right side, filled right and left in turn: [x, y, z, width, turn]. badge: the maker it flies for: [x, y, z, width], on
+ * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
+ */
+const FITTINGS = {
+  vellani: { long: 4.4, half: 0.88, plates: -0.05, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
+    ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
+  deepcut: { long: 3.3, half: 1.04, plates: -0.43, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],
+    ads: [[0.2, 0.14, 0.86, 0.66, 0], [0.45, -0.42, 0.97, 0.56, 0], [-0.4, -0.42, 0.97, 0.56, 0]], badge: [-1.86, 0.3, 0, 1.2, 0] },
+  garrison: { long: 3.4, half: 1.02, plates: -0.12, number: [-0.2, -0.13, 1.04, 0.62, 0, 0, { ink: '#d8d2b8', paper: null, font: '700 190px "Courier New", monospace' }],
+    ads: [[0.6, -0.12, 1.04, 0.56, 0], [-1.0, -0.12, 1.04, 0.56, 0], [-0.75, 0.38, 0.8, 0.5, 0, -1.4]], badge: [-0.15, 0.42, 0, 0, 0] },
+  backyard: { long: 3.0, half: 0.88, plates: -0.3, number: [-0.45, 0.58, 0.925, 0.62, 0, 0.05, { ink: '#2a1c12', paper: null, font: '900 170px "Comic Sans MS", "Arial Black", sans-serif' }],
+    ads: [[0.95, 0.1, 0.38, 0.6, 0.04], [0.1, -0.28, 0.81, 0.5, 0], [-0.55, -0.3, 0.86, 0.5, 0]], badge: [-1.6, 0.1, 0, 0.7, 0] },
+  lab: { long: 3.5, half: 0.9, plates: -0.3, number: [-0.12, -0.28, 0.86, 0.5, 0, 0, { ink: '#15130f', paper: '#eceae2', prefix: 'X-', font: '700 92px "Courier New", monospace' }],
+    ads: [[0.6, -0.28, 0.79, 0.5, 0.3], [-0.85, -0.05, 0.69, 0.5, -0.2], [-1.6, -0.1, 0.46, 0.5, -0.35]], badge: [-2.03, -0.06, 0, 0.6, 0] },
+  coach: { long: 4.4, half: 0.64, plates: -0.05, number: [-0.75, 0.1, 0.6, 0.56, -0.16, 0, { ink: '#1f4a36', paper: '#f4efe0', font: '900 140px Georgia, serif' }],
+    ads: [[0.15, 0.1, 0.64, 0.56, 0], [1.1, -0.02, 0.54, 0.5, 0.13], [-1.35, 0.1, 0.45, 0.42, -0.25]], badge: [-1.0, 0.56, 0, 0, 0] },
+};
+export const fittingsOf = (look) => FITTINGS[look];
 
-/** A maker's cockpit, as a group. */
-export function makerBody(maker, spec) {
-  const kit = new Kit(1, () => 0), group = new THREE.Group();
-  BODIES[maker](kit, group, { base: spec.livery.base, accent: spec.livery.accent, number: spec.livery.number });
-  group.add(kit.build());
+/** The number, the maker's badge and the small sponsors' stickers, all on one picture, so in one draw call. */
+function plates(look, livery, armour) {
+  const { number: [x, y, z, size, turn, lean, style], ads: spots, badge, plates: slab, half } = FITTINGS[look], cell = 256, cards = [];
+  const { brand, ads = [] } = livery;
+  const place = (geo, [px, py, pz], side, yaw, tilt = 0, back = 0) => geo.rotateZ(tilt).rotateX(back).rotateY(side > 0 ? yaw : Math.PI - yaw).translate(px, py, side * pz);
+  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, z], side, turn, lean), (g) => {
+    if (style.paper) { g.fillStyle = style.paper; g.beginPath(); if (style.prefix) g.rect(-120, -98, 240, 196); else g.arc(0, 0, 120, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = style.ink; g.font = style.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${style.prefix ?? ''}${livery.number}`, 0, 10, 240);
+  }]);
+  ads.slice(0, spots.length * 2).forEach((id, i) => {
+    const [ax, ay, az, w, yaw, back = 0] = spots[i >> 1];
+    const out = armour === 'heavy' && Math.abs(ay - slab) < 0.15 ? Math.max(az, half * 0.97 + 0.07) : az;      // on the slab, if there is one
+    cards.push([place(new THREE.PlaneGeometry(w, w), [ax, ay, out + 0.012], i % 2 ? -1 : 1, yaw, ((i * 37) % 11 - 5) * 0.018, back), (g) => drawSticker(g, sponsorDef(id), cell * 0.96)]);
+  });
+  if (brand && badge[5]) {
+    const [bx, by, bz, w] = badge;
+    for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(w, w), [bx, by, bz], side, 0), (g) => drawBadge(g, BRANDS[brand], cell * 0.96)]);
+  } else if (brand && badge[3]) {
+    const [bx, by, bz, w] = badge;
+    cards.push([new THREE.PlaneGeometry(w, w).rotateY(-Math.PI / 2).translate(bx - 0.015, by, bz), (g) => drawBadge(g, BRANDS[brand], cell * 0.96)]);
+  } else if (brand) {
+    const [bx, by] = badge;       // flat on the deck, reading from behind
+    for (const side of BOTH) cards.push([new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(bx - 1.05, by - 0.03, side * 0.36), (g) => drawBadge(g, BRANDS[brand], cell * 0.96)]);
+  }
+  const cols = 4, rows = Math.ceil(cards.length / cols), canvas = document.createElement('canvas');
+  canvas.width = cols * cell; canvas.height = rows * cell;
+  const g = canvas.getContext('2d');
+  cards.forEach(([geo, draw], i) => {
+    const c = i % cols, r = Math.floor(i / cols), uv = geo.attributes.uv;
+    g.save(); g.translate((c + 0.5) * cell, (r + 0.5) * cell); draw(g); g.restore();
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (c + uv.getX(k)) / cols, 1 - (r + 1 - uv.getY(k)) / rows);
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const mesh = new THREE.Mesh(mergeGeometries(cards.map(([geo]) => geo)), new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
+  mesh.userData.noShadow = true;
+  for (const [geo] of cards) geo.dispose();
+  return mesh;
+}
+
+/** A maker's cockpit, as a group. livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
+export function makerBody(look, livery, { paintwork = undefined, armour = 'standard' } = {}) {
+  const kit = new Kit(1, () => 0, livery?.wear ?? 0);
+  BODIES[look](kit, { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 });
+  const group = kit.build();
+  if (livery) group.add(plates(look, livery, armour));
   return group;
 }

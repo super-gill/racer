@@ -8,8 +8,10 @@
  *   backyard   agricultural. A tractor's radiator shell and air cleaner, a gas bottle for a tank, no two sides alike
  *   stock      plain. A strapped-on tank and the pipes it needs; the engine keeps its own intake
  *
- * Looks only. Everything is built into the engine's own group, so it moves and rolls with the engine, and is merged
- * into one mesh for bare metal and one for paint, coloured by vertex, so a dressed engine costs two draw calls.
+ *   lab        a test rig, and coach, a 1930s coachbuilder: looks no part has yet (makerLooks.js)
+ *
+ * Looks only. Everything is built into the engine's own group, so it moves and rolls with the engine. Pieces are merged
+ * into one mesh for each of a few shared materials and coloured by vertex, so a dressed engine costs a handful of draw calls.
  *
  * Engine space: +X forward, +Y up, +Z right. Angles are in degrees from the top of the engine towards its outer side
  * (90 = straight out, -90 = towards the other engine), so the two engines mirror.
@@ -28,11 +30,12 @@ export const DRESS_MATERIALS = [metal, paint, glow, glass];
 const FINISH = { false: 0, true: 1, glow: 2, glass: 3 };
 
 export const STEEL = 0x8d8f90, DARK = 0x35322f, BLACK = 0x0b0a0a, RUBBER = 0x1b1a1a, CHROME = 0xdfe3e8, BRASS = 0xc9963a, COPPER = 0xb0643a;
-const LAMP = 0xfff2c8;
+const LAMP = 0xfff2c8, DUST = new THREE.Color(0x9a7a54);
 
-/** Collects shapes and merges them. at: where on the engine; radius(x): the body's radius along it. */
+/** Collects shapes and merges them. radius(x): the body's radius along it. wear: 0 to 1, how faded and dusty its paint is. */
 export class Kit {
-  constructor(side, radius) {
+  constructor(side, radius, wear = 0) {
+    this.wear = wear;
     this.side = side;
     this.radius = radius;
     this.pieces = DRESS_MATERIALS.map(() => /** @type {any[]} */ ([]));
@@ -46,6 +49,7 @@ export class Kit {
     // No two pieces quite the same shade: they were not made on the same day.
     this.tint = (this.tint * 16807) % 2147483647;
     const c = new THREE.Color(color).multiplyScalar(0.92 + 0.16 * (this.tint / 2147483647));
+    if (painted === true) c.lerp(DUST, this.wear * (0.08 + 0.2 * (this.tint / 2147483647)));
     const n = geo.attributes.position.count, colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -241,7 +245,7 @@ const INTAKES = {
   },
 
   /** Three rings, one inside another, each taking a slice of the air, over a cowl that hides the tank. */
-  vellani(kit, { front, R, I, room, colors }) {
+  vellani(kit, { front, R, I, room, long, colors }) {
     const back = room + 0.05, fat = I * 1.27;
     // The cowl: swells out of the body, and is the outer ring. A thin one inside it, a small one ahead.
     kit.add(lathe([[R * 1.0, back - 0.12], [R * 1.08, back + 0.12], [fat * 0.9, lerp(back, front, 0.42)], [fat * 0.985, lerp(back, front, 0.66)], [fat, front - 0.42], [fat * 0.985, front - 0.25], [fat * 0.95, front - 0.12]], 44), colors.base, true);
@@ -261,12 +265,12 @@ const INTAKES = {
     // A single bright line where the cowl meets the engine, one flush filler and a slim sight glass: the tank is inside.
     kit.add(ringX(R * 1.045, 0.022, 44), CHROME).translate(back - 0.02, 0, 0);
     kit.add(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 20).translate(front - 0.72, fat * 0.985, 0).rotateX(kit.side * -0.55), CHROME);
-    kit.add(rounded(0.62, 0.03, 0.05).translate(front - 0.72, fat * 0.995, 0).rotateX(kit.side * -0.95), 0xffb347, true);
+    kit.add(rounded(0.62 * long, 0.03, 0.05).translate(front - 0.72, fat * 0.995, 0).rotateX(kit.side * -0.95), 0xffb347, true);
   },
 
   /** Two drum filters on the nose of a dump truck. */
   deepcut(kit, { front, R, I, colors }) {
-    const h = I * 1.02, w = I * 1.12, x0 = front - 0.62, x1 = front + 0.5, yellow = 0xe0a71c;
+    const h = I * 1.02, w = I * 1.12, x0 = front - 0.62, x1 = front + 0.5, yellow = colors.base;
     kit.add(loft([[x0 - 0.3, R * 1.05, R * 1.05, 2], [x0, h, w, 5], [x0, h, w, 7], [x1, h, w, 7], [x1, h, w, 7], [x1, h * 0.86, w * 0.88, 7], [x1, h * 0.86, w * 0.88, 7], [x1 - 0.2, h * 0.84, w * 0.86, 7]]), yellow, true);
     kit.put([x1 - 0.18, 0, 0], new THREE.PlaneGeometry(w * 1.75, h * 1.72).rotateY(Math.PI / 2), BLACK, true);
     for (let i = 0; i < 7; i++) kit.put([x1 - 0.06, 0, (i - 3) * w * 0.25], rounded(0.12, h * 1.72, 0.07), 0x2b2926, true);
@@ -292,8 +296,6 @@ const INTAKES = {
       for (const x of [-0.4, 0.4]) kit.put([mid + x, h + 0.08, z], rounded(0.14, 0.3, r * 1.3), DARK);
       kit.hose([[mid - 0.25, y - 0.05, z + s * r * 0.85], [mid - 0.25, y - r * 0.5, z + s * r * 1.35], [mid - 0.25, h * 0.45, w + 0.17].map((v, i) => (i === 2 ? s * v : v)), [mid - 0.25, h * 0.05, s * w * 0.97]], 0.15);
     }
-    // A handrail along the top, for whoever changes the filters.
-    kit.pipe([[x0 - 1.7, -4, 0.02], [x0 - 1.7, -4, 0.34], [x0 - 0.35, -4, 0.34], [x0 - 0.35, -4, 0.02]], 0.028, yellow, { painted: true });
   },
 
   /** A radiator shell off a tractor. One engine has the tractor's air cleaner, the other made do with an oil drum. */
@@ -388,11 +390,33 @@ const INTAKES = {
   },
 };
 
+/** Where each structure's mouth is: [ahead of the engine's lip, half height, half width, squareness, up], the last four in intake radii. */
+const MOUTHS = { garrison: [0.62, 1.04, 1.2, 7, 0], vellani: [0.03, 1.2, 1.2, 2, 0], deepcut: [0.56, 0.9, 0.98, 7, 0], backyard: [0.54, 1.02, 0.92, 3.6, 0.12], lab: [0.6, 1.4, 1.4, 2, 0], coach: [0.36, 1.0, 1.0, 2, 0] };
+
+/** A debris screen: a frame and a grid of bars bolted over a structure's mouth. */
+function screenOver(kit, look, { front, I }) {
+  const [ahead, h, w, n, up] = MOUTHS[look], x = front + ahead, H = h * I, W = w * I;
+  kit.add(loft([[x - 0.05, H * 1.03, W * 1.03, n, up * I], [x + 0.05, H * 1.03, W * 1.03, n, up * I], [x + 0.05, H * 0.95, W * 0.95, n, up * I], [x - 0.05, H * 0.95, W * 0.95, n, up * I]]), DARK);
+  const half = (k) => (1 - Math.abs(k) ** n) ** (1 / n);
+  for (const k of [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75]) {
+    kit.put([x, up * I, k * W], new THREE.CylinderGeometry(0.02, 0.02, 2 * H * half(k), 5), STEEL);
+    kit.put([x, up * I + k * H, 0], new THREE.CylinderGeometry(0.02, 0.02, 2 * W * half(k), 5).rotateX(Math.PI / 2), STEEL);
+  }
+}
+
+/** Brass trumpets poking out of the grille. */
+function trumpets(kit, { front, I }) {
+  for (const [y, z] of [[0.62, -0.3], [0.62, 0.3], [0.12, -0.5], [0.12, 0], [0.12, 0.5], [-0.4, -0.3], [-0.4, 0.3]]) {
+    kit.put([front + 0.55, y * I, z * I], lathe([[I * 0.09, -0.35], [I * 0.1, 0.05], [I * 0.15, 0.25], [I * 0.25, 0.36]], 14), BRASS);
+    kit.put([front + 0.6, y * I, z * I], discX(I * 0.12, 12), BLACK, true);
+  }
+}
+
 /* ---------- Tanks: one an engine, on its inner side, where they can be seen from the seat ---------- */
 
 const TANKS = {
-  garrison(kit, { from, to, R, colors }) {
-    const l = Math.min(2.1, to - from), x = (from + to) / 2, d = 0.42, tall = R * 1.15;
+  garrison(kit, { from, to, R, long, fat, colors }) {
+    const l = Math.min(2.1 * long, to - from), x = (from + to) / 2, d = 0.42 * fat, tall = R * 1.15 * fat;
     kit.on(-98, x, rounded(l, d, tall, 0.09).translate(0, d / 2 + 0.03, 0), colors.base, true);
     // Pressed cross ribs on the face, as on a fuel can, straps, and a big cap.
     for (const s of [-1, 1]) kit.on(-98, x, rounded(l * 0.34, 0.04, 0.07).rotateY(s * 0.75), colors.dark, true, d + 0.03);
@@ -402,22 +426,27 @@ const TANKS = {
     }
     kit.on(-98, x + l * 0.24, new THREE.CylinderGeometry(0.11, 0.11, 0.12, 12).rotateX(kit.side * Math.PI / 2).translate(0, d * 0.55, kit.side * (tall / 2 + 0.05)), DARK);
   },
-  /** Inside the cowl. */
-  vellani() {},
-  deepcut(kit, { from, to, R, colors }) {
-    const l = Math.min(2.3, to - from), x = (from + to) / 2, r = R * 0.4;
+  /** Inside the cowl behind the rings, or on another maker's intake a slim blister of its own. */
+  vellani(kit, { from, to, R, long, fat, cowl, colors }) {
+    if (cowl) return;
+    const l = Math.min(2.2 * long, to - from), x = (from + to) / 2, r = R * 0.38 * fat;
+    kit.on(-98, x, lathe([[0, -l / 2], [r * 0.5, -l * 0.42], [r, -l * 0.12], [r * 0.96, l * 0.2], [r * 0.5, l * 0.44], [0, l / 2]], 26).scale(1, 0.85, 1.3).translate(0, r * 0.45, 0), colors.base, true);
+    kit.on(-84, x + l * 0.08, new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16).translate(0, r * 1.27, 0), CHROME);
+  },
+  deepcut(kit, { from, to, R, long, fat, colors }) {
+    const l = Math.min(2.3 * long, to - from), x = (from + to) / 2, r = R * 0.4 * fat;
     kit.on(-100, x, drumX(r, l * 0.94, 20).translate(0, r + 0.08, 0), 0x2b2926, true);
-    for (const s of [-1, 1]) kit.on(-100, x + s * l * 0.47, new THREE.SphereGeometry(r, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1).rotateZ(-s * Math.PI / 2).translate(0, r + 0.08, 0), 0xe0a71c, true);
+    for (const s of [-1, 1]) kit.on(-100, x + s * l * 0.47, new THREE.SphereGeometry(r, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1).rotateZ(-s * Math.PI / 2).translate(0, r + 0.08, 0), colors.base, true);
     for (const s of [-0.3, 0.3]) {
-      kit.on(-100, x + s * l, drumX(r + 0.025, 0.12, 20, true).translate(0, r + 0.08, 0), 0xe0a71c, true);
+      kit.on(-100, x + s * l, drumX(r + 0.025, 0.12, 20, true).translate(0, r + 0.08, 0), colors.base, true);
       kit.on(-100, x + s * l, rounded(0.2, 0.2, r * 1.5), DARK);
     }
     // A step along it, with grip holes.
     kit.on(-70, x, rounded(l * 0.5, 0.05, 0.2).translate(0, r * 1.5, 0), STEEL);
     kit.on(-100, x, new THREE.CylinderGeometry(0.1, 0.1, 0.12, 12).translate(0, r * 2 + 0.12, 0), 0xc0281e, true);
   },
-  backyard(kit, { from, to, R }) {
-    const l = Math.min(1.75, to - from), left = kit.side < 0, x = (from + to) / 2, r = R * 0.42;
+  backyard(kit, { from, to, R, long, fat }) {
+    const l = Math.min(1.75 * long, to - from), left = kit.side < 0, x = (from + to) / 2, r = R * 0.42 * fat;
     // A gas bottle on one side, a milk churn on the other.
     if (left) {
       kit.on(-97, x, new THREE.CapsuleGeometry(r, l - 2 * r, 6, 18).rotateZ(Math.PI / 2).translate(0, r + 0.05, 0), 0xc9582a, true);
@@ -434,9 +463,9 @@ const TANKS = {
       kit.on(-97, x + k * l, rounded(0.13, 0.09, 0.14).translate(0, 2 * r + 0.1, 0), STEEL);
     }
   },
-  lab(kit, { from, to, R }) {
+  lab(kit, { from, to, R, fat }) {
     // Three foil-wrapped spheres in a rack.
-    const x = (from + to) / 2, r = R * 0.47;
+    const x = (from + to) / 2, r = R * 0.47 * fat;
     for (const i of [-1, 0, 1]) {
       const ball = new THREE.IcosahedronGeometry(r, 1).translate(0, r + 0.09, 0);
       ball.computeVertexNormals();
@@ -446,8 +475,8 @@ const TANKS = {
     for (const z of [-0.8, 0.8]) kit.on(-98, x, drumX(0.025, r * 6.6, 6).translate(0, r + 0.09, z * r * 1.28), 0xa7a49c);
     kit.on(-98, x, drumX(0.03, r * 6, 6).translate(0, 2 * r + 0.12, 0), 0xd2301e, true);
   },
-  coach(kit, { from, to, R, colors }) {
-    const l = Math.min(2.4, to - from + 0.2), x = (from + to) / 2, r = R * 0.42;
+  coach(kit, { from, to, R, long, fat }) {
+    const l = Math.min(2.4 * long, to - from + 0.2), x = (from + to) / 2, r = R * 0.42 * fat;
     kit.on(-98, x, lathe([[0, -l / 2], [r * 0.35, -l * 0.4], [r * 0.8, -l * 0.12], [r, l * 0.16], [r * 0.85, l * 0.36], [r * 0.45, l * 0.47], [0, l / 2]], 26).translate(0, r + 0.05, 0), 0xd4d7da);
     for (const s of [-0.08, 0.26]) {
       kit.on(-98, x + s * l, drumX(r * 1.0, 0.1, 22, true).translate(0, r + 0.05, 0), 0x6b3a1e, true);
@@ -455,8 +484,8 @@ const TANKS = {
     }
     kit.on(-80, x + l * 0.1, new THREE.CylinderGeometry(0.09, 0.1, 0.1, 16).translate(0, 2 * r, 0), BRASS);
   },
-  stock(kit, { from, to, R, colors }) {
-    const l = Math.min(1.8, to - from), x = (from + to) / 2, r = R * 0.36;
+  stock(kit, { from, to, R, long, fat, colors }) {
+    const l = Math.min(1.8 * long, to - from), x = (from + to) / 2, r = R * 0.36 * fat;
     kit.on(-98, x, new THREE.CapsuleGeometry(r, l - 2 * r, 6, 18).rotateZ(Math.PI / 2).translate(0, r + 0.05, 0), colors.base, true);
     for (const s of [-0.24, 0.24]) {
       kit.on(-98, x + s * l, drumX(r + 0.015, 0.08, 18, true).translate(0, r + 0.05, 0), STEEL);
@@ -487,15 +516,17 @@ const DETAIL = {
     for (const x of [lerp(tail, room, 0.3), lerp(tail, room, 0.55)]) kit.box(-90, x, [0.05, 0.06, 0.2], CHROME, false);
     kit.box(180, lerp(from, room, 0.4), [0.8, 0.07, 0.2], CHROME, false);
   },
-  deepcut(kit, { tail, from, to, topFrom, colors }) {
+  deepcut(kit, { tail, from, to, front, colors }) {
+    // A handrail along the top, for whoever changes the filters.
+    kit.pipe([[front - 2.3, -4, 0.02], [front - 2.3, -4, 0.34], [front - 0.95, -4, 0.34], [front - 0.95, -4, 0.02]], 0.028, colors.base, { painted: true });
     // Rams, valve blocks and rubber hoses, with yellow over everything that is not a moving part.
     for (const x of [from - 0.04, to + 0.05]) { kit.band(x, 0.16, 0x2b2926, { painted: true, lift: 0.05 }); kit.bolts(x, 12, 0.04, 0.05, 15); }
     for (const a of [-20, -36]) {
-      kit.on(a, lerp(from, to, 0.35), drumX(0.085, 0.85, 12).translate(0, 0.14, 0), 0xe0a71c, true);
+      kit.on(a, lerp(from, to, 0.35), drumX(0.085, 0.85, 12).translate(0, 0.14, 0), colors.base, true);
       kit.on(a, lerp(from, to, 0.35) + 0.65, drumX(0.045, 0.6, 10).translate(0, 0.14, 0), CHROME);
       for (const dx of [-0.46, 0.95]) kit.box(a, lerp(from, to, 0.35) + dx, [0.12, 0.2, 0.14], DARK, false);
     }
-    kit.unit(-55, lerp(from, to, 0.78), [0.5, 0.24, 0.3], 0x2b2926, 0xe0a71c);
+    kit.unit(-55, lerp(from, to, 0.78), [0.5, 0.24, 0.3], 0x2b2926, colors.base);
     for (const i of [0, 1, 2]) kit.pipe([[lerp(from, to, 0.78) - 0.16 + i * 0.16, -62, 0.2], [lerp(from, to, 0.78) - 0.16 + i * 0.16, -62, 0.3], [lerp(from, to, 0.55) - i * 0.16, -44, 0.16], [from + 0.1 - i * 0.05, -46, 0.03]], 0.035, RUBBER, { painted: true });
     // Cooler fins underneath.
     for (let i = 0; i < 9; i++) kit.box(180, lerp(from, to, 0.15 + i * 0.075), [0.05, 0.26, 0.75], 0x2b2926);
@@ -553,26 +584,47 @@ const DETAIL = {
   },
 };
 
-/** True if this maker builds its own structure round the mouth of the engine, in place of the plain intake. */
-export const hasStructure = (maker) => maker in INTAKES;
+/** How long and how fat the tanks on the engines are, by spec.cockpit.tank. */
+const TANK_SIZE = { small: [0.75, 0.85], standard: [1, 1], 'long range': [1.3, 1.16], drop: [1, 1] };
+
+/** How much of an engine's length is hidden under its intake structure, from the front: what is painted there needs moving back. */
+export const hiddenBy = (look, spec) => (look ? Math.min(0.32, (look === 'vellani' || look === 'coach' ? 1.7 : 1.1) / spec.engine.length) : 0);
 
 /**
- * Everything built onto one engine, as a group for the engine's own.
- * side: -1 left engine, 1 right. radius(x): the body's radius. brakes: true if the air brakes go all the way round.
- * makers: { intake, tank, detail }, each a maker's key.
+ * Everything built onto one engine, as a group for the engine's own, holding a group for each piece, tagged with its
+ * part slot (userData.slot) unless merged. The small stuff is always a group of its own, with no shadows: `fine`.
+ *
+ * side: -1 left engine, 1 right. looks: from makerLooks.js. radius(x): the body's radius. brakesRound: true if the air
+ * brakes go all the way round. only: just these pieces ('intake', 'tank', 'detail'). merged: one mesh for each material
+ * for the intake and tank together, for races.
+ * paintwork: a colour for its painted pieces in place of the livery's.
+ * @param {any} spec @param {number} side @param {any} looks @param {any} at
+ * @returns {{ group: THREE.Group, fine: THREE.Group }}
  */
-export function dressEngine(spec, side, { makers, radius, back, front, finFront, brakeFront, brakesRound }) {
-  const e = spec.engine, kit = new Kit(side, radius), R = e.bodyRadius, base = new THREE.Color(spec.livery.base);
+export function dressEngine(spec, side, looks, { radius, back, front, finFront, brakeFront, brakesRound, paintwork, only = ['intake', 'tank', 'detail'], merged = false }) {
+  const e = spec.engine, livery = spec.livery, wear = livery?.wear ?? 0;
+  const base = new THREE.Color(paintwork ?? livery.base), [long, fat] = TANK_SIZE[spec.cockpit.tank] ?? TANK_SIZE.standard;
   const place = {
-    R, I: e.intakeRadius, back, front,
+    R: e.bodyRadius, I: e.intakeRadius, back, front, long, fat, cowl: looks.intake === 'vellani',
     tail: back + e.nozzleLength,
     from: brakesRound ? back + e.nozzleLength + 0.25 : finFront - 0.55, to: brakesRound ? finFront - 0.05 : front - 1.25,
     topFrom: finFront + 0.1,
     room: brakeFront,
-    colors: { base, accent: new THREE.Color(spec.livery.accent), trim: new THREE.Color(spec.livery.trim), dark: base.clone().multiplyScalar(0.55) },
+    colors: { base, accent: new THREE.Color(livery?.accent ?? 0xe8e2d2), dark: base.clone().multiplyScalar(0.55) },
   };
-  INTAKES[makers.intake]?.(kit, place);
-  TANKS[makers.tank]?.(kit, place);
-  DETAIL[makers.detail]?.(kit, place);
-  return kit.build();
+  const big = new Kit(side, radius, wear), tank = merged ? big : new Kit(side, radius, wear), small = new Kit(side, radius, wear);
+  if (only.includes('intake')) {
+    INTAKES[looks.intake]?.(big, place);
+    if (looks.screen && looks.intake) screenOver(big, looks.intake, place);
+    if (spec.parts.intakes === 'trumpets') trumpets(big, place);
+  }
+  if (only.includes('tank')) TANKS[looks.tank]?.(tank, place);
+  if (only.includes('detail')) DETAIL[looks.detail]?.(small, place);
+  const group = new THREE.Group(), fine = small.build();
+  const add = (kit, slot) => { const g = kit.build(); if (!merged) g.userData.slot = slot; group.add(g); };
+  add(big, 'intakes');
+  if (!merged) add(tank, 'tank');
+  fine.traverse((o) => { o.userData.noShadow = true; });
+  group.add(fine);
+  return { group, fine };
 }

@@ -995,6 +995,9 @@ pod-racer/
     lobby.js              LAN lobby screen
     standings.js          tournament standings table (solo screen and LAN lobby)
     podFactory.js         builds pod models from a spec (game and workshop)
+    makerLooks.js         whose work each piece of a pod is, from its parts
+    engineDress.js        what makers build onto engines: intake structures, tanks, pipes and boxes
+    makerBodies.js        a cockpit body for each maker, with its number and stickers
     legendBodies.js       the legendary pods' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
@@ -1139,13 +1142,14 @@ A pod is described entirely by a spec object: `parts` (one part id per slot, see
 - **Engines and cockpits** are lathes: a side-on profile spun around the long axis. The profile sets the nozzle, body, compressor bulge and intake lip.
 - **Fins** are 2D outlines given thickness.
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
+- **Makers' looks:** `src/client/makerLooks.js` decides whose work each piece of a pod is, from its parts: the body, the intake structure, the tank and the surface detail are separate and mix freely. Most parts bring their maker's look; the standard one in a slot takes after the engine's maker, and the stock engine leaves it plain. `engineDress.js` builds what goes on the engines, `makerBodies.js` the cockpits. Both are looks only. To add a maker, give it an entry in each table (`INTAKES`, `MOUTHS`, `TANKS`, `DETAIL`, `BODIES`, `FITTINGS`). `lab` and `coach` are finished looks that no part uses yet; `buildPod(spec, { look: 'lab' })` shows one.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.
 - `PodFactory` (`src/client/podFactory.js`) is used by both the game and the workshop. `buildPod(spec, { textureSize })` returns the pod group plus handles for engines (exhaust, flame, reverser buckets, cooling vents, material), the cockpit, rest positions, the links group, `updateLinks()` and `dispose()`.
-- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. With all six pods on screen, a frame is about 115 draw calls and 29,000 triangles.
+- **Performance:** the game builds liveries at 512 pixels wide, against 1024 in the workshop close-up. Both engines share one painted texture, and nozzle petals are merged into one mesh. What is built onto an engine is merged into one mesh for each of a few shared materials, coloured by vertex, and the small detail is left out past 70 units from the camera. At the start of a six-pod race on Desert that is about 190,000 triangles a frame against 80,000 without the makers' looks, in about the same number of draw calls (373 against 385). Not measured on a real graphics card.
 
 ### 10.6 Known limitations
-- Every part changes handling (section 5.8). Maker styles show on the air brakes; the other parts' looks come from their shape (engine size, bulge, intake, nozzle, fins, rigging, cockpit, plating, tank), not yet a full maker style.
+- Every part changes handling (section 5.8). Makers' styles show on the cockpit, intakes, tanks, engine detail and air brakes; nozzles, fins, rigging and plating are still the same shapes for everyone. The cockpit view's inside is the same for every maker.
 - At race distance, numbers and fine markings can't be read. Outline, colour, fins and flames carry the identity.
 - Fins are placed by formula, so some part combinations can look odd.
 
