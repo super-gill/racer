@@ -5,7 +5,7 @@
  * Data only, so the host can use it too (a player's chosen pod in the lobby). Units match the game:
  * 1 unit is roughly 1 metre.
  */
-import { KITBASHES } from './kitbash.js';
+import { KITS } from './kitbash.js';
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
@@ -158,7 +158,7 @@ export function sanitizeSpec(input) {
   const { brand, banner, ads } = input?.livery ?? {}, stickers = cleanAds(ads);
   if (typeof brand === 'string' && Object.hasOwn(BRANDS, brand)) Object.assign(out.livery, { brand }, banner === true ? { banner } : {});
   if (stickers.length) out.livery.ads = stickers;
-  if (!legend && typeof input?.kit === 'string' && Object.hasOwn(KITBASHES, input.kit)) out.kit = input.kit;      // drawn as a kitbash
+  if (!legend && typeof input?.kit === 'string' && Object.hasOwn(KITS, input.kit)) out.kit = input.kit;      // drawn as a kitbash
   return applyParts(out);
 }
 

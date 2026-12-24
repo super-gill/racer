@@ -8,13 +8,15 @@
  */
 import * as THREE from 'three';
 import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, LAMP, rounded, bolt, ringX, discX, drumX, lathe } from './podKit.js';
+import { LIGHT } from './moreBits.js';
+
 
 const { degToRad } = THREE.MathUtils;
 const RUST = 0x8a4b2a, BARE = 0xa9adad, WHITE = 0xe6e2d6, TIMBER = 0x8a6a42, ROPE = 0xc9b26a;
 const BOTH = [-1, 1];
 const outline = (points, depth) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
 
-const BITS = {
+const HEAVY = {
   /** A ship's funnel, raked, with a band. */
   funnel(kit, color, accent) {
     kit.at(new THREE.Matrix4().makeRotationZ(0.2), () => {
@@ -183,6 +185,8 @@ const BITS = {
     for (const s of BOTH) for (let i = 0; i < 5; i++) kit.add(new THREE.BufferGeometry().setFromPoints([[0.42 - i * 0.16, 0.24], [0.28 - i * 0.16, 0.25], [0.35 - i * 0.16, 0.08]].map(([x, y]) => new THREE.Vector3(x, y, s * 0.042))).setIndex([0, 1, 2]).setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, s, 0, 0, s, 0, 0, s], 3)), WHITE, true);
   },
 };
+
+const BITS = { ...HEAVY, ...LIGHT };
 
 export function placeBits(kit, bits, { base, accent }) {
   for (const [name, where, { size = 1, turn = 0, tilt = 0, lean = 0, color = base, both = false } = {}] of bits) {

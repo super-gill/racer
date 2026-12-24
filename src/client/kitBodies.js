@@ -15,36 +15,13 @@
  * Polished curves, rivets in rows and brass belong to the coachbuilder.
  */
 import * as THREE from 'three';
-import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, LAMP, rounded, rivet, ringX, discX, drumX, lathe, loft } from './podKit.js';
-import { pilot } from './makerBodies.js';
+import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, LAMP, rounded, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, slab, tube } from './podKit.js';
 
 const GLASS = 0x9fc3c8, PANE = 0x14232c, RUST = 0x8a4b2a, TIMBER = 0x8a6a42, CREAM = 0xd8ceb0, BARE = 0xa9adad, PRIMER = 0x8f9a5a, BOOT = 0x7a2a1e;
 const BOTH = [-1, 1];
-const V = (points) => points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
-const tube = (kit, points, r, color, painted = true) => kit.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(V(points), false, 'centripetal'), points.length * 5, r, 7), color, painted);
-/** A flat shape in the XY plane, width thick, centred on z. */
-const slab = (points, width, z = 0) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: false }).translate(0, 0, z - width / 2);
-
-/** A piece of skin lifted off a round body: from x0 to x1, and from angle a0 to a1 round it (degrees from the top, positive to the right). */
-export function skin(radius, x0, x1, a0, a1, lift = 0.01, along = 6, round = 6) {
-  const pos = [], index = [];
-  for (let i = 0; i <= along; i++) for (let k = 0; k <= round; k++) {
-    const x = x0 + (x1 - x0) * i / along, a = THREE.MathUtils.degToRad(a0 + (a1 - a0) * k / round), r = radius(x) + lift;
-    pos.push(x, r * Math.cos(a), r * Math.sin(a));
-  }
-  for (let i = 0; i < along; i++) for (let k = 0; k < round; k++) {
-    const a = i * (round + 1) + k, b = a + 1, c = a + round + 1, d = c + 1;
-    index.push(a, b, c, b, d, c);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  return geo;
-}
 
 /** A porthole on a ball: a ring, a ring of bolts and dark glass. yaw, pitch: where it looks. */
-function porthole(kit, centre, reach, yaw, pitch, r, rim = BRASS) {
+export function porthole(kit, centre, reach, yaw, pitch, r, rim = BRASS) {
   const place = new THREE.Matrix4().makeTranslation(centre[0], centre[1], centre[2]).multiply(new THREE.Matrix4().makeRotationY(-yaw)).multiply(new THREE.Matrix4().makeRotationZ(pitch)).multiply(new THREE.Matrix4().makeTranslation(reach, 0, 0));
   kit.at(place, () => {
     kit.add(drumX(r * 1.25, 0.16, 18), rim);
