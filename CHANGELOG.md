@@ -3,9 +3,9 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-Entries below 0.96.0 use today's words, but the names the tracks had then.
+Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.96.0] - 2026-12-25
+## [0.97.0] - 2026-12-25
 
 The game has its own words now. Your career, builds and settings carry on as they were.
 
@@ -17,7 +17,7 @@ The game has its own words now. Your career, builds and settings carry on as the
 - Pit crews have bots, and Garrison's surplus comes from the Old Dominion
 - The app and its installer are called Working Title until the game has a name. A new version still replaces the old one, and finds the same career
 
-## [0.95.0] - 2026-12-25
+## [0.96.0] - 2026-12-25
 
 ### Added
 - **A road garage between a championship's races.** A tent at the track where you repair, repaint and change parts. There are no shops: you have what you packed, up to 3 spare parts
@@ -33,6 +33,12 @@ The game has its own words now. Your career, builds and settings carry on as the
 ### Removed
 - The race board, with its endless races for money. Its place in the hangar is now the calendar
 - The locked championship build
+
+## [0.95.0] - 2026-12-25
+
+### Added
+- **Change the lens while you watch a replay.** L1 and R1, or [ and ], go from a 12 mm wide lens to a 400 mm long one, and R3 or L gives the camera its own lens back. The chase views move in or out with it, so the frame stays the same size while the world behind it changes
+- **Ground**, a new replay camera: a small one lying beside the road, right where the frame is about to pass. From there the frames look like the big machines they are
 
 ## [0.94.0] - 2026-12-25
 

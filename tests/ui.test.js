@@ -20,7 +20,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
-const LONGEST = ['pods', 'road', 'career', 'lesson'];        // the last of these starts first
+const LONGEST = ['pods', 'career', 'lesson'];        // the last of these starts first
 const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
@@ -31,7 +31,8 @@ const check = (name, ok, detail = '') => {
 
 async function launch() {
   // Software drawing: slow, but the same on every machine, with or without a graphics card.
-  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
+  // Sound goes nowhere rather than to the machine's sound device: a build machine has none, and Chrome reports that as an error on the page.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required'];
   for (const channel of ['chrome', 'msedge']) {
     try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
   }
@@ -221,13 +222,26 @@ const parts = {
     await page.waitForFunction(() => document.getElementById('replay-speed').textContent === '0.5x');
     check('it skips and slows down', true);
     const views = new Set([await text('#replay-camera')]);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const was = await text('#replay-camera');
       await page.keyboard.press('c');
       await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, was);
       views.add(await text('#replay-camera'));
     }
-    check('C goes through the cameras', views.size === 6 && views.has('Trackside') && views.has('Cockpit'), [...views].join(', '));
+    check('C goes through the cameras', views.size === 7 && views.has('Trackside') && views.has('Ground') && views.has('Cockpit'), [...views].join(', '));
+    const lens = (name) => page.waitForFunction((n) => document.getElementById('replay-lens').textContent === n, name);
+    await lens('Auto lens');
+    for (const [key, end] of [[']', '400 mm'], ['[', '12 mm']]) {
+      for (let i = 0; i < 12 && await text('#replay-lens') !== end; i++) {
+        const was = await text('#replay-lens');
+        await page.keyboard.press(key);
+        await page.waitForFunction((w) => document.getElementById('replay-lens').textContent !== w, was);
+      }
+      await lens(end);
+    }
+    await page.keyboard.press('l');
+    await lens('Auto lens');
+    check('the lens goes from long to wide, and back to the camera\'s own', true);
     const who = await text('#replay-who');
     await page.keyboard.press('Tab');
     await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
@@ -633,7 +647,7 @@ const parts = {
   async padReplay(browser, errors) {
     const { page, text, shown, hidden, toast, finish } = await open(browser, '?solo&autodrive', errors);
     const { frames, press } = await madeUpPad(page);
-    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, OPTIONS = 9, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, R1 = 5, OPTIONS = 9, R3 = 11, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
     await toast('Controller found');
     await press(TOUCHPAD); await toast('Controller: Twin sticks');       // so that losing the controller matters
@@ -659,6 +673,12 @@ const parts = {
     const camera = await text('#replay-camera'), who = await text('#replay-who');
     await press(TRIANGLE);
     await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, camera);
+    const mm = () => page.evaluate(() => parseInt(document.getElementById('replay-lens').textContent));
+    await press(R1); const long = await mm();
+    await press(L1); await press(L1); const wide = await mm();
+    check('L1 and R1 turn the lens', wide < long, `${wide} mm, ${long} mm`);
+    await press(R3);
+    await page.waitForFunction(() => document.getElementById('replay-lens').textContent === 'Auto lens');
     await press(SQUARE);
     await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
     await press(OPTIONS);
@@ -1145,24 +1165,21 @@ const parts = {
     await shot('road');
 
     // Wrecked, with no money: the crew mend it on the tab, or the spare takes over.
-    const wear = async (wrecked) => {
-      await page.evaluate(async (gone) => {
-        const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
-        for (const id of Object.values(c.fitted)) { const it = c.items.find((x) => x.id === id); if (it) it.cond = Math.min(it.cond, 0.5); }
-        if (gone) c.season.run.wrecked = true;
-        store.saveCareer(c);
-      }, wrecked);
-      await go('?menu=hangar&autodrive');
-      await shown('#hangar');
-    };
-    await wear(true);
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+      for (const it of c.items) it.cond = Math.min(it.cond, 0.5);      // the spare pod's parts too
+      c.season.run.wrecked = true;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
     await place('season');
     await shot('wrecked');
     const own = (await career()).pod.name;
     await click('#hangar-panel [data-do="usespare"]');
     const swapped = await career();
     check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
-    await wear(false);
+    await click('#hangar-panel [data-do="close"]');
     await click('#hangar-bar [data-do="fix"]');
     const mended = await career();
     check('repairs go on the crew\'s tab', mended.tab > 0 && mended.credits === 0, `${mended.tab} cr`);

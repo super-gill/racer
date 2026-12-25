@@ -236,6 +236,6 @@ const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', square: 'KeyQ', triangle: '
 /** Paused: Cross or Options carry on, Square leaves the race, Triangle starts it again. */
 export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);
 
-const REPLAY_KEYS = { cross: 'Space', circle: 'Escape', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', triangle: 'KeyC', square: 'Tab', options: 'KeyH' };
-/** Watching a replay: Cross plays and pauses, the d-pad skips and sets the speed, Triangle changes camera, Square pod, Options hides the bar. */
+const REPLAY_KEYS = { cross: 'Space', circle: 'Escape', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', triangle: 'KeyC', square: 'Tab', options: 'KeyH', l1: 'BracketLeft', r1: 'BracketRight', r3: 'KeyL' };
+/** Watching a replay: Cross plays and pauses, the d-pad skips and sets the speed, Triangle changes camera, Square pod, L1 and R1 the lens (R3 back to the camera's own), Options hides the bar. */
 export const replayKeysOf = (pressed) => [...pressed].filter((name) => name in REPLAY_KEYS).map((name) => REPLAY_KEYS[name]);

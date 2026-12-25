@@ -405,11 +405,17 @@ Every solo race is recorded, from the countdown to when you leave the results (o
 | Space | Cross | Play or pause |
 | Left / Right | D-pad | Skip 5 s. The slider goes to any moment |
 | Up / Down | D-pad | Speed: 0.1, 0.25, 0.5, 1, 2 or 4 times |
-| C | Triangle | Camera: trackside, chase High, Mid or Low, cockpit, from above. The camera you race with isn't changed |
+| C | Triangle | Camera: trackside, ground, chase High, Mid or Low, cockpit, from above. The camera you race with isn't changed |
+| [ and ] | L1 / R1 | Lens: wider or longer, 12 to 400 mm |
+| L | R3 (press the stick) | Back to the camera's own lens |
 | Tab | Square | Watch the next frame |
 | H | Options | Clear the screen, for filming, or bring the bar back |
 | Home | | Back to the start |
 | Esc | Circle | Back to the results |
+
+**Lens.** A wide lens (a small number) makes what is near loom over what is far. A long one films from far off and flattens the frame against the scenery. The chase views and the one from above move in or out as you change it, so the frame stays the same size in the picture. The trackside cameras stand still, so there a wide lens makes the frame small and a long one fills the picture with it. The cockpit has its own lens.
+
+**Ground** is a small camera lying beside the road just where the frame is about to pass, moved on each time it has gone by. Close up through a wide lens the frames look their biggest. With a longer lens it lies further off.
 
 The trackside cameras are placed by the game from the shape of the track, so a new track needs no work. A replay is a recording of what the frames did, not of what the pilots pressed, so it is always exact. Smoke, sparks and the way wreckage tumbles are made up afresh each time. A replay is gone once the next race starts, and the flying lesson and LAN races have none.
 
@@ -1034,7 +1040,7 @@ racer/
     racers.js             the 59 racers you share the ranking with, and what each league flies
     rivalPods.js          the frames they fly: ten a maker, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every frame's state 30 times a second, and what happened
-    trackCameras.js       where the trackside cameras stand, worked out from the track's shape
+    trackCameras.js       where a replay's cameras stand: along the track, from its shape, and by a frame's path
     netState.js           LAN messages: snapshot packing, input and name checks
   src/client/             browser only
     main.js               entry point: sets up the first race, then the frame loop
@@ -1052,7 +1058,8 @@ racer/
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the frames
-    tracksideCamera.js    the replay's television view
+    tracksideCamera.js    the replay's cameras that stand still: trackside and on the ground
+    replayLens.js         the lens of the replay's cameras
     raceEvents.js         race events to effects, sound and messages
     raceView.js           scenery and frame models for the loaded race
     dom.js                small page helpers
