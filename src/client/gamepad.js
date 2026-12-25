@@ -138,11 +138,11 @@ export function padSteer(left, right, rate = 1) {
 }
 
 /** A trigger from 0 to 1, with a little slack at both ends. */
-const trigger = (name) => clamp((value(name) - TRIGGER_DEAD) / (1 - 2 * TRIGGER_DEAD), 0, 1);
+export const padTrigger = (name) => clamp((value(name) - TRIGGER_DEAD) / (1 - 2 * TRIGGER_DEAD), 0, 1);
 
 function levers() {
   if (layout !== 'triggers') return [stickLever(pad?.axes[LEFT_Y] ?? 0), stickLever(pad?.axes[RIGHT_Y] ?? 0)];
-  const lever = (thrust, reverse) => (isHeld(reverse) ? -1 : trigger(thrust));
+  const lever = (thrust, reverse) => (isHeld(reverse) ? -1 : padTrigger(thrust));
   return [lever('l2', 'l1'), lever('r2', 'r1')];
 }
 
@@ -159,7 +159,7 @@ export function readPad(rate) {
     boost: jobs.boost != null && isHeld(jobs.boost), airBrake: jobs.airBrake != null && isHeld(jobs.airBrake), slideCatch: isHeld(jobs.slideCatch), water: hands ? waterOn : isHeld(jobs.water),
     // On the stick layouts each engine has its own air brake on the trigger, as far as it is pulled. By hand, its vents
     // are on the bumper and its afterburner on the stick press as well.
-    brakeL: sticks ? tidy(trigger('l2')) : 0, brakeR: sticks ? tidy(trigger('r2')) : 0,
+    brakeL: sticks ? tidy(padTrigger('l2')) : 0, brakeR: sticks ? tidy(padTrigger('r2')) : 0,
     boostL: hands && burning.l3, boostR: hands && burning.r3,
     flapL: byHand ? Number(isHeld('l1')) : null, flapR: byHand ? Number(isHeld('r1')) : null,
   };

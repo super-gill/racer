@@ -3,6 +3,11 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.91.0] - 2026-12-25
+
+### Added
+- **The Free build workshop works on a controller.** The left stick or d-pad moves down the settings and changes them, the right stick turns the pod, L2 and R2 zoom, R1 goes to the view buttons and Circle goes back. The stats keep the part you are on in view
+
 ## [0.90.0] - 2026-12-25
 
 ### Added

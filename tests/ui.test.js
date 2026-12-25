@@ -1278,6 +1278,56 @@ const parts = {
     check('there is no pausing on a LAN', true);
   },
 
+  /** The workshop on a controller: every kind of setting, the view buttons, turning the pod, and out. */
+  async workshopPad(browser, errors) {
+    const { page, text, menuPage } = await open(browser, 'workshop.html?mode=free', errors);
+    await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, R1 = 5, DOWN = 13, RIGHT = 15;
+    const spec = () => page.evaluate(() => structuredClone(/** @type {any} */ (window).__workshop.spec()));
+    const on = () => page.evaluate(() => { const el = /** @type {any} */ (document.activeElement); return el.dataset.key ?? el.id; });
+    await press(DOWN);
+    const first = await on();
+    await press(RIGHT);
+    check('the d-pad starts on the preset and changes it', first === 'preset' && await page.locator('#preset').inputValue() !== 'Redline Special', first);
+    // Down the whole panel, changing each setting on the way. A part's list is made anew when it changes, and must not lose its place.
+    const been = new Set(), stuck = [];
+    for (let i = 0; i < 60; i++) {
+      await press(DOWN);
+      const key = await on();
+      if (been.has(key)) break;
+      been.add(key);
+      if (key === 'preset' || key.startsWith('btn-')) continue;
+      const read = (s) => key.split('.').reduce((o, k) => o[k], key.includes('.') ? s : s.parts);
+      const was = read(await spec());
+      await press(RIGHT);
+      const now = read(await spec());
+      if (now === was && key !== 'livery.metal') stuck.push(key);
+      if (await on() !== key) stuck.push(`${key} lost its place`);
+    }
+    const all = await page.evaluate(() => [...document.querySelectorAll('#controls [data-key]')].map((el) => /** @type {any} */ (el).dataset.key));
+    check('every setting can be reached and changed', !stuck.length && all.every((key) => been.has(key)), stuck.concat(all.filter((key) => !been.has(key))).join(', '));
+    await press(R1);
+    check('R1 goes to the view buttons', await on() === 'btn-turntable');
+    await press(RIGHT); await press(RIGHT); await press(CROSS);
+    check('and Cross presses one', await page.locator('#btn-ab.on').count() === 1);
+    await press(CIRCLE);
+    const back = await on();
+    check('Circle goes back to where you were', all.includes(back) || been.has(back), back);
+    const eye = () => page.evaluate(() => /** @type {any} */ (window).__workshop.eye());
+    await page.click('#btn-spin'); await page.waitForTimeout(600);
+    const from = await eye();
+    await page.evaluate(() => { __pad.axes[2] = 1; __pad.set(7, 1); }); await page.waitForTimeout(700); await page.evaluate(() => { __pad.axes[2] = 0; __pad.set(7, 0); }); await frames();
+    const to = await eye(), far = ([x, y, z]) => Math.hypot(x, y, z), turn = Math.abs(Math.atan2(to[0], to[2]) - Math.atan2(from[0], from[2]));
+    check('the right stick turns the pod and R2 zooms in', turn > 0.3 && far(to) < far(from) - 1, `${turn.toFixed(1)} rad, ${far(from).toFixed(0)} to ${far(to).toFixed(0)}`);
+    await page.locator('#btn-mine').focus(); await press(CROSS); await frames();
+    check('Cross picks the pod for the next race', (await text('#my-pod')).startsWith('Free build'), await text('#my-pod'));
+    await press(CIRCLE); check('Circle asks for the way out first', await on() === 'btn-back');
+    // The page goes as soon as it is pressed.
+    await page.evaluate((b) => __pad.set(b, 1), CIRCLE); await menuPage('home');
+    check('and then takes it', true);
+  },
+
   async workshop(browser, errors) {
     const { page } = await open(browser, 'workshop.html?mode=free', errors);
     await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);

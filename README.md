@@ -1029,6 +1029,7 @@ pod-racer/
     flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
     hangarTour.js         the tour of the hangar
     hangarWalk.js         walking about the hangar: moving, looking and bumping into things
+    workshopPad.js        the workshop on a controller
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the pods
@@ -1218,6 +1219,8 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 | Race view | The game's camera height (70 units), with the other presets in formation, to judge readability at race distance |
 | Afterburner | Toggle afterburner plumes |
 | Auto-rotate | Toggle the turntable spin |
+
+With a controller (`src/client/workshopPad.js`): the left stick or d-pad moves down the settings, and left and right change the one you are on. The right stick turns the pod and L2 / R2 zoom. R1 goes to the view buttons along the top and back, Cross picks, and Circle goes back, to the way out and then out.
 
 ### 10.4 Pod spec
 A pod is described entirely by a spec object: `parts` (the hull's id and one part id per slot, see `PARTS` in `src/shared/parts.js`), `rolls` (the roll seed of each Backyard part), `trim` (fins and rigging, -0.1 to 0.1), `flaps.ease` and `livery`. The model fields (`engine`, `fins`, `cockpit`, `links`) are worked out from the parts by `applyParts()`, so they always match what is fitted. The fields you set directly are listed once in `SPEC_SCHEMA` (`src/shared/podPresets.js`); `sanitizeSpec()` cleans any spec from storage or the network and fills in the model fields. A spec without `parts` (saved before 0.18.0) gets the nearest parts, and one with a cockpit, plating and rigging (before 0.87.0) the nearest hull.
