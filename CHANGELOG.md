@@ -3,20 +3,90 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+Entries below 0.97.0 use today's words, but the names the tracks had then.
+
+## [0.97.0] - 2026-12-25
+
+The game has its own words now. Your career, builds and settings carry on as they were.
+
+### Changed
+- **Your machine is a frame**, and whoever flies it is a pilot. The same goes for the AI's, the makers' and the legendary ones, and for the Frame Workshop
+- **The circuits are Grounds**: Desert Grounds, Foundry Grounds, Salt Flats Grounds, Crossroads Grounds, Leapfrog Grounds, Wreckers Grounds, Mirror Lake Grounds, Mesa Grounds, Smelter Grounds, Rockfall Grounds and Badlands Grounds
+- **Ranked events are Trials**, named after where they are: the Foundry Trial is at the Foundry Grounds
+- The Salt Flat Sprint is the **Salt Flat Bolt**. Sprints are still sprints
+- Pit crews have bots, and Garrison's surplus comes from the Old Dominion
+- The app and its installer are called Working Title until the game has a name. A new version still replaces the old one, and finds the same career
+
+## [0.96.0] - 2026-12-25
+
+### Added
+- **A road garage between a championship's races.** A tent at the track where you repair, repaint and change parts. There are no shops: you have what you packed, up to 3 spare parts
+- **A spare frame.** From the Territory Series up you can bring a second frame of your own. If yours is destroyed, the spare races the rest of the championship for full prizes
+- **A season calendar,** on its own board in the hangar and as a page: every event in order, how each one went, how far through you are, and whether you are going up or down as it stands
+- **The crew's tab.** On the road the crew keep working once your money has run out, up to a limit, and take it out of your winnings
+
+### Changed
+- **Championship winnings are paid when it is over,** not after each race. Sponsors still pay after each race
+- **Single races are part of the season.** A season is now 12 events: 3 ranked events, 2 championships and 7 open races for money, which cost nothing to skip. A season under way keeps its results and gets the open races that are still to come
+- After a championship race you go to the road garage, not straight to the next race
+
+### Removed
+- The race board, with its endless races for money. Its place in the hangar is now the calendar
+- The locked championship build
+
+## [0.95.0] - 2026-12-25
+
+### Added
+- **Change the lens while you watch a replay.** L1 and R1, or [ and ], go from a 12 mm wide lens to a 400 mm long one, and R3 or L gives the camera its own lens back. The chase views move in or out with it, so the frame stays the same size while the world behind it changes
+- **Ground**, a new replay camera: a small one lying beside the road, right where the frame is about to pass. From there the frames look like the big machines they are
+
+## [0.94.0] - 2026-12-25
+
+### Added
+- **Frames on the ground hit each other.** Two frames that have run dry or crash landed knock into each other and slew round, where they used to slide straight through
+- **Fly over a frame that's down and you hop.** A little one, at any speed. In a turn your engines roll level just before it, so the low one clears the frame below instead of digging through it, and roll back into the turn after. You lose a moment's grip, and nobody is damaged
+
+### Changed
+- Within two units of the ground a frame in the air keeps some of its grip, less the higher it is, and a soft, crooked landing (from a small hop or a slow jump) does less damage or none
+
 ## [0.93.0] - 2026-12-25
 
 ### Added
-- **Engines that touch the ground scrape it.** In a hard turn the lower engine can catch the ground: it throws up sparks, dirt, clods and a tail of dust, jolts, and leaves a scar. Scars stay on the track for the rest of the race. The same goes for a nose that dips as a jump lands, and for a pod skidding to a stop with its engines dead. Looks only: it costs no speed and does no damage
+- **Engines that touch the ground scrape it.** In a hard turn the lower engine can catch the ground: it throws up sparks, dirt, clods and a tail of dust, jolts, and leaves a scar. Scars stay on the track for the rest of the race. The same goes for a nose that dips as a jump lands, and for a frame skidding to a stop with its engines dead. Looks only: it costs no speed and does no damage
 - **Replays show the scars too**, and when you skip to another moment the track has the ones made by then
 
 ### Fixed
 - Engines no longer sink into the ground in turns. They were in it about 6% of the time on Desert Canyon, up to half an engine deep. They now touch it a little over half as often and ride along the surface, and open air brakes fold back instead of going through it
 
+## [0.92.0] - 2026-12-25
+
+### Added
+- **Kick yourself free of another frame.** Caught with their cockpit between your engines, yours between theirs, or an engine jammed in beside a cockpit? Tap slide catch (G, L1 or Circle) and the two of you are kicked apart, whichever way is clear. The display tells you when. It costs a burst of engine heat and takes 3 seconds to be ready again. Rivals do it too, quicker on Hard
+- **Frames bend when they're shoved.** Engines and cockpit swing on their cables when another frame pushes them, and pull the rest of the frame after them, instead of the whole frame going over like one solid block
+- Four sliders under Tangles in the tuning panel: how much frames give, and the kick's strength, heat and wait
+
+## [0.91.0] - 2026-12-25
+
+### Added
+- **The Free build workshop works on a controller.** The left stick or d-pad moves down the settings and changes them, the right stick turns the frame, L2 and R2 zoom, R1 goes to the view buttons and Circle goes back. The stats keep the part you are on in view
+
+## [0.90.0] - 2026-12-25
+
+### Added
+- **You walk about your hangar.** Go up to the race board, the workbench, a part on your frame or a spare on the rack, and use it: the left stick walks, the right stick looks round and Cross uses what is in front of you. With the keys it is W A S D and E, and you hold a mouse button to look round. You can still click anything you can see
+- **Everything in the hangar works on a controller.** The left stick moves round panels as well as the d-pad, and keeps going while held. The right stick scrolls, L1 and R1 turn pages, and Left and Right change the workbench's sliders, colours and lists, which a controller couldn't do before
+- Triangle or Tab lists every place in the hangar and every part on your frame, for when you don't feel like the walk
+
+### Changed
+- The season's table, your home track's map, the sponsors' board and the door to your other frames have come down off the back wall to eye height on the side walls. There is a door back to the main menu
+- The season board's key is 7, as S now walks backwards
+- The main menu looks the same, but the left stick moves round it too, and the right stick scrolls long pages
+
 ## [0.89.1] - 2026-12-25
 
 ### Fixed
-- **A stall while you're tucked in no longer throws you.** An engine that stalled behind another pod could swing you round past 45 degrees with your engines still between theirs, and the contact then kept turning you and knocked you about. The other pod now stops the swing, touching never makes a pod spin faster, and pods that are already touching push apart instead of bouncing off each other again and again
-- Pods caught in each other start coming apart after a quarter of a second, not half, gently and whatever their engines are doing. One hooked in at an angle counts as caught too
+- **A stall while you're tucked in no longer throws you.** An engine that stalled behind another frame could swing you round past 45 degrees with your engines still between theirs, and the contact then kept turning you and knocked you about. The other frame now stops the swing, touching never makes a frame spin faster, and frames that are already touching push apart instead of bouncing off each other again and again
+- Frames caught in each other start coming apart after a quarter of a second, not half, gently and whatever their engines are doing. One hooked in at an angle counts as caught too
 
 ### Changed
 - **Compressor stalls level off up close.** Right in behind someone's engines, an engine is as likely to stall as it is with your nose at their tail, and no more. It was up to three times as likely
@@ -26,7 +96,7 @@ Versions stay below 1.0 until the first full release.
 
 ### Changed
 - **Rivals race on the hull they look like.** Someone in a gun turret shoves like one, someone in a digger cab shrugs off hits, and a grand tourer tucked in behind you is there for the tow. They fit their own maker's parts first, from the new range, and get better ones as they climb the leagues
-- **The top league is a match for you again.** The Grand Circuit's front runners now rate about 606, up from 573 to 598, which is level with the best pod its prize money can build. The four leagues below race close to the pace they did
+- **The top league is a match for you again.** The Grand Circuit's front runners now rate about 606, up from 573 to 598, which is level with the best frame its prize money can build. The four leagues below race close to the pace they did
 - The Funnel does what its rating says: a bit more push, and a little less thrifty on reheat. It used to gain about half of it
 - Rivals who fly for a maker wear the colours of whoever built their hull, not their engines
 
@@ -38,29 +108,29 @@ Versions stay below 1.0 until the first full release.
 - Each new part has its own look: a steamer's funnel or twin tailpipes at the back, a ship's screw or an airliner's fan at the front, blowers showing through the bodywork, five new kinds of cooling vent and four of air brake
 
 ### Changed
-- **Vellani's odder parts cost far less**: the Circuito 6 is 2,400 cr (was 6,300), and the shock cone, snap-light and long-burn reheats, canted blades and small tank are down by half or more. Its other racing parts are a little cheaper, and so are the Veteran V2 and the Pit Pony. Drop tanks go up from 360 to 420 cr. Factory pods follow their parts, up to 16,790 cr for the Cone Ranger
+- **Vellani's odder parts cost far less**: the Circuito 6 is 2,400 cr (was 6,300), and the shock cone, snap-light and long-burn reheats, canted blades and small tank are down by half or more. Its other racing parts are a little cheaper, and so are the Veteran V2 and the Pit Pony. Drop tanks go up from 360 to 420 cr. Factory frames follow their parts, up to 16,790 cr for the Cone Ranger
 - Your rivals fly what they did
 
 ## [0.87.0] - 2026-12-24
 
 ### Added
-- **Your pod is now a hull with eight parts in it.** The hull takes the place of the cockpit, plating and rigging. It sets how heavy, tough and slippery the pod is, and each has one thing it does that no other does. Every hull takes the same eight parts, so whatever you buy or win always fits
+- **Your frame is now a hull with eight parts in it.** The hull takes the place of the cockpit, plating and rigging. It sets how heavy, tough and slippery the frame is, and each has one thing it does that no other does. Every hull takes the same eight parts, so whatever you buy or win always fits
 - **One hull from each of eight makers.** Garrison's gun turret shoves rivals about, Deepcut's digger cab shrugs off hits, the Shipyard's tug wheelhouse rides over rough ground, the Airfield's helicopter cabin steers in the air, the Coachbuilder's grand tourer gets a far stronger tow, the Lab's glass bubble turns on a coin and shatters, and Vellani's teardrop slips through the air. No two of Backyard's tractor seats are alike. Each looks the part, inside and out
-- **Trading in.** Pick a hull in the shops or the junk yard and yours goes in part exchange: your parts, paint and name move across. To keep both you need another pod, and a bay for it
+- **Trading in.** Pick a hull in the shops or the junk yard and yours goes in part exchange: your parts, paint and name move across. To keep both you need another frame, and a bay for it
 - Four new shops, for the Shipyard, the Airfield, the Coachbuilder and the Lab. They only build hulls so far
 
 ### Changed
-- **Saved careers move over by themselves.** Each pod gets the hull nearest what it had, as worn as it was, and Old Faithful flies just as before. If your old cockpit, plating and rigging were worth more, the difference is paid out in credits, and so are any spare ones. The old save is kept beside the new one
+- **Saved careers move over by themselves.** Each frame gets the hull nearest what it had, as worn as it was, and Old Faithful flies just as before. If your old cockpit, plating and rigging were worth more, the difference is paid out in credits, and so are any spare ones. The old save is kept beside the new one
 - A crash can batter a hull but never scraps it. Parts still can be
 - The Iron Cup now asks for a tough hull: Deepcut, Garrison or Shipyard. The Kettle gets in too
-- The Copperhead has a glass bubble and simpler engines, to stay inside the Territory Series limit. The other factory pods are within a few rating points of what they were, and so are your rivals
-- Stripping a pod for parts sells its hull
+- The Copperhead has a glass bubble and simpler engines, to stay inside the Territory Series limit. The other factory frames are within a few rating points of what they were, and so are your rivals
+- Stripping a frame for parts sells its hull
 
 ## [0.86.2] - 2026-12-24
 
 ### Changed
-- **The engines sit level.** They used to point up by about 3 degrees all the time, and by 7 or 8 on the afterburner. Now the nose lifts by 2 or 3 degrees for a moment as the throttle opens or the afterburner lights, and settles again. The nose still dips under braking and follows the climb on ramps and jumps. Looks only: pods fly as they did
-- **A clearer view from the cockpit.** Speeding up and climbing no longer lift the engines in front of you: on a ramp or a jump your view tips back with the pod
+- **The engines sit level.** They used to point up by about 3 degrees all the time, and by 7 or 8 on the afterburner. Now the nose lifts by 2 or 3 degrees for a moment as the throttle opens or the afterburner lights, and settles again. The nose still dips under braking and follows the climb on ramps and jumps. Looks only: frames fly as they did
+- **A clearer view from the cockpit.** Speeding up and climbing no longer lift the engines in front of you: on a ramp or a jump your view tips back with the frame
 
 ## [0.86.1] - 2026-12-24
 
@@ -71,46 +141,46 @@ Versions stay below 1.0 until the first full release.
 ## [0.86.0] - 2026-12-24
 
 ### Added
-- **The cockpit's inside matches whoever built the pod.** Each of the eight makers has its own panel, dials, engine displays, window frame and gloves, and its own clutter on the dashboard: a riveted armour slit for Garrison, stitched black suede and white dials for Vellani, a digger cab with a hard hat and a flask for Deepcut, planks, furry dice and a hen for Backyard, a brass bell and a teak panel for the shipyard, an airliner's grab handles and overhead panel for the boneyard, bare carbon and wiring for the test lab, turned metal and leather for the coachbuilder. Standard cockpits stay as they were
-- It goes by the pod you are sitting in, so you see each racer's own from their seat in a replay. The instruments are all in the same places and read the same
+- **The cockpit's inside matches whoever built the frame.** Each of the eight makers has its own panel, dials, engine displays, window frame and gloves, and its own clutter on the dashboard: a riveted armour slit for Garrison, stitched black suede and white dials for Vellani, a digger cab with a hard hat and a flask for Deepcut, planks, furry dice and a hen for Backyard, a brass bell and a teak panel for the shipyard, an airliner's grab handles and overhead panel for the boneyard, bare carbon and wiring for the test lab, turned metal and leather for the coachbuilder. Standard cockpits stay as they were
+- It goes by the frame you are sitting in, so you see each racer's own from their seat in a replay. The instruments are all in the same places and read the same
 
 ## [0.85.0] - 2026-12-24
 
 ### Changed
-- **Pods touch where you see them touch.** Each engine and the cockpit has its own shape, in the place and at the size it is drawn, so an engine no longer ends up inside a cockpit or another engine. The gaps are open: tuck your engines in behind theirs, beside the cockpit, and lean on them. Fins and bolted-on bits can still clip a little
-- **Landing on another pod**: you bounce off it and slide away to the side, it is pushed down, and a hard landing wears you both. Before, you fell through it and the two of you jumped apart sideways. Jumping clean over someone works as it did
-- Swinging parts keep to the room there is, so a cockpit doesn't swing into the pod beside it
-- The AI allows for how wide pods really are when it passes, and when it runs side by side
-- Two pods that get caught in each other are eased apart
-- Canyon Dash's start line is wider, so six pods fit side by side
+- **Frames touch where you see them touch.** Each engine and the cockpit has its own shape, in the place and at the size it is drawn, so an engine no longer ends up inside a cockpit or another engine. The gaps are open: tuck your engines in behind theirs, beside the cockpit, and lean on them. Fins and bolted-on bits can still clip a little
+- **Landing on another frame**: you bounce off it and slide away to the side, it is pushed down, and a hard landing wears you both. Before, you fell through it and the two of you jumped apart sideways. Jumping clean over someone works as it did
+- Swinging parts keep to the room there is, so a cockpit doesn't swing into the frame beside it
+- The AI allows for how wide frames really are when it passes, and when it runs side by side
+- Two frames that get caught in each other are eased apart
+- Canyon Dash's start line is wider, so six frames fit side by side
 - Walls and rocks are as they were: no track got tighter
 
 ## [0.84.0] - 2026-12-24
 
 ### Added
 - **Replays.** Every solo race is kept on tape as you fly it, cups, season races and the tutorial's first race included. On the results, press I (Square on a controller) or the button to watch it back
-- **Trackside cameras**, on every track: fixed cameras along the road that turn and zoom to follow a pod and hand over to the next one as it goes by. C changes to any of the views you can race in: chase, the cockpit, or from above
-- Pause, skip 5 seconds, drag to any moment, and play at 0.1 to 4 times the speed. Tab watches another pod
+- **Trackside cameras**, on every track: fixed cameras along the road that turn and zoom to follow a frame and hand over to the next one as it goes by. C changes to any of the views you can race in: chase, the cockpit, or from above
+- Pause, skip 5 seconds, drag to any moment, and play at 0.1 to 4 times the speed. Tab watches another frame
 - H clears everything off the screen, mouse pointer too, for filming
 - The race waits while you watch, and its results, prize money and points stay as they were. A replay lasts until your next race: it can't be saved yet.
-- **Every racer in the ranking flies a pod of their own**, 59 of them, no two alike, and they keep it whatever league they are in. The top of the ranking flies factory machines: land speed record cars, a space capsule, a state limousine, the nose of an express train, needles and open racers. Further down it is whatever was in the yard: a milk float, a combine harvester, a road roller, a caravan with gnomes, the mobile library, a midget submarine, a hovercraft. Looks only: everyone is as quick as they were
+- **Every racer in the ranking flies a frame of their own**, 59 of them, no two alike, and they keep it whatever league they are in. The top of the ranking flies factory machines: land speed record cars, a space capsule, a state limousine, the nose of an express train, needles and open racers. Further down it is whatever was in the yard: a milk float, a combine harvester, a road roller, a caravan with gnomes, the mobile library, a midget submarine, a hovercraft. Looks only: everyone is as quick as they were
 - **Kit for building more of them:** 27 cockpits, 16 intakes, 5 tanks and 33 things to bolt on, from funnels and jibs to a hen and a garden parasol. Two new workshops supply some of it: a shipyard and an aircraft boneyard. They sell no parts yet
-- **The pods makers lend you look like nothing else on the grid.** Win a works drive and you get the maker's prototype: Garrison's has no curves anywhere, Deepcut's is a tunnelling machine with cutter heads for intakes, and Vellani's is a flying wing. Looks only: they are the same pods to fly
+- **The frames makers lend you look like nothing else on the grid.** Win a works drive and you get the maker's prototype: Garrison's has no curves anywhere, Deepcut's is a tunnelling machine with cutter heads for intakes, and Vellani's is a flying wing. Looks only: they are the same frames to fly
 - Five more prototypes are drawn and waiting for their makers: Backyard, the shipyard, the aircraft boneyard, the test lab and the coachbuilder
-- **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the pod turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
+- **Mouse: point to steer**, the new default. Move the mouse to where you want the nose to go: the frame turns there and straightens up by itself, with no wheel to bring back. The steering wheel is still there, one press of M away, unchanged
 - **Keys: steadied**, for flying without a mouse. A tap turns a little, holding turns harder, and when you let go the nose stays where it is pointing instead of swinging on. The keyboard choice in the flying lesson now uses it. Linked and manual levers are unchanged
 - **Air brakes on the keyboard**: hold Down, with steadied keys or linked levers
 - **Numbers on the cockpit's engine displays**, which the new displays had lost: each engine's heat, the highest it has been in the last 10 seconds (after a small arrow), and what is left in its tank, all in percent. The top of the heat column is tinted where it goes past the red line
 
 ### Changed
-- **Foundry Canyon has more room**: 40 to 50 wide instead of 36, widest on the start straight, through the first bend and over the jumps, where six pods bunch up. The S-bends by the mine are still the tightest part. The Mine Tunnel is 24 wide instead of 20. Same layout, and the rocks and rubble are spread to match
+- **Foundry Canyon has more room**: 40 to 50 wide instead of 36, widest on the start straight, through the first bend and over the jumps, where six frames bunch up. The S-bends by the mine are still the tightest part. The Mine Tunnel is 24 wide instead of 20. Same layout, and the rocks and rubble are spread to match
 - **You can see where Foundry Canyon goes**: a lamplit line along the foot of both walls, lit arrow boards round the outside of the tight bends, yellow paint and red lamps on the rock pillars, and painted rubble after the jumps. The colours and light are as they were, and orange edges still mean slag heat
 - The AI flies it at the same pace as before, and touches the walls less
-- **Every pod's engines are tied to each other**, legendary ones included: a cable or a solid rod between them as well as the ones to the cockpit. Some rigging showed nothing there, and the pod looked as if it was coming apart. All the tethers are a little thicker, and the rods match the maker. Looks only: rigging handles as it did
-- No kitbashed pod is wider than the widest pod was before
+- **Every frame's engines are tied to each other**, legendary ones included: a cable or a solid rod between them as well as the ones to the cockpit. Some rigging showed nothing there, and the frame looked as if it was coming apart. All the tethers are a little thicker, and the rods match the maker. Looks only: rigging handles as it did
+- No kitbashed frame is wider than the widest frame was before
 - The flying lesson, How to play and the Settings page explain the new choices. If you had picked a control scheme before, it is kept
-- Small flat pieces on the pods are plain boxes, which nobody can see and which draws faster
-- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the pod hits the ground, and nudged by the engines' last coughs
+- Small flat pieces on the frames are plain boxes, which nobody can see and which draws faster
+- In the cockpit view you feel a crash landing on an empty tank: your head is thrown as each part of the frame hits the ground, and nudged by the engines' last coughs
 
 ### Fixed
 - Heavy armour no longer covers the number on a Garrison cockpit
@@ -119,7 +189,7 @@ Versions stay below 1.0 until the first full release.
 ## [0.77.0] - 2026-12-24
 
 ### Added
-- **You can tell who built a pod from its outline.** Each maker has its own cockpit, intakes, fuel tanks and pipework: Garrison Works an armoured gun turret and dust separators, Vellani Corsa a polished teardrop and rings that take the air in stages, Deepcut a digger cab and drum filters, and Backyard a tractor seat under a roll cage with a radiator shell on each engine. Looks only: no part does anything different
+- **You can tell who built a frame from its outline.** Each maker has its own cockpit, intakes, fuel tanks and pipework: Garrison Works an armoured gun turret and dust separators, Vellani Corsa a polished teardrop and rings that take the air in stages, Deepcut a digger cab and drum filters, and Backyard a tractor seat under a roll cage with a radiator shell on each engine. Looks only: no part does anything different
 - **Intakes are structures built onto the engine**, so the snorkel no longer looks stuck on. The debris screen bolts over whichever one you have, and the trumpets poke out of a tractor's grille
 - **Fuel tanks on the engines**, one on the inner side of each, bigger with a bigger tank. Vellani's are hidden inside the cowl
 - **Pipes, boxes, bands and bolts** all over the engines, in the maker's style
@@ -140,7 +210,7 @@ Versions stay below 1.0 until the first full release.
 ### Added
 - **Thrust levers with gloved hands on them** in the cockpit view, in place of the ones drawn on the panel. They move with each engine's lever, pull back past the middle for reverse, and the thumbs press for the afterburner
 - **The cockpit's window cracks** as the cockpit gets damaged, like a windscreen: a crushed white hit on the side you were hit from, long cracks that run on to the edge as it gets worse, and pieces that bend the view. When the next knock could finish you there are three hits. Every break is worked out afresh, so no two are alike. A pit crew mends it
-- **Chips in the window** from stones, knocks and other pods wrecking close by. They stay small
+- **Chips in the window** from stones, knocks and other frames wrecking close by. They stay small
 - **Your head moves a little** in the cockpit view: back when you accelerate, forward when you brake, and with bumps, landings and hits. **Head movement in the cockpit** on the Settings page turns it off or up, and the tuning panel has a slider
 
 ### Changed
@@ -152,7 +222,7 @@ Versions stay below 1.0 until the first full release.
 ### Added
 - **A flying lesson for new players**, first on the main menu until you have flown it, raced a career race or skipped it, and one of the small buttons after that. Pick how you want to fly (mouse and keyboard, controller or keyboard only), then learn one thing at a time on an empty track: the levers, steering, slowing down, the afterburner, engine heat, fuel and crashing. A card says what to do, in the words of the controls you picked, and the gauge it is talking about lights up. A crash only puts you back
 - **A first race** at the end of it: two laps against five rivals who take it easy, with a tip now and then
-- **A hangar tour** for a new career: the parts, the pod rating, the shops, the race board and the season board, ending with your first event ready to go
+- **A hangar tour** for a new career: the parts, the frame rating, the shops, the race board and the season board, ending with your first event ready to go
 - **Flying School**, a wide, easy track for the lesson. It isn't in any menu, cup or season
 
 ## [0.72.0] - 2026-12-24
@@ -168,7 +238,7 @@ Versions stay below 1.0 until the first full release.
 - Sounds for the way down: engines winding down, rushing air, thumps and the scrape along the ground
 
 ### Changed
-- **Running dry is now one crash landing** instead of a coast followed by a drop. The engines cough and die one after the other, the pod sinks trailing smoke, hits the ground one corner first, slews round, skips and skids to a stop in sparks and dust. It is different every time, but it gets about as far as before, and sliding over the line still counts
+- **Running dry is now one crash landing** instead of a coast followed by a drop. The engines cough and die one after the other, the frame sinks trailing smoke, hits the ground one corner first, slews round, skips and skids to a stop in sparks and dust. It is different every time, but it gets about as far as before, and sliding over the line still counts
 
 ## [0.70.0] - 2026-12-24
 
@@ -186,36 +256,36 @@ Versions stay below 1.0 until the first full release.
 - **The engine bench is out of the game for now**, to be looked at again for a later expansion. The junk yard no longer has wrecked engines. Nothing in a career is lost: an engine you built still races, wears, repairs and sells, under the name you gave it, and loose burners and turbines can be sold at the junk yard
 
 ### Changed
-- The sponsors board is now on 5 in the hangar, and your pods are on 6
+- The sponsors board is now on 5 in the hangar, and your frames are on 6
 
 ## [0.68.0] - 2026-12-24
 
 ### Added
-- **Own more than one pod.** The new roller door in the hangar (7) has your pods, each with its own parts and paint. Clear out up to four more bays, swap which pod is on the stands, sell one whole or strip it for the rack
-- **Factory pods**: nine complete new pods from the makers, a tenth cheaper than their parts
-- **Wrecks**: the junk yard has one battered pod at a time, three parts short, to rescue
-- **Six legendary pods**, one of each in the world, never for sale. Three are great at one thing and hopeless at the rest: The Long Candle is a rocket that hates bends, The Kettle is a steam engine, and Bath Night is a bath. Three are thoroughbreds: White Heron, Nightglass and The Meridian
+- **Own more than one frame.** The new roller door in the hangar (7) has your frames, each with its own parts and paint. Clear out up to four more bays, swap which frame is on the stands, sell one whole or strip it for the rack
+- **Factory frames**: nine complete new frames from the makers, a tenth cheaper than their parts
+- **Wrecks**: the junk yard has one battered frame at a time, three parts short, to rescue
+- **Six legendary frames**, one of each in the world, never for sale. Three are great at one thing and hopeless at the rest: The Long Candle is a rocket that hates bends, The Kettle is a steam engine, and Bath Night is a bath. Three are thoroughbreds: White Heron, Nightglass and The Meridian
 - **Legendary races**: pay a fee, race one on its own track, just the two of you, and beat it to keep it
-- Legendary pods you haven't won turn up as a guest in about one ordinary career race in five. They take no prize money from anyone
-- **Works drives**: from the Sector Tour up, a top three season brings the offer of a maker's own works pod for the next one, with every repair paid
+- Legendary frames you haven't won turn up as a guest in about one ordinary career race in five. They take no prize money from anyone
+- **Works drives**: from the Sector Tour up, a top three season brings the offer of a maker's own works frame for the next one, with every repair paid
 
 ### Changed
-- A championship prize that is a whole pod now comes whole, with a bay to stand in, instead of in parts
+- A championship prize that is a whole frame now comes whole, with a bay to stand in, instead of in parts
 - The Grand Championship's prize is The Meridian. A career that has won it already gets it when it loads
 
 ## [0.67.0] - 2026-12-24
 
 ### Added
-- **Fly for a maker.** From the Territory Series up, Garrison and Deepcut will sign you for a season, and Vellani from the Homeworld Championship. Take cash (entry fees, or your crew and home track) or two special parts on loan, and carry the maker's name on your pod. A podium brings the offer of parts, or you can buy in. Win the championship the maker names and one of the parts is yours
+- **Fly for a maker.** From the Territory Series up, Garrison and Deepcut will sign you for a season, and Vellani from the Homeworld Championship. Take cash (entry fees, or your crew and home track) or two special parts on loan, and carry the maker's name on your frame. A podium brings the offer of parts, or you can buy in. Win the championship the maker names and one of the parts is yours
 - **Six special parts** no shop sells: a tuned engine from each maker, and a compressor stage, a nozzle and an intake to go with them. The engines are sealed
-- **Small sponsors**: fifteen of them, from Magma Hot Sauce to Dozewell Mattresses, pay for a sticker on your pod, in every league. Each pays for something different: finishing, winning, podiums, coming fourth or lower, or being destroyed
-- **Adverts on every pod**: rivals carry stickers too, more of them the higher the league, and some fly in a maker's colours
+- **Small sponsors**: fifteen of them, from Magma Hot Sauce to Dozewell Mattresses, pay for a sticker on your frame, in every league. Each pays for something different: finishing, winning, podiums, coming fourth or lower, or being destroyed
+- **Adverts on every frame**: rivals carry stickers too, more of them the higher the league, and some fly in a maker's colours
 - A sponsors board on the hangar wall (6)
 
 ## [0.66.0] - 2026-12-24
 
 ### Changed
-- **Pods ride higher, with their engines further apart**, which shows best from the cockpit: 2.2 units off the ground instead of 1.6, and each engine 0.45 further out. Looks only: handling, jet wash and collisions still go by the pod's own engine spacing. Tuning "Hover height" (Visual) still sets the height
+- **Frames ride higher, with their engines further apart**, which shows best from the cockpit: 2.2 units off the ground instead of 1.6, and each engine 0.45 further out. Looks only: handling, jet wash and collisions still go by the frame's own engine spacing. Tuning "Hover height" (Visual) still sets the height
 
 ## [0.65.0] - 2026-12-24
 
@@ -233,17 +303,17 @@ Versions stay below 1.0 until the first full release.
 ## [0.64.0] - 2026-12-24
 
 ### Added
-- **Rivals use water injection.** The front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot for events that are all sprints, such as Salt Week, black smoke and all. They stay under the league's entry limit. Nobody changes pods for one sprint inside a mixed championship, and the Sector Tour has no sprints
+- **Rivals use water injection.** The front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot for events that are all sprints, such as Salt Week, black smoke and all. They stay under the league's entry limit. Nobody changes frames for one sprint inside a mixed championship, and the Sector Tour has no sprints
 
 ## [0.63.0] - 2026-12-24
 
 ### Added
-- **Grit, debris and sparks**, made for the cockpit view and larger than life from the chase cameras. Rough ground, rock gardens and salt crust throw up stones that come at you past the engines. Walls and rocks give sparks, chips in their own colour and scraps of your paint. Two pods touching spark, and lose bits of bodywork when they hit hard. Landings, falling rocks and wrecks throw up more too. It is all looks: nothing changes how a pod drives or wears
+- **Grit, debris and sparks**, made for the cockpit view and larger than life from the chase cameras. Rough ground, rock gardens and salt crust throw up stones that come at you past the engines. Walls and rocks give sparks, chips in their own colour and scraps of your paint. Two frames touching spark, and lose bits of bodywork when they hit hard. Landings, falling rocks and wrecks throw up more too. It is all looks: nothing changes how a frame drives or wears
 
 ## [0.62.0] - 2026-12-24
 
 ### Added
-- **Pods roll through hard turns**: the two engines roll together round the middle of the pod, outside engine on top, which twists the cables and rolls the cockpit after them, about half as far. All the bucking and swinging goes on as before, and the engines still point along their thrust. Looks only: handling is unchanged
+- **Frames roll through hard turns**: the two engines roll together round the middle of the frame, outside engine on top, which twists the cables and rolls the cockpit after them, about half as far. All the bucking and swinging goes on as before, and the engines still point along their thrust. Looks only: handling is unchanged
 - Tuning "Turn roll" (Visual) sets how far: 0.45 by default, 0 is off, 1 stacks the engines one over the other in the hardest turns
 
 ### Changed
@@ -276,7 +346,7 @@ Versions stay below 1.0 until the first full release.
 
 ### Changed
 - **The engine bench is built round the engine.** It fills the screen with the engine taken apart into its turbine, burner and compressor, in 3D. Everything about a piece sits right under it: arrows to swap it, what it does and its setting. Between them you see the air going from one to the next, green when it suits and red when it doesn't
-- What the engine would do to your pod runs along the bottom, next to **Build it**, in place of the long list
+- What the engine would do to your frame runs along the bottom, next to **Build it**, in place of the long list
 - Loose pieces are behind a button at the top, to repair or sell
 - **Fire it up** spins the turbine and lights the burner
 
@@ -289,9 +359,9 @@ Versions stay below 1.0 until the first full release.
 ## [0.55.0] - 2026-12-24
 
 ### Added
-- **An afterburner for each engine** on the controller's stick layouts: press a stick in to light that engine's. It stays lit until you press again or ease the stick back. One alone turns the pod without slowing it
+- **An afterburner for each engine** on the controller's stick layouts: press a stick in to light that engine's. It stays lit until you press again or ease the stick back. One alone turns the frame without slowing it
 - **Cooling vents by hand**, as a test: hold L1 or R1 to open that engine's. Shut, it only gets hotter. Square or the Settings page switches to automatic
-- Tuning (Afterburner) for how hard one afterburner turns the pod
+- Tuning (Afterburner) for how hard one afterburner turns the frame
 
 ### Changed
 - On the stick layouts **slide catch is now Circle** and **water is Cross**, which switches it on ready for when both afterburners are lit
@@ -300,8 +370,8 @@ Versions stay below 1.0 until the first full release.
 ## [0.53.0] - 2026-12-24
 
 ### Added
-- **An air brake for each engine** on the controller's stick layouts: L2 opens the left engine's, R2 the right's, as far as you pull. One on its own swings the pod round that side with both engines and the afterburner still at full, for power turns. Both together slow you down
-- Tuning (Aero) for how hard one air brake turns the pod, and at what speed
+- **An air brake for each engine** on the controller's stick layouts: L2 opens the left engine's, R2 the right's, as far as you pull. One on its own swings the frame round that side with both engines and the afterburner still at full, for power turns. Both together slow you down
+- Tuning (Aero) for how hard one air brake turns the frame, and at what speed
 - The race display says which side's air brake is open
 
 ### Changed
@@ -333,9 +403,9 @@ Versions stay below 1.0 until the first full release.
 
 ### Added
 - **Water injection**: hold **F** with the afterburner lit for more push and cooler engines, until the tank runs dry. One tank a race. Two new compressor parts carry it: the **Wet take-off kit** (Garrison: 7 seconds, heavy) and the **Water-methanol shot** (Vellani: 3 seconds, fierce). Made for sprints: spend it off the line for time, or save it for the speed trap. On a circuit it is hardly worth carrying
-- **Black smoke** pours out behind a pod while its water flows, and stops dead when it does
-- A blue water bar under the fuel, on pods that have a kit
-- Pod ratings count water injection at what it is worth on a sprint
+- **Black smoke** pours out behind a frame while its water flows, and stops dead when it does
+- A blue water bar under the fuel, on frames that have a kit
+- Frame ratings count water injection at what it is worth on a sprint
 
 ### Changed
 - **Shock diamonds**: every afterburner flame now has a proper string of bright diamonds standing in it, in place of three plain dots
@@ -344,9 +414,9 @@ Versions stay below 1.0 until the first full release.
 ## [0.47.0] - 2026-12-23
 
 ### Changed
-- **Cooling is automatic on every pod**: no more vents to work by hand (the F, A / D and arrow cooling keys are gone). Q and E still run the engines cooler during a race, or back up to the cooler's own limit
+- **Cooling is automatic on every frame**: no more vents to work by hand (the F, A / D and arrow cooling keys are gone). Q and E still run the engines cooler during a race, or back up to the cooler's own limit
 - **The cooler you fit now matters**: each one runs the engines at its own heat, so they differ in push, in how long you can hold the afterburner and in how they cope with slag. Quick shutters run hot and fast, Big louvres run cool with long reheats, Fixed gills are slippery but cool poorly, Rattle vents are a gamble
-- Pods and parts you already own keep the same cooler part, now automatic. Four stock pods and the works pods carry different coolers
+- Frames and parts you already own keep the same cooler part, now automatic. Four stock frames and the works frames carry different coolers
 
 ### Added
 - **Fuel-spray cooler** (Deepcut): a reheat mode that cools the engines while the afterburner is lit, and burns more fuel doing it
@@ -363,7 +433,7 @@ Versions stay below 1.0 until the first full release.
   - Fins: **Canted blades** (keep speed in a turn), **Jump planes** (steer in the air)
   - Rigging, cockpits and plating: **Sprung outriggers**, **Remora** (a big tow), **Gunship cab**, **Ram bars** (shove rivals), **Skid plates** (cut across the rough)
   - Tanks: **Drop tanks** (fall away at half fuel), **Jerry cans** (Backyard)
-- Pod ratings count the new effects that change race pace. Parts you already had rate the same
+- Frame ratings count the new effects that change race pace. Parts you already had rate the same
 
 ### Changed
 - The junk yard's ads include the new parts, so the ads in a career you have already started will be different ones
@@ -371,13 +441,13 @@ Versions stay below 1.0 until the first full release.
 ## [0.43.1] - 2026-12-23
 
 ### Fixed
-- **Coasting over the finish line on an empty tank now counts**: you get the place, prize and points for where you crossed. Before, a pod was out of the race the moment its tank ran dry, so it was placed last even if it crossed the line first. This goes for every race type, LAN races and the AI too. Stop short of the line and you are still out
+- **Coasting over the finish line on an empty tank now counts**: you get the place, prize and points for where you crossed. Before, a frame was out of the race the moment its tank ran dry, so it was placed last even if it crossed the line first. This goes for every race type, LAN races and the AI too. Stop short of the line and you are still out
 
 ## [0.43.0] - 2026-12-23
 
 ### Changed
 - **Air brakes mirror each other**: the left engine's brakes are now always the mirror image of the right engine's
-- **New air brake layouts**, mostly shorter plates and more of them: Petal brakes are six short petals all round, Slab brakes one big plate on the outside, Clamshell a pair of chunky doors on the outside, Door panels four odd panels fanned round the outside. Looks only: braking, weight and pod ratings are unchanged
+- **New air brake layouts**, mostly shorter plates and more of them: Petal brakes are six short petals all round, Slab brakes one big plate on the outside, Clamshell a pair of chunky doors on the outside, Door panels four odd panels fanned round the outside. Looks only: braking, weight and frame ratings are unchanged
 
 ## [0.40.0] - 2026-12-23
 
@@ -401,14 +471,14 @@ Versions stay below 1.0 until the first full release.
 ## [0.38.0] - 2026-12-23
 
 ### Added
-- **Start career again**, at the bottom of the Settings page. It says what you will lose and asks before it wipes anything, then opens the hangar on a brand new career: 600 cr, the stock pod, 60th. Settings and free builds stay as they are. It can't be undone
+- **Start career again**, at the bottom of the Settings page. It says what you will lose and asks before it wipes anything, then opens the hangar on a brand new career: 600 cr, the stock frame, 60th. Settings and free builds stay as they are. It can't be undone
 
 ## [0.37.0] - 2026-12-23
 
 ### Added
-- **Rivals get tougher league by league.** Each league sets how well its racers drive and what they fly: learners in worn scrapyard pods in the Yard League, up to flat-out drivers in new works pods in the Grand Circuit. A racer who moves up or down changes pod to match
-- **Pod rating:** one number for how quick a pod is, parts and wear together. New stock parts rate 500. It is on your pod in the hangar, on your rivals before a race, and on every part and repair as a change ("Pod rating 500 to 519")
-- **Prizes for a first championship win**, on top of the money: a hot Frankenjet, a Strada 9, a new part of your choice, or a whole pod in parts. The season board shows the prize before you enter. Titles you have already won pay out too
+- **Rivals get tougher league by league.** Each league sets how well its racers drive and what they fly: learners in worn scrapyard frames in the Yard League, up to flat-out drivers in new works frames in the Grand Circuit. A racer who moves up or down changes frame to match
+- **Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500. It is on your frame in the hangar, on your rivals before a race, and on every part and repair as a change ("Frame rating 500 to 519")
+- **Prizes for a first championship win**, on top of the money: a hot Frankenjet, a Strada 9, a new part of your choice, or a whole frame in parts. The season board shows the prize before you enter. Titles you have already won pay out too
 - Winning a ranked event now and then brings a used part
 
 ### Changed
@@ -426,16 +496,16 @@ Versions stay below 1.0 until the first full release.
 ### Added
 - **Slide catch.** A button to catch a fishtail: right mouse button with mouse steering, **G** in every scheme
   - **Tap** it and the mouse wheel is back in the centre at once
-  - **Hold** it and the levers come level while the air brakes open and pull the pod straight, along the way it is travelling. The engines keep their thrust; you pay in air brake drag for as long as you hold it (half a second at top speed costs about 24 km/h), and you can't steer meanwhile
-  - It works harder the faster you go, and bigger air brakes pull harder. A pod with no air brakes only gets the centring
+  - **Hold** it and the levers come level while the air brakes open and pull the frame straight, along the way it is travelling. The engines keep their thrust; you pay in air brake drag for as long as you hold it (half a second at top speed costs about 24 km/h), and you can't steer meanwhile
+  - It works harder the faster you go, and bigger air brakes pull harder. A frame with no air brakes only gets the centring
   - Three tuning values under "Slide catch"
 
 ## [0.32.0] - 2026-12-22
 
 ### Added
 - **Racing seasons.** Your career now has a calendar on the new season board in the hangar (S): ranked event, championship, ranked event, championship, ranked event. It waits for you, so mend, shop, test and race for money in between, or skip an event for no points
-- **One ranking of 60 pod racers**, you included, in five leagues of twelve: Yard League, Territory Series, Homeworld Championship, Sector Tour, Grand Circuit. You start 60th. At the end of a season the top three of each league go up and the bottom three go down, you too, and the points start again
-- **59 named racers**, each with a pod, a number, their own paint and their own way of driving. You race the ones in your league, and they move up and down as well. The usual five drivers are among them, and still make up the field in Practice and on a LAN
+- **One ranking of 60 pilots**, you included, in five leagues of twelve: Yard League, Territory Series, Homeworld Championship, Sector Tour, Grand Circuit. You start 60th. At the end of a season the top three of each league go up and the bottom three go down, you too, and the points start again
+- **59 named racers**, each with a frame, a number, their own paint and their own way of driving. You race the ones in your league, and they move up and down as well. The usual five drivers are among them, and still make up the field in Practice and on a LAN
 - **Eight new championships**, two to a league with the Canyon Cup and Salt Week: Scrap Derby, Surplus Series, Dash Trophy, Stadium Series, Iron Cup, Basin Endurance, Long Road and Grand Championship
 - **Titles.** Every championship and league has a champion, from "Scrap Derby Champion" to "Champion of the World". Win one and it stays in your record with the season you won it. Pick one to go by: it shows under your name in the results and the ranking
 - Winning a league pays a bonus: 500, 1,000, 2,000, 3,500 or 6,000 cr
@@ -450,26 +520,26 @@ Versions stay below 1.0 until the first full release.
 ## [0.31.0] - 2026-12-22
 
 ### Changed
-- **AI drivers keep clear of other pods**, yours included. They hold a gap from a pod beside them, brake for one in front, and pick a side and stick to it to go round a slower one. When there isn't room for two, the one further back drops in behind. In test races AI pods touched each other for about 1 s a race, down from about 46 s, at about the same lap times
+- **AI pilots keep clear of other frames**, yours included. They hold a gap from a frame beside them, brake for one in front, and pick a side and stick to it to go round a slower one. When there isn't room for two, the one further back drops in behind. In test races AI frames touched each other for about 1 s a race, down from about 46 s, at about the same lap times
 - **Contact is now a choice**: on Normal and Hard three of the drivers are rough (Juno Vex most, then Mira Kade and Hale Brannock) and now and then lean on a rival they are level with. One shove, then they leave everyone alone for a while. Never into a wall
 
 ### Fixed
-- **Pods locking together.** One pod's nose could drop into the gap between another's engines and cockpit and hold there, for minutes at worst. Pods now slide along each other and come apart
+- **Frames locking together.** One frame's nose could drop into the gap between another's engines and cockpit and hold there, for minutes at worst. Frames now slide along each other and come apart
 
 ## [0.30.1] - 2026-12-22
 
 ### Fixed
-- **Destroyed in a cup, you now get the loaner for the next race**, not your own pod back as a near wreck. Fix everything on your pod (R on the standings) to race it again. In a LAN cup the lobby switches you to the loaner, and you can switch back
+- **Destroyed in a cup, you now get the loaner for the next race**, not your own frame back as a near wreck. Fix everything on your frame (R on the standings) to race it again. In a LAN cup the lobby switches you to the loaner, and you can switch back
 
 ## [0.30.0] - 2026-12-22
 
 ### Changed
 - **Engine heat reworked.** A running engine always makes heat, even at idle, and sheds more the hotter it gets, so it warms up from cold and settles at a nominal heat instead of dropping back to zero
-- **The cooling flaps set how low the heat can settle:** about 30% wide open and 50% half open at full dry revs on a stock engine. **Shut flaps trap all of it, so the heat only climbs** until you open them. Pods with normally closed flaps now need venting about twice as often
+- **The cooling flaps set how low the heat can settle:** about 30% wide open and 50% half open at full dry revs on a stock engine. **Shut flaps trap all of it, so the heat only climbs** until you open them. Frames with normally closed flaps now need venting about twice as often
 - **The fuel map sets how fast the engines heat up**, at idle as well as on revs, and so where they settle
 - A flamed-out engine cools as cold air blows through it, even with its flaps shut
 - Haulmaster engines push less (+2%, was +8%). They used to run stone cold and get no heat bonus; now they warm up like any engine, so their top speed is about what it was
-- AI drivers' afterburner heat limits moved up on Easy and Normal, and they sit close in a tow until they are too hot for the afterburner. Their race pace is about the same as before
+- AI pilots' afterburner heat limits moved up on Easy and Normal, and they sit close in a tow until they are too hot for the afterburner. Their race pace is about the same as before
 - Jet wash and furnace vent heat scaled to the new numbers. New tuning sliders: "Heat at idle" and "Cooling while flamed out"
 
 ## [0.29.0] - 2026-12-22
@@ -478,33 +548,33 @@ Versions stay below 1.0 until the first full release.
 - **Smelter Ring** (Heat): four laps round the old smelters, in a wide canyon with furnace vents that blast across half the road
 - **Rockfall Pass** (Hazard): rock gardens on the racing line, falling rocks, and rubble behind each of three jumps, with a clean way past everything
 - **Badlands Marathon** (Long haul, Hazard): an open course with no pits, 4 laps of about 2 minutes on one huge load of fuel, across a dry river bed twice a lap
-- **Rock gardens**, **falling rocks** and **furnace vents**: three course hazards any track can use, on a fixed rhythm you can learn. Marked on the minimap, with a "Hazards" group in the tuning panel. AI drivers go round them
-- A falling or fallen rock never destroys a healthy pod in one hit. A worn one is another matter
+- **Rock gardens**, **falling rocks** and **furnace vents**: three course hazards any track can use, on a fixed rhythm you can learn. Marked on the minimap, with a "Hazards" group in the tuning panel. AI pilots go round them
+- A falling or fallen rock never destroys a healthy frame in one hit. A worn one is another matter
 
 ## [0.28.0] - 2026-12-22
 
 ### Added
 - **Mirror Lake Oval** (Speed): five laps round a still salt lake, flat out all the way. Half width 34, so there is room to tow and pass. Everyone carries 30% extra fuel
-- **Mesa Loop** (Long haul): three laps of about 95 s through desert mesas on one load of fuel, no pits. Two jumps, two buttes in the road, and **Smuggler's Cut**, a narrow shortcut with a jump of its own that saves time and fuel. Everyone carries 50% extra fuel, and a pod that ignores its fuel gauge runs dry before half distance
-- Long races strap extra tanks on every pod, in proportion to its own tank (`fuelLoad` above 1 in tracks.js). The extra fuel weighs what fuel weighs
+- **Mesa Loop** (Long haul): three laps of about 95 s through desert mesas on one load of fuel, no pits. Two jumps, two buttes in the road, and **Smuggler's Cut**, a narrow shortcut with a jump of its own that saves time and fuel. Everyone carries 50% extra fuel, and a frame that ignores its fuel gauge runs dry before half distance
+- Long races strap extra tanks on every frame, in proportion to its own tank (`fuelLoad` above 1 in tracks.js). The extra fuel weighs what fuel weighs
 - `node tests/sim.test.js mesa` runs one part of the tests ('general', 'tournament' or track ids)
 
 ### Changed
 - The track lists (Practice and the race board) scroll by themselves, so Start stays in view
 
 ### Fixed
-- AI drivers could turn back out of a shortcut whose mouth runs a long way beside the main track
+- AI pilots could turn back out of a shortcut whose mouth runs a long way beside the main track
 
 ## [0.27.1] - 2026-12-22
 
 ### Fixed
-- **AI pods missing their pit stop** on Wreckers Basin, then running out of fuel. Two pods could lock together side by side at the pit entry, so the one coming in couldn't turn into the lane. The one behind now brakes and drops back
-- AI pods brake before the pit entry instead of in its mouth, where a fast one could run wide and miss it
+- **AI frames missing their pit stop** on Wreckers Basin, then running out of fuel. Two frames could lock together side by side at the pit entry, so the one coming in couldn't turn into the lane. The one behind now brakes and drops back
+- AI frames brake before the pit entry instead of in its mouth, where a fast one could run wide and miss it
 
 ## [0.27.0] - 2026-12-22
 
 ### Added
-- **Steering amount** for mouse steering, 15% to 200%: scroll the mouse wheel during a race, or pick it in Settings. Lower turns the pod less for the same mouse movement, higher reaches full steering sooner. The pod's build still sets how hard it can turn
+- **Steering amount** for mouse steering, 15% to 200%: scroll the mouse wheel during a race, or pick it in Settings. Lower turns the frame less for the same mouse movement, higher reaches full steering sooner. The frame's build still sets how hard it can turn
 - Circuits and sprints each keep their own amount
 
 ### Changed
@@ -513,20 +583,20 @@ Versions stay below 1.0 until the first full release.
 ## [0.26.1] - 2026-12-22
 
 ### Changed
-- **Running dry no longer blows the pod up.** Both engines flame out and it coasts to a stop. You are still out of the race, and it still explodes if it hits a wall or rock hard enough on the way. The results wait a little longer so you can see it
+- **Running dry no longer blows the frame up.** Both engines flame out and it coasts to a stop. You are still out of the race, and it still explodes if it hits a wall or rock hard enough on the way. The results wait a little longer so you can see it
 - Tuning: "Dry tank wreck speed" is replaced by "Dry tank: coasting drag" and "Dry tank: settles below"
 
 ## [0.26.0] - 2026-12-22
 
 ### Added
-- **The hangar**: Career now opens a 3D hangar with your pod on stands, your spare parts on racks, a race board, the junk shop door, a workbench for trims and paint, and a map of your home track. Click a part, a spare or a tag; keys work too (R, H, 1, 2, Tab, Esc)
-- **What a part does, before you fit it**: every spare and every part for sale lists what gets better and what gets worse on your pod, with top speed in km/h, and the stat bars show before and after
+- **The hangar**: Career now opens a 3D hangar with your frame on stands, your spare parts on racks, a race board, the junk shop door, a workbench for trims and paint, and a map of your home track. Click a part, a spare or a tag; keys work too (R, H, 1, 2, Tab, Esc)
+- **What a part does, before you fit it**: every spare and every part for sale lists what gets better and what gets worse on your frame, with top speed in km/h, and the stat bars show before and after
 - **Home track**: pick one of your open tracks. Test runs there are you alone against the clock, with no prize, no damage and no wear, and the hangar keeps your best and latest lap
 
 ### Changed
 - Career races start at the race board and come back to the hangar: Enter on the results goes to the hangar, R races again
 - Repairs are in the hangar, on the part itself, or Fix everything along the bottom
-- The Pod Workshop is now only the Free build workshop
+- The Frame Workshop is now only the Free build workshop
 
 ### Removed
 - The Career and Garage menu pages, the workshop's garage mode and the junk shop inside it. Your career save carries on as it is
@@ -536,14 +606,14 @@ Versions stay below 1.0 until the first full release.
 ### Added
 - Three new sprints: **Salt Dash** (3.5 km dead straight, about 17 s, all launch and red line), **Canyon Dash** (6.7 km down a bending canyon where you have to lift, no lanes) and **Slag Run** (7.8 km of fast sweepers through hot air, with cool gaps to spend the afterburner in)
 - **Salt Week**, a cup of the four sprints: Salt Dash, Canyon Dash, Slag Run, Salt Flat Sprint. Career prize 500, 250 and 125 cr. In Career, Practice and the LAN lobby
-- AI drivers on a sprint without lanes spread from the grid onto their racing line
+- AI pilots on a sprint without lanes spread from the grid onto their racing line
 
 ### Changed
 - **Wider tracks**: Desert Canyon and Crossroads Stadium from half width 18 to 24, Foundry Canyon from 13 to 18. The tightest bends on Desert and Foundry are opened out a little, and rocks and rubble are spread to match. Laps are quicker: about 8 s on Desert Canyon and 6 s on Foundry Canyon
 - The **Gully** and **Mine Tunnel** shortcuts are straighter and a little wider, and now pay on a good line (about 1 s and 2 to 3 s), so Normal and Hard AI use them. The Gully's jump sits earlier, on its straight
 
 ### Fixed
-- Easy AI pods often destroyed themselves landing the Gully's jump into its bend
+- Easy AI frames often destroyed themselves landing the Gully's jump into its bend
 - The glowing slag gutters were only drawn along one side of the road
 
 ## [0.24.0] - 2026-12-22
@@ -552,45 +622,45 @@ Versions stay below 1.0 until the first full release.
 - **Career save**: credits, parts, unlocks and results in one save. Your v0.19 to v0.23 garage (credits, parts, shop, paint) is carried over the first time you open the game, and the old save is left where it was. Unlocks are stored but nothing is locked yet; results are counted overall, by track kind and by cup
 - **Lasting damage**: in career races, damage and a little wear stay on your parts. The next race starts with the Condition you brought home. Restarting or quitting part way keeps the damage and pays nothing
 - **Repairs** on the Garage page, per part or **Fix everything**, for credits (100% to nothing costs 20% of a new part). Between the races of a career cup, R on the standings does the same
-- **Towing**: a destroyed pod comes home with at most two parts scrapped, from the end that took the hit; the rest are badly worn but repairable. Spares are fitted if you have them, otherwise the Garage always sells a reconditioned stock part
-- **Loaner**: the scrap dealer's Backyard pod, free on any career race and in the LAN lobby. Its damage isn't yours to fix, and he keeps half the prize
+- **Towing**: a destroyed frame comes home with at most two parts scrapped, from the end that took the hit; the rest are badly worn but repairable. Spares are fitted if you have them, otherwise the Garage always sells a reconditioned stock part
+- **Loaner**: the scrap dealer's Backyard frame, free on any career race and in the LAN lobby. Its damage isn't yours to fix, and he keeps half the prize
 - **Track kinds and styles** (for example Technical + Heat, Canyon) on the race setup page and in the LAN lobby
 - The Canyon Cup now pays a prize for the final top three in Career: 600, 300 and 150 cr
 
 ### Changed
 - Cups are data (`cups.js`): a new one is a list of tracks and a prize, and shows up in Career, Practice and the LAN lobby by itself
-- Used parts from the junk shop now lower the Condition your pod starts a race with, until you repair them. A repaired part is still used, so it sells for less than a new one
-- A LAN race's damage goes back on your garage pod too
+- Used parts from the junk shop now lower the Condition your frame starts a race with, until you repair them. A repaired part is still used, so it sells for less than a new one
+- A LAN race's damage goes back on your garage frame too
 
 ## [0.23.0] - 2026-12-21
 
 ### Added
 - Main menu split by type of play: **Career**, **Practice**, **Multiplayer**, with **Settings** and **How to play** smaller underneath
-- **Career** (your credits on the button): Race, Sprint or Canyon Cup, always in your garage pod, all paying credits; and the **Garage**: fitted parts and their condition, when the junk shop restocks, **Fit parts** and **Junk shop** (the workshop in garage mode, the shop already open)
-- **Practice**: Single race, Sprint or Canyon Cup in any preset or free build (the garage pod isn't in its list, so practice never pays), and the **Free build workshop**
+- **Career** (your credits on the button): Race, Sprint or Canyon Cup, always in your garage frame, all paying credits; and the **Garage**: fitted parts and their condition, when the junk shop restocks, **Fit parts** and **Junk shop** (the workshop in garage mode, the shop already open)
+- **Practice**: Single race, Sprint or Canyon Cup in any preset or free build (the garage frame isn't in its list, so practice never pays), and the **Free build workshop**
 - **Settings**: control scheme, camera (chase high, mid, low or north-up), HUD size, alarm volume and music volume, all saved in this browser. Up / Down move between rows, Left / Right pick along a row
-- Pod Workshop: a **< Main menu** button at the top (back to the Garage page from garage mode); the title says Garage or Free build workshop
+- Frame Workshop: a **< Main menu** button at the top (back to the Garage page from garage mode); the title says Garage or Free build workshop
 
 ### Changed
 - Keyboard assisted steering is no longer a control scheme: M cycles mouse steering, linked levers and manual levers. A saved Assisted choice becomes linked levers. The assist stays for mouse steering and the AI
 - The music button moved to Settings (B still works anywhere)
-- "Race this pod" in the workshop no longer says to reload the game
+- "Race this frame" in the workshop no longer says to reload the game
 - AI difficulty buttons on the race setup page: Left / Right pick along them when they have the focus
 
 ## [0.22.0] - 2026-12-21
 
 ### Added
-- Alarms: each warning has its own synthesised sound, for your own pod only. One-shots for a flameout (a falling sweep, and a chirp when it relights), a compressor stall (two high chirps), a part dropping to worn or bad (a grinding buzz) and a missed gate (a buzzer); flameouts and stalls come from that engine's side. Repeating while they last, most urgent only: overheating (pips that speed up towards a flameout), critical damage (klaxon), wrong way (horn), not enough fuel to finish (low bell) and low fuel (two-note chime). README section 5.10
+- Alarms: each warning has its own synthesised sound, for your own frame only. One-shots for a flameout (a falling sweep, and a chirp when it relights), a compressor stall (two high chirps), a part dropping to worn or bad (a grinding buzz) and a missed gate (a buzzer); flameouts and stalls come from that engine's side. Repeating while they last, most urgent only: overheating (pips that speed up towards a flameout), critical damage (klaxon), wrong way (horn), not enough fuel to finish (low bell) and low fuel (two-note chime). README section 5.10
 - L: alarm volume (off, quiet, normal, loud), saved in this browser
 
 ## [0.21.0] - 2026-12-21
 
 ### Added
-- Fault lines: cracks right across an open course that no pod can drive over, with ramps the race organisers have laid across them and gaps between, so you have to go for a ramp. Miss them and you drop in: no damage, but it counts as a wreck and the crew lifts you out past the far edge. The crack shows on the minimap
+- Fault lines: cracks right across an open course that no frame can drive over, with ramps the race organisers have laid across them and gaps between, so you have to go for a ramp. Miss them and you drop in: no damage, but it counts as a wreck and the crew lifts you out past the far edge. The crack shows on the minimap
 - Wreckers Basin: two fault lines on straights (about 22% and 55% round the lap), each with five ramps across the whole basin, and a single ramp over the fault in Rattler Ravine. They replace the two jumps over rubble and the ravine's jump. The slalom moved a little later round the lap
 
 ### Fixed
-- AI drivers sometimes missed the pit lane (too fast to follow it as it peels away, or boxed out by a pod alongside) and ran out of fuel. They now slow to 55 u/s through its mouth and ease off to tuck in behind a pod alongside
+- AI pilots sometimes missed the pit lane (too fast to follow it as it peels away, or boxed out by a frame alongside) and ran out of fuel. They now slow to 55 u/s through its mouth and ease off to tuck in behind a frame alongside
 - AI pit planning keeps a little more fuel in hand before deciding to run to the finish without a stop, and can plan its stop on the last lap
 
 ## [0.20.5] - 2026-12-21
@@ -619,7 +689,7 @@ Wreckers Basin, second playtest.
 ### Changed
 - **A much wider marked course:** 44 units across (was 26), narrowing to 36 through the slalom. Spires, wrecks and jump rubble moved out to match. The Narrows are 34 wide (was 28), the Rattler Ravine 28 (was 24)
 - **Dashed centre line** down the marked course, along with the kerbs and posts
-- A pod turning into a shortcut on an open course follows it from the mouth (once it is nearer the shortcut's middle than the course's), so the AI no longer clips the ravine walls
+- A frame turning into a shortcut on an open course follows it from the mouth (once it is nearer the shortcut's middle than the course's), so the AI no longer clips the ravine walls
 
 ### Fixed
 - Dark lines across the open ground: the rough was one strip 150 units wide per row, which some GPUs draw with seams. It is now cut into 8 unit columns, and its texture is no longer stretched across the width
@@ -638,10 +708,10 @@ Wreckers Basin playtest fixes.
 Open courses, tried on one new showcase track. The other tracks are unchanged.
 
 ### Added
-- **Wreckers Basin:** a wide walled basin with a marked course through it. Fast sweepers, two jumps, a spire slalom, the Narrows, the Boneyard hairpin among pod wrecks and the Rattler Ravine shortcut (worth about 3 s clean). 4 laps
-- **Rough ground:** off the marked course pods slow down and lose grip, and at speed the ground shakes them apart (clatter wear on engines and cockpit, dust and stones). Tuning group "Open courses"
+- **Wreckers Basin:** a wide walled basin with a marked course through it. Fast sweepers, two jumps, a spire slalom, the Narrows, the Boneyard hairpin among frame wrecks and the Rattler Ravine shortcut (worth about 3 s clean). 4 laps
+- **Rough ground:** off the marked course frames slow down and lose grip, and at speed the ground shakes them apart (clatter wear on engines and cockpit, dust and stones). Tuning group "Open courses"
 - **Checkpoint gates:** miss one and you lose about half your power for 3 s (HUD tag "Gate missed")
-- **Pit lane and automatic pit crew:** speed limiter (no afterburner), stop in the box and the crew refuels for the rest of the race, repairs and cools the engines. No player input beyond driving in. AI plans its own stops (one-stop on Normal and Hard, Easy only when it must). Pods don't collide in the pit lane
+- **Pit lane and automatic pit crew:** speed limiter (no afterburner), stop in the box and the crew refuels for the rest of the race, repairs and cools the engines. No player input beyond driving in. AI plans its own stops (one-stop on Normal and Hard, Easy only when it must). Frames don't collide in the pit lane
 - Minimap shows the open ground, marked course, gates and pit lane; results show pit stops on pit tracks
 - Per-side walls and shortcut walls as keyframes (track data), wrecks and arches as obstacles and set dressing
 - LAN snapshots carry rough, penalty, gates missed and pit state
@@ -652,26 +722,26 @@ Open courses, tried on one new showcase track. The other tracks are unchanged.
 Credits and the junk shop (step 2 of the parts plan). Free play keeps every part unlocked.
 
 ### Added
-- **Garage pod:** the Pod Workshop has two modes, Free build (every part, as before) and My garage (only parts you own). You start with 600 cr and the Redline Special's stock parts
-- **Credits:** prize money by place when your garage pod finishes or is out, in every race type, solo and LAN (300 for a win down to 60, 40 if out). Easy AI pays 60%, Hard 140%. Free builds and presets earn nothing
+- **Garage frame:** the Frame Workshop has two modes, Free build (every part, as before) and My garage (only parts you own). You start with 600 cr and the Redline Special's stock parts
+- **Credits:** prize money by place when your garage frame finishes or is out, in every race type, solo and LAN (300 for a win down to 60, 40 if out). Easy AI pays 60%, Hard 140%. Free builds and presets earn nothing
 - **Junk shop:** one hub with 8 parts from every maker, mostly used, some new, restocking every 3 races. Buy parts, sell spares back for half
 - **Used parts:** condition 45% to 90%, cheaper, and a little off their best in what that slot is for (`WEAR` in `parts.js`). Condition is part of the spec, so a LAN race sees it too
 - Backyard parts in the shop show their roll, and keep it once bought
-- Results screen shows what you earned; the pod lists offer "My garage pod (earns credits)"
-- Tests: shop stock, prices, buying, selling, fitting, prizes, restocking, worn parts, a tampered save made safe, the garage pod reaching the LAN host unchanged
+- Results screen shows what you earned; the frame lists offer "My garage frame (earns credits)"
+- Tests: shop stock, prices, buying, selling, fitting, prizes, restocking, worn parts, a tampered save made safe, the garage frame reaching the LAN host unchanged
 
 ### Changed
-- "My workshop pod" in the pod lists is now "Free build"
+- "My workshop frame" in the frame lists is now "Free build"
 
 ## [0.18.0] - 2026-12-20
 
 The parts catalogue (step 1 of the parts plan): every part unlocked, no credits or shop yet.
 
 ### Added
-- **11 part slots** in the Pod Workshop: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging, cockpit, plating, fuel tank. 3 to 6 parts each, 50 in all (`src/shared/parts.js`)
+- **11 part slots** in the Frame Workshop: engines, compressor, intakes, nozzle and reheat, cooling flaps, air brakes, fins, rigging, cockpit, plating, fuel tank. 3 to 6 parts each, 50 in all (`src/shared/parts.js`)
 - **Four makers** (working names): Garrison Works, Vellani Corsa, Deepcut Mining Co. and Backyard, plus stock baseline parts
 - **Backyard parts roll their stats once** when fitted (a seed saved in the spec), within a wide range: a gem or a dud. No random faults in a race
-- **Heat, red line and wear** as part stats, so a sprint build can cook itself: the Strada 9 sprint engine pushes 8% harder but makes 25% more heat, red-lines at 75% and wears 80% faster past it. HUD heat gauge, auto thermostat and AI heat limits follow each pod's red line
+- **Heat, red line and wear** as part stats, so a sprint build can cook itself: the Strada 9 sprint engine pushes 8% harder but makes 25% more heat, red-lines at 75% and wears 80% faster past it. HUD heat gauge, auto thermostat and AI heat limits follow each frame's red line
 - **Air brake styles** per maker: Vellani petals, Garrison slabs, Deepcut striped clamshells, Backyard odd door panels, or none (lightest, no air braking)
 - **Trims:** fin size and rigging length, plus or minus 10%
 - Workshop stats panel: a Heat group (red line, hard wearing) and a Fitted parts list with each part's gains and costs
@@ -687,13 +757,13 @@ The parts catalogue (step 1 of the parts plan): every part unlocked, no credits 
 Aero: slipstream, hot jet wash, compressor stalls and air brakes.
 
 ### Added
-- **Slipstream (drafting):** sit behind a fast pod and your drag drops, up to 20% right in its tow. Held 22 units dead behind at full dry, a Redline Special goes about 10% faster than alone (about 4% sitting a little to one side). It reaches about 60 units back and widens as it goes
+- **Slipstream (drafting):** sit behind a fast frame and your drag drops, up to 20% right in its tow. Held 22 units dead behind at full dry, a Redline Special goes about 10% faster than alone (about 4% sitting a little to one side). It reaches about 60 units back and widens as it goes
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back (hotter on afterburner). Intakes in it heat the engines, so the best tow is a little to one side
-- **Compressor stalls:** only right up close (nose to tail, a few units of clear air or less), swallowing that wash can stall an engine: a bang, flame out of the intake and nozzle, and 70% of its push gone for a quarter of a second. Each engine stalls on its own. **Smoke** from a damaged pod ahead stalls engines more readily and from further back
-- **Air brakes:** four big petals on each engine, painted red inside, fan out when a lever goes into reverse and add up to 20% drag on top of the reversers, the same on both engines so they never turn the pod. They also flick open on the inside engine in a hard turn at speed (for show) and buffet in the airflow. Pod Workshop: **Air brakes** button to see them open
-- **HUD:** Tow tag (fills blue, shows the drag saved), Hot wash / Smoke in intakes tag and an orange outline on the heat bar of each engine taking it, "Left / Right engine stall" with a red flash on that heat bar and a "Compressor stall" warning, Air brakes tag. Faint air streaks past the nose of pods in a tow
-- **AI drafting:** Normal and Hard drivers tuck into the tow of a pod ahead on a straight, a little to one side (wider when hot or behind a smoking pod), then pull out to pass. Easy drivers don't
-- Aero multipliers on every pod's build (podBuild.js: drag, draft, washHeat, stall, airBrake) so a parts catalogue can change them. Today: bigger engines add a little drag, a shock cone stalls 30% more readily, a debris screen 20% less, a bigger intake mouth swallows more wash
+- **Compressor stalls:** only right up close (nose to tail, a few units of clear air or less), swallowing that wash can stall an engine: a bang, flame out of the intake and nozzle, and 70% of its push gone for a quarter of a second. Each engine stalls on its own. **Smoke** from a damaged frame ahead stalls engines more readily and from further back
+- **Air brakes:** four big petals on each engine, painted red inside, fan out when a lever goes into reverse and add up to 20% drag on top of the reversers, the same on both engines so they never turn the frame. They also flick open on the inside engine in a hard turn at speed (for show) and buffet in the airflow. Frame Workshop: **Air brakes** button to see them open
+- **HUD:** Tow tag (fills blue, shows the drag saved), Hot wash / Smoke in intakes tag and an orange outline on the heat bar of each engine taking it, "Left / Right engine stall" with a red flash on that heat bar and a "Compressor stall" warning, Air brakes tag. Faint air streaks past the nose of frames in a tow
+- **AI drafting:** Normal and Hard drivers tuck into the tow of a frame ahead on a straight, a little to one side (wider when hot or behind a smoking frame), then pull out to pass. Easy drivers don't
+- Aero multipliers on every frame's build (podBuild.js: drag, draft, washHeat, stall, airBrake) so a parts catalogue can change them. Today: bigger engines add a little drag, a shock cone stalls 30% more readily, a debris screen 20% less, a bigger intake mouth swallows more wash
 - Tuning group "Aero" (src/shared/aero.js). LAN snapshots carry the tow, air brakes, wash, smoke and stalls; a `stall` event drives the bang and flames
 - How to play: Heat and fuel tab. README section 5.9
 - Tests: tow speed dead behind and to one side, how far the tow reaches, wash heat in and out of the jet core, stalls only up close (further back behind smoke), none on the grid, air brakes open, slow without turning and fold away, AI time in a tow, snapshot round trip
@@ -709,8 +779,8 @@ The Sprint: a point-to-point race type, our version of drag racing.
 - **Sprint race type** (Single player, Sprint; or a "Sprint:" track in the LAN lobby). One run from the start line to the finish on **Salt Flat Sprint**: about 9 km down the lake bed with a few gentle kinks, six abreast with painted lanes, a barrier at each end
 - **Speed trap** at the finish: your speed across the line shows as you cross ("Trap 812 km/h"). On a sprint the HUD shows distance to go, top speed and trap speed instead of laps, and the results list trap and top speed for everyone (also over LAN)
 - **Part-full tank:** a sprint starts on 60% fuel (tracks.js fuelLoad), so a full-afterburner run isn't possible and the race is about managing heat, flaps, fuel map and reheat
-- After the finish both reversers deploy and the pod stops in the run-off
-- AI drivers keep to their grid lane on a sprint and pull out only to pass
+- After the finish both reversers deploy and the frame stops in the run-off
+- AI pilots keep to their grid lane on a sprint and pull out only to pass
 - How to play: Sprint tab. README section 5.1.2.1
 - Tests: sprint grid, finish, trap speed, everyone stopping before the end barrier, the barrier holding
 
@@ -722,8 +792,8 @@ The Sprint: a point-to-point race type, our version of drag racing.
 Mouse steering is the main control scheme, and the left hand runs the engines.
 
 ### Added
-- **Fuel map: Lean / Normal / Rich on 1 / 2 / 3**, in every control scheme. Rich: 4% more dry thrust, 15% more heat from revs, 20% more idle and dry fuel burn. Lean: the reverse (4% / 12% / 15%). The afterburner is the same on every map, and the change is equal on both engines so it never turns the pod. Every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel; the fuel-to-finish tick uses the current map. Tuning group "Fuel mapping" (src/shared/fuelMap.js)
-- **Live heat target on Q / E** for auto flaps: 5% down / up a press (30% to 80%), with the gauge marker and the bottom-right panel ("Auto 65% [Q E]") following it. Pods with manual flaps get a toast instead. Back to the workshop value each race. Tuning "Auto: Q / E target step"
+- **Fuel map: Lean / Normal / Rich on 1 / 2 / 3**, in every control scheme. Rich: 4% more dry thrust, 15% more heat from revs, 20% more idle and dry fuel burn. Lean: the reverse (4% / 12% / 15%). The afterburner is the same on every map, and the change is equal on both engines so it never turns the frame. Every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel; the fuel-to-finish tick uses the current map. Tuning group "Fuel mapping" (src/shared/fuelMap.js)
+- **Live heat target on Q / E** for auto flaps: 5% down / up a press (30% to 80%), with the gauge marker and the bottom-right panel ("Auto 65% [Q E]") following it. Frames with manual flaps get a toast instead. Back to the workshop value each race. Tuning "Auto: Q / E target step"
 - **AI fuel maps:** every difficulty goes Lean when it would otherwise run short; Normal and Hard run Rich when even Rich leaves their fuel reserve and the engines aren't near the red line (Hard: about 70% of Desert Canyon, about 1 s quicker; none on Salt Flats, where fuel is tight). Easy never runs Rich
 - LAN: the fuel map and heat target travel in each input as the setting itself (not as key presses) and in each snapshot
 - Tests: map effects (order, modest size, no turning), systems input and LAN clean-up, reset each race, snapshot round trip, AI on Rich with fuel to spare
@@ -738,14 +808,14 @@ Mouse steering is the main control scheme, and the left hand runs the engines.
 Workshop stats always in view.
 
 ### Changed
-- **Pod Workshop:** the stat bars (handling, engines and fuel, top speed and the cooling flap note) moved out of the settings column into their own panel on the right, so you can see them change while you scroll through and adjust any setting. Toasts now show at the bottom centre
+- **Frame Workshop:** the stat bars (handling, engines and fuel, top speed and the cooling flap note) moved out of the settings column into their own panel on the right, so you can see them change while you scroll through and adjust any setting. Toasts now show at the bottom centre
 
 ## [0.14.0] - 2026-12-20
 
-Faster, smarter AI drivers, and a difficulty setting.
+Faster, smarter AI pilots, and a difficulty setting.
 
 ### Added
-- **AI difficulty: Easy, Normal (default), Hard.** Solo: under "AI drivers" on the race setup page, remembered. LAN: in the lobby, picked like the track by any seated player (un-readies everyone, fixed once a Canyon Cup is under way). A human's pod driven by the AI (after finishing, window away, `?autodrive`) always drives at Normal
+- **AI difficulty: Easy, Normal (default), Hard.** Solo: under "AI pilots" on the race setup page, remembered. LAN: in the lobby, picked like the track by any seated player (un-readies everyone, fixed once a Canyon Cup is under way). A human's frame driven by the AI (after finishing, window away, `?autodrive`) always drives at Normal
 - **Racing line** for every route of every track (src/shared/aiLine.js): the centreline pulled tight like an elastic band inside the walls and round the rocks, worked out once per track
 - **Speed plan** along the line: the speed each bend can be taken at a given turn rate, braked for backwards from each bend at a realistic braking rate
 - Tests: the racing line stays on the road and clear of the rocks on every route, and Hard beats Normal beats Easy alone on every track; LAN lobby difficulty pick reaches everyone and the AI races at it
@@ -755,7 +825,7 @@ Faster, smarter AI drivers, and a difficulty setting.
 - **Afterburner and fuel:** the AI lights the afterburner only where there is room to use it before the next bend, and works out the fuel it needs from its own pace so far (it used to finish with 25 to 50% of its tank unused). Hard finishes with about 4%
 - **Heat:** Hard runs the engines up to about 80% heat for the heat bonus, still under the red line. Manual-flap thresholds now come from the difficulty
 - **Shortcuts:** Normal and Hard take a shortcut when it is quicker on their line. Measured: the Crust Cut saves about 2 to 3 s a lap, but with a good line the Gully costs about 1.5 s and the Mine Tunnel about 9 s, so they mostly skip those. Easy keeps each driver's old chance
-- **Passing:** Normal and Hard pull out round a slower pod in front, except near rocks
+- **Passing:** Normal and Hard pull out round a slower frame in front, except near rocks
 - Pace, alone on Redline Special, 3 laps: Hard is 15 to 30% quicker than the old AI (Desert 2:39 to 2:09, Foundry 2:43 to 2:08, Salt Flats 3:04 to 2:18, Crossroads 2:12 to 1:40, Leapfrog 2:49 to 2:05). Normal is 3 to 6% behind Hard; Easy is about the old AI's pace on the canyon tracks and a little quicker on the stadium tracks
 - AI_DRIVERS (config.js): topSpeed, steerGain and boostHeatLimit replaced by pace (cornering, about 1); the difficulty sets the rest
 - Version 0.14.0: restart the LAN host after pulling (the lobby has a new message)
@@ -763,7 +833,7 @@ Faster, smarter AI drivers, and a difficulty setting.
 ## [0.13.2] - 2026-12-20
 
 ### Changed
-- **Mouse steering now goes through assisted steering** (playtest: setting the levers straight from the mouse brought the fishtail back, because the engines lag and the mouse gives no feel). The wheel now asks for a turn rate: 20% of the wheel asks for 20% of the assist's full rate, and the assist works the levers to get it and catches the spin. Centring the wheel straightens the pod. The dead zone, sensitivity and self-centre are unchanged, and the assist's own tuning is untouched (retuning it is parked)
+- **Mouse steering now goes through assisted steering** (playtest: setting the levers straight from the mouse brought the fishtail back, because the engines lag and the mouse gives no feel). The wheel now asks for a turn rate: 20% of the wheel asks for 20% of the assist's full rate, and the assist works the levers to get it and catches the spin. Centring the wheel straightens the frame. The dead zone, sensitivity and self-centre are unchanged, and the assist's own tuning is untouched (retuning it is parked)
 - Tests: a steady 20% wheel turns at about 20% of the full rate; centring after a 0.4 s full flick coasts about 15 degrees with no swing back
 
 ## [0.13.1] - 2026-12-20
@@ -790,7 +860,7 @@ Mouse steering: analogue control of the thrust balance.
 Music.
 
 ### Added
-- **Music for each setting:** the main menu, lobby, standings and Pod Workshop play Sun-Drenched Hangar 1 and 2 and Dunes of the Old Empire in turn. Races play their track's theme: Desert, Foundry, Salt Flats, and one Stadium theme for both stadiums
+- **Music for each setting:** the main menu, lobby, standings and Frame Workshop play Sun-Drenched Hangar 1 and 2 and Dunes of the Old Dominion in turn. Races play their track's theme: Desert, Foundry, Salt Flats, and one Stadium theme for both stadiums
 - Tracks crossfade into the next play (4 s) and into a new setting (1.5 s), so there are no gaps. Each setting starts from its next track each time, so extra tracks rotate. Pausing turns the music down
 - Menu to workshop and back carries on where the music was
 - **B: music volume** (off, 20% ... 100%, default 60%), saved in this browser. Also a Music button on the main menu and in the workshop. N mutes music along with the engines, and now works on the menu too
@@ -806,10 +876,10 @@ Music.
 Assisted steering: keyboard driving that new players can pick up in a race or two. The old handling stays as an option.
 
 ### Why
-A wider playtest found keyboard steering too twitchy, with a strong pull into fishtailing. The cause: a key is all or nothing, so a tap pulls the inside lever all the way back (into the reverser at full throttle), and the engines lag, so the pod keeps turning after the key is let go. At speed a 0.1 s tap kept turning another 38 degrees, a 0.4 s tap another 112. Players counter-steer, that arrives late too, and each swing overshoots the last.
+A wider playtest found keyboard steering too twitchy, with a strong pull into fishtailing. The cause: a key is all or nothing, so a tap pulls the inside lever all the way back (into the reverser at full throttle), and the engines lag, so the frame keeps turning after the key is let go. At speed a 0.1 s tap kept turning another 38 degrees, a 0.4 s tap another 112. Players counter-steer, that arrives late too, and each swing overshoots the last.
 
 ### Added
-- **Assisted steering (new default):** same keys and the same engines and physics, but the split between the levers is set by a turn-rate controller (src/shared/steeringAssist.js). Holding a key builds up to full steering over 0.25 s and asks for a turn rate (about 80 degrees a second at full). The assist watches the thrust the engines are already making, eases off before the pod overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. The same 0.1 s tap now coasts 3 degrees, a 0.4 s tap 15
+- **Assisted steering (new default):** same keys and the same engines and physics, but the split between the levers is set by a turn-rate controller (src/shared/steeringAssist.js). Holding a key builds up to full steering over 0.25 s and asks for a turn rate (about 80 degrees a second at full). The assist watches the thrust the engines are already making, eases off before the frame overshoots, and pulls the other lever to stop the spin when you let go. With no key held it turns the nose gently towards the way you're travelling, so a slide straightens out. The same 0.1 s tap now coasts 3 degrees, a 0.4 s tap 15
 - **M cycles three schemes:** Assisted steering, Classic linked levers (the old default, unchanged), Manual levers. Your choice is saved in this browser. LAN: each player's scheme is sent with their input
 - Tuning panel group "Assisted steering": full turn rate, key ramp-up, key return speed, deepest lever pull, spin correction, look-ahead, straighten slides
 - Tests: key taps stop turning soon after release without swinging back, a held key still turns, classic levers unchanged, LAN keeps each scheme
@@ -822,8 +892,8 @@ A wider playtest found keyboard steering too twitchy, with a strong pull into fi
 Lower chase cameras, so you can see more of the track ahead.
 
 ### Added
-- **Chase camera height (V):** High (the old chase view), Mid and Low. The lower views sit closer behind the pod, tilt up to show the track out to the horizon and use a wider lens. The pod stays above the HUD cluster. Pressing V in north-up switches to chase. Saved in this browser
-- The chase camera rises with the pod in a jump, so a low view keeps it in sight over traffic
+- **Chase camera height (V):** High (the old chase view), Mid and Low. The lower views sit closer behind the frame, tilt up to show the track out to the horizon and use a wider lens. The frame stays above the HUD cluster. Pressing V in north-up switches to chase. Saved in this browser
+- The chase camera rises with the frame in a jump, so a low view keeps it in sight over traffic
 
 ### Changed
 - Chase is now the default camera, and the camera you last used (C) is remembered in this browser
@@ -835,9 +905,9 @@ Two stadium tracks that cross themselves.
 
 ### Added
 - **Crossroads Stadium:** a figure of eight with a flat crossroads in the middle (72 degrees, no right of way)
-- **Leapfrog Stadium:** a trefoil knot with three crossroads. Big ramps before each straight's first crossroads throw fast pods over the cross traffic; slow ones land in it
+- **Leapfrog Stadium:** a trefoil knot with three crossroads. Big ramps before each straight's first crossroads throw fast frames over the cross traffic; slow ones land in it
 - Tracks can cross themselves: track.js finds the crossroads, the physics leaves the open square of each one driveable, and lap progress stays on your own branch
-- Ramps can be big (launch): longer, steeper and taller, throwing pods higher and further. The AI carries speed into them
+- Ramps can be big (launch): longer, steeper and taller, throwing frames higher and further. The AI carries speed into them
 - Stadium look: concrete barriers with red and white kerbs, grandstands with a crowd, floodlight towers, and a yellow box junction at each crossroads
 - Tests: driving straight across each crossroads on both branches, running wide into the junction, and big jumps clearing (fast) or landing in (slow) the crossroads
 
@@ -853,7 +923,7 @@ Each engine has its own cooling flaps.
 
 ### Added
 - **Per-engine flaps:** hold Left arrow for the left engine's flaps, Right arrow for the right's, F for both (Down also works both with linked levers). Vent just the hot outside engine through a long bend without cooling the other
-- Auto runs a thermostat per engine, so it never chills a cool engine because the other is hot. AI drivers work each engine's flaps on their own
+- Auto runs a thermostat per engine, so it never chills a cool engine because the other is hot. AI pilots work each engine's flaps on their own
 - Heat gauge: each heat bar has a vent cap on top that fills green as that engine's flaps open, and its outline goes green while they're mostly open. The line under the fuel bar shows both (e.g. "Flaps L shut R open")
 
 ### Changed
@@ -863,7 +933,7 @@ Each engine has its own cooling flaps.
 
 ## [0.10.0] - 2026-12-20
 
-The cooling flap system is now part of the pod's build, and you hold F instead of cycling.
+The cooling flap system is now part of the frame's build, and you hold F instead of cycling.
 
 ### Added
 - **Flap system** (new workshop choice, Cooling flaps group): Auto, Normally open or Normally closed
@@ -871,11 +941,11 @@ The cooling flap system is now part of the pod's build, and you hold F instead o
   - Normally open: hold F to close the flaps for a heat-up burst, let go to cool
   - Normally closed: hold F to open them and dump heat
 - **Heat gauge:** a green sweet-spot band from 60% heat up to the red line, a target marker on Auto, and the flap position and current power bonus under the fuel bar in the centre cluster
-- Presets get flap systems to suit them; AI drivers work whichever their pod has
+- Presets get flap systems to suit them; AI pilots work whichever their frame has
 - Workshop explains the chosen flap system under the stats
 
 ### Changed
-- F is held, not pressed to cycle. The flap pick no longer travels with your input in LAN races: it comes with your pod
+- F is held, not pressed to cycle. The flap pick no longer travels with your input in LAN races: it comes with your frame
 - Tuning: the old Auto thresholds are replaced by Auto sensor lag, margin and response, AI flap thresholds and the gauge sweet spot
 - Version 0.10.0: restart the LAN host after pulling
 
@@ -888,7 +958,7 @@ A bigger race HUD, with a size option, and the main readouts moved to the centre
 - Minimap drawn at twice the resolution so it stays sharp when scaled up
 
 ### Changed
-- Engine heat, speed and fuel, and the levers are now one cluster at the bottom centre, under the pod. Lap and position moved to the top centre. Condition stays bottom left
+- Engine heat, speed and fuel, and the levers are now one cluster at the bottom centre, under the frame. Lap and position moved to the top centre. Condition stays bottom left
 - The key list (bottom right) stays at its original size whatever the HUD size, to leave the centre room
 - Version 0.9.1: restart the LAN host after pulling
 
@@ -897,19 +967,19 @@ A bigger race HUD, with a size option, and the main readouts moved to the centre
 Cooling flaps: a hot engine makes more power, and the flaps trade cooling against thrust and drag.
 
 ### Added
-- **Hot engines make more power:** up to 15% more dry thrust at full heat, the same on both engines (set by their average heat), so it never turns the pod
+- **Hot engines make more power:** up to 15% more dry thrust at full heat, the same on both engines (set by their average heat), so it never turns the frame
 - **Cooling flaps (F):** Closed (cool at 55%, 2% less drag, run hot for more thrust), Half (the old balance), Open (cool 60% faster, 2% more drag), Auto (default; closed while cool, half from 45% heat or on afterburner, open from 62%). Shown in the bottom-right panel
-- AI drivers use Auto. LAN: your flap setting is sent with your input and shown for whoever you're watching
+- AI pilots use Auto. LAN: your flap setting is sent with your input and shown for whoever you're watching
 - Tuning panel group "Cooling flaps" with every number, including the power bonus (0 turns it off)
-- Tests: flap heat and speed, the bonus never turning the pod, Auto staying under the red line, closed flaps held too long wearing the engines
+- Tests: flap heat and speed, the bonus never turning the frame, Auto staying under the red line, closed flaps held too long wearing the engines
 
 ### Changed
-- Hot zones now make the pod slightly faster as well as hotter, through the heat bonus
+- Hot zones now make the frame slightly faster as well as hotter, through the heat bonus
 - Version 0.9.0: restart the LAN host after pulling
 
 ## [0.8.0] - 2026-12-19
 
-More pod parts change how a pod performs. The Redline Special still handles exactly as before.
+More frame parts change how a frame performs. The Redline Special still handles exactly as before.
 
 ### Added
 - **Intakes:** a shock cone pushes about 4% harder but spools up slower; a debris screen cuts engine damage from hits by about a third but costs a little push and cooling. A bigger intake mouth cools better and drags a little more
@@ -928,8 +998,8 @@ More pod parts change how a pod performs. The Redline Special still handles exac
 A simpler main menu. Handling is unchanged.
 
 ### Changed
-- **Main menu:** the title screen is now a small menu on the left, with the track and pods in view behind it and no race HUD. Four buttons: Single player, Multiplayer, Pod workshop, How to play
-- Single player offers Practice or the Canyon Cup, then a setup page: pick a track (practice) or see the cup's three tracks in order, pick your pod, Start
+- **Main menu:** the title screen is now a small menu on the left, with the track and frames in view behind it and no race HUD. Four buttons: Single player, Multiplayer, Frame workshop, How to play
+- Single player offers Practice or the Canyon Cup, then a setup page: pick a track (practice) or see the cup's three tracks in order, pick your frame, Start
 - Multiplayer: LAN race opens the lobby
 - How to play holds the rules that used to fill the title screen, in tabs: Basics, Controls, Heat and fuel, Damage
 - Arrow keys and Enter move through the menu, Esc goes back. The old S, T and Enter shortcuts on the title screen are gone
@@ -952,17 +1022,17 @@ The game as one Windows program. Gameplay is unchanged.
 
 ## [0.7.0] - 2026-12-19
 
-A pod's shape now changes how it handles. The Redline Special handles exactly as before.
+A frame's shape now changes how it handles. The Redline Special handles exactly as before.
 
 ### Added
-- **Pod build:** engine size, engine spacing, cockpit distance (tether length), fins and weight change handling, measured against the Redline Special. Bigger engines: more thrust and top speed, but heavier, slower to spool and thirstier. Wider engines turn harder but settle less. A longer tether is steadier but lazier to turn. More fin area grips harder but drags. Heavier pods (big engines, big cockpits, struts) are slower to accelerate and turn, but survive harder hits and shove lighter pods around. Every change is modest and has a cost
-- **Pod Workshop:** a Handling panel with bars for top speed, acceleration, turning, stability, grip and toughness against the Redline Special, plus the dry top speed in km/h. Updates as you change parts
-- **Tuning:** "Pod build effect" (Handling group). 0 makes every pod handle the same, 2 doubles the differences
+- **Frame build:** engine size, engine spacing, cockpit distance (tether length), fins and weight change handling, measured against the Redline Special. Bigger engines: more thrust and top speed, but heavier, slower to spool and thirstier. Wider engines turn harder but settle less. A longer tether is steadier but lazier to turn. More fin area grips harder but drags. Heavier frames (big engines, big cockpits, struts) are slower to accelerate and turn, but survive harder hits and shove lighter frames around. Every change is modest and has a cost
+- **Frame Workshop:** a Handling panel with bars for top speed, acceleration, turning, stability, grip and toughness against the Redline Special, plus the dry top speed in km/h. Updates as you change parts
+- **Tuning:** "Frame build effect" (Handling group). 0 makes every frame handle the same, 2 doubles the differences
 - Tests: each part moves handling the right way, the Redline Special is unchanged, build effect 0 is neutral, no preset is best at everything
 
 ### Changed
-- Pod-on-pod bumps share the shove by weight (build and fuel), instead of always equally
-- The AI aims for speeds scaled by its pod's top speed, counts thirstier engines in its fuel budget, and keeps a little more fuel spare before using the afterburner (8% of the tank, was 6%), so heavier pods don't run dry on Salt Flats
+- Frame-on-frame bumps share the shove by weight (build and fuel), instead of always equally
+- The AI aims for speeds scaled by its frame's top speed, counts thirstier engines in its fuel budget, and keeps a little more fuel spare before using the afterburner (8% of the tank, was 6%), so heavier frames don't run dry on Salt Flats
 - Version 0.7.0: restart the LAN host after pulling
 
 ## [0.6.0] - 2026-12-19
@@ -970,7 +1040,7 @@ A pod's shape now changes how it handles. The Redline Special handles exactly as
 The first tournament. Handling is unchanged.
 
 ### Added
-- **Canyon Cup:** three races, one on each track (Desert Canyon, Foundry Canyon, Salt Flats), with points for 1st to 6th (10, 8, 6, 5, 4, 3) and nothing for a pod that's out. Ties go to more wins, then more seconds, then the latest race
+- **Canyon Cup:** three races, one on each track (Desert Canyon, Foundry Canyon, Salt Flats), with points for 1st to 6th (10, 8, 6, 5, 4, 3) and nothing for a frame that's out. Ties go to more wins, then more seconds, then the latest race
 - Solo: T on the title screen. After each race's results, Enter shows the standings (place and points per race, totals, champion at the end), Enter again starts the next race. No restarts in a tournament; Q on the pause screen quits it
 - LAN: a Race picker in the lobby (single race or Canyon Cup). Any seated player can change it, which un-readies everyone. In a tournament the series sets the track and the lobby shows the standings between races. Players who join halfway start on zero; points follow the player's name, so a reloaded tab keeps them. After the last race, readying up starts a new one
 - Once the humans are done, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so AI places are real finishes
@@ -983,7 +1053,7 @@ The first tournament. Handling is unchanged.
 
 ### Fixed
 - Foundry Canyon: the jump on the start straight sat right among the back of the starting grid, with its rubble on the middle row. It's gone, so Foundry now has two jumps on the main track. No other spot on that straight leaves room to land before the bend
-- Pods no longer pass through the ramp wedges on the way up. The model rides up the slope, nose raised, and eases into the flight from the lip height. This is drawing only: the jump itself is unchanged
+- Frames no longer pass through the ramp wedges on the way up. The model rides up the slope, nose raised, and eases into the flight from the lip height. This is drawing only: the jump itself is unchanged
 - Moved a Foundry rock pillar that the old ramp spot needed out of the way (93% to 78.5% of the lap)
 
 ## [0.5.1] - 2026-12-19
@@ -1016,50 +1086,50 @@ Two new tracks, picked on the title screen or in the LAN lobby. Handling is unch
 Jumps and shortcuts. Handling on the ground is unchanged.
 
 ### Added
-- Jump ramps: two on the main track and one in the new shortcut. Hit one going forwards and the pod is thrown into the air, higher and further the faster it's going. In the air it has almost no sideways grip, flies over other pods and low rocks, and lands under gravity. A crooked landing (nose off the line of travel) digs in sideways and wears the cockpit
-- Rubble: low rocks just past each ramp, cleared by any pod that jumps at more than about 56 units per second (about 390 km/h), with a narrow way round for slow pods
+- Jump ramps: two on the main track and one in the new shortcut. Hit one going forwards and the frame is thrown into the air, higher and further the faster it's going. In the air it has almost no sideways grip, flies over other frames and low rocks, and lands under gravity. A crooked landing (nose off the line of travel) digs in sideways and wears the cockpit
+- Rubble: low rocks just past each ramp, cleared by any frame that jumps at more than about 56 units per second (about 390 km/h), with a narrow way round for slow frames
 - The Gully: a narrow, winding shortcut on the east side of the map that skips the chicane. Its own ramp and rubble make it a gamble: about 2 to 3 s quicker clean, slower if you fumble it
 - Shortcuts are separate routes (`SHORTCUTS` in config.js); the canyon walls open where they join the main track and narrow to a ridge where they run beside it. Lap progress counts along the main track through a shortcut
-- AI drivers take the Gully on some laps (a per-driver chance), carry speed into ramps with rubble behind them, steer round rubble when too slow to jump it, and level the nose in the air
+- AI pilots take the Gully on some laps (a per-driver chance), carry speed into ramps with rubble behind them, steer round rubble when too slow to jump it, and level the nose in the air
 - Minimap shows the Gully and the ramps. Dust and a thump on landing, more for a hard or crooked one
 - Tuning group Jumps: Ramp launch, Gravity, Grip in the air
-- Tests: jumps (a fast pod clears the rubble, a slow one doesn't, a crooked landing damages), shortcuts (tracking, lap progress, walls, recovery), and every test race must have jumps and shortcut runs
+- Tests: jumps (a fast frame clears the rubble, a slow one doesn't, a crooked landing damages), shortcuts (tracking, lap progress, walls, recovery), and every test race must have jumps and shortcut runs
 
 ### Changed
 - The rock pillar on the north straight (45% of the lap) is gone; the first ramp and its rubble are there now
-- LAN snapshots carry each pod's height and route, so the version changed: restart the host after pulling
+- LAN snapshots carry each frame's height and route, so the version changed: restart the host after pulling
 
 ### Fixed
 - LAN test checked the right engine's reverser instead of its afterburner after an away handback
 
 ## [0.3.2] - 2026-12-19
 
-Damage reworked: a crash ends your race, wear makes the next crash more likely, and damage never pulls the pod sideways.
+Damage reworked: a crash ends your race, wear makes the next crash more likely, and damage never pulls the frame sideways.
 
 ### Changed
-- A crash ends the race. An impact above the wreck speed destroys the pod outright (no more respawning wrecks). The wreck speed for a perfect pod is now 55 (about 385 km/h, was 45), since a crash is now final
+- A crash ends the race. An impact above the wreck speed destroys the frame outright (no more respawning wrecks). The wreck speed for a perfect frame is now 55 (about 385 km/h, was 45), since a crash is now final
 - Wear lowers the wreck speed, down to 60% of it with a part at 0%, so scrapes and bumps make the next big hit fatal. The Condition panel shows the speed that would destroy you now
-- Engines still wear and smoke on their own, but dry thrust now drops on both engines together, set by the worse one (35% less at 0%, was up to 60% on one side). A damaged pod flies straight. The afterburner is no longer reduced by damage, so a damaged pod leans on it more
-- Pod contact counts the speed change each pod takes rather than the whole closing speed. It never destroys a perfect pod, but can finish off a worn one
+- Engines still wear and smoke on their own, but dry thrust now drops on both engines together, set by the worse one (35% less at 0%, was up to 60% on one side). A damaged frame flies straight. The afterburner is no longer reduced by damage, so a damaged frame leans on it more
+- Frame contact counts the speed change each frame takes rather than the whole closing speed. It never destroys a perfect frame, but can finish off a worn one
 - Tuning: "Damage from a wreck" is gone; new "Wreck speed when worn out" and "Thrust lost when worn out"
 - The tuning panel now saves only the values you changed, so new defaults reach you. Saves from earlier versions keep your changes except fuel, crashes and damage, which go back to the new defaults
 
 ## [0.3.1] - 2026-12-19
 
 ### Fixed
-- Every pod showed a permanent right engine flameout (and a wrecked left engine) when the page had been updated to v0.3.0 but the LAN host was still running older code. v0.3.0 sends each pod's condition in its snapshots, so an older host's snapshots were read one field out of place. The page and host now check each other's version when you join: if they differ, the lobby tells you to restart the host and reload, instead of starting a broken race
+- Every frame showed a permanent right engine flameout (and a wrecked left engine) when the page had been updated to v0.3.0 but the LAN host was still running older code. v0.3.0 sends each frame's condition in its snapshots, so an older host's snapshots were read one field out of place. The page and host now check each other's version when you join: if they differ, the lobby tells you to restart the host and reload, instead of starting a broken race
 - Test: a page from another version is turned away with that message
 
 ## [0.3.0] - 2026-12-19
 
-Damage and crashes. Pods wear down, damaged engines smoke, and a destroyed pod slams into the ground and is out. Handling at full condition is unchanged.
+Damage and crashes. Frames wear down, damaged engines smoke, and a destroyed frame slams into the ground and is out. Handling at full condition is unchanged.
 
 ### Added
 - Damage model (`src/shared/damage.js`): the left engine, right engine and cockpit each have a condition from 100% to 0%
-- Hard hits on walls, rocks and other pods damage the part that took them. Wrecks do much more, to the part that hit and a little to the rest of the pod. Pod contact damages both pods
+- Hard hits on walls, rocks and other frames damage the part that took them. Wrecks do much more, to the part that hit and a little to the rest of the frame. Frame contact damages both frames
 - Engine overstress: running past the heat red line wears the engine, and each overheat flameout costs 8%
 - A damaged engine pushes less and cools more slowly. Damage stays through respawns: no repairs during a race
-- Destroyed pods: when any part reaches 0% the pod is out ("Out: Destroyed"). It slams into the ground with a fireball, a ring of dust, thrown dirt and black smoke, and the wreckage keeps burning. Running dry at speed gets the same splash
+- Destroyed frames: when any part reaches 0% the frame is out ("Out: Destroyed"). It slams into the ground with a fireball, a ring of dust, thrown dirt and black smoke, and the wreckage keeps burning. Running dry at speed gets the same splash
 - Smoke from damaged parts: light grey below 75%, thick and black with flickers of fire near 0%
 - Condition panel in the HUD, a "Critical damage" warning, and a Damage group in the tuning panel (Damage amount 0 turns it off)
 - LAN: part condition is in every snapshot, so everyone sees the same damage, smoke and wrecks
@@ -1070,24 +1140,24 @@ Damage and crashes. Pods wear down, damaged engines smoke, and a destroyed pod s
 
 ## [0.2.3] - 2026-12-19
 
-Six new pods from the salvage yard: military jet engines pulled off scrapped warplanes and hot-rodded by their crews. Pods are still visual only, so handling is unchanged.
+Six new frames from the salvage yard: military jet engines pulled off scrapped warplanes and hot-rodded by their crews. Frames are still visual only, so handling is unchanged.
 
 ### Added
-- New presets: Sharktooth (shark's mouth), Cone Ranger (bare metal with shock cones), Scrapjack (camouflage and debris screens), Hazard Pay (ground-crew hazard stripes), Grey Ghost (low-visibility grey camo and shock cones) and Boneyard (huge, mismatched engines). 12 pods in all
+- New presets: Sharktooth (shark's mouth), Cone Ranger (bare metal with shock cones), Scrapjack (camouflage and debris screens), Hazard Pay (ground-crew hazard stripes), Grey Ghost (low-visibility grey camo and shock cones) and Boneyard (huge, mismatched engines). 12 frames in all
 - New workshop parts: Engines > Intake (open, shock cone, screen) and three new paint patterns (sharkmouth, camo, hazard)
-- Pick your pod on the title screen for a solo race, with the list or Left / Right. The pick is remembered and shared with the LAN lobby, which lists the new pods too
-- Test: every preset is a valid spec, and a race with four players on the new pods
+- Pick your frame on the title screen for a solo race, with the list or Left / Right. The pick is remembered and shared with the LAN lobby, which lists the new frames too
+- Test: every preset is a valid spec, and a race with four players on the new frames
 
 ### Changed
-- "Race this pod" in the workshop also switches the game back to your workshop pod, so it's what you race next
-- Saved pods from earlier versions get the open intake
+- "Race this frame" in the workshop also switches the game back to your workshop frame, so it's what you race next
+- Saved frames from earlier versions get the open intake
 
 ## [0.2.2] - 2026-12-19
 
 Fuel now matters. Engines burn fuel all the time and much more on afterburner, so a race is a real budget. Handling is unchanged.
 
 ### Changed
-- Fuel balance: burn at idle 0.03 (was 0.02), at full dry 0.2 (was 0.16) and on afterburner 1.2 (was 0.5) per engine per second. Lit, the pod burns about 6x as fast as at full dry. A race without afterburner takes about 55% of the tank, leaving roughly 30 s of afterburner for the whole race (AI pods now finish with 10 to 20% left, was about 45%)
+- Fuel balance: burn at idle 0.03 (was 0.02), at full dry 0.2 (was 0.16) and on afterburner 1.2 (was 0.5) per engine per second. Lit, the frame burns about 6x as fast as at full dry. A race without afterburner takes about 55% of the tank, leaving roughly 30 s of afterburner for the whole race (AI frames now finish with 10 to 20% left, was about 45%)
 - The AI budgets afterburner against the fuel it needs to finish, worked out from the current fuel tuning, instead of a fixed half tank
 
 ### Added
@@ -1095,18 +1165,18 @@ Fuel now matters. Engines burn fuel all the time and much more on afterburner, s
 - Fuel tests in `tests/sim.test.js`: idle burns fuel, afterburner burns well above full dry, and the race budget stays in range
 
 ### Fixed
-- A pod that ran dry on its cool-down lap after finishing was marked "Out of fuel". Its result now stands and it settles to the ground
+- A frame that ran dry on its cool-down lap after finishing was marked "Out of fuel". Its result now stands and it settles to the ground
 
 ## [0.2.1] - 2026-12-19
 
 Smoother LAN races and a clean handover when you come back to your window. Handling is unchanged.
 
 ### Fixed
-- Stutter in LAN races. Playback followed snapshot arrival times, which are uneven (Node's timers on Windows only fire every 15.6 ms), so pods sped up and slowed down from frame to frame and the pod rig shook. Playback now runs on a clock that moves at real speed and drifts gently to stay 50 ms behind the host. In a timing simulation the frame-to-frame speed wobble drops from 7 to 13% to about 0.1%
-- Velocity, spin and acceleration are now smoothed between snapshots too, so bank, pitch and the pod rig move evenly
+- Stutter in LAN races. Playback followed snapshot arrival times, which are uneven (Node's timers on Windows only fire every 15.6 ms), so frames sped up and slowed down from frame to frame and the frame rig shook. Playback now runs on a clock that moves at real speed and drifts gently to stay 50 ms behind the host. In a timing simulation the frame-to-frame speed wobble drops from 7 to 13% to about 0.1%
+- Velocity, spin and acceleration are now smoothed between snapshots too, so bank, pitch and the frame rig move evenly
 - Coming back to your window could leave the AI fighting you, or the afterburner stuck on. Keys you held when you left (afterburner, throttle) are now dropped on the host when the AI takes over and when it hands back, and leaving a tab sends idle input straight away
-- Every input message now says whether you're away, so a missed focus change can't leave the AI driving, or your pod unattended. Holding a key counts as being here
-- A new race no longer starts with your pod unattended if your window wasn't focused
+- Every input message now says whether you're away, so a missed focus change can't leave the AI driving, or your frame unattended. Holding a key counts as being here
+- A new race no longer starts with your frame unattended if your window wasn't focused
 - Shift can no longer get stuck down if its key-up is missed (for example with both Shift keys held)
 
 ## [0.2.0] - 2026-12-18
@@ -1115,9 +1185,9 @@ Shared LAN races. Everyone on the network races on the same track, run on the ho
 
 ### Added
 - LAN race room on the host (`server/lanRace.js`): players connect over WebSockets at `/ws`, the host runs the race at the same fixed 120 Hz step and sends snapshots 60 times a second
-- Lobby: set your name, pick your workshop pod or a preset, ready up. The race starts 3 seconds after every player is ready. Up to 4 players, AI fills the rest of the grid of 6
+- Lobby: set your name, pick your workshop frame or a preset, ready up. The race starts 3 seconds after every player is ready. Up to 4 players, AI fills the rest of the grid of 6
 - Back to the lobby 10 seconds after everyone has finished
-- The AI drives a player's pod while their window isn't focused or if they drop out. Reloading the same tab gets the pod back
+- The AI drives a player's frame while their window isn't focused or if they drop out. Reloading the same tab gets the frame back
 - Players beyond 4, and anyone joining mid-race, watch the leader and join the next race
 - Handling tuning in a LAN race is the host's and changes for everyone; visual and camera tuning stays each player's own
 - Duplicate names are numbered, so several tabs on one machine can test a LAN race
@@ -1142,20 +1212,20 @@ Steadier engines. The cockpit swing is unchanged.
 
 ## [0.1.8] - 2026-12-18
 
-Makes the pods look like two barely tamed jet engines hauling a cockpit. Visual only: handling is unchanged.
+Makes the frames look like two barely tamed jet engines hauling a cockpit. Visual only: handling is unchanged.
 
 ### Added
-- Pod rig (`src/client/podRig.js`): each engine and the cockpit hangs on its own soft spring and feels the pod's motion. Parts lag under acceleration, fling outward in turns and whip round when a turn starts or ends
+- Frame rig (`src/client/podRig.js`): each engine and the cockpit hangs on its own soft spring and feels the frame's motion. Parts lag under acceleration, fling outward in turns and whip round when a turn starts or ends
 - Each engine pulls forward with its own thrust, so a stronger engine surges ahead and a flamed out one drops back
 - Engines buck, shudder and kick at high revs, much harder with the afterburner lit, and nose up under power
-- Cables limit how far the parts drift: they go taut and yank the cockpit along under power, and droop and swing when the pod eases off. Struts and bars hold their length
+- Cables limit how far the parts drift: they go taut and yank the cockpit along under power, and droop and swing when the frame eases off. Struts and bars hold their length
 - The cockpit turns to face its tow point and leans into its swing
-- Tuning panel: Visual > Pod sway and Visual > Engine shake (0 turns either off)
+- Tuning panel: Visual > Frame sway and Visual > Engine shake (0 turns either off)
 
 ### Changed
 - Cables are drawn as a chain of short pieces so they can sag, in the game and in the workshop
 - Links follow their parts' rotation as well as position
-- `__dev.views` gives the pod views in the browser console
+- `__dev.views` gives the frame views in the browser console
 
 ## [0.1.7] - 2026-12-18
 
@@ -1167,34 +1237,34 @@ Makes the pods look like two barely tamed jet engines hauling a cockpit. Visual 
 Makes boosting through turns controllable.
 
 ### Changed
-- The afterburner is shared by both engines: it lights and goes out on both together, and adds the same push to each, so it no longer changes how hard the pod turns. Before, steering dropped the inside engine's afterburner while the outside one stayed lit, which turned the pod about 60% harder
+- The afterburner is shared by both engines: it lights and goes out on both together, and adds the same push to each, so it no longer changes how hard the frame turns. Before, steering dropped the inside engine's afterburner while the outside one stayed lit, which turned the frame about 60% harder
 - It lights when the leading lever is at full and its engine is at top revs, and goes out on both if either engine flames out or reverses
 - The HUD shows one "Afterburner" tag instead of left and right
 - The headless test checks that the afterburner lights evenly and leaves the turn rate unchanged
 
 ## [0.1.5] - 2026-11-25
 
-Puts the Pod Workshop models in the game. Every pod is now built from a workshop spec, and you race your own design.
+Puts the Frame Workshop models in the game. Every frame is now built from a workshop spec, and you race your own design.
 
 ### Added
-- Game pods built by the Pod Factory from each pod's spec
-- "Race this pod" and "Load my pod" in the workshop, with your saved pod shown on the game's title screen
+- Game frames built by the Frame Factory from each frame's spec
+- "Race this frame" and "Load my frame" in the workshop, with your saved frame shown on the game's title screen
 - Two presets: Night Shift and Rustbucket
-- Two AI drivers, Hale Brannock and Juno Vex, and a preset for every AI driver
-- Thrust reverser buckets on Pod Factory engines
-- Shared pod spec schema and `sanitizeSpec()`, which cleans saved and pasted specs
+- Two AI pilots, Hale Brannock and Juno Vex, and a preset for every AI pilot
+- Thrust reverser buckets on Frame Factory engines
+- Shared frame spec schema and `sanitizeSpec()`, which cleans saved and pasted specs
 - Second headless test scenario: 4 humans and 2 AI
 - `__dev.renderInfo()` for draw calls, triangles and memory
 
 ### Changed
-- Grid raised from 4 to 6 pods (three rows of two)
+- Grid raised from 4 to 6 frames (three rows of two)
 - Workshop controls come from the shared spec schema
 - Nozzle petals merged into one mesh, and both engines share one livery texture
 - Race liveries drawn at 512 px wide (1024 in the workshop)
-- Results table escapes pod names, ready for player-entered names over the LAN
+- Results table escapes frame names, ready for player-entered names over the LAN
 
 ### Removed
-- The old primitive pod model
+- The old primitive frame model
 
 ## [0.1.4] - 2026-11-24
 
@@ -1209,10 +1279,10 @@ Restructures the project as the groundwork for LAN play. The game plays the same
 
 ### Changed
 - Split the single-file game into modules: `src/shared` (simulation, no graphics) and `src/client` (rendering, HUD, sound, input)
-- Split the Pod Workshop into the pod factory, presets and page modules
+- Split the Frame Workshop into the frame factory, presets and page modules
 - Serve Three.js from `node_modules` instead of a CDN, so no internet access is needed after install
 - Moved CSS into `public/css`
-- Humans can be driven by the AI after finishing or in autodrive through a per-pod flag
+- Humans can be driven by the AI after finishing or in autodrive through a per-frame flag
 - Race phase ends once every human has finished or is out
 
 ### Removed
@@ -1220,11 +1290,11 @@ Restructures the project as the groundwork for LAN play. The game plays the same
 
 ## [0.1.3] - 2026-11-24
 
-Adds the Pod Workshop to design the look of pods (salvaged military jets, hot-rodded) before they go into the game. The game is unchanged at 0.1.2.
+Adds the Frame Workshop to design the look of frames (salvaged military jets, hot-rodded) before they go into the game. The game is unchanged at 0.1.2.
 
 ### Added
-- `workshop.html`: standalone pod design page
-- Pod Factory: builds pods from a spec, written to be copied into the game unchanged
+- `workshop.html`: standalone frame design page
+- Frame Factory: builds frames from a spec, written to be copied into the game unchanged
 - Lathe engines with nozzle, compressor bulge, chrome intake lip and spinner
 - Afterburner nozzles with iris petals, and plain nozzles
 - Fins in four layouts and three shapes, built from outlines
@@ -1233,7 +1303,7 @@ Adds the Pod Workshop to design the look of pods (salvaged military jets, hot-ro
 - Painted liveries: five patterns, racing number roundels, two number styles, metal finish, wear and soot
 - Four presets: Redline Special, Desert Surplus, Bluebird, Copperhead
 - Close-up turntable and race-height view with the other presets in formation
-- Randomise, and copy and paste of pod specs as JSON
+- Randomise, and copy and paste of frame specs as JSON
 - Environment reflections for metal and chrome
 
 ## [0.1.2] - 2026-11-24
@@ -1242,29 +1312,29 @@ The engines are now afterburning low-bypass jets, giving boost, braking and fuel
 
 ### Added
 - Engine spool: revs chase the lever, slow from idle and quicker near the top
-- Idle thrust: a running jet always pushes, so pods never fully stop
+- Idle thrust: a running jet always pushes, so frames never fully stop
 - Thrust reversers below idle as brakes, with animated buckets and forward-blown exhaust
 - Afterburner on Shift, which only lights at full lever and full revs, with plume and shock diamonds
 - Fuel: one tank burned by idle, revs and afterburner, with a HUD gauge and low-fuel warning
 - Fuel weight: a full tank slows acceleration and turning
-- Running dry shuts the pod down and puts it out of the race, wrecking above a set speed
+- Running dry shuts the frame down and puts it out of the race, wrecking above a set speed
 - Recover to track (Backspace) with a 3 s cooldown
 - Engine output markers on the lever display
 - Turbine whine and afterburner roar
 - Engine, afterburner and fuel tuning groups
-- Results show pods that are out and why
+- Results show frames that are out and why
 
 ### Changed
 - Levers move much faster (lag now comes from the engines)
 - Boost is now the afterburner, with its own heat and fuel cost
-- Engines run on the grid during the countdown while pods are held
+- Engines run on the grid during the countdown while frames are held
 - Flameouts now spool the engine down, then it relights and spools back up
 - AI budgets afterburner use against fuel left and race distance, and steers with damping and a dead zone
 - Tuning storage key changed to v2, so earlier saved tuning is ignored
 
 ## [0.1.1] - 2026-11-24
 
-Replaces the control schemes with lever control, closer to how a real pod is flown.
+Replaces the control schemes with lever control, closer to how a real frame is flown.
 
 ### Added
 - Persistent thrust levers: keys move each lever and it stays put
@@ -1272,7 +1342,7 @@ Replaces the control schemes with lever control, closer to how a real pod is flo
 - Manual levers scheme: each lever moved on its own
 - Space for both levers full, X to cut both levers
 - Lever display on the HUD (white forward, blue reverse)
-- Turn drag, so a turning pod loses speed beyond the lost thrust
+- Turn drag, so a turning frame loses speed beyond the lost thrust
 - Lever tuning: lever speed, split speed, return speed, split depth
 - Setting levers on the grid during the countdown
 
@@ -1294,8 +1364,8 @@ First playable prototype, built to test how driving feels.
 - Simple and twin-engine control schemes (switch with M)
 - North-up and chase cameras (switch with C)
 - Per-engine heat with boost, flameouts and HUD heat bars
-- Cosmetic wrecks above an impact speed threshold: pieces fly apart, land with dust and scorch marks, then the pod respawns
-- Pod-to-pod bumping, wall scrapes with sparks
+- Cosmetic wrecks above an impact speed threshold: pieces fly apart, land with dust and scorch marks, then the frame respawns
+- Frame-to-frame bumping, wall scrapes with sparks
 - Visual-only hover, bob, banking, pitch and cockpit swing
 - Dust trails, boost exhaust, overheat smoke
 - Three AI opponents with lane offsets, braking for bends, rock avoidance and boost decisions

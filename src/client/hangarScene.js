@@ -1,11 +1,14 @@
 /**
  * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
- * you own (one bay per slot, but none for hulls: those are pods, not spares), the season's table, the race board, the workbench, your home track's map,
- * the mail order terminal and the junk yard door.
+ * you own (one bay per slot, but none for hulls: those are pods, not spares), the season's table, the calendar, the workbench, your home track's map,
+ * the mail order terminal, the junk yard door, the door to your other pods and the way out. You walk about in it
+ * (hangarWalk.js), and the camera goes to look at whatever you open.
+ * Between a championship's races the same pod stands in a tent at the track instead (setRoad), with the boards, the workbench,
+ * what you packed on crates, and your spare pod if you brought one.
  * Its own scene and camera, drawn by the game's renderer while you are in the hangar.
  *
  * Only shows things and says what is under the mouse; hangar.js decides what a click does. What can be
- * clicked is a "spot": { kind: 'slot', slot, item? } or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' | 'crew' | 'build' | 'sponsors' | 'pods' }.
+ * clicked is a "spot": { kind: 'slot', slot, item?, rack? } (rack: a bay, not the pod) or { kind: 'season' | 'board' | 'shop' | 'mail' | 'bench' | 'home' | 'crew' | 'build' | 'sponsors' | 'pods' | 'leave' }.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -14,6 +17,7 @@ import { PodFactory } from './podFactory.js';
 import { SLOTS } from '../shared/parts.js';
 import { sponsorDef } from '../shared/brands.js';
 import { drawSticker } from './adverts.js';
+import { EYE, walker, placeWalker, looking } from './hangarWalk.js';
 
 const HOVER = 1.75;                      // how high the pod sits on its stands
 const BACK = -12;                        // the back wall
@@ -30,20 +34,35 @@ const RACK = [
 ];
 const RACK_WIDTH = 22.2, RACK_DEPTH = 2.2;
 
-/** Camera places: [position, look at]. A slot's own view is worked out from its bay.
+/**
+ * The places round the room, all at eye height so you can walk up to them: where each stands, its turn about y (0 faces
+ * the door you came in by), how high its middle is, how far in front of it you stand, its size on the floor [w, d], and how
+ * high its name tag hangs. Walking, the camera and the tags all go by this.
+ * @typedef {{ x: number, z: number, turn: number, y: number, out: number, size: [number, number], tag: number }} Place
+ */
+const LEFT = Math.PI / 2, RIGHT = -Math.PI / 2, FRONT = 23.8, SIDE = 17.75;      // the walls
+/** @type {Record<string, Place>} */
+const PLACES = {
+  board: { x: 12.4, z: -5.4, turn: -0.85, y: 3.7, out: 6.2, size: [6.4, 0.8], tag: 6.7 },
+  shop: { x: -12.4, z: -5.6, turn: 0.8, y: 3, out: 6.4, size: [5.6, 0.9], tag: 6.2 },
+  mail: { x: -9.8, z: 1.2, turn: 0.6, y: 2.6, out: 3.6, size: [3.2, 1.9], tag: 4.4 },
+  bench: { x: 10.4, z: 3.4, turn: -0.5, y: 2, out: 4.4, size: [5.2, 2.1], tag: 3.6 },
+  crew: { x: -6.6, z: 6, turn: 0.35, y: 1.3, out: 4, size: [2.7, 1.3], tag: 2.6 },
+  build: { x: 7.9, z: 8, turn: -0.3, y: 1.5, out: 4.4, size: [4.2, 1.8], tag: 2.9 },
+  home: { x: SIDE, z: 11.4, turn: RIGHT, y: 3.6, out: 5.6, size: [5, 0.4], tag: 5.6 },
+  season: { x: SIDE, z: 17.7, turn: RIGHT, y: 3.6, out: 5.6, size: [5, 0.4], tag: 5.6 },
+  sponsors: { x: -SIDE, z: 11.4, turn: LEFT, y: 3.6, out: 5.2, size: [4, 0.4], tag: 5.5 },
+  pods: { x: -SIDE, z: 18, turn: LEFT, y: 2.7, out: 6.4, size: [7.4, 0.5], tag: 6 },
+  leave: { x: 0, z: FRONT, turn: Math.PI, y: 3, out: 5.5, size: [4, 0.5], tag: 6.2 },
+};
+const START = [1.5, 16];                   // where you come in
+
+/** Camera places that aren't one of the above: [position, look at]. shops and races are for the tour.
  * @type {Record<string, [number, number, number][]>} */
 const VIEWS = {
   pod: [[0, 7.4, 19.5], [0, 3.1, -2]],
-  board: [[5.2, 4.6, 1.8], [12.2, 3.7, -5.6]],
-  shop: [[-5.4, 4.4, 3.6], [-12.2, 3.1, -5.8]],
-  mail: [[-4.6, 5, 10], [-9.8, 2.6, 1]],
-  bench: [[2.5, 5.4, 14], [6.5, 2, 2]],
-  home: [[-6.4, 8.2, -1.6], [-7.6, 8.6, -12]],
-  season: [[6.4, 8.2, -1.6], [7.6, 8.6, -12]],
-  crew: [[-2.4, 4.2, 14.5], [-6.6, 1.5, 6]],
-  build: [[5, 3.9, 15.6], [7.9, 1.5, 8]],
-  sponsors: [[-10, 8.2, -1.6], [-13.2, 8.6, -12]],
-  pods: [[10, 8.2, -1.6], [13.2, 8.6, -12]],
+  shops: [[1.5, 4.6, 9.5], [-12, 2.7, -2.6]],
+  races: [[-1.5, 4.8, 9.5], [16, 3.2, 3.4]],
 };
 
 const scene = new THREE.Scene();
@@ -59,8 +78,15 @@ let spareModels = [];
 const bays = {};                         // slot: { centre, frame material, label sign }
 let testStand = null, testEngine = null;                  // the engine bench's stand and the engine on it
 let credits, board, map, league;                 // painted signs
+let road = false;                        // is it the tent at the track?
+/** What is only there at home, and only on the road. */
+const homeOnly = [], roadOnly = [];
+const groups = {};                       // the places: kind to its group
+const crates = new THREE.Group();
+let sparePod = null;
 const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
 let hovered = null;
+let fov = 42;
 
 const std = (color, roughness = 0.8, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
@@ -120,6 +146,7 @@ function build() {
   pmrem.dispose();
   scene.background = new THREE.Color(0x14100c);
 
+  const before = new Set(scene.children);
   // The shell: slab floor, ribbed walls, the roof lost in the dark.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), surface('#6f675c', [['#2a221a', 90, 60], ['#a89a84', 60, 40]], [4, 4], (g) => {
     g.strokeStyle = 'rgba(20,14,10,0.55)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
@@ -131,6 +158,7 @@ function build() {
   const wall = surface('#6b5640', [['#2a1c10', 80, 50], ['#a5703f', 50, 40]], [6, 2], ribs);
   box(40, 14, 0.4, wall, 0, 7, BACK - 0.2);
   for (const side of [-1, 1]) box(0.4, 14, 40, wall, side * 18, 7, 7);
+  box(40, 14, 0.4, wall, 0, 7, FRONT + 0.4);
   const steel = std(0x3a332b, 0.6, 0.5), darkSteel = std(0x211c17, 0.6, 0.5);
   for (const z of [-8, 0, 8]) { box(37, 0.5, 0.5, darkSteel, 0, 11.6, z); for (const side of [-1, 1]) box(0.5, 12, 0.5, steel, side * 17.5, 6, z); }
   // A painted bay on the floor round the pod.
@@ -141,6 +169,7 @@ function build() {
     scene.add(line);
   }
 
+  homeOnly.push(...scene.children.filter((o) => !before.has(o)));
   // Lights: a work lamp over the pod (the only one with shadows), strip lights on the rack, daylight from the door behind you.
   scene.add(new THREE.HemisphereLight(0xffe6c4, 0x3a2a1c, 0.55));
   const key = new THREE.SpotLight(0xffe2b4, 900, 40, 0.75, 0.6, 2);
@@ -155,18 +184,86 @@ function build() {
     strip.position.set(x, 7.4, BACK + 4.4);
     scene.add(strip);
   }
+  // And over the boards on the side walls and the way out, behind you as you look at the pod.
+  for (const [x, z] of [[-12, 14.5], [12, 14.5], [0, 19.5]]) {
+    const strip = new THREE.PointLight(0xffd9a0, 60, 16, 2);
+    strip.position.set(x, 7.6, z);
+    scene.add(strip);
+  }
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffe9c4 });
   for (const [x, z] of [[-3.5, 2], [3.5, 2]]) {
     box(3.6, 0.12, 0.5, lamp, x, 9.8, z).castShadow = false;
     box(3.9, 0.2, 0.8, darkSteel, x, 9.96, z).castShadow = false;
   }
 
+  const lit = new Set(scene.children);
   buildRack(steel);
+  homeOnly.push(...scene.children.filter((o) => !lit.has(o)));
   buildPlaces(steel, darkSteel);
+  buildTent();
   outline.material.toneMapped = false;
   outline.visible = false;
-  scene.add(spares, outline);
+  scene.add(spares, crates, outline);
 }
+
+/** The road garage: a canvas tent on the sand, open at the back to the desert. */
+function buildTent() {
+  const lit = new Set(scene.children);
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), surface('#b98f5c', [['#8a6338', 90, 60], ['#dcb884', 70, 40]], [5, 5]));
+  sand.position.z = 2;
+  sand.receiveShadow = true;
+  scene.add(sand);
+  const stripes = (g) => { for (let x = 0; x < 512; x += 128) { g.fillStyle = 'rgba(150,52,30,0.8)'; g.fillRect(x, 0, 64, 512); } };
+  const canvas = surface('#d8c6a0', [['#7a6040', 60, 50]], [4, 1], stripes), pole = std(0x6b4a2c, 0.9);
+  for (const side of [-1, 1]) box(0.12, 9, 40, canvas, side * 18, 4.5, 7);
+  box(37, 9, 0.12, canvas, 0, 4.5, FRONT + 0.4);
+  for (const side of [-1, 1]) { const roof = box(19, 0.1, 38, canvas, side * 9, 10.4, 6); roof.rotation.z = side * -0.17; roof.castShadow = false; }
+  for (const z of [-11, 2, 15]) for (const side of [-1, 1]) box(0.3, 9.2, 0.3, pole, side * 17.4, 4.6, z);
+  for (const z of [-11, 15]) box(0.34, 12, 0.34, pole, 0, 6, z);
+  const view = sign(64, 22, 24);
+  view.mesh.position.set(0, 8, BACK - 12);
+  view.paint((g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#7f9fb4'); sky.addColorStop(0.75, '#f0cf98'); sky.addColorStop(1, '#c99a62');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    for (const [color, base, rise, seed] of [['#c08a66', 0.74, 0.2, 3], ['#9a6242', 0.8, 0.13, 8]]) {
+      g.fillStyle = String(color);
+      g.beginPath(); g.moveTo(0, h);
+      for (let i = 0; i <= 24; i++) for (const x of [i, i + 0.8]) g.lineTo(x / 24 * w, h * (Number(base) - Number(rise) * Math.max(0, Math.sin(i * Number(seed) * 1.7))));
+      g.lineTo(w, h); g.fill();
+    }
+  });
+  scene.add(view.mesh);
+  roadOnly.push(...scene.children.filter((o) => !lit.has(o)));
+  for (const o of roadOnly) o.visible = false;
+}
+
+/** The tent at the track with only these places in it, or the hangar at home (null). Call it before showSpares.
+ * @param {string[] | null} places */
+export function setRoad(places) {
+  if (!built) build();
+  const on = !!places;
+  if (on === road) return;
+  road = on;
+  for (const o of homeOnly) o.visible = !on;
+  for (const o of roadOnly) o.visible = on;
+  for (const [kind, g] of Object.entries(groups)) g.visible = !places || places.includes(kind);
+}
+
+/** The spare pod you brought to a championship (a spec), on the sand to the left of yours, or null. */
+export function showSparePod(spec) {
+  if (sparePod) { scene.remove(sparePod.root); sparePod.dispose(); sparePod = null; }
+  if (!spec) return;
+  sparePod = PodFactory.buildPod(spec);
+  sparePod.root.position.set(SPARE_AT.x, 0, SPARE_AT.z);
+  sparePod.root.rotation.y = SPARE_AT.turn;
+  for (const e of sparePod.engines) { e.group.position.y = spec.engine.bodyRadius + 0.15; e.exhaust.visible = false; }
+  sparePod.cockpit.position.y = spec.cockpit.width * 0.6 + 0.1;
+  sparePod.updateLinks();
+  scene.add(sparePod.root);
+}
+/** Where it stands, and the room it takes. */
+const SPARE_AT = { x: -11, z: 5, w: 13, d: 6, turn: -1.2 };
 
 function buildRack(steel) {
   const shelf = std(0x7a5a38, 0.85), z = BACK + 0.2 + RACK_DEPTH / 2;
@@ -182,7 +279,7 @@ function buildRack(steel) {
       // The whole bay takes clicks, empty or not.
       const area = new THREE.Mesh(new THREE.BoxGeometry(width - 0.15, row.height, RACK_DEPTH), new THREE.MeshBasicMaterial({ visible: false }));
       area.position.copy(centre);
-      area.userData.spot = { kind: 'slot', slot };
+      area.userData.spot = { kind: 'slot', slot, rack: true };
       scene.add(area);
       const backing = new THREE.MeshStandardMaterial({ color: 0x2b2119, roughness: 0.95, emissive: 0xffa040, emissiveIntensity: 0 });
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, row.height), backing);
@@ -190,7 +287,7 @@ function buildRack(steel) {
       scene.add(panel);
       const label = sign(width - 0.15, 0.42);
       label.mesh.position.set(centre.x, row.y + row.height + 0.2, z + RACK_DEPTH / 2 + 0.09);
-      label.mesh.userData.spot = { kind: 'slot', slot };
+      label.mesh.userData.spot = { kind: 'slot', slot, rack: true };
       scene.add(label.mesh);
       bays[slot] = { centre, width, cols, rows, height: row.height, floor: row.y, backing, label, area, count: 0 };
       x += width;
@@ -199,11 +296,12 @@ function buildRack(steel) {
 }
 
 function buildPlaces(steel, darkSteel) {
-  const place = (kind, x, z, turn) => {
-    const g = new THREE.Group();
+  const place = (kind) => {
+    const { x, z, turn } = PLACES[kind], g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = turn;
     g.userData.spot = { kind };
+    groups[kind] = g;
     scene.add(g);
     return g;
   };
@@ -213,10 +311,10 @@ function buildPlaces(steel, darkSteel) {
   credits = sign(7.4, 1.15);
   credits.mesh.position.set(0, 8.35, BACK + 0.3);
   scene.add(credits.mesh);
-  box(7.7, 1.4, 0.12, darkSteel, 0, 8.35, BACK + 0.15);
+  homeOnly.push(credits.mesh, box(7.7, 1.4, 0.12, darkSteel, 0, 8.35, BACK + 0.15));
 
-  // Race board: a chalkboard on two posts in the right-hand corner.
-  const b = place('board', 12.4, -5.4, -0.85);
+  // The calendar: a chalkboard on two posts in the right-hand corner.
+  const b = place('board');
   box(6.3, 4.4, 0.18, wood, 0, 3.9, -0.12, b);
   for (const x of [-2.9, 2.9]) box(0.22, 6.2, 0.22, wood, x, 3.1, -0.3, b);
   board = sign(5.9, 4);
@@ -224,7 +322,7 @@ function buildPlaces(steel, darkSteel) {
   b.add(board.mesh);
 
   // Junk yard: a way out into the glare on the left.
-  const d = place('shop', -12.4, -5.6, 0.8);
+  const d = place('shop');
   box(5.4, 5.6, 0.3, steel, 0, 2.8, -0.3, d);
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.5), new THREE.MeshBasicMaterial({ color: 0xffdca0 }));
   glare.position.set(0, 2.3, -0.13);
@@ -244,7 +342,7 @@ function buildPlaces(steel, darkSteel) {
   d.add(glow);
 
   // Mail order terminal, front left: a fat old screen on a steel desk.
-  const t = place('mail', -9.8, 1.2, 0.6);
+  const t = place('mail');
   box(3, 0.16, 1.6, steel, 0, 1.75, 0, t);
   for (const x of [-1.3, 1.3]) box(0.16, 1.7, 1.3, steel, x, 0.85, 0, t);
   box(2, 1.5, 1.1, std(0xb8ab8c, 0.7, 0), 0, 2.75, -0.15, t);
@@ -262,7 +360,7 @@ function buildPlaces(steel, darkSteel) {
   t.add(screen.mesh);
 
   // Workbench, front right: trims and paint.
-  const w = place('bench', 10.4, 3.4, -0.5);
+  const w = place('bench');
   box(5, 0.22, 1.9, wood, 0, 1.75, 0, w);
   for (const x of [-2.2, 2.2]) for (const z of [-0.7, 0.7]) box(0.2, 1.7, 0.2, wood, x, 0.85, z, w);
   box(1.5, 0.7, 0.7, std(0xa8231b, 0.4, 0.4), -1.4, 2.2, 0, w);
@@ -276,7 +374,7 @@ function buildPlaces(steel, darkSteel) {
   box(0.5, 0.4, 0.5, darkSteel, 2.1, 2.05, 0.3, w);
 
   // Engine bench, front right: a test stand bolted to the floor. showEngine puts the engine on it.
-  testStand = place('build', 7.9, 8, -0.3);
+  testStand = place('build');
   for (const x of [-0.9, 0.9]) {
     box(0.22, 1.1, 1.1, standMetal, x, 0.55, 0, testStand);
     box(0.5, 0.1, 1.5, darkSteel, x, 0.05, 0, testStand);
@@ -287,10 +385,10 @@ function buildPlaces(steel, darkSteel) {
   box(0.1, 1.1, 0.1, darkSteel, 1.75, 0.55, 0.8, testStand);
 
   // Sponsors: a cork board on the wall, with letters and stickers pinned to it.
-  const n = place('sponsors', -13.2, BACK + 0.2, 0);
-  box(4, 2.8, 0.14, wood, 0, 8.6, -0.1, n);
+  const n = place('sponsors');
+  box(4, 2.8, 0.14, wood, 0, PLACES.sponsors.y, -0.1, n);
   const cork = sign(3.7, 2.5, 120, false);
-  cork.mesh.position.set(0, 8.6, 0);
+  cork.mesh.position.set(0, PLACES.sponsors.y, 0);
   cork.paint((g, w, h) => {
     g.fillStyle = '#a87b4a'; g.fillRect(0, 0, w, h);
     [['#4a5230', 0.18, 0.3, -0.05], ['#ffc928', 0.5, 0.27, 0.03], ['#a01420', 0.82, 0.31, -0.02]].forEach(([color, x, y, turn]) => {
@@ -308,11 +406,11 @@ function buildPlaces(steel, darkSteel) {
   });
   n.add(cork.mesh);
 
-  // Pods: a roller door to the other bays, with a pod seen from above painted on it.
-  const p = place('pods', 13.2, BACK + 0.2, 0);
-  box(4, 2.8, 0.14, darkSteel, 0, 8.6, -0.1, p);
-  const door = sign(3.7, 2.5, 120, false);
-  door.mesh.position.set(0, 8.6, 0);
+  // Pods: a roller door to the other bays, big enough for one, with a pod seen from above painted on it.
+  const p = place('pods');
+  box(7.4, 5.3, 0.14, darkSteel, 0, 2.65, -0.1, p);
+  const door = sign(7, 4.73, 64, false);
+  door.mesh.position.set(0, 2.45, 0);
   door.paint((g, w, h) => {
     g.fillStyle = '#4d5a5e'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 20) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, y + 5, w, 3); }
@@ -330,45 +428,58 @@ function buildPlaces(steel, darkSteel) {
   p.add(door.mesh);
 
   // Pit crew: two droids waiting for work, front left.
-  const k = place('crew', -6.6, 6, 0.35);
+  const k = place('crew');
   const shell = std(0xc9b48a, 0.5, 0.3), band = std(0xd8572a, 0.6, 0.2), eye = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
   for (const [x, z, size, turn] of [[-0.75, 0, 1, 0.3], [0.75, -0.3, 0.78, -0.4]]) {
-    const droid = new THREE.Group();
+    const bot = new THREE.Group();
     const round = (top, bottom, h, y, material) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 18), material);
       m.position.y = y;
       m.castShadow = m.receiveShadow = true;
-      droid.add(m);
+      bot.add(m);
     };
     round(0.42, 0.34, 0.9, 0.95, shell);
     round(0.44, 0.44, 0.12, 1.2, band);
     round(0.1, 0.1, 0.2, 1.5, darkSteel);
     round(0.5, 0.4, 0.16, 1.66, shell);
-    box(0.34, 0.12, 0.06, eye, 0, 1.67, 0.46, droid);
+    box(0.34, 0.12, 0.06, eye, 0, 1.67, 0.46, bot);
     for (const side of [-1, 1]) {
-      box(0.12, 0.6, 0.14, darkSteel, side * 0.2, 0.3, 0, droid);
-      box(0.24, 0.1, 0.42, darkSteel, side * 0.2, 0.05, 0.08, droid);
-      box(0.1, 0.62, 0.1, steel, side * 0.52, 0.95, 0.06, droid);
+      box(0.12, 0.6, 0.14, darkSteel, side * 0.2, 0.3, 0, bot);
+      box(0.24, 0.1, 0.42, darkSteel, side * 0.2, 0.05, 0.08, bot);
+      box(0.1, 0.62, 0.1, steel, side * 0.52, 0.95, 0.06, bot);
     }
-    droid.position.set(x, 0, z);
-    droid.rotation.y = turn;
-    droid.scale.setScalar(size);
-    k.add(droid);
+    bot.position.set(x, 0, z);
+    bot.rotation.y = turn;
+    bot.scale.setScalar(size);
+    k.add(bot);
   }
 
-  // Home track: its map, framed on the wall over the rack.
-  const h = place('home', -7.7, BACK + 0.2, 0);
-  box(5, 3, 0.14, wood, 0, 8.75, 0, h);
+  // Home track: its map, framed on the right-hand wall.
+  const h = place('home');
+  box(5, 3, 0.14, wood, 0, PLACES.home.y, 0, h);
   map = sign(4.7, 2.7, 110);
-  map.mesh.position.set(0, 8.75, 0.09);
+  map.mesh.position.set(0, PLACES.home.y, 0.09);
   h.add(map.mesh);
 
-  // The season: the league's table, framed on the other side of the credits sign.
-  const s = place('season', 7.7, BACK + 0.2, 0);
-  box(5, 3, 0.14, wood, 0, 8.75, 0, s);
+  // The season: the league's table, framed next to the map.
+  const s = place('season');
+  box(5, 3, 0.14, wood, 0, PLACES.season.y, 0, s);
   league = sign(4.7, 2.7, 110);
-  league.mesh.position.set(0, 8.75, 0.09);
+  league.mesh.position.set(0, PLACES.season.y, 0.09);
   s.add(league.mesh);
+
+  // The way out: a door in the front wall, daylight through its window.
+  const o = place('leave');
+  box(3.9, 5.3, 0.3, darkSteel, 0, 2.65, 0, o);
+  box(3.3, 4.8, 0.12, std(0x7a3a1c, 0.6, 0.3), 0, 2.4, 0.16, o);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.1), new THREE.MeshBasicMaterial({ color: 0xffdca0 }));
+  pane.position.set(0, 3.5, 0.24);
+  o.add(pane);
+  box(0.7, 0.1, 0.16, std(0xc9b48a, 0.4, 0.6), 1.05, 2.1, 0.28, o);
+  const out = sign(3.3, 0.6);
+  out.mesh.position.set(0, 5.6, 0.1);
+  out.paint((g, w, h) => plate(g, w, h, 'MAIN MENU', '#3a2413', '#ffcf8a'));
+  o.add(out.mesh);
 }
 
 function plate(g, w, h, text, back, front) {
@@ -383,19 +494,23 @@ function plate(g, w, h, text, back, front) {
 /** The credits sign. */
 export function showSign(text) { credits?.paint((g, w, h) => plate(g, w, h, text, '#1c130b', '#ffcf8a')); }
 
-/** The race board: a heading and chalk lines under it. */
-export function showBoard(lines) {
+/** The calendar's board: a heading, and a line of chalk for each event: { text, how, state: 'done' | 'now' | '', scores }. */
+export function showBoard({ title, rows }) {
   board?.paint((g, w, h) => {
     g.fillStyle = '#1d2a22'; g.fillRect(0, 0, w, h);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#ffcf8a'; g.font = `700 58px ${STENCIL}`;
-    g.fillText('RACE BOARD', w / 2, 52);
-    g.fillRect(40, 92, w - 80, 3);
-    lines.forEach((line, i) => {
-      g.fillStyle = i ? '#cfd8c8' : '#fff6e4';
-      let size = i ? 34 : 46;
-      do { g.font = `${i ? 400 : 700} ${size}px ${STENCIL}`; size--; } while (g.measureText(line).width > w - 50 && size > 12);
-      g.fillText(line, w / 2, 145 + i * 54);
+    g.fillStyle = '#ffcf8a'; g.font = `700 34px ${STENCIL}`;
+    g.fillText(title, w / 2, 28);
+    g.fillRect(24, 50, w - 48, 2);
+    const step = (h - 62) / rows.length;
+    rows.forEach(({ text, how, state, scores }, i) => {
+      const y = 58 + step * (i + 0.5);
+      g.fillStyle = state === 'now' ? '#ffcf8a' : state === 'done' ? '#6f8374' : scores ? '#fff6e4' : '#a9b8ab';
+      g.font = `${scores ? 700 : 400} 21px ${STENCIL}`;
+      g.textAlign = 'left';
+      g.fillText(text, 22, y, w - 170);
+      g.textAlign = 'right';
+      g.fillText(how, w - 22, y, 120);
     });
   });
 }
@@ -462,6 +577,7 @@ export function showPod(spec) {
   pod.cockpit.position.y = HOVER * 0.92;
   pod.updateLinks();
   pod.root.userData.spec = spec;
+  measurePod(spec);
   scene.add(pod.root);
   // Trestles under both engines and the cockpit.
   stands = new THREE.Group();
@@ -499,13 +615,15 @@ export function showEngine(item) {
 /** Is the stand in the room? Not while its engine is in pieces on the bench (benchView.js), or the bench is shut. */
 export function showStand(there) { if (testStand) testStand.visible = there; }
 
-/** Fills the racks: items is every spare, each { id, slot, part }. */
+/** Fills the racks, or the crates on the road: items is every spare there, each { id, slot, part }. */
 export function showSpares(items) {
   if (!built) build();
   hovered = null;
   outline.visible = false;
   for (const m of spareModels) { spares.remove(m.root); m.dispose(); }
   spareModels = [];
+  for (const o of [...crates.children]) { crates.remove(o); /** @type {any} */ (o).geometry.dispose(); }
+  if (road) { items.slice(0, CRATES).forEach(onCrate); return; }
   for (const [slot, name] of SLOTS) {
     const bay = bays[slot];
     if (!bay) continue;
@@ -532,6 +650,21 @@ export function showSpares(items) {
   }
 }
 
+const CRATES = 6, CRATE = { gap: 3.1, w: 2.7, h: 1, d: 2, z: -7.5 };
+const crateWood = std(0x7a5a38, 0.9);
+/** A packed part on a crate of its own, in a row behind your pod. */
+function onCrate(item, i, all) {
+  const x = 3 + (i - (all.length - 1) / 2) * CRATE.gap, model = PodFactory.buildPart(item.slot, item.part, item.build);
+  box(CRATE.w, CRATE.h, CRATE.d, crateWood, x, CRATE.h / 2, CRATE.z, crates);
+  const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
+  model.root.scale.setScalar(Math.min(1.25, CRATE.w * 0.95 / size.x, 2 / size.y, CRATE.d / size.z));
+  const bounds = new THREE.Box3().setFromObject(model.root), middle = bounds.getCenter(new THREE.Vector3());
+  model.root.position.set(x - middle.x, CRATE.h - bounds.min.y, CRATE.z - middle.z);
+  model.root.userData.spot = { kind: 'slot', slot: item.slot, item: item.id };
+  spares.add(model.root);
+  spareModels.push(model);
+}
+
 function paintLabel(bay, lit) {
   bay.label.paint((g, w, h) => plate(g, w, h, `${bay.name}${bay.count ? ` x${bay.count}` : ''}`.toUpperCase(), lit ? '#ffcf8a' : '#2a1d12', lit ? '#20140a' : bay.count ? '#ffcf8a' : '#8f7250'));
 }
@@ -547,31 +680,80 @@ export function lightBay(slot) {
   }
 }
 
-/** Where the camera goes: 'pod', a place, or a slot's bay on the rack (the pod, for the hull). */
+/** Where you stand for a place, facing it: [x, y, z] and what you look at. @returns {[number, number, number][]} */
+function before(kind) {
+  const { x, z, y, turn, out } = PLACES[kind];
+  return [[x + Math.sin(turn) * out, EYE, z + Math.cos(turn) * out], [x, y, z]];
+}
+
+/** Puts you where you come in, or in front of a place (unless you are there already: near is close enough). */
+export function stand(kind = null, near = 0) {
+  /** @type {[number, number, number][]} */
+  const [at, to] = PLACES[kind] ? before(kind) : [[START[0], EYE, START[1]], [POD_AT.x, 2.2, POD_AT.z]];
+  if (Math.hypot(walker.x - at[0], walker.z - at[2]) < near) return;
+  const { yaw, pitch } = looking(at, to);
+  placeWalker(at[0], at[2], yaw, pitch);
+}
+
+/** What you can't walk through: the walls, the rack, the places that are there and your pod. On the road the crates and the spare pod too. */
+export function solids() {
+  /** @type {import('./hangarWalk.js').Solid[]} */
+  const things = Object.entries(PLACES).filter(([kind]) => groups[kind].visible).map(([, { x, z, turn, size: [w, d] }]) => ({ x, z, w, d, turn }));
+  const depth = 0.3 + RACK_DEPTH;
+  things.push({ x: 0, z: BACK - 5, w: 60, d: 10 }, { x: 0, z: FRONT + 5, w: 60, d: 10 });
+  if (!road) things.push({ x: 0, z: BACK + depth / 2, w: RACK_WIDTH + 0.2, d: depth });
+  for (const { position: { x, z } } of crates.children) things.push({ x, z, w: CRATE.w, d: CRATE.d });
+  if (sparePod) things.push(SPARE_AT);
+  for (const side of [-1, 1]) {
+    things.push({ x: side * (SIDE + 5), z: 6, w: 10, d: 60 });
+    for (const z of [-8, 0, 8]) things.push({ x: side * 17.5, z, w: 0.5, d: 0.5 });
+  }
+  return things.concat(podSolids);
+}
+let podSolids = [];
+
+/** Your pod on its stands as three boxes: the engines, the cockpit, and the tethers between them. */
+function measurePod(spec) {
+  const { engine: e, cockpit: c } = spec, back = pod.engines[1].base.x - e.length / 2, cx = pod.cockpitBase.x, nose = cx + c.length / 2;
+  const on = (x, w, d) => ({ x: POD_AT.x + x * Math.cos(POD_TURN), z: POD_AT.z - x * Math.sin(POD_TURN), w, d, turn: POD_TURN });
+  podSolids = [on(pod.engines[1].base.x, e.length, 2 * (Math.abs(pod.engines[1].base.z) + e.bodyRadius)), on(cx, c.length, c.width * 1.3)];
+  if (back > nose) podSolids.push(on((back + nose) / 2, back - nose, 1.6));
+}
+
+/** On foot, the camera is your eyes. Coming off a panel it gets there in a moment. */
+let onFoot = false, settled = 0;
+export function walk(on) {
+  if (on && !onFoot) settled = 0;
+  onFoot = on;
+}
+
+/** Where the camera goes: 'pod', another of VIEWS, a place, or a slot's bay on the rack (the pod, for the hull). */
 export function lookAt(view, slot = null) {
-  if (bays[slot]) {
+  if (bays[slot] && !road) {
     const x = bays[slot].centre.x;
     wantPos.set(x * 0.3, 7.6, 18.2);
     wantLook.set(x * 0.22, 3.3, -3);
   } else {
-    wantPos.set(...VIEWS[view][0]);
-    wantLook.set(...VIEWS[view][1]);
+    const [at, to] = PLACES[view] ? before(view) : VIEWS[view];
+    wantPos.set(...at);
+    wantLook.set(...to);
   }
 }
-export function snap() { camPos.copy(wantPos); camLook.copy(wantLook); inset.left = inset.wantLeft; inset.right = inset.wantRight; }
+export function snap() { if (onFoot) { settled = 1; followWalker(); } camPos.copy(wantPos); camLook.copy(wantLook); inset.left = inset.wantLeft; inset.right = inset.wantRight; }
 
 /** How much of the screen the panels cover, so the view is centred in what is left. */
 export function setInset(left, right) { inset.wantLeft = left; inset.wantRight = right; }
 
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), local = new THREE.Vector3();
 
-/** What is under a point on the screen: a spot, or null. */
-export function spotAt(x, y) {
+/** What is under a point on the screen, no further off than reach: a spot, or null. */
+export function spotAt(x, y, reach = Infinity) {
   if (!built || !pod) return null;
   pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(pointer, camera);
   for (const hit of ray.intersectObjects(scene.children.filter((o) => o.visible), true)) {
     if (hit.object === outline) continue;
+    if (hit.distance > reach) return null;
     let slot = null;
     for (let o = hit.object; o; o = o.parent) {
       if (o.userData.spot) {
@@ -589,6 +771,36 @@ export function spotAt(x, y) {
   }
   return null;
 }
+
+const REACH = 8.5, POD_REACH = 7;          // how close you have to be to use a place, and a part of the pod
+/**
+ * What is in front of you on foot: what the middle of the screen is on, or failing that the part of the pod or the place
+ * nearest to it, so that nobody has to aim well with a stick.
+ */
+export function aim() {
+  const on = spotAt(innerWidth / 2, innerHeight / 2, REACH);
+  if (on || !pod) return on;
+  camera.getWorldDirection(gaze);
+  let best = null, least = 1;
+  // off: how far from the middle, against how far it may be.
+  const consider = (spot, object, reach, wide) => {
+    local.sub(camera.position);
+    const off = local.angleTo(gaze) / wide;
+    if (local.length() < reach && off < least) { least = off; best = { spot, object }; }
+  };
+  for (const [slot, p] of Object.entries(anchors())) {
+    pod.root.localToWorld(local.set(...p));
+    consider({ kind: 'slot', slot }, null, POD_REACH, 0.2);
+  }
+  for (const o of scene.children) {
+    const kind = o.userData.spot?.kind, at = PLACES[kind];
+    if (!at || !o.visible) continue;
+    local.set(at.x, at.y, at.z);
+    consider({ kind }, o, REACH, 0.55);
+  }
+  return best;
+}
+const gaze = new THREE.Vector3();
 
 /** Which slot a piece of the pod without its own tag belongs to: along an engine it goes nozzle, body, compressor, intake. */
 function podSlot(hit) {
@@ -631,9 +843,6 @@ function anchors() {
     tank: [cx - c.length * 0.35, HOVER * 0.85, c.width * 0.8],
   };
 }
-/** Where each place's name tag hangs, in the hangar. */
-/** @type {Record<string, [number, number, number]>} */
-const PLACE_ANCHORS = { board: [12.4, 6.7, -5.4], shop: [-12.4, 6.2, -5.6], bench: [10.4, 3.2, 3.4], mail: [-9.8, 4.4, 1.2], crew: [-6.6, 2.4, 6], build: [7.9, 2.9, 8], home: [-7.7, 10.7, BACK + 0.4], season: [7.7, 10.7, BACK + 0.4], sponsors: [-13.2, 10.7, BACK + 0.4], pods: [13.2, 10.7, BACK + 0.4] };
 
 const project = (v) => {
   v.project(camera);
@@ -645,14 +854,24 @@ export function tagPoints() {
   if (!pod) return out;
   const v = new THREE.Vector3();
   for (const [slot, p] of Object.entries(anchors())) out[slot] = project(pod.root.localToWorld(v.set(...p)));
-  for (const [kind, p] of Object.entries(PLACE_ANCHORS)) out[kind] = project(v.set(...p));
+  for (const [kind, { x, z, tag }] of Object.entries(PLACES)) out[kind] = project(v.set(x, tag, z));
   return out;
 }
 
+/** Points the camera's wishes at what your eyes see. */
+function followWalker() {
+  wantPos.set(walker.x, EYE, walker.z);
+  const flat = Math.cos(walker.pitch);
+  wantLook.set(-Math.sin(walker.yaw) * flat, Math.sin(walker.pitch), -Math.cos(walker.yaw) * flat).multiplyScalar(8).add(wantPos);
+}
+
+const WALK_FOV = 58, SETTLE = 0.45;        // seconds from a panel's view back to your own eyes
 /** Moves the camera and draws the hangar. */
 export function drawHangar(dt) {
   if (!pod) return;
-  const ease = 1 - Math.exp(-5 * dt);
+  let ease = 1 - Math.exp(-5 * dt);
+  // On foot nothing may lag behind the stick, once the camera is there.
+  if (onFoot) { followWalker(); settled = Math.min(1, settled + dt / SETTLE); ease = Math.max(ease, settled ** 3); }
   camPos.lerp(wantPos, ease);
   camLook.lerp(wantLook, ease);
   inset.left += (inset.wantLeft - inset.left) * ease;
@@ -661,7 +880,9 @@ export function drawHangar(dt) {
   camera.aspect = w / h;
   // A narrower gap between the panels: a wider lens, so the same things stay in view.
   const free = Math.max(0.35, (w - inset.left - inset.right) / w);
-  camera.fov = Math.min(66, 2 * Math.atan(Math.tan(0.367) * Math.max(1, (inset.wantLeft ? 1.45 : 1.75) / (camera.aspect * free))) * 180 / Math.PI);
+  const wide = Math.min(66, 2 * Math.atan(Math.tan(0.367) * Math.max(1, (inset.wantLeft ? 1.45 : 1.75) / (camera.aspect * free))) * 180 / Math.PI);
+  fov += ((onFoot ? WALK_FOV : wide) - fov) * ease;
+  camera.fov = fov;
   camera.setViewOffset(w, h, (inset.right - inset.left) / 2, 0, w, h);      // also updates the projection
   camera.position.copy(camPos);
   camera.lookAt(camLook);

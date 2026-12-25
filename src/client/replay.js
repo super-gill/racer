@@ -11,19 +11,20 @@ import { Pod } from '../shared/pod.js';
 import { race, pods, simStep, standings } from '../shared/race.js';
 import { makeRoom } from './podRig.js';
 import { simEvents } from '../shared/events.js';
-import { ReplayTape } from '../shared/replayTape.js';
+import { ReplayTape, ROW_DT } from '../shared/replayTape.js';
 import { isSprint } from '../shared/tracks.js';
 import { trackInfo, raceLaps } from '../shared/track.js';
 import { clamp, formatTime } from '../shared/utils.js';
-import { camera } from './scene.js';
+import { camera, standBack } from './scene.js';
 import { particles, clearGroundMarks, COLORS } from './effects.js';
 import { grit } from './grit.js';
 import { keepScars, scarsAt } from './scars.js';
 import { updateHazardView } from './hazardView.js';
 import { audio } from './audio.js';
 import { newWindow } from './windowCracks.js';
-import { CHASE_VIEWS, chaseViewName, view, snapCamera, updateCamera } from './camera.js';
-import { watchFromTrackside, leaveTrackside } from './tracksideCamera.js';
+import { CHASE_VIEWS, chaseViewName, view, snapCamera, updateCamera, useLens } from './camera.js';
+import { turnLens, moveLens, resetLens, lensAngle, lensName } from './replayLens.js';
+import { watchFromTrackside, watchFromGround, leaveTrackside } from './tracksideCamera.js';
 import { setFollowed } from './raceView.js';
 import { handleEvents } from './raceEvents.js';
 import { pressKey } from './input.js';
@@ -33,12 +34,14 @@ import { client } from './state.js';
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4];
 const SKIP = 5;                    // seconds
 const RUN_UP = 2.5;                // seconds played unseen before the moment jumped to, so smoke and swinging parts are as they were
+const HAZE_FROM = 260;              // units: a camera further off than this looks through clear air for the rest of the way
 const STEP = 1 / 30;               // the models are moved at least this often, whatever the speed
 const AFTER_YOU = 60;              // seconds the tape goes on for after your own race is over, while others are still flying
 
-/** What C goes through: the trackside cameras, the race's own views, and straight down. @type {any[]} */
+/** What C goes through: the trackside cameras, one on the ground, the race's own views, and straight down. @type {any[]} */
 const CAMERAS = [
-  { name: 'Trackside', trackside: true },
+  { name: 'Trackside', still: watchFromTrackside },
+  { name: 'Ground', still: watchFromGround },
   ...CHASE_VIEWS.map((v, i) => ({ name: chaseViewName(v), mode: 'chase', chaseView: i })),
   { name: 'From above', mode: 'north' },
 ];
@@ -71,10 +74,13 @@ export function startReplay() {
   on = {
     time: 0, row: 0, speed: SPEEDS.indexOf(1), playing: true, camera: 0, cut: true, jump: 0,
     byId: new Map(cast.map((pod) => [pod.id, pod])),
+    spare: new Pod({ ...pods[0], ai: { ...pods[0].ai } }),        // for looking ahead on the tape
     scars: keepScars(),                 // the race's own, to fill in what comes before a moment jumped to
     live: { pods: [...pods], race: { ...race }, view: { ...view } },
   };
   putOnTrack(cast);
+  resetLens();
+  useLens(lensAngle);
   client.replay = { leave: leaveReplay, get time() { return on.time; }, length: tape.length };
   $('results-screen').classList.remove('show');
   $('replay-seek').max = tape.length;
@@ -86,6 +92,9 @@ export function startReplay() {
 function leaveReplay() {
   const { live, scars } = on;
   useCamera(null);
+  useLens(null);
+  standBack(0);
+  particles.setView(null, 0);
   Object.assign(view, live.view);
   on = null;
   client.replay = null;
@@ -155,12 +164,21 @@ function jumpTo(time) {
 /** One of CAMERAS, or null as the replay ends. */
 function useCamera(pick) {
   leaveTrackside();
-  if (pick && !pick.trackside) {
+  if (pick && !pick.still) {
     view.cameraMode = pick.mode;
     view.chaseView = pick.chaseView ?? view.chaseView;
   }
   on.cut = true;
 }
+
+/** The pod being watched as it will be this many seconds on. Always the same object. */
+function later(seconds) {
+  tape.showPod(tape.rowAt(on.time) + Math.round(seconds / ROW_DT), pods.indexOf(client.followed), on.spare);
+  return on.spare;
+}
+
+/** The lens is the seat's own there. */
+const inCockpit = () => document.body.classList.contains('in-cockpit');
 
 /** Every frame while watching, in place of the race. */
 export function playReplay(dt) {
@@ -170,11 +188,15 @@ export function playReplay(dt) {
   if (on.time >= tape.length) on.playing = false;
   updateHazardView(race.time, seconds, camera, { particles, COLORS });
   const pod = client.followed;
-  if (CAMERAS[on.camera].trackside) watchFromTrackside(pod, seconds, on.cut);
+  const { still } = CAMERAS[on.camera];
+  moveLens(dt);
+  if (still) still(pod, seconds, on.cut, later);
   else {
     if (on.cut) snapCamera();
     updateCamera(dt, client.views.get(pod.id));
+    if (!inCockpit()) particles.setView(camera.fov, 0);
   }
+  standBack(Math.max(0, Math.hypot(camera.position.x - pod.x, camera.position.y, camera.position.z - pod.y) - HAZE_FROM));
   on.cut = false;
   showBar(pod);
 }
@@ -194,6 +216,7 @@ function showBar(pod) {
   write('replay-time', `${formatTime(on.time)} / ${formatTime(tape.length)}`);
   write('replay-speed', `${SPEEDS[on.speed]}x`);
   write('replay-camera', CAMERAS[on.camera].name);
+  write('replay-lens', inCockpit() ? 'Cockpit lens' : lensName());
   $('replay-seek').value = on.time;
 }
 
@@ -213,6 +236,8 @@ export function replayKeys(pressed) {
     on.camera = (on.camera + 1) % CAMERAS.length;
     useCamera(CAMERAS[on.camera]);
   }
+  const longer = pressed.has('BracketRight'), wider = pressed.has('BracketLeft');
+  if ((longer || wider || pressed.has('KeyL')) && !inCockpit()) turnLens(Number(longer) - Number(wider), camera.fov);
   if (pressed.has('Tab')) {
     setFollowed(pods[(pods.indexOf(client.followed) + 1) % pods.length]);
     on.cut = true;

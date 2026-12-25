@@ -34,7 +34,7 @@ export const LEGENDS = {
   },
   kettle: {
     name: 'The Kettle', sort: 'extreme', pilot: 'Mother Brannigan',
-    says: 'Runs on steam, coal and spite. It weighs as much as three pods and it does not go round things.',
+    says: 'Runs on steam, coal and spite. It weighs as much as three frames and it does not go round things.',
     parts: { hull: 'legend', engines: 'haulmaster', compressor: 'low', intakes: 'snorkel', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'none', tank: 'long' }, countsAs: { hull: 'digger' },
     stats: { mass: 0.64, thrust: 0.24, toughness: 0.75, shove: 1.5, heat: -0.3, rough: -0.4, engineDamage: 0.45, cockpitDamage: 0.27625, spool: -0.15, grip: 0.17, turn: 0.43, drag: 0.03, damping: 0.04 },
     look: { engine: { length: 4.2, bodyRadius: 0.72, bulge: 0.02, spacing: 2.3 }, cockpit: { shape: 'tub', length: 6, width: 1.15, distance: 7.2, slabs: true }, links: { tether: 'struts', coupling: 'bar' } },
@@ -74,7 +74,7 @@ export const LEGENDS = {
   },
   meridian: {
     name: 'The Meridian', sort: 'serious', pilot: 'The Curator',
-    says: 'The Old Empire built it to open its last Grand Championship, and lost. It has been waiting for a champion ever since.',
+    says: 'The Old Dominion built it to open its last Grand Championship, and lost. It has been waiting for a champion ever since.',
     parts: { hull: 'legend', engines: 'strada', compressor: 'high', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'slab', fins: 'blades', tank: 'long' },
     stats: { thrust: 0.07, drag: -0.03, grip: 0.12, redLine: 0.05, heat: -0.1, wear: -0.3, toughness: 0.1, turn: 0.05 },
     look: { engine: { length: 5.6, bodyRadius: 0.56, bulge: 0.05, spacing: 2.6 }, cockpit: { shape: 'teardrop', length: 4.8, width: 0.9, distance: 7.6 } },

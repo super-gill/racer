@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, engines scraping the ground, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
- * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, a championship on the road, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -31,7 +31,8 @@ const check = (name, ok, detail = '') => {
 
 async function launch() {
   // Software drawing: slow, but the same on every machine, with or without a graphics card.
-  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
+  // Sound goes nowhere rather than to the machine's sound device: a build machine has none, and Chrome reports that as an error on the page.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required'];
   for (const channel of ['chrome', 'msedge']) {
     try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
   }
@@ -221,13 +222,26 @@ const parts = {
     await page.waitForFunction(() => document.getElementById('replay-speed').textContent === '0.5x');
     check('it skips and slows down', true);
     const views = new Set([await text('#replay-camera')]);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const was = await text('#replay-camera');
       await page.keyboard.press('c');
       await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, was);
       views.add(await text('#replay-camera'));
     }
-    check('C goes through the cameras', views.size === 6 && views.has('Trackside') && views.has('Cockpit'), [...views].join(', '));
+    check('C goes through the cameras', views.size === 7 && views.has('Trackside') && views.has('Ground') && views.has('Cockpit'), [...views].join(', '));
+    const lens = (name) => page.waitForFunction((n) => document.getElementById('replay-lens').textContent === n, name);
+    await lens('Auto lens');
+    for (const [key, end] of [[']', '400 mm'], ['[', '12 mm']]) {
+      for (let i = 0; i < 12 && await text('#replay-lens') !== end; i++) {
+        const was = await text('#replay-lens');
+        await page.keyboard.press(key);
+        await page.waitForFunction((w) => document.getElementById('replay-lens').textContent !== w, was);
+      }
+      await lens(end);
+    }
+    await page.keyboard.press('l');
+    await lens('Auto lens');
+    check('the lens goes from long to wide, and back to the camera\'s own', true);
     const who = await text('#replay-who');
     await page.keyboard.press('Tab');
     await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
@@ -633,7 +647,7 @@ const parts = {
   async padReplay(browser, errors) {
     const { page, text, shown, hidden, toast, finish } = await open(browser, '?solo&autodrive', errors);
     const { frames, press } = await madeUpPad(page);
-    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, OPTIONS = 9, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, R1 = 5, OPTIONS = 9, R3 = 11, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
     await toast('Controller found');
     await press(TOUCHPAD); await toast('Controller: Twin sticks');       // so that losing the controller matters
@@ -659,6 +673,12 @@ const parts = {
     const camera = await text('#replay-camera'), who = await text('#replay-who');
     await press(TRIANGLE);
     await page.waitForFunction((w) => document.getElementById('replay-camera').textContent !== w, camera);
+    const mm = () => page.evaluate(() => parseInt(document.getElementById('replay-lens').textContent));
+    await press(R1); const long = await mm();
+    await press(L1); await press(L1); const wide = await mm();
+    check('L1 and R1 turn the lens', wide < long, `${wide} mm, ${long} mm`);
+    await press(R3);
+    await page.waitForFunction(() => document.getElementById('replay-lens').textContent === 'Auto lens');
     await press(SQUARE);
     await page.waitForFunction((w) => document.getElementById('replay-who').textContent.split(' ')[0] !== w.split(' ')[0], who);
     await press(OPTIONS);
@@ -1015,16 +1035,18 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
-    await click('#hangar-panel [data-do="go"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    check('a season starts with an open race', /Open (race|sprint)/.test(await text('#hangar-panel')));
+    await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await finish();
     const paid = await career();
-    check('a career race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
+    check('an open race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
     check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
     await page.keyboard.press('Enter');
     await shown('#hangar');
-    check('and goes back to the hangar', true);
+    const opened = await career();
+    check('and goes back to the hangar, scoring nothing and moving the calendar on', opened.season.at === 1 && !opened.season.points.you, JSON.stringify(opened.season.results));
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await click('#hangar-panel [data-do="seasongo"]');
@@ -1059,8 +1081,8 @@ const parts = {
         [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
         delete c.season.calendar;
         c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
-        C.skipLeagueEvent(c);
-        if (S.eventInfo(c.season.calendar[c.season.at]).name !== 'Dash Trophy') C.skipLeagueEvent(c), C.skipLeagueEvent(c);
+        while (!c.season.calendar[c.season.at].cup) C.skipLeagueEvent(c);
+        if (S.eventInfo(c.season.calendar[c.season.at]).name !== 'Dash Trophy') do C.skipLeagueEvent(c); while (!c.season.calendar[c.season.at].cup);
         if (S.eventInfo(c.season.calendar[c.season.at]).name === 'Dash Trophy') break;
       }
       store.saveCareer(c);
@@ -1079,7 +1101,7 @@ const parts = {
     await page.keyboard.press('Escape');
     await shown('#hangar');
     const { run } = (await career()).season;
-    check('Esc between races goes to the hangar, with the championship under way', run.t.round === 1 && run.own && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
+    check('Esc between races goes to the road garage, with the championship under way', run.t.round === 1 && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
 
     await go('?menu=settings');
     await click('[data-go="reset"]');
@@ -1088,6 +1110,235 @@ const parts = {
     await shown('#hangar');
     const fresh = await career();
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
+  },
+
+  /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */
+  async road(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
+    const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
+    await shown('#hangar');
+    // The Territory Series, where a spare pod may come along: its first championship is next, with a second pod in a bay.
+    await page.evaluate(async () => {
+      const [C, B, Shops, store] = await Promise.all(['shared/career.js', 'shared/podBays.js', 'shared/shops.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      let c = C.newCareer(3);
+      const [yard, territory] = c.season.leagues;
+      [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+      delete c.season.calendar;
+      c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
+      while (!c.season.calendar[c.season.at].cup) C.skipLeagueEvent(c);
+      c.credits = 30000;
+      const ok = [B.buyBay(c), B.buyFactory(c, 'sharktooth'), Shops.orderParts(c, ['new:compressor:stock'])];
+      if (ok.some((x) => x?.ok === false)) throw new Error(JSON.stringify(ok));
+      c.credits = 0;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await place('board');
+    const rows = await page.locator('#hangar-panel .calendar tr').count();
+    check('the calendar shows the whole season', rows === 12 && await page.locator('#hangar-panel .calendar tr.me').count() === 1, `${rows} events`);
+    await shot('calendar');
+    await place('season');
+    await click('#hangar-panel [data-do="page"][data-id="pack"]');
+    await shot('pack');
+    await click('#hangar-panel [data-do="pack"]');
+    await click('#hangar-panel [data-do="packpod"]');
+    const packed = (await career()).season.pack;
+    check('a part and a spare pod are packed', packed.parts.length === 1 && !!packed.spare, JSON.stringify(packed));
+    await click('#hangar-panel [data-do="page"][data-id="next"]');
+    await shot('next');
+    await click('#hangar-panel [data-do="seasongo"]');
+    await hidden('#hangar');
+    const had = (await career()).credits;
+    await finish();
+    check('the prize is held until the championship is over', (await career()).credits === had, await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+    const tags = () => page.evaluate(() => [...document.querySelectorAll('#hangar-tags .place')].map((t) => /** @type {any} */ (t).dataset.tag).join());
+    check('after a race you are in the road garage, with no shops', await tags() === 'season,board,bench,leave', await tags());
+    await shot('road-panel');
+    await click('#hangar-panel [data-do="close"]');
+    await hidden('#hangar-panel');
+    await shot('road');
+
+    // Wrecked, with no money: the crew mend it on the tab, or the spare takes over.
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+      for (const it of c.items) it.cond = Math.min(it.cond, 0.5);      // the spare pod's parts too
+      c.season.run.wrecked = true;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await place('season');
+    await shot('wrecked');
+    const own = (await career()).pod.name;
+    await click('#hangar-panel [data-do="usespare"]');
+    const swapped = await career();
+    check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
+    await click('#hangar-panel [data-do="close"]');
+    await click('#hangar-bar [data-do="fix"]');
+    const mended = await career();
+    check('repairs go on the crew\'s tab', mended.tab > 0 && mended.credits === 0, `${mended.tab} cr`);
+    await shot('tab');
+
+    // Every place in the tent can be walked to, and is offered to a controller there.
+    const { press } = await madeUpPad(page);
+    const wrong = await page.evaluate(async () => {
+      const room = await import(new URL('client/hangarScene.js', document.baseURI).href), walk = await import(new URL('client/hangarWalk.js', document.baseURI).href);
+      const solids = room.solids(), clear = (x, z) => solids.every((s) => { const [a, b] = walk.pushOut(x, z, s); return a === x && b === z; });
+      room.stand();
+      const start = [Math.round(walk.walker.x * 2), Math.round(walk.walker.z * 2)], seen = new Set([start.join()]), queue = [start], out = [];
+      while (queue.length && seen.size < 6000) {
+        const [i, j] = queue.pop();
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const next = [i + di, j + dj], key = next.join();
+          if (!seen.has(key) && clear(next[0] / 2, next[1] / 2)) { seen.add(key); queue.push(next); }
+        }
+      }
+      if (seen.size > 5000) out.push('a way out through the walls');
+      for (const kind of ['season', 'board', 'bench', 'leave']) {
+        room.stand(kind);
+        const { x, z } = walk.walker;
+        if (!clear(x, z) || ![0, 1].some((a) => [0, 1].some((b) => seen.has(`${Math.floor(x * 2) + a},${Math.floor(z * 2) + b}`)))) out.push(kind);
+      }
+      room.stand('season');
+      return out;
+    });
+    check('you can walk to every place in the tent', !wrong.length, wrong.join(', '));
+    await page.waitForFunction(() => document.getElementById('hangar-use').textContent.includes('Season'));
+    await press(0); await shown('#hangar-panel');
+    check('and Cross on the season board has the next race ready', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'seasongo'), await text('#hangar-panel [data-do="seasongo"]'));
+
+    // To the end of it: paid then, with the tab taken out, and home again with your own pod.
+    const rounds = await page.evaluate(async () => (await import(new URL('shared/season.js', document.baseURI).href)).eventInfo(JSON.parse(localStorage.getItem('pod-proto.career.v2')).season.calendar.find((e) => e.cup)).tracks.length);
+    for (let i = 1; i < rounds; i++) {
+      await place('season');
+      await click('#hangar-panel [data-do="seasongo"]');
+      await hidden('#hangar');
+      await finish();
+      await page.keyboard.press('Enter');
+      await shown('#standings-screen');
+      if (i === rounds - 1) { await shot('paid'); check('the end of it lists the winnings and the tab', /winnings/i.test(await text('#standings-pay')) && /tab/i.test(await text('#standings-pay')), await text('#standings-pay')); }
+      await page.keyboard.press('Enter');
+      await shown('#hangar');
+    }
+    const home = await career();
+    check('home again: paid, with your own pod on the stands and the shops back', (home.credits > 0 || home.tab < mended.tab) && home.pod.name === own && !home.season.run && (await tags()).includes('shop'), `${home.credits} cr, ${home.tab} on the tab`);
+  },
+
+  /** The hangar on foot: a controller first, then the keys and the mouse. */
+  async walk(browser, errors) {
+    const { page, text, shown, hidden, toast } = await open(browser, '?menu=hangar', errors);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, TRIANGLE = 3, R1 = 5, OPTIONS = 9, DOWN = 13, RIGHT = 15;
+    await toast('Controller found');
+    await page.evaluate(async () => { window.__walker = (await import(new URL('client/hangarWalk.js', document.baseURI).href)).walker; });
+    const me = () => page.evaluate(() => ({ x: __walker.x, z: __walker.z, yaw: __walker.yaw }));
+    const stand = (kind) => page.evaluate(async (k) => { (await import(new URL('client/hangarScene.js', document.baseURI).href)).stand(k); }, kind);
+    const offers = (what) => page.waitForFunction((w) => document.getElementById('hangar-use').textContent.includes(w), what);
+    const stick = (i, value) => page.evaluate(([axis, v]) => { __pad.axes[axis] = v; }, [i, value]);
+    const at = await me();
+    await stick(1, -1); await page.waitForFunction((z) => __walker.z < z - 2, at.z); await stick(1, 0);
+    await stick(2, 1); await page.waitForFunction((yaw) => __walker.yaw < yaw - 0.3, at.yaw); await stick(2, 0); await frames();
+    const turned = await me();
+    check('the sticks walk and look round', turned.z < at.z - 2 && turned.yaw < at.yaw - 0.2, `${(at.z - turned.z).toFixed(1)} forward`);
+
+    // You can walk up to every place, whatever pod is on the stands, and are offered it there.
+    const shut = await page.evaluate(async () => {
+      const from = (file) => import(new URL(file, document.baseURI).href);
+      const [room, walk, { newCareer }, { garageSpec }, { LEGENDS }, { legendDriver }, { PARTS }, { sanitizeSpec }] = await Promise.all(['client/hangarScene.js', 'client/hangarWalk.js', 'shared/career.js', 'shared/garage.js', 'shared/legends.js', 'shared/racers.js', 'shared/parts.js', 'shared/podPresets.js'].map(from));
+      const own = garageSpec(newCareer(1)), wrong = [];
+      const pods = [['your own', own], ...Object.keys(PARTS.hull).map((hull) => [hull, sanitizeSpec({ ...own, parts: { ...own.parts, hull } })]), ...Object.keys(LEGENDS).map((id) => [id, legendDriver(id).spec])];
+      for (const [name, spec] of pods) {
+        room.showPod(spec);
+        const solids = room.solids(), clear = (x, z) => solids.every((s) => { const [a, b] = walk.pushOut(x, z, s); return a === x && b === z; });
+        room.stand();
+        const start = [Math.round(walk.walker.x * 2), Math.round(walk.walker.z * 2)], seen = new Set([start.join()]), queue = [start];
+        while (queue.length) {
+          const [i, j] = queue.pop();
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const next = [i + di, j + dj], key = next.join();
+            if (seen.has(key) || !clear(next[0] / 2, next[1] / 2)) continue;
+            seen.add(key); queue.push(next);
+          }
+        }
+        if (seen.size > 5000) wrong.push(`${name}: a way out through the walls`);
+        for (const kind of ['season', 'board', 'home', 'shop', 'bench', 'mail', 'crew', 'sponsors', 'pods', 'leave']) {
+          room.stand(kind);
+          const { x, z } = walk.walker;
+          if (!clear(x, z) || ![0, 1].some((a) => [0, 1].some((b) => seen.has(`${Math.floor(x * 2) + a},${Math.floor(z * 2) + b}`)))) wrong.push(`${name}: ${kind}`);
+        }
+      }
+      room.showPod(own);
+      return wrong;
+    });
+    check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
+    const wrong = [];
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
+      await stand(kind);
+      await offers(name).catch(() => wrong.push(kind));
+    }
+    check('and each is offered when you get there', !wrong.length, wrong.join(', '));
+
+    await stand('bench'); await offers('CrossWorkbench');
+    const here = await me();
+    await press(CROSS); await shown('#hangar-panel');
+    check('Cross uses it', (await text('#hangar-panel h1')) === 'Workbench');
+    // A slider, a colour and a list, none of which a controller can work by itself.
+    const look = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')).look);
+    for (const [path, part, field] of [['livery.base', 'livery', 'base'], ['livery.pattern', 'livery', 'pattern'], ['livery.number', 'livery', 'number'], ['livery.wear', 'livery', 'wear']]) {
+      await page.evaluate((p) => /** @type {any} */ (document.querySelector(`[data-look="${p}"]`)).focus(), path);
+      const was = (await look())[part][field];
+      await press(RIGHT);
+      if ((await look())[part][field] === was) wrong.push(path);
+    }
+    check('and the d-pad sets everything on the workbench', !wrong.length, wrong.join(', '));
+    await press(CIRCLE); await hidden('#hangar-panel');
+    await press(CIRCLE); await frames();
+    const back = await me();
+    check('Circle puts you back where you stood, and goes no further', back.x === here.x && back.z === here.z && await page.locator('#hangar.show.on-foot').count() === 1);
+
+    await press(TRIANGLE); await shown('#hangar-panel');
+    check('Triangle lists every place', (await text('#hangar-panel h1')) === 'Go to' && await page.locator('#hangar-panel [data-do="open"]').count() === 9);
+    const on = () => page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.id);
+    const first = await on();
+    await press(DOWN);
+    const second = await on();
+    // Held until it has repeated its way past the first few, however long this machine takes over its frames.
+    await stick(1, 1); await page.waitForFunction(() => !['season', 'board', 'home'].includes(/** @type {any} */ (document.activeElement).dataset.id)); await stick(1, 0); await frames();
+    check('the d-pad and the left stick move down it', second !== first && !['season', 'board', 'home'].includes(await on()), `${first}, ${second}, ${await on()}`);
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-id="season"]')).focus());
+    await press(CROSS);
+    await page.waitForFunction(() => document.querySelector('#hangar-panel h1')?.textContent.startsWith('Season'));
+    await press(R1);
+    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'Calendar');
+    await stick(3, 1); await page.waitForFunction(() => document.getElementById('hangar-panel').scrollTop > 40); await stick(3, 0);
+    check('and the right stick scrolls it', true);
+    await press(CIRCLE); await hidden('#hangar-panel');
+    await offers('CrossSeason');
+    check('closing it leaves you in front of the season board', true);
+
+    // The keys and the mouse.
+    await stand(null);
+    const before = await me();
+    await page.keyboard.down('w'); await page.waitForFunction((z) => __walker.z < z - 1, before.z); await page.keyboard.up('w');
+    await page.mouse.move(480, 60); await page.mouse.down(); await page.mouse.move(300, 60, { steps: 4 }); await page.mouse.up(); await frames();
+    check('W walks, and dragging the mouse looks round without a click', (await me()).yaw > before.yaw + 0.3 && await page.locator('#hangar-panel.show').count() === 0);
+    await stand('mail'); await page.keyboard.press('ArrowLeft'); await offers('EMail order');
+    await page.keyboard.press('e'); await shown('#hangar-panel');
+    check('E uses what is in front of you', (await text('#hangar-panel h1')) === 'Parts shops');
+    await page.keyboard.press('Escape'); await hidden('#hangar-panel');
+    // The camera takes half a second of the game's time to come off the panel, which on a slow machine is far longer by the clock.
+    await stand('shop'); for (let i = 0; i < 4; i++) await frames();
+    await page.mouse.click(480, 250); await shown('#hangar-panel');
+    check('and so does a click', await page.locator('.site-yard').count() === 1);
+    await page.keyboard.press('Escape'); await hidden('#hangar-panel');
+    await press(OPTIONS); await shown('#title-screen');
+    check('Options goes to the main menu', true);
   },
 
   async pods(browser, errors) {
@@ -1164,8 +1415,11 @@ const parts = {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
     const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
-    const before = await career();
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    // The open race the season starts with scores nothing.
+    await click('#hangar-panel [data-do="skip"]');
+    await click('#hangar-panel [data-do="skipyes"]');
+    const before = await career();
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await page.evaluate(async () => {
@@ -1188,7 +1442,7 @@ const parts = {
     const after = await career();
     check('and the win in the career record', after.record.wins === before.record.wins + 1, `${after.record.wins} wins`);
     // The first event is a single ranked race, or the first round of a championship.
-    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[0];
+    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[1];
     check('and the points for 1st', run ? run.pos === 1 && run.points === 10 : result?.place === 1 && result.points === 25, JSON.stringify(result));
   },
 
@@ -1208,6 +1462,56 @@ const parts = {
     // Watching before the key goes down: the race's next message takes its place.
     await Promise.all([a.toast('No pausing'), a.page.keyboard.press('p')]);
     check('there is no pausing on a LAN', true);
+  },
+
+  /** The workshop on a controller: every kind of setting, the view buttons, turning the pod, and out. */
+  async workshopPad(browser, errors) {
+    const { page, text, menuPage } = await open(browser, 'workshop.html?mode=free', errors);
+    await page.waitForFunction(() => document.querySelectorAll('select, input').length > 5);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, R1 = 5, DOWN = 13, RIGHT = 15;
+    const spec = () => page.evaluate(() => structuredClone(/** @type {any} */ (window).__workshop.spec()));
+    const on = () => page.evaluate(() => { const el = /** @type {any} */ (document.activeElement); return el.dataset.key ?? el.id; });
+    await press(DOWN);
+    const first = await on();
+    await press(RIGHT);
+    check('the d-pad starts on the preset and changes it', first === 'preset' && await page.locator('#preset').inputValue() !== 'Redline Special', first);
+    // Down the whole panel, changing each setting on the way. A part's list is made anew when it changes, and must not lose its place.
+    const been = new Set(), stuck = [];
+    for (let i = 0; i < 60; i++) {
+      await press(DOWN);
+      const key = await on();
+      if (been.has(key)) break;
+      been.add(key);
+      if (key === 'preset' || key.startsWith('btn-')) continue;
+      const read = (s) => key.split('.').reduce((o, k) => o[k], key.includes('.') ? s : s.parts);
+      const was = read(await spec());
+      await press(RIGHT);
+      const now = read(await spec());
+      if (now === was && key !== 'livery.metal') stuck.push(key);
+      if (await on() !== key) stuck.push(`${key} lost its place`);
+    }
+    const all = await page.evaluate(() => [...document.querySelectorAll('#controls [data-key]')].map((el) => /** @type {any} */ (el).dataset.key));
+    check('every setting can be reached and changed', !stuck.length && all.every((key) => been.has(key)), stuck.concat(all.filter((key) => !been.has(key))).join(', '));
+    await press(R1);
+    check('R1 goes to the view buttons', await on() === 'btn-turntable');
+    await press(RIGHT); await press(RIGHT); await press(CROSS);
+    check('and Cross presses one', await page.locator('#btn-ab.on').count() === 1);
+    await press(CIRCLE);
+    const back = await on();
+    check('Circle goes back to where you were', all.includes(back) || been.has(back), back);
+    const eye = () => page.evaluate(() => /** @type {any} */ (window).__workshop.eye());
+    await page.click('#btn-spin'); await page.waitForTimeout(600);
+    const from = await eye();
+    await page.evaluate(() => { __pad.axes[2] = 1; __pad.set(7, 1); }); await page.waitForFunction(([x, y, z]) => { const [a, b, c] = /** @type {any} */ (window).__workshop.eye(); return Math.hypot(a, b, c) < Math.hypot(x, y, z) - 2 && Math.abs(Math.atan2(a, c) - Math.atan2(x, z)) > 0.5; }, from); await page.evaluate(() => { __pad.axes[2] = 0; __pad.set(7, 0); }); await frames();
+    const to = await eye(), far = ([x, y, z]) => Math.hypot(x, y, z), turn = Math.abs(Math.atan2(to[0], to[2]) - Math.atan2(from[0], from[2]));
+    check('the right stick turns the pod and R2 zooms in', turn > 0.3 && far(to) < far(from) - 1, `${turn.toFixed(1)} rad, ${far(from).toFixed(0)} to ${far(to).toFixed(0)}`);
+    await page.locator('#btn-mine').focus(); await press(CROSS); await frames();
+    check('Cross picks the pod for the next race', (await text('#my-pod')).startsWith('Free build'), await text('#my-pod'));
+    await press(CIRCLE); check('Circle asks for the way out first', await on() === 'btn-back');
+    // The page goes as soon as it is pressed.
+    await page.evaluate((b) => __pad.set(b, 1), CIRCLE); await menuPage('home');
+    check('and then takes it', true);
   },
 
   async workshop(browser, errors) {
