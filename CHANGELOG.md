@@ -3,13 +3,20 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-
-
-## [0.94.0] - 2026-12-25
+## [0.95.0] - 2026-12-25
 
 ### Added
 - **Change the lens while you watch a replay.** L1 and R1, or [ and ], go from a 12 mm wide lens to a 400 mm long one, and R3 or L gives the camera its own lens back. The chase views move in or out with it, so the pod stays the same size while the world behind it changes
 - **Ground**, a new replay camera: a small one lying beside the road, right where the pod is about to pass. From there the pods look like the big machines they are
+
+## [0.94.0] - 2026-12-25
+
+### Added
+- **Pods on the ground hit each other.** Two pods that have run dry or crash landed knock into each other and slew round, where they used to slide straight through
+- **Fly over a pod that's down and you hop.** A little one, at any speed. In a turn your engines roll level just before it, so the low one clears the pod below instead of digging through it, and roll back into the turn after. You lose a moment's grip, and nobody is damaged
+
+### Changed
+- Within two units of the ground a pod in the air keeps some of its grip, less the higher it is, and a soft, crooked landing (from a small hop or a slow jump) does less damage or none
 
 ## [0.93.0] - 2026-12-25
 

@@ -11,6 +11,7 @@
  *   recovered   pod                   player asked to be pulled back onto the track
  *   impact      pod, x, y, strength, kind ('wall' | 'rock' | 'pod'), other
  *   kick        pod, other, x, y     kicked itself free of another pod (tangle.js)
+ *   hop         pod, over, x, y, speed   flew over a pod whose engines are off (rideOver.js; x, y = the middle of that one)
  *   lap         pod, lap, time        completed lap number and its time
  *   finish      pod
  *   dry         pod                   tank empty: engines off, coasting, still in the race until it stops

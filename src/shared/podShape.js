@@ -102,6 +102,13 @@ export function tangled(a, b) {
   return within(a, b) || within(b, a);
 }
 
+/** Is one pod over the other, seen from above, however high it is? */
+export function podsOverlap(a, b) {
+  if (!near(a, b)) return false;
+  const theirs = podBars(b);
+  return podBars(a).some((p) => theirs.some((q) => barGap(p, q) < 0));
+}
+
 /** The coupling only keeps engines out from between the engines. A cockpit there goes through it, or it could never drop back out. */
 const passes = (p, q) => p.part === 'coupling' && !q.part.startsWith('engine');
 

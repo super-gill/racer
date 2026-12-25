@@ -23,7 +23,7 @@ import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelt
 import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
 import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
-import { hitPod, wreckSpeed } from '../src/shared/damage.js';
+import { podCondition, hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
@@ -2577,6 +2577,38 @@ function contactChecks() {
     if (jumped > 0.6) errors.push(`landing on a pod at ${ahead}, ${side} moved it ${jumped.toFixed(1)} in one step`);
     if (hit < 6 && ahead === 0) errors.push(`landing on a pod at ${ahead}, ${side} was not felt`);
     if (a.z !== 0 || b.z !== 0) errors.push(`landing on a pod at ${ahead}, ${side} left one up in the air`);
+  }
+  // With their engines off they knock into each other wherever they lie, are never left in one another, and never move faster for it.
+  for (const [ahead, side, speed] of [[-30, 1, 70], [-14, 3, 60], [-20, -2, 40]]) {
+    const [a, b] = straight({ ahead, side });
+    a.vx = a.vy = 0;
+    b.vx *= speed / 70; b.vy *= speed / 70;
+    a.shutDown(); b.shutDown();
+    let knocks = 0, deep = 0;
+    for (let t = 0; t < 5; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      for (const e of drainEvents()) if (e.type === 'impact' && e.kind === 'pod') knocks++;
+      deep = Math.max(deep, -gapOf(a, b));
+      if (Math.max(a.speed, b.speed) > speed + 1) errors.push('two sliding pods knocked each other faster');
+    }
+    if (!knocks || deep > 0.8) errors.push(`a pod sliding into one on the ground at ${speed}: ${knocks} knocks, ${deep.toFixed(2)} into it`);
+    if (Number.isFinite(b.touchSpeed)) errors.push('a pod stopped by another never came down');
+  }
+  // Flying over one: one hop, clear of it, a soft landing, whatever the speed, turning or not. The one below stays put.
+  for (const [speed, turn] of [[110, 0], [110, 1.2], [40, 0], [8, 0]]) {
+    const [a, b] = straight({ ahead: -20 });
+    a.vx = a.vy = 0; a.shutDown();
+    b.vx *= speed / 70; b.vy *= speed / 70; b.angVel = turn;
+    const whole = podCondition(b);
+    let hops = 0, high = 0, down = false;
+    for (let t = 0; t < 4 && !down; t += FIXED_DT) {
+      b.vx += Math.cos(b.heading) * Math.max(0, speed - b.speed); b.vy += Math.sin(b.heading) * Math.max(0, speed - b.speed);
+      simStep(FIXED_DT);
+      high = Math.max(high, b.z);
+      for (const e of drainEvents()) { if (e.type === 'hop') hops++; if (e.type === 'land') down = true; }
+    }
+    if (hops !== 1 || !down || high < 0.5 || high > 2) errors.push(`over a downed pod at ${speed}: ${hops} hops, ${high.toFixed(1)} high, ${down ? 'came down' : 'never came down'}`);
+    if (podCondition(b) < whole || a.speed > 0.1) errors.push(`hopping over a downed pod at ${speed} hurt or moved somebody`);
   }
   // Clear over it: nothing.
   const [under, over] = straight({ z: 2.5 });
