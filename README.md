@@ -315,6 +315,24 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Rockfall Grounds** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
 | **Badlands Grounds** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
 
+**Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
+
+| Track | The reverse of | What changed on the ground |
+|---|---|---|
+| **Gully Grounds** | Desert Grounds | One jump moved up its straight and one pillar gone, so that nobody lands in a bend or on a rock |
+| **Tailings Grounds** | Foundry Grounds | Both jumps moved up their straights, one pillar gone |
+| **Crustbreak Grounds** | Salt Flats Grounds | Nothing |
+| **Rattler Grounds** | Wreckers Grounds | The ravine has a new, gentler mouth, and the weave between the spires that crossed it is a plain run. Four spires and an old wreck are cleared or moved back |
+| **Smuggler's Grounds** | Mesa Grounds | Nothing |
+| **Backdraft Grounds** | Smelter Grounds | Nothing |
+| **Landslide Grounds** | Rockfall Grounds | Nothing |
+| **Dry River Grounds** | Badlands Grounds | Nothing |
+| **Switchback Dash** | Canyon Dash | Wide at the new start, and a longer run past the last bend to the finish |
+
+The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end.
+
+To turn round another one, add a `reversed(...)` entry to `src/shared/tracks.js` with a name, a blurb and a lap time; `src/shared/reverse.js` does the rest. A third argument changes whatever doesn't work backwards. `node tests/sim.test.js reversed` checks that it is still the same place.
+
 ### 5.1.1 Jumps and shortcuts
 - **Jumps:** three ramps (yellow and black lip, yellow bars on the minimap), two on the main track and one in the Gully. Cross one going forwards and you're thrown into the air: the faster you hit it, the higher and further you fly (about 6 units up and 80 along at 80 units per second, about 560 km/h).
 - **In the air** you have almost no sideways grip, so you carry on the way you left the ramp. The engines still push and still turn the frame, but turning only swings the nose: land with the nose off your line of travel and you dig in sideways, which wears the cockpit like a scrape (more the more crooked you are; it can finish off a worn frame but never destroys a perfect one). Line up before the lip and keep the levers even in the air.
@@ -650,10 +668,10 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Crossroads Grounds, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
-| Territory Series (48 to 37) | Salt Flats Grounds, Foundry Grounds, Salt Dash, Canyon Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Grounds, Slag Run, Smelter Grounds, Mirror Lake Grounds | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
-| Sector Tour (24 to 13) | Wreckers Grounds, Rockfall Grounds, Mesa Grounds, Badlands Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Grounds, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Grounds, Slag Run, Smelter Grounds, Backdraft Grounds, Mirror Lake Grounds | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers, Rattler, Rockfall, Landslide, Mesa, Smuggler's, Badlands and Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
 - **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
@@ -666,7 +684,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
   | Sector Tour | 1 or 2 | 2 or 3 | 6 or 7 (0 or 1) | 9 to 12 | Any of them |
   | Grand Circuit | 1 | 2 | 4 or 5 (0 to 2) | 7 or 8 | The Grand Championship |
 
-  Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its trials and the open races by itself.
+  Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its trials and the open races by itself. A track and its reverse don't both turn up among a season's trials, or its open races, while there are other places to go.
 - **Open races** are for money: the same prize for a win as a trial, no entry fee and no points. Skipping one costs nothing. Their tracks come from your league, those below and up to two above it, and they are where a legendary frame may turn up.
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a trial. Short championships of two races (Prospectors' Double, Gorge and Salt, Rockhopper Trophy) are worth 60 for the win, the Long Road 150 and the Grand Championship 200, with the other places in proportion (`worth` in `src/shared/cups.js`). Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN. Level on points with a rival, you lead.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid is settled by each racer's skill and some luck. So are the other leagues, which race their own seasons alongside yours.

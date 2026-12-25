@@ -5,19 +5,30 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.98.0] - 2026-12-25
+## [0.99.0] - 2026-12-25
 
 ### Added
 - **Every league has a season of its own shape.** The Yard League is a pile of trials and one or two championships, the Territory Series a travelling show of three. The Homeworld Championship runs by the book, the Sector Tour is hard championships with time to mend between them, and the Grand Circuit is seven or eight events that all count
 - **Seasons change from year to year.** Which championships run, how many events there are, where they are and in what order is drawn when a season begins, and saved. Some championships take turns, and some only run in some seasons
 - **Four new championships,** each with a title and a prize for the first win: Prospectors' Double, Gorge and Salt, Furnace Cup and Rockhopper Trophy
+- **Reversed tracks in the season.** All nine of them hold trials in the leagues they belong to, and four championships race on one
 
 ### Changed
+- The Surplus Series runs at Gully Grounds instead of Desert Grounds. If you are part way through one, it starts again
 - Championships are no longer all worth the same: 60 ranking points for winning a short one, 100 for most, 150 for the Long Road and 200 for the Grand Championship
 - The other leagues race their own seasons alongside yours. A championship that doesn't run keeps its champion
 - Entry fees for championships are 130, 255, 360 and 680 cr from the Territory Series up, so that a season costs about what it did
 - Level on points with a rival, you now lead, so winning everything always wins the league
 - A season under way is raced to its end as it was drawn up. The new shapes start with the next one
+
+## [0.98.0] - 2026-12-25
+
+### Added
+- **Nine tracks run the other way round**, each a place of its own with its own name, times and home track price: Gully Grounds (from Desert Grounds), Tailings Grounds (Foundry), Crustbreak Grounds (Salt Flats), Rattler Grounds (Wreckers), Smuggler's Grounds (Mesa), Backdraft Grounds (Smelter), Landslide Grounds (Rockfall), Dry River Grounds (Badlands) and Switchback Dash (Canyon Dash). A track's tags say which one it is the reverse of
+- They are in Practice and in a career's test tracks, and the season's open races and the Grand Circuit's Trials can land on them
+
+### Changed
+- AI pilots cruising after the finish take a jump at full power, so they don't come down in the rubble behind it
 
 ## [0.97.0] - 2026-12-25
 

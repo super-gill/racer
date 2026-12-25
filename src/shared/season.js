@@ -68,25 +68,25 @@ export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id
 export const LEAGUES = [
   { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn frames, but the front runners are flat out in frames close to the limit.',
     makers: ['garrison', 'backyard'], fees: [0, 0], base: 10, visit: 10,
-    tracks: ['desert', 'salt-mile', 'crossroads'],
+    tracks: ['desert', 'salt-mile', 'crossroads', 'gully'],
     season: { says: 'A pile of scrappy single races, and the Scrap Derby. Some seasons there are enough pilots for the Surplus Series too.',
       ranked: [5, 6], borrows: ['mirror', 'flats'], opens: [6, 7], sprints: 2,
       cups: [{ of: ['surplus-series'], chance: 0.5 }, { of: ['scrap-derby'] }] } },
   { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy pilots in working frames. The front runners are flat out in quicker ones.',
     makers: ['garrison', 'deepcut'], fees: [50, 130], base: 20, visit: 20,
-    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'],
+    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash', 'tailings', 'crustbreak', 'switchback'],
     season: { says: 'A travelling show: three championships, one of them a different one each season, and hardly a race that stands alone. The Canyon Cup closes it.',
       ranked: [1, 2], opens: [5, 6], sprints: [1, 3],
       cups: [{ of: ['prospectors-double', 'gorge-and-salt'] }, { of: ['dash-trophy'] }, { of: ['canyon-cup'], last: true }] } },
   { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp pilots in good frames, the best of them flat out.',
     makers: ['deepcut', 'vellani'], fees: [60, 255], base: 30, visit: 30,
-    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'],
+    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror', 'backdraft'],
     season: { says: 'Run by the book: four trials, Salt Week, and one big final. The Stadium Series and the Furnace Cup take turns at that.',
       ranked: 4, opens: 6, sprints: 1,
       cups: [{ of: ['salt-week'] }, { of: ['furnace-cup', 'stadium-series'], last: true }] } },
   { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker frames.',
     makers: ['deepcut', 'vellani'], fees: [100, 360], base: 45, visit: 40,
-    tracks: ['basin', 'rockfall', 'mesa', 'badlands'],
+    tracks: ['basin', 'rockfall', 'mesa', 'badlands', 'rattler', 'landslide', 'smugglers', 'dry-river'],
     season: { says: 'Hard championships and time to mend between them. The Rockhopper Trophy is only run some seasons, and any of them may come last.',
       ranked: [1, 2], opens: [6, 7], sprints: [0, 1],
       cups: [{ of: ['rockhopper'], chance: 0.6 }, { of: ['basin-endurance'] }, { of: ['iron-cup'] }] } },
@@ -99,8 +99,8 @@ export const LEAGUES = [
 ].map((l) => ({ ...l, cups: l.season.cups.flatMap((place) => place.of) }));         // cups: all of its championships, whether they run this season or not
 const TOP = LEAGUES.length - 1;
 
-/** The league that a track belongs to, which sets what it costs to use. */
-export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
+/** The league that a track belongs to, which sets what it costs to use. A reversed one goes with the track it was made from, unless a league lists it. */
+export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId)) ?? LEAGUES.find((l) => l.tracks.includes(trackDef(trackId).reverseOf));
 
 /** Every title there is, grandest first: { key, name, league }. */
 export const TITLES = LEAGUES.flatMap((l, league) => [
@@ -186,16 +186,18 @@ const scoring = (calendar) => calendar.filter((e) => !isOpen(e));
 /** A count from LEAGUES: a number as it is, or one from [fewest, most]. */
 const draw = (count, rand) => (Array.isArray(count) ? count[0] + Math.floor(rand() * (count[1] - count[0] + 1)) : count);
 
-/** This many from a list in random order. None comes round again before all the others have been. */
-function deal(list, count, rand) {
-  const from = shuffle(list, rand);
-  return Array.from({ length: count }, (_, i) => from[i % from.length]);
+/** This many tracks in random order. None comes round again before all the others have been, and a track and its reverse only once every place has had a turn. */
+function dealTracks(ids, count, rand) {
+  const from = shuffle(ids, rand), places = new Set();
+  const repeat = from.map((id) => { const place = trackDef(id).reverseOf ?? id, had = places.has(place); places.add(place); return had; });
+  const order = [...from.filter((_, i) => !repeat[i]), ...from.filter((_, i) => repeat[i])];
+  return Array.from({ length: count }, (_, i) => order[i % order.length]);
 }
 
 function drawOpens(league, rand) {
   const { opens, sprints } = LEAGUES[league].season, count = draw(opens, rand), fast = draw(sprints, rand);
   const near = TRACKS.filter((t) => LEAGUES.indexOf(trackLeague(t.id)) <= league + OPEN_REACH);
-  const pick = (sprint, n) => deal(near.filter((t) => isSprint(t) === sprint).map((t) => ({ open: t.id })), n, rand);
+  const pick = (sprint, n) => dealTracks(near.filter((t) => isSprint(t) === sprint).map((t) => t.id), n, rand).map((open) => ({ open }));
   return shuffle([...pick(true, fast), ...pick(false, count - fast)], rand);
 }
 
@@ -207,7 +209,7 @@ function drawScoring(league, rand, before = []) {
     return { cup: shuffle(rested.length ? rested : of, rand)[0], last: !!last };
   });
   const own = tracks.length ? [...tracks, ...(season.borrows ?? [])] : TRACKS.map((t) => t.id);
-  const ranked = deal(own, draw(season.ranked, rand), rand).map((track) => ({ track }));
+  const ranked = dealTracks(own, draw(season.ranked, rand), rand).map((track) => ({ track }));
   const event = ({ cup }) => ({ cup });
   return [...shuffle([...cups.filter((c) => !c.last).map(event), ...ranked], rand), ...cups.filter((c) => c.last).map(event)];
 }
@@ -454,7 +456,7 @@ export function sanitizeSeason(raw, rand = Math.random) {
   const mine = leagueOf(s), calendar = savedCalendar(raw.calendar, mine);
   if (!calendar || !isCount(raw.at) || raw.at >= calendar.length || !Array.isArray(raw.results) || raw.results.length !== raw.at) return s;
   s.calendar = calendar.some(isOpen) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
-  // A season from before the leagues had shapes of their own (v0.98) has none of these, and keeps the new ones.
+  // A season from before the leagues had shapes of their own (v0.99) has none of these, and keeps the new ones.
   s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.at = raw.at;
   s.pack = { parts: (Array.isArray(raw.pack?.parts) ? raw.pack.parts : []).filter((id) => typeof id === 'string').slice(0, 20), spare: typeof raw.pack?.spare === 'string' ? raw.pack.spare : null };

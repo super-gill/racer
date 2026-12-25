@@ -1,6 +1,6 @@
 {
   "name": "jet-racer-prototype",
-  "version": "0.98.0",
+  "version": "0.99.0",
   "description": "Top-down twin-engine jet racing prototype (working title). Served by a small Node host for LAN play.",
   "license": "MIT",
   "private": true,
