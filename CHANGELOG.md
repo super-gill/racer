@@ -5,6 +5,19 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.100.0] - 2026-12-25
+
+### Added
+- **Bulk.** Every hull is so big in the air, and above 665 km/h that starts to count: a bulky frame hits a wall of air and a sleek one keeps pulling, more so the faster they go. On Yard League parts it hardly matters. With the best engines a Digger cab and a Teardrop are now about 8% apart, where they were 3%
+- Hull cards and part comparisons show a hull's bulk
+
+### Changed
+- Frame ratings count bulk, by how fast the frame is. Bulky frames rate up to about 20 points lower than before and sleek ones up to about 15 higher, so a sleek one built right up to its league's limit may need a milder part before its next race
+- Rivals have new parts, so that each league is as quick as it was
+- The best frame you can build is quicker, and no parts will take a bulky one to the front of the Grand Circuit
+- The legendary frames have bulk too: the Kettle and Bath Night are big, the others sleek
+- Machines on the used lot come with other parts than before. Ones you own stay as they are
+
 ## [0.99.1] - 2026-12-25
 
 ### Changed

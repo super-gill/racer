@@ -20,7 +20,7 @@ import { FUEL_CAPACITY, SPEED_DISPLAY } from './config.js';
 import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS } from './parts.js';
 
 /** Every build multiplier, each 1 on the reference pod. */
-const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
+const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'bulk', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
   'grip', 'turn', 'damping', 'toughness', 'cooling', 'reheat', 'reheatFuel', 'reheatHeat', 'tank',
   'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapTop', 'flapOpen', 'flapDrag', 'flapSpeed',
   'reheatCooling', 'reheatWear',
@@ -31,6 +31,7 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
  *   thrust      dry and afterburner push          spool       how fast revs climb
  *   fuel        fuel burn                         mass        weight without fuel (acceleration, turning, shoves)
  *   drag        air drag, sets top speed          draft       drag saved in another pod's slipstream (aero.js)
+ *   bulk        how big a frame is in the air: nothing at low speed, more and more above tuning.bulkSpeed (bulkDrag below)
  *   washHeat    heat from another pod's jet wash  stall       how easily the engines stall in wash and smoke
  *   airBrake    drag from the air brakes          airBrakeRate how fast they open and close
  *   grip        how fast sideways sliding dies    turn        turning force from the thrust split
@@ -108,6 +109,11 @@ const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
  * entry limit.
  */
 const RATING_WATER = 0.0185;
+/**
+ * What bulk costs, for each 100 units/s of top speed above RATING_BULK_FROM. Its own number, as the afterburner takes
+ * every pod past its top speed on dry thrust: fitted to 120 pods on every hull, raced with bulk and without, to 0.3%.
+ */
+const RATING_BULK = 0.2, RATING_BULK_FROM = 85;
 /** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
 const RATING_ENGINE_WEAR = 0.22;
 /** Rating points for each 1% of pace, times 100. */
@@ -117,9 +123,11 @@ export const STOCK_RATING = 500;
 
 /** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
 export function podRating(spec) {
-  const st = podStats(spec, 1), b = podBuild(spec, 1);
+  const b = podBuild(spec, 1), top = warmTopSpeed({ ...b, bulk: 1 });
+  const st = { ...podStats(spec, 1), speed: top / topSpeed(podBuild(null, 1)) };
   const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
     + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
+    - RATING_BULK * (b.bulk - 1) * Math.max(0, top - RATING_BULK_FROM) / 100
     + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 1.5;
   return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }
@@ -142,21 +150,33 @@ export const roughFelt = (build) => Math.max(ROUGH_MIN, build.rough);
 /** Are a pod's drop tanks (if it has them) still on? They fall away at half fuel; a pit crew fits new ones. */
 export const tanksOn = (pod) => pod.fuel > fuelCapacity(pod) / 2;
 
-/** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
-export function topSpeed(build, T = TUNING_DEFAULTS) {
-  const thrust = 2 * T.engineThrust * build.thrust * build.ram;
-  const a = T.quadDrag * build.drag, b = T.linearDrag * build.drag;
-  return a > 0 ? (-b + Math.sqrt(b * b + 4 * a * thrust)) / (2 * a) : thrust / b;
-}
+/**
+ * The drag of a bulky pod at speed, on top of linearDrag and quadDrag (and less than nothing for one sleeker than the
+ * stock hull): none up to bulkSpeed, then climbing. So a big rig and a sleek one with the same modest engines are close,
+ * and the more push both get, the further the sleek one pulls away. The big one spends its fuel on air, too.
+ */
+export const bulkDrag = (build, speed, T = tuning) => bulkSlope(build, T) * Math.max(0, speed - T.bulkSpeed);
+/** How steeply it climbs. However sleek a pod is, going faster always costs more. */
+const bulkSlope = (build, T) => Math.max(-0.9 * T.quadDrag, T.bulkDrag * (build.bulk - 1));
 
-/** A pod's top speed as a fraction of the reference pod's. The AI scales its target speeds by it. */
-export function speedRatio(pod) {
-  const b = buildOf(pod);
-  return Math.sqrt(b.thrust * b.ram / b.drag);
+/** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag, and bulk's. */
+export function topSpeed(build, T = TUNING_DEFAULTS) {
+  const push = 2 * T.engineThrust * build.thrust * build.ram / build.drag;
+  const solve = (a, b) => (a > 0 ? (-b + Math.sqrt(b * b + 4 * a * push)) / (2 * a) : push / b);
+  const plain = solve(T.quadDrag, T.linearDrag);
+  if (plain <= T.bulkSpeed) return plain;
+  const bulk = bulkSlope(build, T);
+  return solve(T.quadDrag + bulk, T.linearDrag - bulk * T.bulkSpeed);
 }
 
 /** The heat a build's engines cruise at: its cooler's working heat, kept under the red line, less the thermostat's margin (flaps.js). */
 const cruiseHeat = (b, T) => Math.min(T.flapTopHeat + b.flapTop - 1, T.overstressHeat + b.redLine - 1 - 0.05) - T.flapAutoMargin;
+
+/** Top speed on dry thrust with the engines warm. Hotter engines push harder, so the cooler's working heat counts. The reference pod's is its topSpeed. */
+function warmTopSpeed(build, T = TUNING_DEFAULTS) {
+  const warm = (x) => 1 + T.heatPowerBonus * cruiseHeat(x, T);
+  return topSpeed({ ...build, thrust: build.thrust * warm(build) / warm(podBuild(null, 1)) }, T);
+}
 
 /**
  * The workshop's stat bars, each relative to the Redline Special (1 = the same). Handling: speed (top
@@ -170,9 +190,7 @@ export function podStats(spec, effect = tuning.buildEffect) {
   const b = podBuild(spec, effect);
   const ref = podBuild(null, effect);
   const T = TUNING_DEFAULTS;
-  // Hotter engines push harder, so the cooler's working heat counts towards top speed.
-  const warm = (x) => (1 + T.heatPowerBonus * cruiseHeat(x, T)) / (1 + T.heatPowerBonus * cruiseHeat(ref, T));
-  const top = topSpeed({ ...b, thrust: b.thrust * warm(b) }), refTop = topSpeed(ref);
+  const top = warmTopSpeed(b), refTop = topSpeed(ref);
   // Cooling with the vents wide open and the afterburner lit, reheat mode included.
   const vents = (x) => 1 + (T.flapCoolOpen - 1) * x.flapOpen + (x.reheatCooling - 1);
   const loaded = (x) => x.mass + T.fuelWeight * x.tank;            // weight with a full tank
@@ -211,7 +229,7 @@ export const STAT_GROUPS = [
 export const STAT_RANGE = 0.3;
 
 /** Build multipliers the bars don't show, listed in words when a change of part moves them. */
-const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
+const EXTRA_STATS = ['bulk', 'fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
   'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag', 'water', 'waterPush'];
 
 /** The cooler's working heat in percent, from its build stat. */
