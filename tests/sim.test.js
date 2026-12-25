@@ -1453,19 +1453,24 @@ function roadChecks() {
   Deals.signDeal(lent, 'garrison', 'buy');
   check(!Career.packPod(lent, parkOne(lent)).ok, 'a spare pod came along on a parts deal');
 
-  // The worst start there is: destroyed in the first race with nothing in the bank. Racing what the calendar has puts it right.
-  let races = 0;
-  const w = Career.newCareer(3);
-  w.credits = 0;
-  Career.applyDamage(w, { end: { engineL: 0, engineR: 0.3, cockpit: 0.3 }, wrecked: 'engineL' }, () => 1);
-  const bill = Garage.fixCost(w);
-  while (Garage.fixCost(w) > 60 && races < 100) {
-    const loaner = !Career.canRace(w);
-    race(w, loaner ? 5 : 4, { loaner });
-    races++;
-    Career.fixPod(w);
-  }
-  check(w.season.n <= 2, `the worst start took ${races} races to put right, until season ${w.season.n}`);
+  // The worst start there is: destroyed in the first race with nothing in the bank, and never better than 4th after it.
+  // Racing what the calendar has puts it right, whatever season was drawn: in about 22 races, and in 32 at most.
+  let bill = 0;
+  const took = Array.from({ length: 40 }, () => {
+    const w = Career.newCareer(3);
+    let races = 0;
+    w.credits = 0;
+    Career.applyDamage(w, { end: { engineL: 0, engineR: 0.3, cockpit: 0.3 }, wrecked: 'engineL' }, () => 1);
+    bill = Garage.fixCost(w);
+    while (Garage.fixCost(w) > 60 && races < 100) {
+      const loaner = !Career.canRace(w);
+      race(w, loaner ? 5 : 4, { loaner });
+      races++;
+      Career.fixPod(w);
+    }
+    return races;
+  }).sort((x, y) => x - y), races = took[20];
+  check(races <= 25 && took.at(-1) <= 34, `the worst start took ${races} races to put right, and ${took.at(-1)} in the worst season for it`);
   console.log(`On the road: a tab of ${LEAGUES.map((_, l) => { const k = atCup(l); Career.enterEvent(k); return Career.tabLimit(k); }).join(', ')} cr by league. The worst crash of a new career costs ${bill} cr, and 4th and 5th places in ${races} races of the calendar pay for it`);
   return errors.map((e) => `road: ${e}`);
 }
