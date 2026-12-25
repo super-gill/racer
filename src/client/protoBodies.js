@@ -93,7 +93,7 @@ export const PROTO_BODIES = {
   },
 
   mole(kit, { base }) {
-    const yellow = base, white = 0xe8e6de, black = 0x1b1916, r = 0.88, y = 0.22;
+    const yellow = base, white = 0xe8e6de, black = 0x1b1916, r = 0.72, y = 0.12;
     // A drum on its side with a row of thick windows, and the cutter head on the front of it.
     kit.at(new THREE.Matrix4().makeTranslation(0, y, 0), () => {
       kit.add(drumX(r, 2.2, 32, true).translate(-0.35, 0, 0), white, true);
@@ -103,68 +103,67 @@ export const PROTO_BODIES = {
       const round = () => r;
       for (const [a, b] of [[-24, 24], [30, 72], [-72, -30]]) { kit.add(skin(round, -0.12, 0.52, a - 2, b + 2, 0.015, 1, 6), black, true); kit.add(skin(round, -0.08, 0.48, a, b, 0.03, 1, 6), SMOKED); }
       for (const s of BOTH) for (let i = 0; i < 6; i++) kit.add(skin(round, -1.22 + i * 0.13, -1.16 + i * 0.13, s * 62, s * 100, 0.02, 1, 5), black, true);
-      // The head: a shallow cone with spokes, rows of teeth, and buckets for the spoil.
-      kit.add(lathe([[r + 0.1, 0.82], [r + 0.12, 1.0], [r + 0.04, 1.12], [r * 0.62, 1.3], [r * 0.2, 1.4], [0, 1.42]], 32), 0x3a3834, true);
-      kit.add(ringX(r + 0.12, 0.05, 32, 6).translate(0.95, 0, 0), yellow, true);
-      for (let i = 0; i < 6; i++) {
-        const turn = i / 6 * Math.PI * 2, spoke = (geo, color, painted) => kit.add(geo.rotateX(turn), color, painted);
-        spoke(rounded(0.16, r * 0.98, 0.17).rotateZ(0.34).translate(1.26, r * 0.55, 0), yellow, true);
-        for (const k of [0.24, 0.44, 0.64, 0.84]) spoke(new THREE.ConeGeometry(0.06, 0.18, 6).rotateZ(-Math.PI / 2).translate(1.5 - k * 0.36, r * k + 0.04, 0), CHROME, false);
-        spoke(rounded(0.2, 0.22, 0.3).translate(0.98, r + 0.1, 0.24), black, true);
-        spoke(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 14).rotateX(Math.PI / 2 - 0.4).translate(1.3, r * 0.52, 0.34), STEEL, false);
+      // The head: a long drill, with a cutting edge wound round it and teeth along that.
+      const drill = (/** @type {number} */ x) => (r + 0.04) * Math.sqrt(Math.max(0, 1 - ((x - 0.82) / 2.0) ** 1.35));
+      kit.add(lathe(Array.from({ length: 21 }, (_, i) => [drill(0.82 + i * 0.1), 0.82 + i * 0.1]), 36), 0x3a3834, true);
+      kit.add(ringX(r + 0.05, 0.035, 32, 6).translate(0.84, 0, 0), yellow, true);
+      for (const start of [0, Math.PI]) {
+        const at = (/** @type {number} */ t, /** @type {number} */ out) => { const x = 0.95 + t * 1.75, a = start + t * Math.PI * 3.2; return [x, (drill(x) + out) * Math.cos(a), (drill(x) + out) * Math.sin(a)]; };
+        tube(kit, Array.from({ length: 25 }, (_, i) => at(i / 24, 0)), 0.045, yellow, true, 6);
+        for (let i = 1; i < 12; i++) kit.put(at(i / 12, 0.03), new THREE.ConeGeometry(0.04, 0.16, 6).rotateZ(-Math.PI / 2), CHROME);
       }
-      kit.add(drumX(0.17, 0.2, 14).translate(1.46, 0, 0), yellow, true);
       // Grippers that push it along the tunnel, rams beside them, stripes on the back.
       for (const s of BOTH) {
-        kit.put([-0.85, -0.05, s * (r + 0.17)], rounded(0.7, 0.62, 0.16, 0.03), black, true);
-        for (let i = 0; i < 5; i++) kit.put([-1.1 + i * 0.125, -0.05, s * (r + 0.26)], rounded(0.05, 0.56, 0.04), yellow, true);
+        kit.put([-0.85, -0.05, s * (r + 0.04)], new THREE.SphereGeometry(1, 24, 12).scale(0.75, 0.3, 0.13), black, true);
+        for (let i = 0; i < 5; i++) kit.put([-1.1 + i * 0.125, -0.05, s * (r + 0.15)], rounded(0.05, 0.4 - 0.05 * Math.abs(i - 2), 0.04), yellow, true);
         kit.rod([-0.45, -0.18, s * (r + 0.08)], [0.55, -0.18, s * (r + 0.08)], 0.05, CHROME);
         kit.rod([-0.45, -0.18, s * (r + 0.08)], [0.05, -0.18, s * (r + 0.08)], 0.085, yellow, true, 10);
-        kit.put([0.55, 0.82, s * 0.5], drumX(0.12, 0.18, 14), black, true);
-        kit.put([0.645, 0.82, s * 0.5], discX(0.105, 14), LAMP, 'glow');
+        kit.put([0.6, r - 0.09, s * 0.32], new THREE.SphereGeometry(0.11, 14, 10).scale(1.9, 0.8, 0.9), black, true);
+        kit.put([0.7, r - 0.09, s * 0.32], new THREE.SphereGeometry(0.09, 14, 10).scale(1.6, 0.8, 0.9), LAMP, 'glow');
       }
-      kit.put([-1.46, 0, 0], discX(r * 0.98, 32), yellow, true);
-      for (let i = 0; i < 5; i++) { const o = -0.56 + i * 0.28, h = 2 * Math.sqrt((r * 0.93) ** 2 - o * o) * 0.93; kit.put([-1.48, 0, o], rounded(0.02, h, 0.12).rotateX(0), black, true); }
-      kit.put([-1.5, 0, 0], drumX(0.3, 0.1, 20), white, true);
+      // The back runs down to a point too, striped.
+      const tail = (/** @type {number} */ x) => (r + 0.02) * Math.sqrt(Math.max(0, 1 - ((-1.46 - x) / 1.5) ** 1.8));
+      kit.add(lathe(Array.from({ length: 16 }, (_, i) => [tail(-2.96 + i * 0.1), -2.96 + i * 0.1]), 32), yellow, true);
+      for (let i = 0; i < 4; i++) kit.add(skin(tail, -2.55, -1.6, i * 90 + 20, i * 90 + 55, 0.012, 8, 4), black, true);
       kit.put([-0.9, r + 0.12, 0], new THREE.CylinderGeometry(0.1, 0.12, 0.16, 14), black, true);
       kit.put([-0.9, r + 0.27, 0], new THREE.CylinderGeometry(0.085, 0.1, 0.16, 14), 0xff8a14, 'glow');
     });
-    for (const s of BOTH) { kit.put([-0.35, -0.72, s * 0.52], rounded(2.0, 0.14, 0.2, 0.03), black, true); for (const x of [-1.1, 0.4]) kit.put([x, -0.62, s * 0.5], rounded(0.2, 0.24, 0.16), DARK); }
+    for (const s of BOTH) { kit.put([-0.35, -0.7, s * 0.42], lathe([[0, -1.1], [0.07, -0.85], [0.1, -0.3], [0.09, 0.6], [0, 1.1]], 14), black, true); for (const x of [-1.1, 0.4]) kit.put([x, -0.6, s * 0.42], rounded(0.3, 0.24, 0.05), DARK); }
   },
 
   champion(kit, { base, accent }) {
     const green = base, gold = accent;
     // The bonnet, long and square, polished till it hurts, with gold lines and a brass radiator.
     kit.put([-0.3, -0.34, 0], rounded(2.6, 0.4, 0.42, 0.06), 0x24251f, true);
-    kit.add(loft([[0.0, 0.01, 0.01, 3.4, 0.24], [0.0, 0.4, 0.36, 3.6, 0.22], [1.35, 0.4, 0.34, 3.6, 0.2], [1.55, 0.38, 0.32, 3.6, 0.19], [1.55, 0.01, 0.01, 2, 0.19]], 30), green, true);
-    kit.put([1.63, 0.2, 0], rounded(0.16, 0.98, 0.8, 0.06), BRASS);
-    kit.put([1.7, 0.16, 0], rounded(0.05, 0.72, 0.6), BLACK, true);
-    for (let i = 0; i < 9; i++) kit.put([1.73, 0.16, -0.26 + i * 0.065], rounded(0.02, 0.72, 0.016), BRASS);
-    kit.put([1.63, 0.76, 0], new THREE.CylinderGeometry(0.06, 0.08, 0.14, 12), BRASS);
-    kit.put([1.63, 0.9, 0], new THREE.SphereGeometry(0.07, 10, 8).scale(1.6, 1, 0.7), CHROME);
+    kit.add(loft([[0.0, 0.01, 0.01, 3.4, 0.24], [0.0, 0.4, 0.36, 3.6, 0.22], [1.35, 0.4, 0.34, 3.6, 0.2]], 30), green, true);
+    // The radiator is behind a brass nose like the front of a record breaker, with the grille's bars run right over it.
+    const nose = [[1.33, 0.41, 0.35, 3.6, 0.2], [1.7, 0.39, 0.325, 3, 0.19], [2.05, 0.31, 0.255, 2.5, 0.17], [2.35, 0.19, 0.155, 2.1, 0.15], [2.52, 0.07, 0.06, 2, 0.14], [2.56, 0.01, 0.01, 2, 0.14]];
+    kit.add(loft(sweep(nose, 4), 32), BRASS);
+    for (const k of [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75]) tube(kit, nose.slice(1, 5).map(([x, h, w, n, y]) => [x, y + h * (1 - Math.abs(k) ** n) ** (1 / n), k * w]), 0.014, BLACK, true, 4);
+    kit.put([1.5, 0.62, 0], new THREE.SphereGeometry(0.07, 10, 8).scale(2.2, 1, 0.7), CHROME);
     for (const s of BOTH) {
       for (const y of [0.06, 0.4]) kit.put([0.68, y, s * 0.366], rounded(1.2, 0.022, 0.012), gold, true);
       for (let i = 0; i < 8; i++) kit.put([0.3 + i * 0.1, 0.22, s * 0.36], rounded(0.045, 0.2, 0.02).rotateZ(0.2), BLACK, true);
-      // Great sweeping mudguards with gold edges, spoked wheels that turn nothing.
-      const guard = new THREE.CylinderGeometry(0.98, 0.98, 0.46, 24, 1, true, Math.PI - 1.75, 2.7).rotateX(Math.PI / 2);
-      kit.put([-1.0, -0.18, s * 0.86], guard, green, true);
-      kit.put([-1.0, -0.18, s * 1.09], new THREE.TorusGeometry(0.98, 0.025, 5, 24, 2.7).rotateZ(-0.18), gold, true);
-      kit.put([-1.0, -0.18, s * 0.86], new THREE.TorusGeometry(0.68, 0.15, 9, 26), RUBBER, true);
-      kit.put([-1.0, -0.18, s * 0.86], new THREE.TorusGeometry(0.52, 0.035, 6, 26), 0xc8281e, true);
-      for (let i = 0; i < 10; i++) kit.add(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5).translate(0, 0.26, 0).rotateZ(i / 10 * Math.PI * 2).translate(-1.0, -0.18, s * 0.86), 0xc8281e, true);
-      kit.put([-1.0, -0.18, s * 0.86], new THREE.CylinderGeometry(0.12, 0.12, 0.3, 14).rotateX(Math.PI / 2), BRASS);
-      kit.put([1.25, 0.56, s * 0.52], lathe([[0, -0.16], [0.1, -0.1], [0.15, 0.04], [0.16, 0.1]], 16), BRASS);
-      kit.put([1.34, 0.56, s * 0.52], discX(0.14, 16), LAMP, 'glow');
+      // The great mudguards are closed in now, each a drop with a gold line, and the spoked wheels show through the sides.
+      kit.at(new THREE.Matrix4().makeTranslation(-1.0, -0.1, s * 0.72), () => {
+        kit.add(loft(sweep([[-1.7, 0.01, 0.01, 2, -0.1], [-1.0, 0.44, 0.1, 2, -0.02], [-0.2, 0.8, 0.17, 2.1, 0.02], [0.35, 0.78, 0.18, 2.1, 0], [0.8, 0.5, 0.13, 2, -0.08], [1.1, 0.2, 0.06, 2, -0.14], [1.2, 0.01, 0.01, 2, -0.16]]), 28), green, true);
+        kit.put([0, 0, s * 0.17], new THREE.CircleGeometry(0.56, 28).rotateY(s > 0 ? 0 : Math.PI), BLACK, true);
+        kit.put([0, 0, s * 0.175], new THREE.TorusGeometry(0.56, 0.025, 6, 32), gold, true);
+        kit.put([0, 0, s * 0.18], new THREE.TorusGeometry(0.46, 0.03, 6, 26), 0xc8281e, true);
+        for (let i = 0; i < 10; i++) kit.add(new THREE.CylinderGeometry(0.018, 0.018, 0.44, 5).translate(0, 0.24, 0).rotateZ(i / 10 * Math.PI * 2).translate(0, 0, s * 0.19), 0xc8281e, true);
+        kit.put([0, 0, s * 0.18], new THREE.SphereGeometry(0.09, 14, 8).scale(1, 1, 0.5), BRASS);
+      });
+      kit.put([1.25, 0.56, s * 0.5], lathe([[0, -0.4], [0.07, -0.22], [0.12, 0.02], [0.125, 0.06]], 16), BRASS);
+      kit.put([1.3, 0.56, s * 0.5], new THREE.SphereGeometry(0.12, 16, 10).scale(1.2, 1, 1), LAMP, 'glow');
       kit.rod([1.25, 0.42, s * 0.52], [1.25, 0.1, s * 0.34], 0.022, BRASS);
-      // Two chrome stacks, straight up.
-      kit.rod([0.55, 0.55, s * 0.17], [0.55, 1.5, s * 0.17], 0.06, CHROME, false, 14);
-      kit.rod([0.55, 0.62, s * 0.17], [0.55, 1.05, s * 0.17], 0.085, CHROME, false, 14);
-      kit.put([0.51, 1.54, s * 0.17], new THREE.CylinderGeometry(0.075, 0.075, 0.018, 12).rotateZ(0.5), CHROME);
-      // Bunting posts and a tasselled canopy.
-      for (const x of [-1.45, 0.02]) kit.rod([x, 0.3, s * 0.62], [x, 1.68, s * 0.62], 0.028, BRASS, false, 8);
-      for (let i = 0; i < 12; i++) kit.put([-1.52 + i * 0.147, 1.63, s * 0.72], new THREE.ConeGeometry(0.06, 0.13, 4).rotateX(Math.PI), i % 2 ? CREAM : 0xc8281e, true);
+      // Two chrome stacks, laid well back.
+      kit.rod([0.85, 0.5, s * 0.17], [0.2, 1.28, s * 0.17], 0.05, CHROME, false, 14);
+      kit.rod([0.75, 0.62, s * 0.17], [0.45, 0.98, s * 0.17], 0.07, CHROME, false, 14);
+      // The striped canopy has come down to a fairing behind the driver's head, bunting and all.
+      for (let i = 0; i < 6; i++) kit.put([-1.35 - i * 0.16, 0.86 - i * 0.1, s * (0.31 - i * 0.03)], new THREE.ConeGeometry(0.05, 0.11, 4).rotateX(Math.PI), i % 2 ? CREAM : 0xc8281e, true);
     }
-    for (let i = 0; i < 9; i++) kit.put([-1.56 + i * 0.21, 1.72 + 0.05 * Math.sin((i / 8) * Math.PI), 0], rounded(0.212, 0.04, 1.46), i % 2 ? CREAM : green, true);
+    const canopy = [[-1.12, 0.4, 0.3], [-1.45, 0.36, 0.28], [-1.78, 0.28, 0.23], [-2.11, 0.18, 0.16], [-2.44, 0.08, 0.08], [-2.7, 0.01, 0.01]];
+    canopy.slice(1).forEach(([x, h, w], i) => { const [x0, h0, w0] = canopy[i]; kit.add(loft([[x, h, w, 2, 0.24 + h * 1.25], [x0, h0, w0, 2, 0.24 + h0 * 1.25]], 24), i % 2 ? CREAM : green, true); });
     kit.put([-0.62, -0.1, 0], rounded(1.3, 0.06, 1.1), 0x8a5a32, true);
     kit.put([-0.85, 0.14, 0], rounded(0.5, 0.14, 0.6, 0.05), LEATHER, true);
     kit.put([-1.1, 0.42, 0], rounded(0.14, 0.56, 0.6, 0.06), LEATHER, true);
@@ -172,9 +171,11 @@ export const PROTO_BODIES = {
     kit.put([-0.4, 0.63, 0], new THREE.TorusGeometry(0.23, 0.026, 7, 22).rotateY(Math.PI / 2).rotateZ(-0.7), 0x8a5a32, true);
     pilot(kit, [-0.85, 0.12, 0], { suit: 0xd8c8a0, helmet: 0x4a3018, goggles: true });
     // First prize, again.
-    kit.put([1.76, 0.42, 0], discX(0.13, 16), 0xc8281e, true);
-    kit.put([1.77, 0.42, 0], discX(0.08, 14), CREAM, true);
-    for (const s of BOTH) kit.put([1.75, 0.22, s * 0.06], rounded(0.012, 0.28, 0.07).rotateX(s * 0.18), 0xc8281e, true);
+    for (const s of BOTH) {
+      kit.put([1.2, 0.3, s * 0.36], new THREE.CircleGeometry(0.13, 16).rotateY(s > 0 ? 0 : Math.PI), 0xc8281e, true);
+      kit.put([1.2, 0.3, s * 0.367], new THREE.CircleGeometry(0.08, 14).rotateY(s > 0 ? 0 : Math.PI), CREAM, true);
+      for (const t of BOTH) kit.put([1.2 + t * 0.05, 0.12, s * 0.362], rounded(0.07, 0.24, 0.012).rotateZ(t * 0.18), 0xc8281e, true);
+    }
   },
 
   launch(kit, { base, accent }) {
@@ -254,19 +255,28 @@ export const PROTO_BODIES = {
 
   gyro(kit) {
     const white = 0xf0f1ee, carbon = 0x1d1f22, y = 0.42, R = 1.35;
-    // Three rings, each on an axis of its own, round a seat in a shell like half an egg.
+    // Three rings, each on an axis of its own, round a seat in a shell like an egg going somewhere.
     kit.at(new THREE.Matrix4().makeTranslation(0, y, 0), () => {
-      const ring = (radius, tilt, turn, color, painted) => kit.at(new THREE.Matrix4().makeRotationY(turn).multiply(new THREE.Matrix4().makeRotationZ(tilt)), () => {
-        kit.add(lathe([[radius, -0.13], [radius + 0.09, -0.1], [radius + 0.09, 0.1], [radius, 0.13], [radius - 0.05, 0.05], [radius - 0.05, -0.05], [radius, -0.13]], 48), color, painted);
+      const ring = (radius, tilt, turn, color, painted, deep = 1) => kit.at(new THREE.Matrix4().makeRotationY(turn).multiply(new THREE.Matrix4().makeRotationZ(tilt)), () => {
+        // Each ring is a wing bent round on itself: a rounded front edge and a sharp back one.
+        kit.add(lathe([[0.02, -0.3], [0.055, -0.08], [0.06, 0.06], [0.045, 0.13], [0.02, 0.17], [-0.01, 0.13], [-0.025, 0.06], [-0.015, -0.08], [0.02, -0.3]].map(([out, x]) => [radius + out, x * deep]), 48), color, painted);
         kit.add(ringX(radius - 0.052, 0.018, 48, 5), CYAN, 'glow');
-        for (let i = 0; i < 12; i++) kit.add(rounded(0.16, 0.05, 0.12).translate(0, radius + 0.1, 0).rotateX(i / 12 * Math.PI * 2), i % 3 ? carbon : 0xf0c020, true);
+        for (let i = 0; i < 12; i++) kit.add(rounded(0.16 * deep, 0.03, 0.12).translate(0, radius + 0.06, 0).rotateX(i / 12 * Math.PI * 2), i % 3 ? carbon : 0xf0c020, true);
       });
       ring(R, 0, 0, white, true);
-      ring(R - 0.2, 0.32, Math.PI / 2 - 0.25, 0xa7a49c, false);
-      ring(R - 0.4, 0.95, 0.5, carbon, true);
-      kit.add(new THREE.SphereGeometry(0.72, 26, 12, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52).scale(1.15, 0.85, 0.8), white, true);
-      kit.add(new THREE.SphereGeometry(0.74, 26, 12, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1.12, 0.95, 0.78), 0xa8dfe6, 'glass');
-      kit.add(new THREE.TorusGeometry(0.735, 0.03, 6, 36).rotateX(Math.PI / 2).scale(1.14, 1, 0.8), carbon, true);
+      // The other two are turned edge on to the wind, one upright and one flat: locked, for racing.
+      ring(R - 0.16, 0, Math.PI / 2, 0xa7a49c, false, 0.35);
+      ring(R - 0.32, Math.PI / 2, 0, carbon, true, 0.35);
+      const shell = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ up) => {
+        const egg = lathe(Array.from({ length: 25 }, (_, i) => { const x = -1.35 + i * 0.1125; return [0.6 * Math.sqrt(Math.max(0, x < 0.15 ? 1 - ((0.15 - x) / 1.5) ** 1.7 : 1 - ((x - 0.15) / 1.2) ** 2)), x]; }), 28), { position } = egg.attributes;
+        // Half of it: what is on the other side of the seam is folded flat onto it.
+        for (let i = 0; i < position.count; i++) position.setY(i, Math.min(to, Math.max(from, position.getY(i) * up)));
+        egg.computeVertexNormals();
+        return egg;
+      };
+      kit.add(shell(-1, 0, 1), white, true);
+      kit.add(shell(0, 1, 1.12), 0xa8dfe6, 'glass');
+      kit.add(new THREE.TorusGeometry(1, 0.02, 6, 44).rotateX(Math.PI / 2).scale(1.35, 1, 0.61).translate(0, 0, 0), carbon, true);
       kit.put([0.52, 0.06, 0], rounded(0.05, 0.16, 0.5).rotateZ(-0.4), 0x0e3a44, 'glow');
       kit.put([-0.34, 0.12, 0], rounded(0.1, 0.6, 0.42, 0.05).rotateZ(0.2), carbon, true);
       kit.at(new THREE.Matrix4().makeTranslation(-0.12, -0.36, 0).multiply(new THREE.Matrix4().makeScale(0.92, 0.92, 0.92)), () => pilot(kit, [0, 0, 0], { suit: 0xf0f1ee, helmet: 0xf6f5f0, visor: 0xd8a02c }));
@@ -278,11 +288,12 @@ export const PROTO_BODIES = {
       for (const x of [0.75, -0.75]) kit.rod([x * 0.7, -0.72, s * 0.68], [0, y - 0.05, s * (R + 0.08)], 0.035, carbon, true, 7);
       for (const [i, c] of [0xd2301e, 0xf0c020, 0x2f8fd8].entries()) tube(kit, [[-1.5, -0.1 + i * 0.05, s * 0.32], [-1.1, -0.45 + i * 0.04, s * 0.6], [-0.4, -0.64 + i * 0.04, s * 0.72]], 0.016, c, true, 5);
     }
-    kit.put([1.72, -0.32, 0], rounded(0.12, 0.12, 0.96), 0xa7a49c);
-    kit.put([-1.62, -0.05, 0], new THREE.CylinderGeometry(0.2, 0.2, 0.62, 22), CYAN, 'glow');
-    for (const k of [-0.36, 0.3]) kit.put([-1.62, k - 0.02, 0], new THREE.CylinderGeometry(0.31, 0.31, 0.14, 24), white, true);
-    for (let i = 0; i < 6; i++) kit.add(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6).translate(0.27, 0, 0).rotateY(i / 6 * Math.PI * 2).translate(-1.62, -0.05, 0), carbon, true);
-    kit.put([-1.62, 0.42, 0], new THREE.SphereGeometry(0.1, 12, 8), 0xf0c020, true);
+    kit.put([1.72, -0.32, 0], new THREE.SphereGeometry(1, 16, 10).scale(0.16, 0.05, 0.48), 0xa7a49c);
+    kit.put([-1.62, -0.1, 0], lathe([[0, -0.75], [0.13, -0.4], [0.2, -0.05], [0.2, 0.15]], 22), CYAN, 'glow');
+    kit.put([-1.62, -0.1, 0], lathe([[0.21, 0.05], [0.24, 0.15], [0.2, 0.32], [0.1, 0.46], [0, 0.52]], 24), white, true);
+    kit.add(ringX(0.2, 0.025, 24, 6).translate(-1.85, -0.1, 0), white, true);
+    for (let i = 0; i < 6; i++) kit.add(drumX(0.02, 0.4, 6).translate(-1.75, 0.2, 0).rotateX(i / 6 * Math.PI * 2).translate(0, -0.1, 0), carbon, true);
+    kit.put([-1.35, 0.13, 0], new THREE.SphereGeometry(0.07, 12, 8), 0xf0c020, true);
   },
 
   comet(kit, { base, accent }) {
@@ -319,10 +330,10 @@ export const PROTO_FITTINGS = {
     ads: [[0.4, -0.2, 0.8, 0.3, 0.3, 0.75], [-0.4, -0.22, 0.98, 0.3, 0, 0.8]], badge: null },
   manta: { long: 3.8, half: 1.3, tow: 0.02, number: [-0.62, 0.225, 0.98, 0.56, 0, 0, { ink: '#152238', paper: '#f4f1ea', font: RACE }, -1.5],
     ads: [[0.35, 0.235, 0.62, 0.36, 0, -1.3], [-1.25, 0.235, 1.0, 0.32, 0, -1.5]], badge: null },
-  mole: { long: 3.0, half: 1.0, tow: -0.45, number: [0.18, 0.12, 0.93, 0.5, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
-    ads: [[-0.02, -0.25, 0.86, 0.32, 0, 0.45], [-0.85, 0.72, 0.8, 0.34, 0, -0.6]], badge: [-1.55, 0.22, 0, 0.44, 0] },
+  mole: { long: 3.6, half: 0.85, tow: -0.45, number: [0.18, 0.02, 0.77, 0.42, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
+    ads: [[-0.02, -0.33, 0.66, 0.28, 0, 0.6], [-0.85, 0.6, 0.6, 0.3, 0, -0.75]], badge: null },
   champion: { long: 3.3, half: 0.95, number: [0.12, 0.2, 0.385, 0.3, 0, 0, { ink: '#24401f', paper: '#f0e6cc', font: SERIF }],
-    ads: [[1.32, 0.22, 0.37, 0.26, 0], [-0.55, 0.12, 0.6, 0.3, 0]], badge: [-1.22, 0.42, 0, 0.36, 0] },
+    ads: [[0.85, 0.22, 0.375, 0.26, 0], [-0.45, 0.42, 0.9, 0.26, 0]], badge: null },
   launch: { long: 4.6, half: 0.9, number: [1.05, 0.02, 0.77, 0.4, 0.36, 0, { ink: '#f0e6cc', paper: null, font: SERIF }, 0.1],
     ads: [[-1.55, -0.06, 0.77, 0.34, -0.12, 0], [-0.2, -0.08, 0.925, 0.34, 0, 0.1]], badge: [-2.22, 0.02, 0, 0.42, 0] },
   dart: { long: 4.0, half: 0.7, number: [-1.02, 0.02, 0.945, 0.36, 0, 0, { ink: '#1a1814', paper: null, font: STENCIL }],
