@@ -499,7 +499,7 @@ export function rampLift(x, y, airborne) {
 function buildRamps(defs) {
   return defs.map((def) => {
     const route = routes[def.route];
-    const index = def.index ?? Math.min(route.count - 1, Math.round(def.at * (route.count - 1)));
+    const index = def.index ?? Math.min(route.count - 1, Math.round(def.at * (route.count - 1)) - (def.back ?? 0));
     const p = route.pts[index];
     const launch = def.launch ?? 1;
     // Across the road: wall to wall, or on an open course the marked course and a little either side.
@@ -617,7 +617,7 @@ export function loadTrack(id = DEFAULT_TRACK) {
   pitLimiter = pitLane ? def.pit.limiter.map(along) : null;
   faults = (def.faults ?? []).map((f) => {
     const route = routes[f.route ?? 0];
-    const index = route.closed ? wrapIndex(Math.round(f.at * N)) : Math.round(f.at * (route.count - 1));
+    const index = route.closed ? wrapIndex(Math.round(f.at * N) - (f.back ?? 0)) : Math.round(f.at * (route.count - 1)) - (f.back ?? 0);
     return { route: route.id, index, span: f.span, samples: Math.ceil(f.span / SAMPLE_SPACING) };
   });
   // The organisers' ramps: lips on the crack's near edge, with gaps between them.

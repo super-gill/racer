@@ -117,6 +117,12 @@ export const TUNING_DEFAULTS = {
   // Jumps
   jumpLaunch: 0.3,         // climb speed off a ramp per unit of forward speed (the ramp's slope)
   gravity: 50,             // how fast a pod in the air falls back
+  // Pods in a tangle (podGive.js, tangle.js)
+  podGive: 1,              // how far the engines and cockpit swing on their cables when another pod shoves them (0 = a pod is one block)
+  kickSpeed: 24,           // how fast a tap on slide catch parts two tangled pods (0 = no kick)
+  kickHeat: 0.12,          // engine heat it costs
+  hopSpeed: 10,            // how fast a pod hops up when it flies over one lying on the ground (0 = straight through it)
+  kickRest: 3,             // seconds before it can kick again
   airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
   // Open courses (tracks.js course): rough ground off the marked course, checkpoint gates, pit stops (pits.js)
   roughDrag: 0.6,          // extra drag on the rough (0.6 = 60% more), so top speed drops by about a sixth
@@ -180,7 +186,7 @@ export const TUNING_META = [
   ['Handling', 'linearDrag', 'Drag (linear)', 0, 1, 0.01],
   ['Handling', 'quadDrag', 'Drag (speed)', 0, 0.02, 0.0005],
   ['Handling', 'turnDrag', 'Turn drag', 0, 0.3, 0.005],
-  ['Handling', 'buildEffect', 'Pod build effect', 0, 2, 0.05],
+  ['Handling', 'buildEffect', 'Frame build effect', 0, 2, 0.05],
   ['Aero', 'draftDrag', 'Slipstream: drag saved', 0, 0.6, 0.01],
   ['Aero', 'slipLength', 'Slipstream: length', 10, 150, 1],
   ['Aero', 'slipWidth', 'Slipstream: width behind', 1, 10, 0.1],
@@ -257,7 +263,7 @@ export const TUNING_META = [
   ['Fuel mapping', 'fuelMapLeanPower', 'Lean: power lost', 0, 0.2, 0.005],
   ['Fuel mapping', 'fuelMapLeanHeat', 'Lean: less heat', 0, 0.6, 0.01],
   ['Fuel mapping', 'fuelMapLeanBurn', 'Lean: less burn', 0, 0.8, 0.01],
-  ['Crashes', 'crashSpeed', 'Wreck impact speed (perfect pod)', 10, 150, 1],
+  ['Crashes', 'crashSpeed', 'Wreck impact speed (perfect frame)', 10, 150, 1],
   ['Crashes', 'wallBounce', 'Wall bounce', 0, 1, 0.05],
   ['Damage', 'damageScale', 'Damage amount', 0, 3, 0.05],
   ['Damage', 'impactDamageSpeed', 'Impact speed for damage', 0, 60, 1],
@@ -280,13 +286,18 @@ export const TUNING_META = [
   ['Hazards', 'gardenWear', 'Rock garden: wear x rough ground', 0, 8, 0.25],
   ['Hazards', 'rockfallHit', 'Falling rock: hit strength', 0, 100, 5],
   ['Hazards', 'ventHeat', 'Furnace vent: heat per second', 0, 1, 0.05],
+  ['Tangles', 'podGive', 'Frames give when shoved', 0, 1.5, 0.05],
+  ['Tangles', 'kickSpeed', 'Kick free', 0, 40, 1],
+  ['Tangles', 'kickHeat', 'Kick heat', 0, 0.5, 0.01],
+  ['Tangles', 'kickRest', 'Kick ready again (s)', 0, 10, 0.5],
+  ['Jumps', 'hopSpeed', 'Hop over a downed frame', 0, 25, 1],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],
   ['Visual', 'hoverHeight', 'Hover height', 0.5, 5, 0.1],
   ['Visual', 'bobAmount', 'Bob amount', 0, 1, 0.05],
   ['Visual', 'bankAmount', 'Bank amount', 0, 0.4, 0.01],
-  ['Visual', 'podSway', 'Pod sway', 0, 2, 0.05],
+  ['Visual', 'podSway', 'Frame sway', 0, 2, 0.05],
   ['Visual', 'engineShake', 'Engine shake', 0, 2, 0.05],
   ['Visual', 'engineRoll', 'Engine roll', 0, 2, 0.05],
   ['Visual', 'turnRoll', 'Turn roll (1 = engines stacked)', 0, 1, 0.05],
