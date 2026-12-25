@@ -123,7 +123,7 @@ function frame(now) {
   // Never below 0: the first frame's time can be from before the page finished loading.
   const dt = clamp((now - lastTime) / 1000, 0, 0.1);
   lastTime = now;
-  padButtons();
+  padButtons(dt);
   handleCommands();
   updateMouse(dt, mouseWanted(), client.controlMode === 'mouse' ? tuning.mouseSelfCentre : 0);
   updateSteerRate();
