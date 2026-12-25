@@ -19,7 +19,7 @@ import { steerLimit, steerTravel } from './steerRate.js';
 
 /** Where each button is in the browser's "standard" layout. */
 const BUTTONS = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15, touchpad: 17 };
-const LEFT_Y = 1, RIGHT_Y = 3;
+const LEFT_X = 0, LEFT_Y = 1, RIGHT_X = 2, RIGHT_Y = 3;
 const HELD = 0.35;            // how far a trigger has to go to count as a held button
 const STICK_EDGE = 0.08;      // full lever this far short of the end: a thumb rarely pushes dead straight
 const TRIGGER_DEAD = 0.04;
@@ -59,6 +59,11 @@ export function nextPadLayout() { setPadLayout(PAD_LAYOUTS[(PAD_LAYOUTS.indexOf(
 let pad = null;
 let held = new Set();
 export const padConnected = () => pad != null;
+
+/** Is the pad what you last touched, rather than the keys or the mouse? Then the hangar names its buttons. */
+let inHand = false;
+export const padInHand = () => inHand && pad != null;
+for (const type of ['keydown', 'mousedown', 'wheel']) globalThis.addEventListener?.(type, () => { inHand = false; });
 
 /**
  * The switches of the layout with everything by hand. A stick press lights that engine's afterburner and it stays lit, because holding a stick
@@ -109,6 +114,7 @@ export function pollPad() {
   const now = new Set(Object.keys(BUTTONS).filter(isHeld));
   const pressed = new Set([...now].filter((name) => !held.has(name)));
   held = now;
+  if (pressed.size || pad?.axes.some((v) => Math.abs(v) > 0.5)) inHand = true;
   if (stickLever(pad?.axes[LEFT_Y] ?? 0) < BURN_OFF) burning.l3 = false;
   if (stickLever(pad?.axes[RIGHT_Y] ?? 0) < BURN_OFF) burning.r3 = false;
   return pressed;
@@ -166,6 +172,40 @@ export function padWheel(rate) {
   return { wheel: clamp(left - right, -1, 1), balance: padSteer(left, right, rate) };
 }
 
+/** Both sticks for getting about on foot and scrolling: -1 to 1 each way, gentle near the middle. Up is positive. */
+export function padSticks() {
+  const stick = (ix, iy) => {
+    const x = pad?.axes[ix] ?? 0, y = -(pad?.axes[iy] ?? 0), far = Math.hypot(x, y), dead = 0.15;
+    if (far <= dead) return { x: 0, y: 0 };
+    const amount = Math.min(1, (far - dead) / (1 - dead - STICK_EDGE)) ** 1.6;
+    return { x: x / far * amount, y: y / far * amount };
+  };
+  return { left: stick(LEFT_X, LEFT_Y), right: stick(RIGHT_X, RIGHT_Y) };
+}
+
+const FIRST_REPEAT = 0.38, NEXT_REPEAT = 0.11;      // seconds a direction is held before it repeats, and between repeats
+let steer = null, stale = false, wait = 0;
+/**
+ * Moving round a menu, once a frame: the arrow key for the d-pad or the left stick, at once and then over and over while
+ * held. menu: is there a menu to move round? A direction already held when it opens does nothing until it is let go,
+ * so a thumb still on the stick from a race or a walk doesn't run off down the list. dt: the frame's time, which the
+ * caller caps, so that one slow frame doesn't turn a tap into a hold.
+ */
+export function menuStep(menu, dt) {
+  const { x, y } = padSticks().left, far = Math.max(Math.abs(x), Math.abs(y));
+  const to = held.has('up') ? 'ArrowUp' : held.has('down') ? 'ArrowDown' : held.has('left') ? 'ArrowLeft' : held.has('right') ? 'ArrowRight'
+    : far < (steer ? 0.25 : 0.4) ? null : Math.abs(y) >= Math.abs(x) ? (y > 0 ? 'ArrowUp' : 'ArrowDown') : (x > 0 ? 'ArrowRight' : 'ArrowLeft');
+  const fresh = to !== steer;
+  steer = to;
+  if (!menu) { stale = true; return null; }
+  if (!to) { stale = false; return null; }
+  if (fresh) stale = false;
+  wait -= dt;
+  if (stale || (!fresh && wait > 0)) return null;
+  wait = fresh ? FIRST_REPEAT : NEXT_REPEAT;
+  return to;
+}
+
 /** The keys a pad's buttons stand for in a race. Fuel map (Left / Right) is worked out from the one in use. */
 export function raceKeys(pressed, fuelMap) {
   const keys = [];
@@ -182,6 +222,12 @@ export function raceKeys(pressed, fuelMap) {
 const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape', triangle: 'KeyR', square: 'KeyI' };
 /** And on every other screen: the d-pad moves, Cross picks, Circle goes back, Triangle is R (repairs between cup races) and Square I (the replay, from the results). */
 export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MENU_KEYS).map((name) => MENU_KEYS[name]);
+
+const HANGAR_KEYS = { cross: 'Enter', circle: 'Backspace', triangle: 'KeyG', options: 'Escape', l1: 'PageUp', r1: 'PageDown' };
+/** In the hangar: Cross uses or picks, Circle closes, Triangle lists every place, L1 and R1 turn the pages of a panel, Options closes or leaves. */
+export const hangarKeysOf = (pressed) => [...pressed].filter((name) => name in HANGAR_KEYS).map((name) => HANGAR_KEYS[name]);
+/** The d-pad's own names, which menuStep turns into arrows on the screens that repeat them. */
+export const isDpad = (name) => ['up', 'down', 'left', 'right'].includes(name);
 
 const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
 /** Paused: Cross or Options carry on, Square leaves the race, Triangle starts it again. */

@@ -270,3 +270,17 @@
 #hangar:has(#hangar-panel.show) #hangar-tour { left: 386px; right: 320px; width: auto; max-width: 460px; }
 #hangar #hangar-tour h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: 0; color: var(--hud-fg); }
 #hangar #hangar-tour button { margin: 2px 8px 0 0; padding: 8px 18px; font-size: 14px; }
+
+/* On foot: what is in front of you and the button for it, a dot to aim with, and the controls. The keys or the
+   controller's buttons are named, whichever you last touched. */
+#hangar .pad-only, #hangar.on-pad .key-only { display: none; }
+#hangar.on-pad .pad-only { display: inline; }
+#hangar.on-pad div.pad-only { display: block; margin-bottom: 8px; }
+#hangar-bar button b { font-weight: normal; color: var(--hud-dim); }
+#hangar.on-foot #hangar-stats { display: none; }
+#hangar-dot, #hangar-use, #hangar-help { display: none; position: absolute; left: 50%; }
+#hangar.on-foot.aiming #hangar-dot { display: block; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(255, 242, 220, 0.75); box-shadow: 0 0 3px #000; }
+#hangar.on-foot #hangar-use.show { display: block; bottom: 104px; transform: translateX(-50%); padding: 10px 18px; font-size: 18px; color: #fff2dc; white-space: nowrap; background: rgba(24, 16, 10, 0.92); border: 1px solid var(--hud-fg); }
+#hangar-use > b { margin-right: 12px; padding: 2px 9px; font-size: 14px; font-weight: normal; color: #20140a; background: var(--hud-fg); }
+#hangar-use span { margin-left: 8px; font-size: 13px; color: var(--hud-dim); }
+#hangar.on-foot #hangar-help { display: block; bottom: 66px; transform: translateX(-50%); padding: 3px 10px; color: #e8d9c0; white-space: nowrap; background: rgba(24, 16, 10, 0.6); }

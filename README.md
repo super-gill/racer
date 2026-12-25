@@ -236,7 +236,7 @@ A trial. No stick steers: each hand runs one engine, and the pod turns by the di
 
 **Vents by hand** (all by hand): shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. With this layout picked, the choice of automatic vents is on the Settings page too, and is saved.
 
-In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad moves, Cross picks and Circle goes back; in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a pod or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
 The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.15: how far apart two thumbs can be and still go straight) and **Steering curve** (1.3: above 1, small differences turn more gently). They are this player's own in a LAN race.
 
@@ -579,13 +579,24 @@ Two ways to build:
 - **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: an old steel hull, mining engines, Garrison air brakes and fins. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
-In the hangar your pod sits on stands with its spare parts on the racks behind it. Click things, or use the keys (Tab moves between the tags, Esc closes a panel, then goes back to the main menu):
+In the hangar your pod sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, and closing it puts you back on your feet.
+
+| | Controller | Keys and mouse |
+|---|---|---|
+| Walk | Left stick | W A S D |
+| Look round | Right stick | Hold a mouse button and move, or the arrow keys |
+| Use what is in front of you | Cross | E or Enter, or click anything you can see |
+| Every place and part in a list | Triangle | Tab |
+| In a panel | D-pad or left stick moves, Cross picks, right stick scrolls, L1 / R1 turn its pages or go to the next part, Circle closes | Arrow keys and Enter, or the mouse. Esc closes |
+| Main menu | Options, or the door behind you | Esc, or the door |
+
+The keys in brackets go straight to a place:
 
 | Where | What it does |
 |---|---|
-| A part on the pod, or its tag | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
+| A part on the pod | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
 | A spare on the racks | The same panel, on that spare, ready to fit |
-| Season board (S) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, your league's calendar and table, the ranking of 60 and the titles (section 5.8.3) |
+| Season board (7) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, your league's calendar and table, the ranking of 60 and the titles (section 5.8.3) |
 | Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
@@ -693,7 +704,7 @@ Struts make a pod a little heavier and tougher than cables. **Pod build effect**
 
 The rest of this section is how it works when it is open.
 
-You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (7 in the hangar).
+You never have to build one: an engine as it was sold suits any compressor. For those who want the last few points under a rating limit, any engine you own comes apart at the **engine bench** (8 in the hangar).
 
 The engine stands there taken apart, in the order the air goes through it: compressor on the right, then burner, then turbine. Under each piece are the arrows to swap it for another you own, what it does and its setting. The arrow between the compressor and the burner is green when they suit each other. What the engine would do to your pod runs along the bottom.
 
@@ -1017,6 +1028,8 @@ pod-racer/
     lessons.js            which parts of the tutorial this player has had
     flightLesson.js       the flying lesson: its steps, its card and the tips in the first race
     hangarTour.js         the tour of the hangar
+    hangarWalk.js         walking about the hangar: moving, looking and bumping into things
+    panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the pods
     tracksideCamera.js    the replay's television view

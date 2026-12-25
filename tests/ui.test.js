@@ -1048,6 +1048,117 @@ const parts = {
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
   },
 
+  /** The hangar on foot: a controller first, then the keys and the mouse. */
+  async walk(browser, errors) {
+    const { page, text, shown, hidden, toast } = await open(browser, '?menu=hangar', errors);
+    const { frames, press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, TRIANGLE = 3, R1 = 5, OPTIONS = 9, DOWN = 13, RIGHT = 15;
+    await toast('Controller found');
+    await page.evaluate(async () => { window.__walker = (await import(new URL('client/hangarWalk.js', document.baseURI).href)).walker; });
+    const me = () => page.evaluate(() => ({ x: __walker.x, z: __walker.z, yaw: __walker.yaw }));
+    const stand = (kind) => page.evaluate(async (k) => { (await import(new URL('client/hangarScene.js', document.baseURI).href)).stand(k); }, kind);
+    const offers = (what) => page.waitForFunction((w) => document.getElementById('hangar-use').textContent.includes(w), what);
+    const stick = (i, value) => page.evaluate(([axis, v]) => { __pad.axes[axis] = v; }, [i, value]);
+    const at = await me();
+    await stick(1, -1); await page.waitForFunction((z) => __walker.z < z - 2, at.z); await stick(1, 0);
+    await stick(2, 1); await page.waitForFunction((yaw) => __walker.yaw < yaw - 0.3, at.yaw); await stick(2, 0); await frames();
+    const turned = await me();
+    check('the sticks walk and look round', turned.z < at.z - 2 && turned.yaw < at.yaw - 0.2, `${(at.z - turned.z).toFixed(1)} forward`);
+
+    // You can walk up to every place, whatever pod is on the stands, and are offered it there.
+    const shut = await page.evaluate(async () => {
+      const from = (file) => import(new URL(file, document.baseURI).href);
+      const [room, walk, { newCareer }, { garageSpec }, { LEGENDS }, { legendDriver }, { PARTS }, { sanitizeSpec }] = await Promise.all(['client/hangarScene.js', 'client/hangarWalk.js', 'shared/career.js', 'shared/garage.js', 'shared/legends.js', 'shared/racers.js', 'shared/parts.js', 'shared/podPresets.js'].map(from));
+      const own = garageSpec(newCareer(1)), wrong = [];
+      const pods = [['your own', own], ...Object.keys(PARTS.hull).map((hull) => [hull, sanitizeSpec({ ...own, parts: { ...own.parts, hull } })]), ...Object.keys(LEGENDS).map((id) => [id, legendDriver(id).spec])];
+      for (const [name, spec] of pods) {
+        room.showPod(spec);
+        const solids = room.solids(), clear = (x, z) => solids.every((s) => { const [a, b] = walk.pushOut(x, z, s); return a === x && b === z; });
+        room.stand();
+        const start = [Math.round(walk.walker.x * 2), Math.round(walk.walker.z * 2)], seen = new Set([start.join()]), queue = [start];
+        while (queue.length) {
+          const [i, j] = queue.pop();
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const next = [i + di, j + dj], key = next.join();
+            if (seen.has(key) || !clear(next[0] / 2, next[1] / 2)) continue;
+            seen.add(key); queue.push(next);
+          }
+        }
+        if (seen.size > 5000) wrong.push(`${name}: a way out through the walls`);
+        for (const kind of ['season', 'board', 'home', 'shop', 'bench', 'mail', 'crew', 'sponsors', 'pods', 'leave']) {
+          room.stand(kind);
+          const { x, z } = walk.walker;
+          if (!clear(x, z) || ![0, 1].some((a) => [0, 1].some((b) => seen.has(`${Math.floor(x * 2) + a},${Math.floor(z * 2) + b}`)))) wrong.push(`${name}: ${kind}`);
+        }
+      }
+      room.showPod(own);
+      return wrong;
+    });
+    check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
+    const wrong = [];
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Race board'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Pods'], ['leave', 'Main menu']]) {
+      await stand(kind);
+      await offers(name).catch(() => wrong.push(kind));
+    }
+    check('and each is offered when you get there', !wrong.length, wrong.join(', '));
+
+    await stand('bench'); await offers('CrossWorkbench');
+    const here = await me();
+    await press(CROSS); await shown('#hangar-panel');
+    check('Cross uses it', (await text('#hangar-panel h1')) === 'Workbench');
+    // A slider, a colour and a list, none of which a controller can work by itself.
+    const look = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')).look);
+    for (const [path, part, field] of [['livery.base', 'livery', 'base'], ['livery.pattern', 'livery', 'pattern'], ['livery.number', 'livery', 'number'], ['livery.wear', 'livery', 'wear']]) {
+      await page.evaluate((p) => /** @type {any} */ (document.querySelector(`[data-look="${p}"]`)).focus(), path);
+      const was = (await look())[part][field];
+      await press(RIGHT);
+      if ((await look())[part][field] === was) wrong.push(path);
+    }
+    check('and the d-pad sets everything on the workbench', !wrong.length, wrong.join(', '));
+    await press(CIRCLE); await hidden('#hangar-panel');
+    await press(CIRCLE); await frames();
+    const back = await me();
+    check('Circle puts you back where you stood, and goes no further', back.x === here.x && back.z === here.z && await page.locator('#hangar.show.on-foot').count() === 1);
+
+    await press(TRIANGLE); await shown('#hangar-panel');
+    check('Triangle lists every place', (await text('#hangar-panel h1')) === 'Go to' && await page.locator('#hangar-panel [data-do="open"]').count() === 9);
+    const on = () => page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.id);
+    const first = await on();
+    await press(DOWN);
+    const second = await on();
+    // Held until it has repeated its way past the first few, however long this machine takes over its frames.
+    await stick(1, 1); await page.waitForFunction(() => !['season', 'board', 'home'].includes(/** @type {any} */ (document.activeElement).dataset.id)); await stick(1, 0); await frames();
+    check('the d-pad and the left stick move down it', second !== first && !['season', 'board', 'home'].includes(await on()), `${first}, ${second}, ${await on()}`);
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-id="season"]')).focus());
+    await press(CROSS);
+    await page.waitForFunction(() => document.querySelector('#hangar-panel h1')?.textContent.startsWith('Season'));
+    await press(R1);
+    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'League');
+    await stick(3, 1); await page.waitForFunction(() => document.getElementById('hangar-panel').scrollTop > 40); await stick(3, 0);
+    check('and the right stick scrolls it', true);
+    await press(CIRCLE); await hidden('#hangar-panel');
+    await offers('CrossSeason');
+    check('closing it leaves you in front of the season board', true);
+
+    // The keys and the mouse.
+    await stand(null);
+    const before = await me();
+    await page.keyboard.down('w'); await page.waitForFunction((z) => __walker.z < z - 1, before.z); await page.keyboard.up('w');
+    await page.mouse.move(480, 60); await page.mouse.down(); await page.mouse.move(300, 60, { steps: 4 }); await page.mouse.up(); await frames();
+    check('W walks, and dragging the mouse looks round without a click', (await me()).yaw > before.yaw + 0.3 && await page.locator('#hangar-panel.show').count() === 0);
+    await stand('mail'); await page.keyboard.press('ArrowLeft'); await offers('EMail order');
+    await page.keyboard.press('e'); await shown('#hangar-panel');
+    check('E uses what is in front of you', (await text('#hangar-panel h1')) === 'Parts shops');
+    await page.keyboard.press('Escape'); await hidden('#hangar-panel');
+    // The camera takes half a second of the game's time to come off the panel, which on a slow machine is far longer by the clock.
+    await stand('shop'); for (let i = 0; i < 4; i++) await frames();
+    await page.mouse.click(480, 250); await shown('#hangar-panel');
+    check('and so does a click', await page.locator('.site-yard').count() === 1);
+    await page.keyboard.press('Escape'); await hidden('#hangar-panel');
+    await press(OPTIONS); await shown('#title-screen');
+    check('Options goes to the main menu', true);
+  },
+
   async pods(browser, errors) {
     const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     const openPods = async (tab) => {
