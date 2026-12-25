@@ -277,7 +277,9 @@ A button for catching a fishtail: hold **G**, in any scheme.
 - With manual levers the lower lever comes up to the higher one and stays there.
 - The engines still take their moment to even out, so letting go early lets a little of the swing back.
 
-AI drivers don't use it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
+**Kicking free.** Caught in another pod (their cockpit between your engines, yours between theirs, an engine in beside a cockpit), one tap of slide catch kicks the two of you apart, whichever way gets you clear soonest: mostly the one behind drops back out and the one in front is thrown ahead. The display says **Caught: tap G to kick free** (or your controller's button) while it would help. It costs a burst of heat in both engines (12%), so on engines near the top it can flame them out, and takes 3 seconds to be ready again. It works on every pod, air brakes or not. Rivals do it too, after 0.9 s caught on Easy, 0.6 on Normal and 0.4 on Hard, unless their engines are too hot. The code is `src/shared/tangle.js`.
+
+AI drivers don't use the rest of it. The code is `slideCatchTurn` in `src/shared/aero.js` and `level` in `src/shared/levers.js`.
 
 ### 4.5 The flying lesson and the hangar tour
 **Flying lesson** on the main menu teaches the game to someone new. It is the first button until they have flown it, skipped it or raced a career race, then one of the small ones. It asks how you want to fly (which sets the control scheme), then goes through eight steps (seven without the mouse) alone on the Flying School track:
@@ -520,7 +522,10 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
 - **Scraping the ground:** in a hard turn the lower engine can touch the ground, as can the nose of one after a jump. It rides along the surface with sparks, dirt and dust, and leaves a scar that stays for the race, in replays too. Looks only (`src/client/scrape.js`, `groundTouch.js`): it costs no speed and no wear.
 - **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after a quarter of a second, and if something is hooked behind something, let through each other after one. Touching never turns a pod or makes it spin faster: a pod swung round by a stall is stopped by the one it swings into.
+- **Pods give** (podGive.js): the engines and the cockpit hang together on cables, so when another pod shoves one sideways, that part goes first and pulls the rest of the pod after it. The cockpit swings up to 2.2 units out of its place and an engine up to 0.9; only past that is the whole pod shoved. Only other pods do this, not walls, rocks or turning.
+- **Tangled?** Tap slide catch to kick free (section 4.4).
 - **Landing on a pod:** it bounces off and slides away to the side, and the one below is pushed down. If it comes to rest on top it hops off. A hard landing wears both. Clear it by about an engine's height and nothing happens. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
+- **Pods on the ground** (engines off: out of fuel, crash landed or parked): sliding or lying there, they knock into each other and slew round, with no damage. One that is still flying hops over them (rideOver.js), about 1 unit up, and rides over if it is slow. It rolls level first, so the low engine doesn't plough through in a turn. The hop costs a moment of grip and never damages either. Pods that have been destroyed are only wreckage, and touch nobody.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
 ### 5.7 Damage
@@ -896,6 +901,10 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Damage | Heat that wears engines | 0.85 | Engine heat above which the engine wears (the red line) |
 | Damage | Wear per second at red line | 0.03 | Overstress wear at full heat |
 | Damage | Damage per overheat | 0.08 | Damage from each overheat flameout |
+| Tangles | Pods give when shoved | 1 | How far engines and cockpit swing when another pod shoves them. 0: a pod moves as one block |
+| Tangles | Kick free | 24 | How fast a tap on slide catch parts two tangled pods (units/s). 0: no kick |
+| Tangles | Kick heat / ready again | 0.12 / 3 | Heat it costs each engine, and seconds before it can kick again |
+| Jumps | Hop over a downed pod | 10 | How fast a pod hops up when it flies over one with its engines off (units/s). 0: straight through it |
 | Jumps | Ramp launch | 0.3 | Climb speed off a ramp per unit of forward speed (the ramp's slope) |
 | Jumps | Gravity | 50 | How fast a pod in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
@@ -992,6 +1001,10 @@ pod-racer/
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     podShape.js           a pod's shape for other pods, and where two touch
+    podMass.js            what a pod weighs: its build, fuel and water
+    podGive.js            engines and cockpit shoved out of their places by another pod, on their cables
+    rideOver.js           flying over a pod that is down: the hop
+    tangle.js             pods caught in each other: the kick that parts them, and when a rival uses it
     damage.js             part condition, impact and overstress damage, destroyed pods
     ai.js                 AI drivers: difficulty levels, steering, throttle, afterburner, shortcuts, passing
     aiLine.js             the AI's racing line and speed plan for each route of the loaded track
@@ -1195,6 +1208,8 @@ GitHub runs all of them on every pull request.
 | 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0 |
 | 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0 |
 | 0.89 | Rivals on the hulls they look like, with parts to suit their maker and league. Done in 0.89.0. Next: racing it, then the tuning pass |
+| 0.92 | Tangled pods: parts that give when shoved, and a kick to get free. Done in 0.92.0 |
+| 0.94 | Pods on the ground knock into each other, and flying pods hop over them. Done in 0.94.0 |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
