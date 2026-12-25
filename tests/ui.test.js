@@ -1318,7 +1318,7 @@ const parts = {
     const eye = () => page.evaluate(() => /** @type {any} */ (window).__workshop.eye());
     await page.click('#btn-spin'); await page.waitForTimeout(600);
     const from = await eye();
-    await page.evaluate(() => { __pad.axes[2] = 1; __pad.set(7, 1); }); await page.waitForTimeout(700); await page.evaluate(() => { __pad.axes[2] = 0; __pad.set(7, 0); }); await frames();
+    await page.evaluate(() => { __pad.axes[2] = 1; __pad.set(7, 1); }); await page.waitForFunction(([x, y, z]) => { const [a, b, c] = /** @type {any} */ (window).__workshop.eye(); return Math.hypot(a, b, c) < Math.hypot(x, y, z) - 2 && Math.abs(Math.atan2(a, c) - Math.atan2(x, z)) > 0.5; }, from); await page.evaluate(() => { __pad.axes[2] = 0; __pad.set(7, 0); }); await frames();
     const to = await eye(), far = ([x, y, z]) => Math.hypot(x, y, z), turn = Math.abs(Math.atan2(to[0], to[2]) - Math.atan2(from[0], from[2]));
     check('the right stick turns the pod and R2 zooms in', turn > 0.3 && far(to) < far(from) - 1, `${turn.toFixed(1)} rad, ${far(from).toFixed(0)} to ${far(to).toFixed(0)}`);
     await page.locator('#btn-mine').focus(); await press(CROSS); await frames();
