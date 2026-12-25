@@ -502,11 +502,11 @@ export function showBoard({ title, rows }) {
     g.fillStyle = '#ffcf8a'; g.font = `700 34px ${STENCIL}`;
     g.fillText(title, w / 2, 28);
     g.fillRect(24, 50, w - 48, 2);
-    const step = (h - 62) / rows.length;
+    const step = (h - 62) / rows.length, size = Math.min(21, step * 0.7);     // a season can be 7 events or 15
     rows.forEach(({ text, how, state, scores }, i) => {
       const y = 58 + step * (i + 0.5);
       g.fillStyle = state === 'now' ? '#ffcf8a' : state === 'done' ? '#6f8374' : scores ? '#fff6e4' : '#a9b8ab';
-      g.font = `${scores ? 700 : 400} 21px ${STENCIL}`;
+      g.font = `${scores ? 700 : 400} ${size}px ${STENCIL}`;
       g.textAlign = 'left';
       g.fillText(text, 22, y, w - 170);
       g.textAlign = 'right';

@@ -15,6 +15,7 @@
  *                       slot, parts   one of these parts in this slot
  *                       bar           no parts from this maker, except the ones every stock pod comes with
  *   title             what its champion is called until somebody else wins it (season.js)
+ *   worth             its ranking points against an ordinary championship's: 0.6 for a short one, 2 for the greatest. 1 if left out
  *   quick             also offered as a cup in Practice and the LAN lobby
  * Which league races which is in season.js (LEAGUES).
  */
@@ -36,6 +37,18 @@ const CHAMPIONSHIPS = [
     tracks: ['salt-dash', 'canyon-dash', 'salt-mile'], prize: [600, 300, 150],
     rule: { text: 'No air brakes.', slot: 'airBrakes', part: 'none' },
     first: { text: 'a new Strada 9 engine', part: { slot: 'engines', part: 'strada' } } },
+  { id: 'prospectors-double', name: 'Prospectors\' Double', blurb: 'Foundry Canyon twice over. What the first race breaks, the second finds.', title: 'Prospectors\' Champion', worth: 0.6,
+    tracks: ['foundry', 'foundry'], prize: [400, 200, 100],
+    first: { text: 'a new Garrison part of your choice', pick: 'garrison' } },
+  { id: 'gorge-and-salt', name: 'Gorge and Salt', blurb: 'One race between walls and one with none. Nobody\'s setup suits both.', title: 'Gorge and Salt Champion', worth: 0.6,
+    tracks: ['foundry', 'flats'], prize: [400, 200, 100],
+    first: { text: 'a new Deepcut part of your choice', pick: 'deepcut' } },
+  { id: 'furnace-cup', name: 'Furnace Cup', blurb: 'Three hot ones, slag on both sides. Bring cooling, or bring a fire crew.', title: 'Furnace Champion',
+    tracks: ['smelter', 'foundry', 'slag-run'], prize: [900, 450, 225],
+    first: { text: 'a new Deepcut part of your choice', pick: 'deepcut' } },
+  { id: 'rockhopper', name: 'Rockhopper Trophy', blurb: 'Falling rocks, then flying machines. Short, and hard on the hull.', title: 'Rockhopper Champion', worth: 0.6,
+    tracks: ['rockfall', 'leapfrog'], prize: [1000, 500, 250],
+    first: { text: 'a new Garrison part of your choice', pick: 'garrison' } },
   { id: 'stadium-series', name: 'Stadium Series', blurb: 'Short laps in front of a crowd, ending flat out on the oval.', title: 'Stadium Champion',
     tracks: ['crossroads', 'leapfrog', 'mirror'], prize: [900, 450, 225],
     first: { text: 'a new Vellani part of your choice', pick: 'vellani' } },
@@ -47,10 +60,10 @@ const CHAMPIONSHIPS = [
     tracks: ['basin', 'basin'], prize: [1500, 750, 375],
     rule: { text: 'The standard fuel tank, so the pit lane decides it.', slot: 'tank', part: 'standard' },
     first: { text: 'any new part of your choice', pick: 'any' } },
-  { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion',
+  { id: 'long-road', name: 'Long Road', blurb: 'The four longest hauls. Fuel, heat and patience.', title: 'Long Road Champion', worth: 1.5,
     tracks: ['flats', 'mesa', 'basin', 'badlands'], prize: [2500, 1250, 625],
     first: { text: 'a whole new pod, the Grey Ghost', pod: { name: 'Grey Ghost', cond: 1 } } },
-  { id: 'grand-championship', name: 'Grand Championship', blurb: 'One track of every kind, eight races, the best twelve pilots there are.', title: 'Grand Champion',
+  { id: 'grand-championship', name: 'Grand Championship', blurb: 'One track of every kind, eight races, the best twelve pilots there are.', title: 'Grand Champion', worth: 2,
     tracks: ['desert', 'crossroads', 'salt-dash', 'smelter', 'mirror', 'rockfall', 'mesa', 'basin'], prize: [4000, 2000, 1000],
     first: { text: 'the Meridian, a legendary pod', legend: 'meridian' } },
 ];

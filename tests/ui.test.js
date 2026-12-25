@@ -1124,7 +1124,7 @@ const parts = {
       let c = C.newCareer(3);
       const [yard, territory] = c.season.leagues;
       [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
-      delete c.season.calendar;
+      c.season.calendar = [{ open: 'desert' }, { track: 'flats' }, { open: 'foundry' }, { cup: 'canyon-cup' }, { open: 'flats' }, { cup: 'dash-trophy' }];
       c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
       while (!c.season.calendar[c.season.at].cup) C.skipLeagueEvent(c);
       c.credits = 30000;
@@ -1137,7 +1137,7 @@ const parts = {
     await shown('#hangar');
     await place('board');
     const rows = await page.locator('#hangar-panel .calendar tr').count();
-    check('the calendar shows the whole season', rows === 12 && await page.locator('#hangar-panel .calendar tr.me').count() === 1, `${rows} events`);
+    check('the calendar shows the whole season', rows === (await career()).season.calendar.length && await page.locator('#hangar-panel .calendar tr.me').count() === 1, `${rows} events`);
     await shot('calendar');
     await place('season');
     await click('#hangar-panel [data-do="page"][data-id="pack"]');
@@ -1419,9 +1419,13 @@ const parts = {
     const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    // The open race the season starts with scores nothing.
-    await click('#hangar-panel [data-do="skip"]');
-    await click('#hangar-panel [data-do="skipyes"]');
+    // The open races the season starts with score nothing.
+    for (let i = 0; i < 9; i++) {
+      const { season } = await career();
+      if (!season.calendar[season.at].open) break;
+      await click('#hangar-panel [data-do="skip"]');
+      await click('#hangar-panel [data-do="skipyes"]');
+    }
     const before = await career();
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
@@ -1445,7 +1449,7 @@ const parts = {
     const after = await career();
     check('and the win in the career record', after.record.wins === before.record.wins + 1, `${after.record.wins} wins`);
     // The first event is a single ranked race, or the first round of a championship.
-    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[1];
+    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[before.season.at];
     check('and the points for 1st', run ? run.pos === 1 && run.points === 10 : result?.place === 1 && result.points === 25, JSON.stringify(result));
   },
 

@@ -1050,6 +1050,16 @@ function coolerChecks() {
   return errors.map((e) => `coolers: ${e}`);
 }
 
+/**
+ * A season to test with that is the same every time: ranked events and two of the league's championships in turn, with
+ * open races between. Real ones differ from league to league and year to year (seasonShapeChecks).
+ */
+const plainCalendar = (league) => {
+  const { cups, tracks } = Season.LEAGUES[league], always = [['scrap-derby', 'surplus-series'], ['canyon-cup', 'dash-trophy'], ['salt-week', 'stadium-series'], ['iron-cup', 'basin-endurance'], ['long-road', 'grand-championship']][league];
+  const own = tracks.length ? tracks : ['desert', 'flats', 'basin'], open = (id) => ({ open: id }), [first, second] = always.map((cup) => ({ cup }));
+  if (!always.every((id) => cups.includes(id))) throw new Error('a championship has left its league');
+  return [open('desert'), { track: own[0] }, open('salt-mile'), open('flats'), first, open('crossroads'), { track: own[1] }, open('foundry'), open('salt-dash'), second, open('leapfrog'), { track: own[2] }];
+};
 /** Lets a career's open races go by, up to the next event that scores. */
 const skipOpens = (c) => { while (Season.isOpen(c.season.calendar[c.season.at])) Career.skipLeagueEvent(c, () => 0.99); return c; };
 /** Skips the next event that scores, and any open races before it. */
@@ -1074,7 +1084,6 @@ function seasonChecks() {
   LEAGUES.forEach((l) => l.cups.forEach((id) => {
     check(isCupId(id) && cupDef(id).title && cupDef(id).prize[0] > 0, `${l.name}: ${id} is not a championship`);
   }));
-  check(LEAGUES.map((l) => 3 * l.fees[0] + 2 * l.fees[1]).join() === '0,500,750,1100,1500', 'the entry fees for a season are not the planned ones');
   // Water injection: on the front runners' pods in the third league and the top one, for events that are all sprints, within the limit.
   for (const [l, league] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) for (const r of RACERS) {
     const pod = racerPod(r, l, part, true).spec, wet = pod.parts.compressor === 'methanol';
@@ -1127,41 +1136,46 @@ function seasonChecks() {
   c.season = Season.newSeason(luck);
   check(whole(c.season) && Season.standingOf(c.season).rank === 60 && Season.TITLES.every((t) => racerDef(c.season.holders[t.key])), 'a new career does not start 60th with every title held');
   same(c, 'new');
-  const creditsBefore = c.credits;
+  const creditsBefore = c.credits, titles = [];
+  let paid = 0;
   for (let league = 0; league < 5; league++) {
     let done;
-    for (let i = 0; i < 5; i++) {
+    const events = skipOpens(c).season.calendar.filter((e) => !Season.isOpen(e)), cups = events.flatMap((e) => e.cup ?? []);
+    paid += LEAGUES[league].bonus + cups.reduce((n, id) => n + cupDef(id).prize[0], 0);
+    titles.push(...cups, LEAGUES[league].id);
+    for (const [i, { cup = null }] of events.entries()) {
       check(!done?.season, 'a season ended early');
       done = raceEvent(c, 1, luck);
-      check(done.place === 1 && done.points === (i % 2 ? 100 : 25) && (i % 2 ? done.title === LEAGUES[league].cups[(i - 1) / 2] : done.title === null), `a win in ${LEAGUES[league].name} paid ${done.points} points, title ${done.title}`);
+      check(done.place === 1 && done.points === (cup ? Season.cupPoints(cup)[0] : 25) && done.title === cup, `a win in ${LEAGUES[league].name} paid ${done.points} points, title ${done.title}`);
       check(whole(c.season), 'the leagues do not add up');
       same(c, `${LEAGUES[league].name}, event ${i + 1}`);
     }
     check(done.season?.place === 1 && done.season.to === Math.min(4, league + 1) && c.season.holders[LEAGUES[league].id] === YOU, `winning the ${LEAGUES[league].name} did not move you up`);
     check(c.season.at === 0 && Object.keys(c.season.points).length === 0 && c.season.n === league + 2, 'the next season did not start clean');
   }
-  check(c.season.won.length === 15, `not every title came with it (${c.season.won.length})`);
-  const paid = LEAGUES.reduce((n, l) => n + l.bonus + l.cups.reduce((m, id) => m + cupDef(id).prize[0], 0), 0);
+  check(c.season.won.map((w) => w.title).join() === titles.join(), `not every title came with it (${c.season.won.length} of ${titles.length})`);
   check(c.credits - creditsBefore === paid, `five seasons of wins paid ${c.credits - creditsBefore} cr, not ${paid}`);
-  check(c.season.worn === 'scrap-derby' && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
+  check(c.season.worn === titles[0] && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
 
   // First wins bring their prizes, once: parts, a choice of part, whole pods.
-  check(c.prizes.given.length === 10 && c.prizes.owed.join() === 'surplus-series,canyon-cup,stadium-series,basin-endurance', `the first wins paid out wrong (${c.prizes.given.length}, ${c.prizes.owed.join()})`);
+  const wonCups = titles.filter(isCupId), picks = wonCups.filter((id) => cupDef(id).first.pick);
+  check(c.prizes.given.join() === wonCups.join() && c.prizes.owed.join() === picks.join() && picks.includes('canyon-cup') && picks.includes('basin-endurance'), `the first wins paid out wrong (${c.prizes.given.length}, ${c.prizes.owed.join()})`);
   check(c.items.some((it) => it.part === 'strada') && c.items.some((it) => it.part === 'frankenjet' && it.roll > 1), 'a prize part is not on the rack');
   check(!Career.choosePrize(c, 'canyon-cup', 'engines', 'strada').ok && Career.choosePrize(c, 'canyon-cup', 'engines', 'haulmaster').ok && !Career.choosePrize(c, 'canyon-cup', 'engines', 'haulmaster').ok
-    && Career.choosePrize(c, 'basin-endurance', 'engines', 'strada').ok && c.prizes.owed.length === 2, 'a prize could be taken wrongly, or twice');
+    && Career.choosePrize(c, 'basin-endurance', 'engines', 'strada').ok && c.prizes.owed.length === picks.length - 2, 'a prize could be taken wrongly, or twice');
   same(c, 'prizes');
   const items = c.items.length;
   const { prizes: _, ...unpaid } = json(c);
-  check(Career.sanitizeCareer(unpaid).prizes.given.length === 10, 'titles won before there were prizes did not pay out');
+  check(Career.sanitizeCareer(unpaid).prizes.given.length === wonCups.length, 'titles won before there were prizes did not pay out');
   c.season.won.push({ title: 'dash-trophy', season: 9 });
   check(Career.sanitizeCareer(json(c)).items.length === items, 'a second win paid the prize again');
   c.season.won.pop();
 
+  const plain = () => { const v = Career.newCareer(3); v.season.calendar = plainCalendar(0); return v; };
   // A win pays the league's rate, and a ranked event win now and then brings a part.
   check(LEAGUES.every((l) => Garage.prizeFor(1, false, 'easy', l.win) === l.win) && Garage.prizeFor(2, false, 'hard', 180) === 130, 'a league race does not pay its own rate');
   for (const [luck, gift] of [[0, true], [0.99, false]]) {
-    const g = Career.newCareer(3), had = g.items.length;
+    const g = plain(), had = g.items.length;
     Season.startEvent(skipOpens(g).season);
     const won = Career.scoreLeagueRace(g, [YOU, ...g.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => luck);
     check(!!won.gift === gift && g.items.length === had + (gift ? 1 : 0), 'a ranked event win gave a part when it should not, or the other way round');
@@ -1170,18 +1184,18 @@ function seasonChecks() {
   // A bad season drops you, and nobody falls out of the Yard League.
   for (let league = 4; league >= 0; league--) {
     let last;
-    for (let i = 0; i < 5; i++) last = skipScoring(c);
+    do last = skipScoring(c); while (!last.season);
     check(last.season.place === LEAGUE_SIZE && last.season.to === Math.max(0, league - 1) && last.prize === 0 && whole(c.season), `skipping a season in the ${LEAGUES[league].name} went wrong (${JSON.stringify(last.season)})`);
   }
-  check(c.season.holders['grand'] !== YOU && c.season.won.length === 15, 'a title was not lost, or the record of it was');
+  check(c.season.holders['grand'] !== YOU && c.season.won.length === titles.length, 'a title was not lost, or the record of it was');
 
   // Exactly three go each way.
   const was = json(c.season.leagues);
-  for (let i = 0; i < 5; i++) skipScoring(c);
+  while (!skipScoring(c).season);
   for (let k = 0; k < 4; k++) check(was[k].filter((id) => c.season.leagues[k + 1].includes(id)).length === MOVERS && was[k + 1].filter((id) => c.season.leagues[k].includes(id)).length === MOVERS, `not ${MOVERS} each way between leagues ${k} and ${k + 1}`);
 
   // Part way through a championship: saved after each race, in the loaner it pays half, out of every race scores nothing.
-  c = Career.newCareer(3);
+  c = plain();
   raceEvent(c, 2);
   const run = Season.startEvent(skipOpens(c).season);
   run.loaner = true;
@@ -1193,7 +1207,7 @@ function seasonChecks() {
   Career.scoreLeagueRace(c, out());
   const nothing = Career.scoreLeagueRace(c, out());
   check(nothing.place === 6 && nothing.points === 0, `out of every race still paid ${nothing.points} points`);
-  c = Career.newCareer(3);
+  c = plain();
   skipScoring(c);
   Season.startEvent(skipOpens(c).season).loaner = true;
   check(raceEvent(c, 1).prize === cupDef('scrap-derby').prize[0] / 2, 'the loaner did not halve the championship prize');
@@ -1219,15 +1233,6 @@ function calendarChecks() {
   const check = (ok, what) => { if (!ok) errors.push(what); };
   const json = (v) => JSON.parse(JSON.stringify(v));
   const { YOU, LEAGUES, isOpen } = Season;
-  for (let league = 0; league < 5; league++) for (let i = 0; i < 20; i++) {
-    const raw = json(Season.newSeason()), [from, to] = [raw.leagues[0], raw.leagues[league]];
-    if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    delete raw.calendar;
-    const s = Season.sanitizeSeason(raw), opens = s.calendar.filter(isOpen), rest = s.calendar.filter((e) => !isOpen(e));
-    check(rest.map((e) => e.cup ?? 'ranked').join() === ['ranked', LEAGUES[league].cups[0], 'ranked', LEAGUES[league].cups[1], 'ranked'].join() && !isOpen(s.calendar.at(-1)), 'the events that score are not the planned ones, or not last');
-    check(opens.length === 7 && opens.filter((e) => isSprint(trackDef(e.open))).length === 2 && new Set(opens.map((e) => e.open)).size >= 6, `the open races are ${opens.map((e) => e.open).join(', ')}`);
-  }
-
   // An open race pays, moves the calendar on and changes nothing else. Skipping it costs nothing.
   const c = Career.newCareer(3), order = () => ['legend-heron', YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), fee = c.credits;
   const run = Career.enterEvent(c), points = json(c.season.points);
@@ -1240,7 +1245,8 @@ function calendarChecks() {
   // A season begun before v0.92 keeps its results, points and race under way, and gets the open races still ahead of it.
   const old = (at, round) => {
     const v = Career.newCareer(3), s = v.season;
-    s.calendar = s.calendar.filter((e) => !isOpen(e));
+    s.calendar = plainCalendar(0).filter((e) => !isOpen(e));
+    delete s.elsewhere;
     Object.assign(s, { at, results: Array.from({ length: at }, () => ({ place: 2, points: 20 })), points: { [YOU]: 20 * at } });
     if (round) Season.racedIn(Season.startEvent(s) && s, false), Season.scoreSeasonRace(s, [YOU, ...s.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })));
     const raw = json(v);
@@ -1249,10 +1255,105 @@ function calendarChecks() {
     return Career.sanitizeCareer(raw).season;
   };
   const fresh = old(0), middle = old(2), under = old(1, true);
-  check(fresh.calendar.length === 12 && middle.at === 2 && middle.points[YOU] === 40 && middle.results.length === 2, 'an older season lost something');
-  check(middle.calendar.slice(2).map((e) => (isOpen(e) ? 'o' : 's')).join('') === 'osoosos', `an older season has these events left: ${JSON.stringify(middle.calendar.slice(2))}`);
+  const left = middle.calendar.slice(2), opens = left.filter(isOpen).length;
+  check(fresh.calendar.length > 9 && middle.at === 2 && middle.points[YOU] === 40 && middle.results.length === 2, 'an older season lost something');
+  check(left.length === opens + 3 && opens > 3 && isOpen(left[0]) && !isOpen(left.at(-1)) && middle.elsewhere.filter((l) => l.length).length === 4, `an older season has these events left: ${JSON.stringify(middle.calendar.slice(2))}`);
   check(under.run?.t.round === 1 && under.calendar[under.at].cup === 'scrap-derby' && isOpen(under.calendar[under.at + 1]), 'a championship under way was lost with the new calendar');
   return errors.map((e) => `calendar: ${e}`);
+}
+
+/** The shape of each league's season: how many events of each kind, what changes from year to year, and that the save keeps it. */
+function seasonShapeChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU, LEAGUES, isOpen } = Season, rand = seededRandom(11);
+  const planned = [0, 500, 750, 1100, 1500], shapes = [];
+  /** Lets a season go by without racing in it. held: with third place's points before each event, which mostly keeps you in the league. */
+  const nextSeason = (s, held = false) => {
+    const { n } = s;
+    while (s.n === n) {
+      if (held) s.points[YOU] = Season.leagueTable(s, Season.leagueOf(s))[2].points;
+      Season.skipEvent(s, rand);
+    }
+  };
+  for (const [league, { name, tracks, cups, fees, season }] of LEAGUES.entries()) {
+    const seen = new Set(), ran = new Set(), all = [];
+    for (let i = 0; i < 60; i++) {
+      const raw = json(Season.newSeason(rand)), [from, to] = [raw.leagues[0], raw.leagues[league]];
+      if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
+      delete raw.calendar;
+      const s = Season.sanitizeSeason(raw, rand), { calendar } = s, opens = calendar.filter(isOpen), ranked = calendar.filter((e) => e.track), held = calendar.flatMap((e) => e.cup ?? []);
+      const within = (n, count) => (Array.isArray(count) ? n >= count[0] && n <= count[1] : n === count);
+      check(within(opens.length, season.opens) && within(ranked.length, season.ranked) && within(opens.filter((e) => isSprint(trackDef(e.open))).length, season.sprints), `${name}: a season has the wrong number of events (${JSON.stringify(calendar)})`);
+      check(isOpen(calendar[0]) && !isOpen(calendar.at(-1)) && calendar.every((e, k) => !e.cup || k === calendar.length - 1 || isOpen(calendar[k + 1])), `${name}: no open race at the start or after a championship, or one at the end`);
+      check(season.cups.every(({ of, chance }) => { const n = of.filter((id) => held.includes(id)).length; return n === 1 || (chance && n === 0); }) && season.cups.every(({ of, last }) => !last || of.includes(calendar.at(-1).cup)), `${name}: the wrong championships run (${held.join(', ')})`);
+      check(!tracks.length || ranked.every((e) => [...tracks, ...season.borrows ?? []].includes(e.track)), `${name}: a ranked event is on another league's track`);
+      check(JSON.stringify(Season.sanitizeSeason(json(s), rand)) === JSON.stringify(s), `${name}: loading a season draws it again`);
+      check(s.elsewhere.every((events, k) => (k === league ? !events.length : events.length && events.every((e) => !isOpen(e) && (!e.cup || LEAGUES[k].cups.includes(e.cup))))), `${name}: another league has the wrong events`);
+      seen.add(JSON.stringify(calendar.filter((e) => !isOpen(e))));
+      held.forEach((id) => ran.add(id));
+      all.push({ events: calendar.length, held: held.length, fee: ranked.length * fees[0] + held.length * fees[1], best: calendar.reduce((n, e) => n + (Season.eventInfo(e).points[0] ?? 0), 0) });
+    }
+    const mean = (key) => all.reduce((n, a) => n + a[key], 0) / all.length;
+    check(seen.size >= 4 && cups.every((id) => ran.has(id)), `${name}: seasons are all alike (${seen.size} of them), or a championship never runs`);
+    check(Math.abs(mean('fee') - planned[league]) <= planned[league] * 0.1, `${name}: a season's entry fees come to ${mean('fee')} cr, not about ${planned[league]}`);
+    shapes.push(`${name} ${Math.min(...all.map((a) => a.events))} to ${Math.max(...all.map((a) => a.events))}`);
+  }
+  check(new Set(LEAGUES.map((l) => JSON.stringify([l.season.ranked, l.season.opens, l.season.cups.map(({ chance, last }) => [chance, last])]))).size === LEAGUES.length, 'two leagues have the same shape');
+
+  // Championships that share a place take turns, also in the leagues you are not in.
+  const s = Season.newSeason(rand), final = (events) => events.at(-1).cup;
+  for (let i = 0, was = final(s.elsewhere[2]); i < 6; i++, was = final(s.elsewhere[2])) { nextSeason(s); check(final(s.elsewhere[2]) !== was, 'the same final came twice running'); }
+  let stayed = 0;
+  for (let i = 0; i < 12; i++) {
+    const raw = json(Season.newSeason(rand)), [from, to] = [raw.leagues[0], raw.leagues[2]];
+    [from[from.indexOf(YOU)], to[5]] = [to[5], YOU];
+    raw.calendar = null;
+    const mine = Season.sanitizeSeason(raw, rand), was = final(mine.calendar);
+    nextSeason(mine, true);
+    if (Season.leagueOf(mine) !== 2) continue;
+    stayed++;
+    check(final(mine.calendar) !== was, 'the same final came twice running in your own league');
+  }
+  check(stayed > 3, 'no season was followed by another in the same league');
+
+  // Every league gets through all of its own season, whatever yours is like: the points add up, and a title nobody raced for stays where it is.
+  for (let i = 0; i < 20; i++) {
+    const v = Season.newSeason(rand), elsewhere = json(v.elsewhere), holders = { ...v.holders };
+    let before;
+    while (v.n === 1) { before = { points: { ...v.points }, leagues: json(v.leagues) }; if (v.at === v.calendar.length - 1) break; Season.skipEvent(v, rand); }
+    const spare = json(v);
+    Season.skipEvent(v, rand);
+    check(v.last?.n === 1, 'the season did not end with its last event');
+    for (const { key, league } of Season.TITLES.filter((x) => isCupId(x.key) && x.league)) {
+      if (!Season.isContested(spare, key)) check(v.holders[key] === holders[key], `${key} changed hands without a race`);
+      check(Season.isContested(spare, key) === elsewhere[league].some((e) => e.cup === key), `${key} is said to run when it does not, or the other way round`);
+    }
+    // All but the last events are in: twelve racers in two grids share out each one.
+    const worth = (e) => 2 * (e.cup ? Season.cupPoints(e.cup) : Season.EVENT_POINTS).reduce((n, p) => n + p, 0), done = spare.calendar.slice(0, -1).filter((e) => !isOpen(e)).length, total = done + 1;
+    for (let k = 1; k < 5; k++) {
+      const scored = before.leagues[k].reduce((n, id) => n + (before.points[id] ?? 0), 0), due = elsewhere[k].slice(0, Math.floor((elsewhere[k].length * done) / total)).reduce((n, e) => n + worth(e), 0);
+      check(scored === due, `${LEAGUES[k].name} has shared out ${scored} points, not ${due}`);
+    }
+  }
+
+  // Level on points, you lead. Before anyone has any, the order the season began in stands.
+  const tie = Season.newSeason(rand), [rival] = tie.leagues[0];
+  check(Season.standingOf(tie).place === 12, 'a new season does not start in last season\'s order');
+  Object.assign(tie.points, { [rival]: 50, [YOU]: 50 });
+  check(Season.standingOf(tie).place === 1, 'level on points, you do not lead');
+
+  // The calendar of an older version stands until its season is over, and one from another league doesn't.
+  const older = json(Season.newSeason(rand));
+  older.calendar = plainCalendar(0);
+  delete older.elsewhere;
+  const kept = Season.sanitizeSeason(older, rand);
+  check(JSON.stringify(kept.calendar) === JSON.stringify(older.calendar) && kept.elsewhere.slice(1).every((l) => l.length), 'a season under way from an older version was drawn again');
+  older.calendar = plainCalendar(3);
+  check(JSON.stringify(Season.sanitizeSeason(older, rand).calendar) !== JSON.stringify(older.calendar), 'another league\'s championships were let in');
+  console.log(`Season shapes, events: ${shapes.join(', ')}. ${Season.TITLES.length} titles`);
+  return errors.map((e) => `season shape: ${e}`);
 }
 
 /** At a championship: the winnings held to the end, the crew's tab, what was packed and the spare pod. */
@@ -1265,7 +1366,7 @@ function roadChecks() {
   const atCup = (league, credits = 1000) => {
     const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
     if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    c.season.calendar = null;
+    c.season.calendar = plainCalendar(league);
     const out = Career.sanitizeCareer(json(c));
     while (!out.season.calendar[out.season.at].cup) Career.skipLeagueEvent(out);
     out.credits = credits;
@@ -1402,6 +1503,7 @@ function entryRuleChecks() {
   // A new career: a worn, heavy pod that gets into the Yard League, a little quicker than the loaner.
   const c = Career.newCareer(3), mine = Garage.garageSpec(c), yard = c.season.leagues[0].filter((id) => id !== YOU).map((id) => podRating(Season.lineUp(c.season, id).spec)).sort((a, b) => a - b);
   check(podRating(mine) > podRating(Career.LOANER_SPEC) && podRating(mine) > yard[0] && podRating(mine) < yard[5], `the starting pod rates ${podRating(mine)}, the loaner ${podRating(Career.LOANER_SPEC)}, the Yard League ${yard[0]} to ${yard.at(-1)}`);
+  c.season.calendar = plainCalendar(0);
   check(!entryProblems(mine, Season.eventEntry(c.season)).length, 'the starting pod is not let into its own league');
 
   // On the road only what was packed can go on, in an empty slot too. Too good a pod means the loaner.
@@ -2108,7 +2210,7 @@ function runningCostChecks() {
   const inLeague = (league, credits) => {
     const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
     if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    c.season.calendar = null;
+    c.season.calendar = plainCalendar(league);
     return skipOpens(Object.assign(Career.sanitizeCareer(json(c)), { credits }));
   };
   const race = (c, how = {}) => Career.settleRace(c, { place: 4, out: false, win: 300, track: 'desert', end: perfect, ...how }, { rand: () => 0.5, shopSeed: 5 });
@@ -2125,7 +2227,7 @@ function runningCostChecks() {
   skipOpens(c);
   const before = c.credits;
   Career.enterEvent(c); Career.enterEvent(c);
-  check(before - c.credits === 175, `a championship took ${before - c.credits} cr, not 175 once`);
+  check(before - c.credits === 130, `a championship took ${before - c.credits} cr, not 130 once`);
   check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'an event that is paid for does not load the same');
 
   // With too little money the rest comes out of the winnings, once, and what is never earned is let go.
@@ -2196,7 +2298,7 @@ function dealChecks() {
   const inLeague = (league, { place = 5, last = league, credits = 20000 } = {}) => {
     const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
     if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    Object.assign(c.season, { n: 2, calendar: null, last: { n: 1, league: last, place, to: league, bonus: 0 } });
+    Object.assign(c.season, { n: 2, calendar: plainCalendar(league), last: { n: 1, league: last, place, to: league, bonus: 0 } });
     return skipOpens(Object.assign(Career.sanitizeCareer(json(c)), { credits }));
   };
   const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `${what} does not load the same`);
@@ -2488,7 +2590,7 @@ function podChecks() {
   const inLeague = (league, place = 2) => {
     const k = Career.newCareer(3), from = k.season.leagues[0], to = k.season.leagues[league];
     [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    Object.assign(k.season, { n: 2, calendar: null, last: { n: 1, league, place, to: league, bonus: 0 } });
+    Object.assign(k.season, { n: 2, calendar: plainCalendar(league), last: { n: 1, league, place, to: league, bonus: 0 } });
     return Object.assign(Career.sanitizeCareer(json(k)), { credits: 20000 });
   };
   const offers = (k) => Deals.makerOffers(k).map((o) => o.works);
@@ -2874,7 +2976,7 @@ const failures = !general ? [] : [
   ...careerChecks(),
   ...runningCostChecks(),
   ...dealChecks(), ...podChecks(),
-  ...seasonChecks(), ...calendarChecks(), ...roadChecks(),
+  ...seasonChecks(), ...calendarChecks(), ...seasonShapeChecks(), ...roadChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),
   ...partEffectChecks(),

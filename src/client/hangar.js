@@ -26,8 +26,8 @@ import { viewOf } from '../shared/podBays.js';
 import { table } from '../shared/tournament.js';
 import { BRANDS } from '../shared/brands.js';
 import { cupDef } from '../shared/cups.js';
-import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, CUP_POINTS, EVENT_POINTS, leagueTable, leagueOf, ranking, standingOf, eventInfo, eventEntry, leagueEntry, entryFee, isOpen, onRoad, outlook, rivals,
-  titleOf, wonTitles, wearTitle } from '../shared/season.js';
+import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, cupPoints, EVENT_POINTS, leagueTable, leagueOf, ranking, standingOf, eventInfo, eventEntry, leagueEntry, entryFee, isOpen, onRoad, outlook, rivals,
+  titleOf, wonTitles, wearTitle, isContested } from '../shared/season.js';
 import { racerDef } from '../shared/racers.js';
 import { entryChecks, entryFaults } from '../shared/entry.js';
 import { podStats, podRating, ratingAsNew, compareBuilds, topSpeedKmh, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
@@ -455,6 +455,7 @@ function eventState(s, i) {
 function calendarPage() {
   const s = career.season, left = s.calendar.slice(s.at).filter((e) => !isOpen(e)), most = left.reduce((n, e) => n + eventInfo(e).points[0], 0);
   const kind = (e) => (e.cup ? 'cup' : isOpen(e) ? 'open' : 'ranked');
+  const count = (what, word) => { const n = s.calendar.filter((e) => kind(e) === what).length; return `${n} ${word}${n === 1 ? '' : 's'}`; };
   const rows = s.calendar.map((e, i) => {
     const { name, cup, points, tracks } = eventInfo(e);
     const note = cup ? `Championship, ${tracks.length} races. ${points[0]} points for the win.${i >= s.at && cup.rule ? ` ${cup.rule.text}` : ''}` : isOpen(e) ? 'For money' : `${points[0]} points for the win`;
@@ -462,6 +463,7 @@ function calendarPage() {
   }).join('');
   return `<div class="season-bar">${s.calendar.map((e, i) => `<i class="${kind(e)}${i < s.at ? ' done' : i === s.at ? ' now' : ''}"></i>`).join('')}</div>
     <div class="sub">Event ${s.at + 1} of ${s.calendar.length}. The calendar moves on when you race or skip, never by itself.</div>
+    <div class="sub">This season: ${count('cup', 'championship')}, ${count('ranked', 'ranked event')} and ${count('open', 'open race')}. The next one will be a little different.</div>
     ${outlookCard(s)}<div class="sub">Still to come: up to <b>${most} points</b> from ${left.length} event${left.length === 1 ? '' : 's'}.</div>
     <table class="league calendar">${rows}</table>`;
 }
@@ -488,6 +490,7 @@ function leaguePage() {
   const s = career.season, { league, place, rank } = standingOf(s);
   return `<div class="part-name">${escapeHtml(LEAGUES[league].name)}</div>
     <div class="sub">${ordinal(place)} of ${LEAGUE_SIZE} in the league, <b>ranked ${ordinal(rank)} of ${ranking(s).length}</b>. Championships and ranked events score ranking points. Open races don't.</div>
+    <div class="sub">Its seasons: ${escapeHtml(LEAGUES[league].season.says)}</div>
     <h2>League table</h2>${leagueRows(league)}`;
 }
 
@@ -567,11 +570,12 @@ function leagueRows(league) {
 
 function rankingPage() {
   let league = null;
+  const worth = LEAGUES.flatMap((l) => l.cups.map((id) => cupPoints(id)[0]));
   const rows = ranking(career.season).map((r, i) => {
     const head = r.league !== league ? `<tr class="head"><td colspan="3">${escapeHtml(LEAGUES[league = r.league].name)}</td></tr>` : '';
     return `${head}<tr class="${r.id === YOU ? 'me' : ''}"><td>${i + 1}</td><td>${nameCell(r.id)}</td><td>${r.points}</td></tr>`;
   }).join('');
-  return `<div class="sub">Every pod racer there is, league on league. Points start again each season: a championship is worth ${CUP_POINTS[0]} for the win, a ranked event ${EVENT_POINTS[0]}, an open race nothing.</div>
+  return `<div class="sub">Every pod racer there is, league on league. Points start again each season: a championship is worth ${Math.min(...worth)} to ${Math.max(...worth)} for the win, a ranked event ${EVENT_POINTS[0]}, an open race nothing.</div>
     <table class="league">${rows}</table>`;
 }
 
@@ -581,7 +585,7 @@ function titlesPage() {
       <div class="sub">Go by:</div><div class="menu-buttons track-list">${[...names, ['', 'No title']].map(([key, name]) =>
     `<button data-do="wear" data-id="${key}"${key === (s.worn ?? '') ? ' class="on"' : ''}>${escapeHtml(name)}</button>`).join('')}</div>` : '<div class="sub">None yet. Win a championship or a league and its title is yours to wear.</div>'}
     <h2>Who holds what</h2>${LEAGUES.map((l, i) => `<div class="sub">${escapeHtml(l.name)}</div><table class="league titles">${TITLES.filter((t) => t.league === i).map((t) =>
-    `<tr class="${s.holders[t.key] === YOU ? 'me' : ''}"><td>${escapeHtml(t.name)}</td><td>${escapeHtml(racerName(s.holders[t.key]))}</td></tr>`).join('')}</table>`).reverse().join('')}`;
+    `<tr class="${s.holders[t.key] === YOU ? 'me' : ''}"><td>${escapeHtml(t.name)}${isContested(s, t.key) ? '' : '<div class="worn-title">Not raced for this season</div>'}</td><td>${escapeHtml(racerName(s.holders[t.key]))}</td></tr>`).join('')}</table>`).reverse().join('')}`;
 }
 
 /** The season on the wall: the top of your league and you. */

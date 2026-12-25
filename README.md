@@ -650,23 +650,33 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 
 | League (ranks) | Its ranked events are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Canyon, Crossroads Stadium, Salt Flat Sprint | Scrap Derby, Surplus Series | 500 cr |
-| Territory Series (48 to 37) | Salt Flats, Foundry Canyon, Salt Dash, Canyon Dash | Canyon Cup, Dash Trophy | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Mirror Lake Oval | Salt Week, Stadium Series | 2,000 cr |
-| Sector Tour (24 to 13) | Wreckers Basin, Rockfall Pass, Mesa Loop, Badlands Marathon | Iron Cup, Basin Endurance | 3,500 cr |
+| Yard League (60 to 49) | Desert Canyon, Crossroads Stadium, Salt Flat Sprint | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Territory Series (48 to 37) | Salt Flats, Foundry Canyon, Salt Dash, Canyon Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Mirror Lake Oval | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers Basin, Rockfall Pass, Mesa Loop, Badlands Marathon | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
-- **A season** is 12 events: 3 ranked events (one race each), 2 championships and 7 open races. In order: open, ranked, open, open, championship, open, ranked, open, open, championship, open, ranked. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
-- **Open races** are for money: the same prize for a win as a ranked event, no entry fee and no points. Skipping one costs nothing. Two of the seven are sprints, their tracks come from your league and up to two above it, and they are where a legendary pod may turn up.
-- **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN.
-- **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
+- **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
+
+  | League | Ranked events | Championships | Open races (of them sprints) | Events in all | It ends with |
+  |---|---|---|---|---|---|
+  | Yard League | 5 or 6, also at Mirror Lake Oval and Salt Flats | 1 or 2 | 6 or 7 (2) | 12 to 15 | Any of them |
+  | Territory Series | 1 or 2 | 3 | 5 or 6 (1 to 3) | 9 to 11 | The Canyon Cup |
+  | Homeworld Championship | 4 | 2 | 6 (1) | 12 | The Furnace Cup or the Stadium Series |
+  | Sector Tour | 1 or 2 | 2 or 3 | 6 or 7 (0 or 1) | 9 to 12 | Any of them |
+  | Grand Circuit | 1 | 2 | 4 or 5 (0 to 2) | 7 or 8 | The Grand Championship |
+
+  Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its ranked events and the open races by itself.
+- **Open races** are for money: the same prize for a win as a ranked event, no entry fee and no points. Skipping one costs nothing. Their tracks come from your league, those below and up to two above it, and they are where a legendary pod may turn up.
+- **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Short championships of two races (Prospectors' Double, Gorge and Salt, Rockhopper Trophy) are worth 60 for the win, the Long Road 150 and the Grand Championship 200, with the other places in proportion (`worth` in `src/shared/cups.js`). Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN. Level on points with a rival, you lead.
+- **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid is settled by each racer's skill and some luck. So are the other leagues, which race their own seasons alongside yours.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League.
 - **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for open races too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (a Deepcut, Garrison or Shipyard hull) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
 - **On the road.** Between a championship's races you are in a tent at the track, not at home. You can repair, repaint, take parts off and fit what you packed. There are no shops, no crew to hire, no home track and no other pods until it is over.
 - **Packing:** before the first race, up to 3 spare parts from your rack. From the Territory Series up, also one spare pod of your own. It has to meet the championship's entry rules.
 - **The spare pod** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own pod goes back on the stands when you are home. A spare can't be used while you race a maker's pod or parts.
 - **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
-- **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: 375, 660, 1,265, 1,855 and 2,665 cr by league. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
+- **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: from 375 cr for a Yard League championship to about 3,700 cr for the Grand Championship. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
 - **If your pod can't enter,** the season board ticks or crosses each rule and shows what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Enter on a championship's standings goes to the road garage.
 - **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
@@ -674,10 +684,10 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
   | League | Entry fee: ranked event | Championship | Whole season | Home track there, a race | Test visit there |
   |---|---|---|---|---|---|
   | Yard League | Free | Free | Free | 10 cr | 10 cr |
-  | Territory Series | 50 cr | 175 cr | 500 cr | 20 cr | 20 cr |
-  | Homeworld Championship | 70 cr | 270 cr | 750 cr | 30 cr | 30 cr |
-  | Sector Tour | 100 cr | 400 cr | 1,100 cr | 45 cr | 40 cr |
-  | Grand Circuit | 140 cr | 540 cr | 1,500 cr | | |
+  | Territory Series | 50 cr | 130 cr | About 465 cr | 20 cr | 20 cr |
+  | Homeworld Championship | 60 cr | 255 cr | 750 cr | 30 cr | 30 cr |
+  | Sector Tour | 100 cr | 360 cr | About 1,090 cr | 45 cr | 40 cr |
+  | Grand Circuit | 140 cr | 680 cr | 1,500 cr | | |
 
   | Pit crew | Wage, a race | Mends of each race's damage | Pit stops |
   |---|---|---|---|
@@ -689,7 +699,7 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 
   You pay the crew and the home track after each career race you finish or drop out of, not one you quit. Any crew can be hired in any league. Rivals have the crew of their league.
 - **You can always race:** the basic droids, Mirror Lake Oval and the loaner are free. If you can't pay the crew or the home track, you are back to those. An entry fee you can't pay comes out of what the event earns you, and whatever is still owed at the end is let go.
-- **Titles:** each championship and each league has one, held by whoever won it last. The ones you win stay in your record with the season, and you can go by any of them.
+- **Titles:** each championship and each league has one, 19 in all, held by whoever won it last. A championship that doesn't run this season keeps its holder, and the Titles page says so. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
 | League | Two front runners | Middle of the field | Three back markers | A race win pays |
