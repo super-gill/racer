@@ -348,10 +348,15 @@ export const PodFactory = (() => {
 
   /* ---------- Engine ---------- */
 
+  /** How far along an engine its longest air brake reaches. */
+  const brakesLength = (e) => Math.max(0, ...(AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals).map((p) => p[1])) * e.length;
+
   function engineProfile(e) {
     const L = e.length, R = e.bodyRadius, I = e.intakeRadius, n = e.nozzleLength;
     const back = -L / 2, front = L / 2;
     const exit = R * (NOZZLES[e.nozzle]?.exit ?? 0.6);
+    // A formula frame's engine wears a cowl from where its air brakes end (formulaBodies.js): the body is straight up to there, then thin, so that it stays inside.
+    const under = Math.min(back + n + 1.95 + brakesLength(e), front - 0.6);
     return {
       exit, back, front,
       profile: [
@@ -359,8 +364,10 @@ export const PodFactory = (() => {
         [exit, back],                             // nozzle exit
         [R * 0.88, back + n],                     // nozzle to body
         [R, back + n + 0.35],
-        [R * (1 + e.bulge), back + L * 0.66],     // compressor bulge
-        [R * (1 + e.bulge * 0.5), front - 0.5],
+        ...(e.slim ? [[R, under], [R * 0.6, under + 0.05]] : [
+          [R * (1 + e.bulge), back + L * 0.66],   // compressor bulge
+          [R * (1 + e.bulge * 0.5), front - 0.5],
+        ]),
         [I, front - 0.16],                        // flare out to the intake
         [I * 1.03, front - 0.05],
         [I * 0.95, front],                        // intake lip
@@ -518,7 +525,7 @@ export const PodFactory = (() => {
     // What its makers have built onto it.
     let fine = null;
     if (looks) {
-      const longest = Math.max(0, ...(AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals).map((p) => p[1])) * e.length;
+      const longest = brakesLength(e);
       const dressing = dressEngine(spec, side, looks, { radius: (x) => bodyRadiusAt(profile, x), back, front, finFront,
         brakeFront: Math.min(finFront + 0.05 + longest, front - 0.5), brakesRound: e.airBrake === 'petals', ...dress });
       fine = dressing.fine;
@@ -997,10 +1004,10 @@ export const PodFactory = (() => {
 
   /** A spec as one engine of a kitbashed pod sees it: its own paint, and as fat as it is. The same spec for any other pod. */
   function oneEngine(spec, looks) {
-    const { paint, accent, pattern, fat } = looks ?? {};
-    if (!paint && !accent && !pattern && !fat) return spec;
+    const { paint, accent, pattern, fat, slim } = looks ?? {};
+    if (!paint && !accent && !pattern && !fat && !slim) return spec;
     const e = spec.engine, livery = { ...spec.livery, ...(paint ? { base: paint } : {}), ...(accent ? { accent } : {}), ...(pattern ? { pattern } : {}) };
-    return { ...spec, livery, engine: fat ? { ...e, bodyRadius: e.bodyRadius * fat, intakeRadius: e.intakeRadius * fat } : e };
+    return { ...spec, livery, engine: { ...e, ...(fat ? { bodyRadius: e.bodyRadius * fat, intakeRadius: e.intakeRadius * fat } : {}), ...(slim ? { slim, bulge: 0, casing: null, intakeRadius: e.bodyRadius * (fat ?? 1) * 0.6 } : {}) } };
   }
 
   /**
