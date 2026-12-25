@@ -8,7 +8,10 @@
  *   backyard   agricultural. A tractor's radiator shell and air cleaner, a gas bottle for a tank, no two sides alike
  *   stock      plain. A strapped-on tank and the pipes it needs; the engine keeps its own intake
  *
- *   lab        a test rig, and coach, a 1930s coachbuilder: looks no part has yet (makerLooks.js)
+ *   lab        a test rig
+ *   coach      a 1930s coachbuilder
+ *
+ * The shipyard's and the airfield's are in the kit (kitEngines.js). Which part brings which look: makerLooks.js.
  *
  * Looks only. Everything is built into the engine's own group, so it moves and rolls with the engine. How shapes are
  * made, and the space they are in, is in podKit.js.
@@ -400,7 +403,7 @@ const DETAIL = {
 };
 
 /** How long and how fat the tanks on the engines are, by spec.cockpit.tank. */
-const TANK_SIZE = { small: [0.75, 0.85], standard: [1, 1], 'long range': [1.3, 1.16], drop: [1, 1] };
+const TANK_SIZE = { small: [0.75, 0.85], slim: [1.15, 0.75], standard: [1, 1], 'long range': [1.3, 1.16], drop: [1, 1] };
 
 /** How much of an engine's length is hidden under its intake structure, from the front: what is painted there needs moving back. */
 export const hiddenBy = (look, spec) => (look ? Math.min(0.32, (LONG_INTAKES.includes(look) ? 1.7 : 1.1) / spec.engine.length) : 0);

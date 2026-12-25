@@ -15,11 +15,15 @@ import { PARTS } from '../shared/parts.js';
 import { KITS } from '../shared/kitbash.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
-const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard' };
+const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard',
+  polished: OWN, ventilator: 'cowls', nacelle: 'turbofan', grille: 'coach', comb: 'comb' };
 /** By hull. The Redline and a legendary pod's own are plain, whatever their engines. */
 const BODIES = { tractor: 'backyard', turret: 'garrison', tug: 'wheelhouse', digger: 'deepcut', chopper: 'chopper', tourer: 'coach', bubble: 'lab', teardrop: 'vellani',
   faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta' };
-const TANKS = { jerry: 'backyard' };
+const TANKS = { jerry: 'backyard', bunker: 'boiler', wing: 'droptank', pressed: 'coach', foam: 'lab' };
+/** What an engine from these makers brings, where it isn't a look of the maker's own name: from the kit (kitEngines.js). */
+const INTAKE_BY = { shipyard: 'prop', boneyard: 'turbofan', coach: 'grille' };
+const TANK_BY = { shipyard: 'boiler', boneyard: 'droptank' };
 
 /**
  * The looks of a spec's pieces. maker: one maker's look for all of it, whatever the parts (for showing a look off).
@@ -32,12 +36,12 @@ export function looksOf(spec, maker = null) {
   const parts = spec.parts, screen = parts.intakes === 'screen';
   if (maker) return { body: maker, intake: maker, tank: maker, detail: maker, screen };
   const engine = PARTS.engines[parts.engines].maker;
-  const pick = (/** @type {Record<string, string>} */ map, /** @type {string} */ part) => {
+  const pick = (/** @type {Record<string, string>} */ map, /** @type {string} */ part, /** @type {Record<string, string>} */ by) => {
     const look = map[part] ?? OWN;
-    return look === OWN ? engine : look;
+    return look === OWN ? by[engine] ?? engine : look;
   };
   const plain = (/** @type {string} */ look) => (look === 'stock' ? null : look);
-  return { body: BODIES[parts.hull] ?? null, intake: plain(pick(INTAKES, parts.intakes)), tank: pick(TANKS, parts.tank), detail: engine, screen };
+  return { body: BODIES[parts.hull] ?? null, intake: plain(pick(INTAKES, parts.intakes, INTAKE_BY)), tank: pick(TANKS, parts.tank, TANK_BY), detail: engine, screen };
 }
 
 /** What goes on one engine: side -1 for the left one, 1 for the right. */

@@ -551,7 +551,7 @@ The hull is the cockpit and everything that ties it to its engines (engine spaci
 
 Pace is the average over all 15 tracks for a Hard AI alone on stock parts, against the Redline. Some hulls are never sold: Old Faithful (the pod you start with), the Citadel, Mole and Manta (the pods makers lend) and each legendary pod's own.
 
-Parts come from four makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) and **Backyard** (scrap). Four more only build hulls. A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. A few stock parts (the Redline Special's) are the baseline.
+Parts come from eight makers (working names): **Garrison Works** (Old Empire surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) **Backyard** (scrap), **the Shipyard** (cheap, strong and heavy), **the Airfield** (retired aircraft: slippery and thrifty), **the Coachbuilder** (made by hand: smooth and quick to answer) and **the Lab** (the most of everything, and fragile). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. The stock parts are the baseline, with a slightly better one in every slot to start on.
 
 Three part stats are about heat, so a build can cook itself: **heat** (how fast the engines make it), **red line** (where wear starts: 85% on stock engines, 75% on the Strada 9 sprint engine, 90% on the Garrison Warden) and **wear** (how fast an engine wears past its red line). The heat gauge's red line and green band follow your pod's red line, the cooler never aims above it, and the AI's heat limits move with it.
 
@@ -559,13 +559,13 @@ Some parts change **how the pod drives**, not just how much it has of something:
 
 | Effect | Parts | What it does |
 |---|---|---|
-| Push that depends on speed | Mistral R, Ram duct, Pit Pony, Trumpet stacks | More push flat out and less out of slow corners, or the other way round. Even at about 70% of top speed |
-| Staying in it when hurt | Veteran V2, Cartridge starter | Loses far less push when damaged, or relights quickly after a flameout |
+| Push that depends on speed | Mistral R, Ram duct, Two-speed blower, Pit Pony, Donkey engine, Trumpet stacks | More push flat out and less out of slow corners, or the other way round. Even at about 70% of top speed |
+| Staying in it when hurt | Veteran V2, Cartridge starter, Plasma stage | Loses far less push when damaged, or relights quickly after a flameout |
 | Rough ground | Tug wheelhouse, Bleed-air stage | Rough ground and rock gardens slow and batter the pod less (never less than 30% of it) |
-| Jumps | Helicopter cabin, Jump planes | Grip in the air, and softer crooked landings |
-| Fighting other pods | Gun turret, Dirty flare | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
-| Following other pods | Grand tourer, Snorkel | A stronger tow, or far less heat and stalling in the wash |
-| Corners | Glass bubble, Canted blades, Heavy reversers, Snap-light reheat | Turns harder, loses less speed turning, brakes harder, or lights the reheat at once |
+| Jumps | Helicopter cabin, Jump planes, Tailplane | Grip in the air, and softer crooked landings |
+| Fighting other pods | Gun turret, Dirty flare, Twin tailpipes | Shoves harder in a bump, or leaves a hotter wash for whoever is behind |
+| Following other pods | Grand tourer, Snorkel, Bilge blower, Bullet grille | A stronger tow, or far less heat and stalling in the wash |
+| Corners | Glass bubble, Canted blades, Live fins, Heavy reversers, Snap-light reheat, Eyelid nozzle | Turns harder, loses less speed turning, brakes harder, or lights the reheat at once |
 | One-shot push | Wet take-off kit, Water-methanol shot | Water injection: seconds of extra reheat push and cooling (section 5.4.2) |
 | Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
 
@@ -605,11 +605,11 @@ In the hangar your pod sits on stands with its spare parts on the racks behind i
 
 **The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your pod, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
 
-- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co. and Vellani Corsa sell parts and a hull each, the Shipyard, the Airfield, the Coachbuilder and the Lab one hull each. Each sells its whole range new, always in stock, in any league, delivered at once.
+- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second pod and a bay for it (section 5.8.6).
 - **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your pod would be with all of it on, then you order it for the pod or for the rack. It is emptied when you close the game.
-- **Prices** follow the slot and the maker. Engines are the big buy. Garrison and Deepcut cost two to three times as much as stock, and Vellani's racing parts are the ones to save up for (a new Strada 9 is 6,300 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
+- **Prices** follow the slot and the maker. Engines are the big buy. Every slot has a part a little better than stock for 700 cr or less, and steps up from there (air brakes are a matter of feel, not pace). From cheap to dear it goes roughly stock, the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani, whose racing parts are the ones to save up for (a new Strada 9 is 5,600 cr). Backyard is cheap, but a lucky roll costs more: 40 cr for each point it would add to a stock pod's rating. The other makers' parts that a stock pod comes with are cheap too. A used part costs 41% to 74% of new.
 
 A **used part is a little off its best**: each slot loses some of what it is for, in proportion to its wear (a 50% engine has 4% less push and makes 6% more heat; worn fins grip less, a worn tank leaks fuel, and so on; `WEAR` in `parts.js`). It also lowers the Condition the pod starts a race with, until you repair it. A **Backyard part's roll is fixed in the ad**: what the junk yard shows is what you get, for good.
 
@@ -742,7 +742,7 @@ Rivals carry stickers too, more of them the higher the league, and some fly for 
 You race one pod at a time, the one on the stands. The others wait behind the roller door (6 in the hangar), each with its own parts and paint. The rack is shared. You can change pods at any time except during a championship, which is raced in one pod from start to finish, or while you fly a maker's parts or pod.
 
 - **Bays:** each ordinary pod needs one. You start with one bay, and four more cost 500, 1,500, 3,500 and 7,000 cr. Pods you win bring their own.
-- **Factory pods** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 21,020 cr for the Cone Ranger. Anything on them can be changed.
+- **Factory pods** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 16,790 cr for the Cone Ranger. Anything on them can be changed.
 - **A wreck** is in the junk yard's ads, one at a time, with three parts missing and most of the rest badly worn. One part is always a good find.
 - **Selling** a parked pod pays what its parts would. **Stripping** it puts them on the rack instead, and sells the hull.
 
@@ -1169,7 +1169,8 @@ GitHub runs all of them on every pull request.
 | 0.6 | Tournaments: the Canyon Cup, solo and LAN, done in 0.6.0. Still to come: special events, saving |
 | 0.7 | Career and sponsorships (single player). Sponsorships done in 0.67.0, whole pods and legendary pods in 0.68.0 |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
-| 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0. Next: more parts in smaller steps |
+| 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0 |
+| 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0. Next: rivals on the hulls they look like |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |

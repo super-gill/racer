@@ -1209,6 +1209,12 @@ const parts = {
         if (!sound(pod.root) || (looks.intake && !options.race && tagged(pod.root, 'intakes') !== 2)) wrong.push(name);
         pod.dispose();
       };
+      for (const slot of ['engines', 'compressor', 'nozzle', 'flaps', 'fins']) for (const id in PARTS[slot]) {
+        const loose = PodFactory.buildPart(slot, id);
+        if (!sound(loose.root)) wrong.push(`${id} on the rack`);
+        loose.dispose();
+        tryPod(`${id} on the pod`, { [slot]: id });
+      }
       for (const slot of ['intakes', 'hull', 'tank', 'airBrakes']) for (const id in PARTS[slot]) {
         const loose = PodFactory.buildPart(slot, id);
         if (!sound(loose.root)) wrong.push(`${id} on the rack`);
@@ -1226,6 +1232,15 @@ const parts = {
       };
       const plain = Object.values(PRESETS).map((spec) => { const pod = PodFactory.buildPod(spec, { textureSize: 16 }), far = reach(pod.root); pod.dispose(); return far; });
       const widest = Math.max(...plain) + 0.02, seen = new Set();
+      // Nor is anything a maker sells: a pod with one maker's part in every slot.
+      for (const maker of new Set(Object.values(PARTS.engines).map((p) => p.maker))) {
+        const parts = { ...base.parts };
+        for (const slot in PARTS) parts[slot] = Object.keys(PARTS[slot]).findLast((id) => PARTS[slot][id].maker === maker && id !== 'none' && !PARTS[slot][id].made) ?? parts[slot];
+        const pod = PodFactory.buildPod(sanitizeSpec({ ...base, parts }), { textureSize: 16, race: true }), far = reach(pod.root);
+        if (!sound(pod.root)) wrong.push(`all ${maker}`);
+        if (far > widest) wrong.push(`all ${maker} is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
+        pod.dispose();
+      }
       if (new Set(RACERS.map((r) => r.kit)).size !== RACERS.length) wrong.push('two racers share a pod');
       for (const racer of RACERS) for (let league = 0; league < 5; league++) for (const part of [0, 1, 2]) {
         const { spec, name } = racerPod(racer, league, part), which = `${racer.name} in ${name}`;

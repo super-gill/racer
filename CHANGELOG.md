@@ -3,6 +3,17 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.88.0] - 2026-12-25
+
+### Added
+- **39 new parts, so there is always a next step you can afford.** Every slot has about twice as many to choose from, in small steps from cheap to dear, and at each price they do different things. The first step up costs 700 cr or less in every slot. Before, a better engine started at 1,620 cr and a better intake at 2,450. Air brakes are the exception: they hardly change your pace, so there it is how you like to stop
+- **The Shipyard, the Airfield, the Coachbuilder and the Lab sell parts too**, not only hulls. The Shipyard is cheap, strong and heavy, the Airfield slippery and thrifty, the Coachbuilder smooth and quick to answer, and the Lab has the most of everything until it breaks. Stock Parts Depot sells a slightly better version of nearly everything it makes
+- Each new part has its own look: a steamer's funnel or twin tailpipes at the back, a ship's screw or an airliner's fan at the front, blowers showing through the bodywork, five new kinds of cooling vent and four of air brake
+
+### Changed
+- **Vellani's odder parts cost far less**: the Circuito 6 is 2,400 cr (was 6,300), and the shock cone, snap-light and long-burn reheats, canted blades and small tank are down by half or more. Its other racing parts are a little cheaper, and so are the Veteran V2 and the Pit Pony. Drop tanks go up from 360 to 420 cr. Factory pods follow their parts, up to 16,790 cr for the Cone Ranger
+- Your rivals fly what they did
+
 ## [0.87.0] - 2026-12-24
 
 ### Added

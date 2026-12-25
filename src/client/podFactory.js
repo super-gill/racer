@@ -5,10 +5,11 @@ import { PARTS, BASE_PARTS, applyParts } from '../shared/parts.js';
 import { ventLayout, cutVents, buildVents } from './vents.js';
 import { paintAdverts } from './adverts.js';
 import { dressLegend } from './legendBodies.js';
-import { DRESS_MATERIALS } from './podKit.js';
+import { DRESS_MATERIALS, Kit } from './podKit.js';
 import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
 import { looksOf, engineLooks } from './makerLooks.js';
+import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
    2. POD FACTORY
@@ -38,6 +39,10 @@ export const PodFactory = (() => {
   const hazardYellow = new THREE.MeshStandardMaterial({ color: 0xd9a21b, metalness: 0.3, roughness: 0.5 });
   const hazardBlack = new THREE.MeshStandardMaterial({ color: 0x1a1814, metalness: 0.2, roughness: 0.7 });
   const rust = new THREE.MeshStandardMaterial({ color: 0x8a4b2a, metalness: 0.4, roughness: 0.8 });
+  const shipPlate = new THREE.MeshStandardMaterial({ color: 0x27506e, metalness: 0.4, roughness: 0.6 });
+  const maroon = new THREE.MeshStandardMaterial({ color: 0x5a1622, metalness: 0.2, roughness: 0.4 });
+  const carbon = new THREE.MeshStandardMaterial({ color: 0x1d1f22, metalness: 0.5, roughness: 0.35 });
+  const signal = new THREE.MeshStandardMaterial({ color: 0x59f0ff, metalness: 0.1, roughness: 0.4 });
   /*
    * Where the plates sit round one engine: [angle, length as a fraction of the engine's length, width as a
    * fraction of its radius, thickness, outside, inside]. Angles are in degrees from the top of the engine
@@ -49,6 +54,10 @@ export const PodFactory = (() => {
     clamshell: [45, 135].map((a) => [a, 0.29, 1.25, 0.14, hazardYellow, hazardBlack]),               // Deepcut: a pair of doors each,  >O-O<
     doors: [[0, 0.17, 0.75, 0.06, coneMetal, brakeInner], [45, 0.21, 0.6, 0.08, rust, null],
       [90, 0.15, 0.8, 0.05, darkMetal, brakeInner], [135, 0.2, 0.65, 0.07, rust, null]],             // Backyard: odd panels fanned round the outside
+    anchor: [68, 112].map((a) => [a, 0.36, 0.8, 0.13, shipPlate, brakeInner]),                       // Shipyard: two long plates off a rudder
+    speed: [[90, 0.24, 1.15, 0.04, coneMetal, brakeInner], [180, 0.2, 0.9, 0.04, coneMetal, brakeInner]],   // Airfield: thin ones, outside and below
+    fan: [44, 67, 90, 113, 136].map((a) => [a, 0.26, 0.36, 0.05, chrome, maroon]),                   // Coachbuilder: narrow blades that spread like a fan
+    vane: [50, 90, 130].map((a) => [a, 0.33, 0.42, 0.03, carbon, signal]),                           // Lab: slivers, lit inside
     none: [],
   };
 
@@ -342,7 +351,7 @@ export const PodFactory = (() => {
   function engineProfile(e) {
     const L = e.length, R = e.bodyRadius, I = e.intakeRadius, n = e.nozzleLength;
     const back = -L / 2, front = L / 2;
-    const exit = e.nozzle === 'afterburner' ? R * 0.84 : R * 0.6;
+    const exit = R * (NOZZLES[e.nozzle]?.exit ?? 0.6);
     return {
       exit, back, front,
       profile: [
@@ -410,6 +419,14 @@ export const PodFactory = (() => {
         spinner.position.x = front - 0.2;
         group.add(spinner);
       }
+      if (e.intake === 'polished') {
+        // A deep bright lip, and a second one inside it.
+        const r = e.intakeRadius, rim = latheAlongX([[r * 0.98, front - 0.42], [r * 1.05, front - 0.2], [r * 1.06, front], [r * 0.99, front + 0.09], [r * 0.9, front + 0.03], [r * 0.84, front - 0.2]], 36);
+        group.add(new THREE.Mesh(rim, chrome));
+        const inner = new THREE.Mesh(new THREE.TorusGeometry(r * 0.6, 0.03, 8, 32).rotateY(Math.PI / 2), chrome);
+        inner.position.x = front - 0.12;
+        group.add(inner);
+      }
       if (e.intake === 'screen') {
         // Bolted-on debris screen: a grid of bars across the intake, merged into one mesh.
         const R = e.intakeRadius * 0.96, step = R / 2.5, bars = [];
@@ -451,6 +468,23 @@ export const PodFactory = (() => {
       group.add(new THREE.Mesh(mergeGeometries(pieces), darkMetal));
       petalGeo.dispose();
       pieces.forEach((g) => g.dispose());
+    }
+
+    const tip = NOZZLES[e.nozzle];
+    if (tip?.build) {
+      const kit = new Kit(side, () => exit, spec.livery.wear);
+      tip.build(kit, { back, exit, R: e.bodyRadius, accent: spec.livery.accent });
+      const built = kit.build();
+      built.userData.slot = 'nozzle';
+      group.add(built);
+    }
+    if (e.casing) {
+      // The compressor, showing through round the fattest part of the body.
+      const kit = new Kit(side, (x) => bodyRadiusAt(profile, x), spec.livery.wear);
+      CASINGS[e.casing](kit, { x: back + e.length * 0.66, r: bodyRadiusAt(profile, back + e.length * 0.66) });
+      const built = kit.build();
+      built.userData.slot = 'compressor';
+      group.add(built);
     }
 
     // Thrust reverser buckets: lie along the nozzle when stowed, swing in behind it when deployed.
@@ -499,15 +533,23 @@ export const PodFactory = (() => {
       group.add(vents.group);
     }
 
-    // Exhaust glow and afterburner plume (both animated by the caller).
+    // Exhaust glow and afterburner plume (both animated by the caller). One for each pipe, if there are two.
+    const apart = tip?.apart ? tip.apart * exit : 0;
+    const jets = (geo) => {
+      if (!apart) return geo;
+      geo.scale(1, 0.58, 0.58);
+      const both = mergeGeometries([geo.clone().translate(0, 0, -apart), geo.clone().translate(0, 0, apart)]);
+      geo.dispose();
+      return both;
+    };
     const exhaustMaterial = additive(0xff9a3c, 0.9);
-    const exhaust = new THREE.Mesh(new THREE.SphereGeometry(exit * 0.75, 12, 8), exhaustMaterial);
+    const exhaust = new THREE.Mesh(jets(new THREE.SphereGeometry(exit * 0.75, 12, 8)), exhaustMaterial);
     exhaust.position.x = back - 0.05;
     const flame = new THREE.Group();
     flame.position.x = back;
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(exit * 0.95, 4.5, 14, 1, true).rotateZ(Math.PI / 2), additive(0xff6a1a, 0.8));
+    const outer = new THREE.Mesh(jets(new THREE.ConeGeometry(exit * 0.95, 4.5, 14, 1, true).rotateZ(Math.PI / 2)), additive(0xff6a1a, 0.8));
     outer.position.x = -2.25;
-    const core = new THREE.Mesh(new THREE.ConeGeometry(exit * 0.55, 1.3, 12, 1, true).rotateZ(Math.PI / 2), additive(0x9fc8ff, 0.8));
+    const core = new THREE.Mesh(jets(new THREE.ConeGeometry(exit * 0.55, 1.3, 12, 1, true).rotateZ(Math.PI / 2)), additive(0x9fc8ff, 0.8));
     core.position.x = -0.65;
     flame.add(outer, core);
     // Shock diamonds: bright beads standing in the jet, where its pressure bounces between too high and too
@@ -518,7 +560,7 @@ export const PodFactory = (() => {
       const material = additive(0xffe2b0, 0.3 + 0.45 * fade);
       material.userData.opacity = material.opacity;
       const shells = [1, 0.55].map((size) => latheAlongX([[0, -r * 1.3 * size], [r * size, 0], [0, r * 1.3 * size]], 12));
-      const diamond = new THREE.Mesh(mergeGeometries(shells), material);
+      const diamond = new THREE.Mesh(jets(mergeGeometries(shells)), material);
       for (const shell of shells) shell.dispose();
       diamond.position.x = -0.95 - i * 0.8;
       diamonds.add(diamond);
@@ -556,6 +598,11 @@ export const PodFactory = (() => {
       swept: [[0.8, 0], [-0.8, 0], [-1.15, 1], [-0.45, 1]],
       delta: [[0.9, 0], [-0.8, 0], [-0.85, 1.1]],
       square: [[0.6, 0], [-0.6, 0], [-0.65, 0.9], [0.35, 0.9]],
+      clipped: [[0.8, 0], [-0.8, 0], [-0.98, 0.52], [0.02, 0.52]],
+      rudder: [[0.35, 0], [-0.85, 0], [-0.95, 0.12], [-0.95, 1.0], [-0.85, 1.12], [0.05, 1.12], [0.2, 0.95]],
+      plane: [[0.5, 0], [-0.45, 0], [-0.72, 1.12], [-0.68, 1.18], [-0.3, 1.18], [-0.2, 1.1]],
+      faired: Array.from({ length: 15 }, (_, i) => [1.15 * Math.cos((i / 14) * Math.PI) - 0.12 - 0.35 * Math.sin((i / 14) * Math.PI), 0.88 * Math.sin((i / 14) * Math.PI) ** 0.8]),
+      live: [[0.15, 0], [-0.75, 0], [-0.45, 0.45], [-0.55, 0.52], [-0.05, 1.05], [0.3, 1.05], [0.0, 0.5]],
     };
     const pts = outlines[shape].map(([x, y]) => new THREE.Vector2(x * size, y * size));
     const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts),
@@ -758,6 +805,9 @@ export const PodFactory = (() => {
     shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], lab: [0xe9ebe6, 0.2, 0.4] })
     .map(([maker, [color, metalness, roughness]]) => [maker, new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide })]));
 
+  /** Tanks racked as they look on the pod (engineDress.js TANKS), not as a plain capsule. */
+  const NEW_TANKS = new Set(['boiler', 'droptank', 'coach', 'lab']);
+
   /**
    * One part off the pod, as it sits on a rack: a group about the size it is on the pod, centred, lying
    * along X. Shape follows the part's look (parts.js), colour its maker.
@@ -784,6 +834,11 @@ export const PodFactory = (() => {
       const r = 0.55 + look.bulge * 1.2;
       mesh(latheAlongX([[0.45, -0.5], [r, -0.1], [r, 0.2], [0.5, 0.5]], 24));
       for (const x of [-0.42, 0, 0.42]) ring(x ? 0.5 : r, 0.05, x);
+      if (look.casing) {
+        const kit = new Kit(1, () => r);
+        CASINGS[look.casing](kit, { x: 0.05, r });
+        root.add(kit.build());
+      }
       const blades = Array.from({ length: 12 }, (_, i) => new THREE.BoxGeometry(0.05, 0.42, 0.14).translate(0.46, 0.25, 0).rotateX((i / 12) * Math.PI * 2));
       mesh(mergeGeometries(blades), coneMetal);
       blades.forEach((g) => g.dispose());
@@ -803,9 +858,14 @@ export const PodFactory = (() => {
         mesh(new THREE.CylinderGeometry(0.025, 0.025, span, 4).rotateX(Math.PI / 2), darkMetal, 0.42, k * r / 2.6, 0);
       }
     } else if (slot === 'nozzle') {
-      const n = look.nozzleLength, exit = look.nozzle === 'afterburner' ? 0.5 : 0.36;
+      const n = look.nozzleLength, tip = NOZZLES[look.nozzle], exit = 0.6 * (tip?.exit ?? 0.6);
       mesh(latheAlongX([[exit * 0.86, -n / 2 + 0.1], [exit, -n / 2], [0.53, n / 2], [0.6, n / 2 + 0.3]], 24));
       ring(0.6, 0.04, n / 2 + 0.3, darkMetal);
+      if (tip?.build) {
+        const kit = new Kit(1, () => exit);
+        tip.build(kit, { back: -n / 2, exit, R: 0.6, accent: finish.color });
+        root.add(kit.build());
+      }
       if (look.nozzle === 'afterburner') {
         const petals = Array.from({ length: 14 }, (_, i) => new THREE.BoxGeometry(0.4, 0.035, 0.22).translate(-n / 2 - 0.15, exit, 0).rotateX((i / 14) * Math.PI * 2));
         mesh(mergeGeometries(petals), darkMetal);
@@ -849,8 +909,11 @@ export const PodFactory = (() => {
       const c = spec.cockpit;
       const canopy = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, c.length * 0.1, c.width * 0.45);
       canopy.scale.set(c.length * 0.22, c.width * 0.5, c.width * 0.55);
+    } else if (slot === 'tank' && NEW_TANKS.has(looksOf(spec).tank)) {
+      root.add(dressEngine(spec, 1, looksOf(spec), { radius: () => 0.6, back: -2.5, front: 2.5, finFront: 0, brakeFront: 0.8, brakesRound: false, paintwork: finish.color, only: ['tank'] }).group);
+      root.children[0].rotation.x = Math.PI * 0.55;                     // it hangs on the inner side: turned to face out
     } else if (slot === 'tank') {
-      const len = { small: 0.8, standard: 1.3, 'long range': 2.1, drop: 1.6 }[look.tank];
+      const len = { small: 0.8, slim: 1.5, standard: 1.3, 'long range': 2.1, drop: 1.6 }[look.tank];
       if (look.tank === 'drop') mesh(new THREE.BoxGeometry(0.7, 0.4, 0.08), darkMetal, 0, 0.55);   // the pylon it hangs from
       mesh(new THREE.CapsuleGeometry(0.42, len, 6, 18).rotateZ(Math.PI / 2));
       for (const x of [-len * 0.35, len * 0.35]) ring(0.43, 0.03, x, darkMetal);
@@ -861,7 +924,7 @@ export const PodFactory = (() => {
   }
 
   /** Materials shared by every model: never freed. */
-  const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, ...DRESS_MATERIALS, garrisonPlate, hazardYellow, hazardBlack, rust, brass, pipeMetal,
+  const SHARED = new Set([chrome, darkMetal, coneMetal, intakeDark, glass, cable, brakeInner, ...DRESS_MATERIALS, garrisonPlate, hazardYellow, hazardBlack, rust, brass, pipeMetal, shipPlate, maroon, carbon, signal,
     ...Object.values(MAKER_FINISH)]);
   function freeModel(root) {
     root.traverse((/** @type {any} */ o) => {
