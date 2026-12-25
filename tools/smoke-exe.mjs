@@ -1,6 +1,6 @@
 /**
  * Smoke test for the packaged host: node tools/smoke-exe.mjs [path to program]
- * (default dist/PodRacer.exe). Starts it with LAN races on (--lan, mothballed for v1), without a browser, on a spare port, checks it serves the
+ * (default the .exe in dist/). Starts it with LAN races on (--lan, mothballed for v1), without a browser, on a spare port, checks it serves the
  * game, the Workshop and Three.js, refuses files outside the served folders, and that two
  * players can join the LAN lobby, ready up and get race snapshots. Stops it afterwards.
  */
@@ -8,12 +8,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { VERSION } from '../src/shared/config.js';
+import { GAME_FILE, GAME_TITLE, VERSION } from '../src/shared/config.js';
 import { NET_PATH } from '../src/shared/netState.js';
 import { PRESETS } from '../src/shared/podPresets.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const program = path.resolve(process.argv[2] || path.join(ROOT, 'dist', 'PodRacer.exe'));
+const program = path.resolve(process.argv[2] || path.join(ROOT, 'dist', `${GAME_FILE}.exe`));
 const PORT = 18080;
 const base = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +35,7 @@ try {
     up = await fetch(`${base}/`).then((r) => r.ok, () => false);
   }
   check(up, 'host answers');
-  check(output.includes(`Pod Racer ${VERSION} host running`), 'shows the version and addresses');
+  check(output.includes(`${GAME_TITLE} ${VERSION} host running`), 'shows the version and addresses');
 
   for (const [url, status] of [
     ['/', 200], ['/workshop.html', 200], ['/css/game.css', 200], ['/client/main.js', 200], ['/shared/config.js', 200],
