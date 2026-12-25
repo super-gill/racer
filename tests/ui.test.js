@@ -1149,7 +1149,8 @@ const parts = {
     await page.keyboard.press('e'); await shown('#hangar-panel');
     check('E uses what is in front of you', (await text('#hangar-panel h1')) === 'Parts shops');
     await page.keyboard.press('Escape'); await hidden('#hangar-panel');
-    await stand('shop'); await page.waitForTimeout(800);
+    // The camera takes half a second of the game's time to come off the panel, which on a slow machine is far longer by the clock.
+    await stand('shop'); for (let i = 0; i < 4; i++) await frames();
     await page.mouse.click(480, 250); await shown('#hangar-panel');
     check('and so does a click', await page.locator('.site-yard').count() === 1);
     await page.keyboard.press('Escape'); await hidden('#hangar-panel');
