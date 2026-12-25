@@ -228,7 +228,7 @@
       </div>
       <div class="menu-tab show" data-tab-page="basics">
         <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for your next race, and the calendar for the whole season. Open races are for money; ranked events and championships also move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Between a championship's races you are in a tent at the track: you can repair and fit the parts you packed, but there are no shops, and the winnings come at the end. Your home track is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing.</div>
         <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
@@ -263,11 +263,12 @@
           <tr><td>Twin triggers</td><td>L2 and R2 are the engines, L1 and R1 put that engine in reverse. Cross afterburner, Square air brakes, Circle slide catch, Triangle water</td></tr>
           <tr><td>Twin sticks, all by hand</td><td>Twin sticks with more to do. Press a stick in to light that engine's afterburner: it stays lit until you press again or ease the stick back, and one alone turns the pod. Hold L1 or R1 to open that engine's cooling vents: shut, it only gets hotter (Square switches to automatic). Circle slide catch, Cross water on or off</td></tr>
           <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Touchpad: next layout. Create: recover. Options: pause. Triangle (L3 on Twin triggers): camera view</td></tr>
+          <tr><td>In the hangar</td><td>Left stick: walk. Right stick: look round. Cross: use what is in front of you. Triangle: list of every place. Circle: close. L1 / R1: turn a panel's pages. Options: main menu</td></tr>
         </table>
         <h2>Every scheme</h2>
         <table>
           <tr><td>1 / 2 / 3, Q / E</td><td>Fuel map and heat target, as above</td></tr>
-          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding pod straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted</td></tr>
+          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding pod straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted. Caught in another pod, a tap kicks you free, for some engine heat</td></tr>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
@@ -300,7 +301,7 @@
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
-    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back. Controller: Cross and Circle.</div>
   </div>
 </div>
 
@@ -308,6 +309,9 @@
 <div id="hangar">
   <svg id="hangar-lines"><path d=""/></svg>
   <div id="hangar-tags"></div>
+  <div id="hangar-dot"></div>
+  <div id="hangar-use"></div>
+  <div id="hangar-help" class="sub"><span class="key-only">W A S D: walk &nbsp; Hold the mouse or use the arrow keys: look round &nbsp; Click or E: use &nbsp; Tab: every place</span><span class="pad-only">Left stick: walk &nbsp; Right stick: look round &nbsp; Cross: use &nbsp; Triangle: every place</span></div>
   <div id="hangar-panel"></div>
   <div id="hangar-stats"></div>
   <div id="hangar-bar"></div>
@@ -371,7 +375,7 @@
       <tr><td>Keys, manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
 
-      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
+      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust. Caught in another pod, a tap kicks you free</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>F (hold)</td><td>Water injection, if fitted: more push and cooler engines on the afterburner, until the tank is empty</td></tr>
@@ -430,11 +434,14 @@
     <span id="replay-speed"></span>
     <button data-key="ArrowUp">Faster</button>
     <button data-key="KeyC" id="replay-camera"></button>
+    <button data-key="BracketLeft">Wider</button>
+    <button data-key="KeyL" id="replay-lens" title="Back to the camera's own lens"></button>
+    <button data-key="BracketRight">Longer</button>
     <button data-key="Tab">Next pod</button>
     <button data-key="KeyH">Hide [H]</button>
     <button data-key="Escape">Leave</button>
   </div>
-  <div id="replay-keys">Space: pause &nbsp; Left Right: skip &nbsp; Up Down: speed &nbsp; C: camera &nbsp; Tab: pod &nbsp; Home: start &nbsp; H: hide or show this &nbsp; Esc: leave</div>
+  <div id="replay-keys">Space: pause &nbsp; Left Right: skip &nbsp; Up Down: speed &nbsp; C: camera &nbsp; [ ]: lens (L: auto) &nbsp; Tab: pod &nbsp; Home: start &nbsp; H: hide or show this &nbsp; Esc: leave</div>
 </div>
 
 <div id="standings-screen" class="overlay">

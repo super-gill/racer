@@ -23,6 +23,24 @@ document.body.prepend(renderer.domElement);
 export const scene = new THREE.Scene();
 const sky = scene.background = new THREE.Color();
 const fog = scene.fog = new THREE.Fog(0xffffff, 260, 950);
+const clearAir = { near: 260, far: 950, end: 3000 };       // the loaded track's: where the haze starts, where it hides all, and where drawing stops
+
+const NEAR = 1;
+let back = 0, closeUp = null;
+
+function setReach() {
+  fog.near = clearAir.near + back;
+  fog.far = clearAir.far + back;
+  camera.near = closeUp ?? NEAR + back / 4;       // from far off, drawing starts far off too, or the road flickers through what lies on it
+  camera.far = clearAir.end + back;
+  camera.updateProjectionMatrix();
+}
+
+/** The haze starts this many units further off: for a camera a long way back from what it films. 0: as in a race. */
+export function standBack(units) { if (units !== back) { back = units; setReach(); } }
+
+/** Draws things from this near on, for a camera in among them, or null: as usual. */
+export function drawFrom(near) { closeUp = near; setReach(); }
 
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 3000);
 
@@ -1168,11 +1186,10 @@ export function ensureWorld() {
   clearWorld();
   sky.set(look.sky);
   scene.fog.color.set(look.sky);
-  fog.near = look.fogNear;
-  fog.far = look.fogFar;
+  Object.assign(clearAir, { near: look.fogNear, far: look.fogFar });
   // On an open course nothing past the fog is drawn at all (it would be fog-coloured anyway).
-  camera.far = openCourse ? look.fogFar + 60 : 3000;
-  camera.updateProjectionMatrix();
+  clearAir.end = openCourse ? look.fogFar + 60 : 3000;
+  setReach();
   hemi.color.set(look.hemiSky);
   hemi.groundColor.set(look.hemiGround);
   hemi.intensity = look.hemiIntensity;

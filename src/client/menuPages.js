@@ -16,7 +16,7 @@ import { loadCareer, resetCareer } from './careerStore.js';
 import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
 import { initMenu, menuPage, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
-import { resetRaceBoard } from './hangar.js';
+import { resetHangar } from './hangar.js';
 import { $, focused, ordinal } from './dom.js';
 import { desktop } from './storage.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
@@ -152,7 +152,7 @@ function showResetNote() {
 /** Wipes the career and opens the hangar on the new one. */
 function startCareerAgain() {
   if (!resetCareer()) { toast("Couldn't save: nothing was changed"); return; }
-  resetRaceBoard();
+  resetHangar();
   goHangar();
   toast('A new career. Good luck');
 }

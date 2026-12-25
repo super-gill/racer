@@ -10,7 +10,14 @@
  * TOW_SCRAP_MAX at most; everything else comes back badly worn but repairable. With parts missing the
  * pod can't race until they are replaced, so the scrap dealer always lends a Backyard pod (LOANER_SPEC):
  * free, nothing on it is yours to repair, but the dealer keeps half the prize money. A pod destroyed in a
- * cup sits out the rest of it, and you carry on in the loaner, unless you repair it fully (cupPod).
+ * cup sits out the rest of it, and you carry on in your spare pod or the loaner, unless you repair it fully (cupPod).
+ *
+ * On the road: between a championship's races (season.js onRoad) you have the road garage. You can repair, and change what
+ * is on the pod for the few spare parts you packed, as long as it still meets the entry rules (canFit). From the
+ * SPARE_FROM league up you can bring one of your other pods as well, and race it if the first is destroyed. The prize
+ * money of its races is held until it is over. Until then the crew works on a tab when you are out of credits, up to
+ * what coming third would pay (tabLimit). It comes out of your credits at the end, and what is left of it out of half
+ * of each prize after that.
  *
  * Home track: where you are based (home), any track there is. Test runs are free there: you alone against the
  * clock, no prize, and the crew puts the pod back as it was. Anywhere else costs a fee for each visit. times keeps your best and latest
@@ -37,11 +44,11 @@ import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { WORKS_PODS, legendDriver } from './racers.js';
 import { LEGENDS, isBodySlot } from './legends.js';
-import { givePod, giveLegend, hasLegend } from './podBays.js';
+import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js';
 import { entryFaults, entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, fixCost, addItem, fitItem, itemTitle, sellPrice, setCond, draftEngine, changesEngine, buildEngine } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
-import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, LEAGUES } from './season.js';
+import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
 
@@ -78,9 +85,9 @@ const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 /** Championship prizes: given are the ones whose first win has paid out, owed are the parts still to choose (championship ids). */
 const newPrizes = () => ({ given: [], owed: [] });
 
-/** A career is a garage plus a record of results, your home track, your crew, your test times, the season, its prizes and your deals. */
+/** A career is a garage plus a record of results, your home track, your crew, your test times, the season, its prizes, what you owe your crew (tab) and your deals. */
 const withCareer = (garage, record = newRecord(), home = FREE_TRACK, crew = CREWS[0].id, times = {}, season = newSeason(), prizes = newPrizes()) =>
-  ({ ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, ...newDeals() });
+  ({ ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, tab: 0, ...newDeals() });
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -111,6 +118,7 @@ export function sanitizeCareer(raw) {
   const given = cups(raw.prizes?.given);
   const prizes = { given, owed: cups(raw.prizes?.owed).filter((id) => given.includes(id) && cupDef(id).first?.pick) };
   const c = withCareer(garage, record, isTrackId(raw.home) ? raw.home : FREE_TRACK, crewDef(raw.crew).id, times, season, prizes);
+  c.tab = isCount(raw.tab) ? raw.tab : 0;
   loadDeals(c, raw);
   grantPrizes(c);                          // a championship won before there were prizes pays out now
   return c;
@@ -147,13 +155,13 @@ export function payVisit(c, id) {
 
 /**
  * After a career race: your crew's wage, then your home track. What you can't pay in full you lose, and nothing is
- * taken for it: back to the basic droids, or to the test track.
+ * taken for it: back to the basic droids, or to the test track. In a championship it goes on the tab first.
  * The maker you fly for may pay some of it. Returns { crew, home, lost }: the credits each took, and what you lost, in words.
  */
 function payCosts(c) {
   const lost = [];
   const pay = (cost, what, drop) => {
-    if (cost <= c.credits) { c.credits -= cost; return cost; }
+    if (cost <= budget(c)) { onTab(c, () => { c.credits -= cost; }); return cost; }
     lost.push(what);
     drop();
     return 0;
@@ -162,6 +170,39 @@ function payCosts(c) {
   const crew = pay(wage - off.crew, `the ${name.toLowerCase()}`, () => { c.crew = CREWS[0].id; });
   const home = pay(rent - off.home, `your base at ${trackDef(c.home).name}`, () => { c.home = FREE_TRACK; });
   return { crew, home, lost };
+}
+
+/** What the crew will put on the tab in all: what coming third in every race and in the championship would pay. 0 at home. */
+export function tabLimit(c) {
+  if (!isAway(c.season)) return 0;
+  const { tracks, prize } = cupDef(c.season.calendar[c.season.at].cup);
+  return tracks.length * prizeFor(3, false, null, LEAGUES[leagueOf(c.season)].win) + prize[2];
+}
+/** What you can spend on repairs and wages now: your credits, and at a championship what the crew will still put on the tab. */
+export const budget = (c) => c.credits + Math.max(0, tabLimit(c) - c.tab);
+
+/** Does something that costs credits with all of your budget to spend. Your own credits go first, the rest on the tab. Returns what it returned. */
+function onTab(c, spend) {
+  const trust = budget(c) - c.credits;
+  c.credits += trust;
+  const result = spend();
+  const used = Math.max(0, trust - c.credits);
+  c.credits = Math.max(0, c.credits - trust);
+  c.tab += used;
+  return used && result?.text ? { ...result, text: `${result.text} (${used} cr of it on the tab)` } : result;
+}
+
+/** Repairs one part, fills an empty slot with a reconditioned stock part, or fixes all of the pod: garage.js repairItem, buyReplacement and fixEverything, on the tab if need be. */
+export const repairPart = (c, id) => onTab(c, () => repairItem(c, id));
+export const replacePart = (c, slot) => onTab(c, () => buyReplacement(c, slot));
+export const fixPod = (c) => onTab(c, () => fixEverything(c));
+
+/** Pays off the tab from your credits, up to this much. Returns the credits taken. */
+function payTab(c, most) {
+  const taken = Math.min(c.tab, c.credits, most);
+  c.tab -= taken;
+  c.credits -= taken;
+  return taken;
 }
 
 /**
@@ -237,7 +278,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
     report.worn = report.worn.filter((w) => w.slot !== item.slot);
     report.scrapped.push({ slot: item.slot, part: item.part, name: itemTitle(item) });
     // A spare off the rack goes straight on, if you have one.
-    const spare = spareItems(c, item.slot).sort((a, b) => b.cond - a.cond)[0];
+    const spare = sparesHere(c, item.slot).sort((a, b) => b.cond - a.cond)[0];
     c.fitted[item.slot] = spare?.id ?? null;
     if (spare) report.refitted.push({ slot: spare.slot, part: spare.part, name: itemTitle(spare) });
   }
@@ -255,15 +296,20 @@ function mend(c, report) {
   }
 }
 
+/** The spares you can get at: the whole rack at home, what you packed at a championship. */
+export const sparesHere = (c, slot = null) => (isAway(c.season) ? packedItems(c).filter((it) => !slot || it.slot === slot) : spareItems(c, slot));
+
 /**
  * Settles a career race once it is over for you: damage (unless it was the loaner) and what the crew mends of it,
  * prize money, running costs, the shop's restock and the record.
  *   loaner      raced the scrap dealer's pod
  *   abandoned   quit or restarted part way: the damage stays, but no prize and it doesn't count
  *   win         what a win pays in your league (season.js), instead of the difficulty's rate
- *   season      a race of the season event under way: what is owed of its entry fee comes out of the prize
+ *   season      a race of the season event under way: what is owed of its entry fee comes out of the prize. A
+ *               championship holds the prize until it is over (payEvent)
  *   place, out, difficulty, track, end, wrecked   how it went (see prizeFor and applyDamage)
- * Returns { prize, restocked, damage, costs, fee }: damage is applyDamage's report, or null in the loaner, costs what
+ * Returns { prize, held, restocked, damage, costs, fee, tab }: held whether the prize is still to come, tab what went on
+ * an old tab, damage is applyDamage's report, or null in the loaner, costs what
  * payCosts took, or null if abandoned, fee what the entry fee took, and sponsors what paySponsors paid (null in the loaner: their names aren't on it).
  * @param {any} c the career
  * @param {{ loaner?: boolean, abandoned?: boolean, season?: boolean, place?: number, out?: boolean, difficulty?: string, win?: number | null,
@@ -272,14 +318,16 @@ function mend(c, report) {
  */
 export function settleRace(c, { loaner = false, abandoned = false, season = false, place, out, difficulty, win, track, end, wrecked = null }, { rand, shopSeed } = {}) {
   const damage = loaner ? null : applyDamage(c, { end, wrecked }, rand);
-  if (abandoned) return { prize: 0, restocked: false, damage, costs: null, fee: 0, sponsors: null };
+  if (abandoned) return { prize: 0, held: false, restocked: false, damage, costs: null, fee: 0, tab: 0, sponsors: null };
   if (damage) mend(c, damage);
-  const { prize, restocked } = awardRace(c, { place, out, difficulty, win, share: loaner ? LOANER_SHARE : 1 }, shopSeed);
+  const held = season && isAway(c.season);
+  const { prize, restocked } = awardRace(c, { place, out, difficulty, win, share: loaner ? LOANER_SHARE : 1, hold: held }, shopSeed);
+  if (held) c.season.run.purse += prize;
   count(c.record, place, out);
   for (const kind of trackDef(track).kinds) count(c.record.kinds[kind] ??= newTally(), place, out);
-  const fee = season ? takeFee(c, c.season.run, prize) : 0;
+  const fee = season && !held ? takeFee(c, c.season.run, prize) : 0, tab = held ? 0 : payTab(c, Math.floor(prize / 2));
   const sponsors = loaner ? null : paySponsors(c, { place, out, wrecked });
-  return { prize, restocked, damage, fee, sponsors, costs: payCosts(c) };
+  return { prize, held, restocked, damage, fee, tab, sponsors, costs: payCosts(c) };
 }
 
 /** Records a finished cup and pays its prize for your final place. loaner: any round was in the loaner. */
@@ -295,12 +343,12 @@ export function settleCup(c, cupId, place, loaner = false) {
 /**
  * Scores a race of the season event under way (order: see season.js scoreSeasonRace). Returns null while it
  * has more races to come, or what it came to: season.js settleEvent's result plus prize, the credits it paid
- * (a championship's), fee, what was taken from it for the entry fee, and gift, the prize that isn't money
+ * (a championship's), purse, the prize money of its races, tab, what your crew's tab took, fee, what was taken from it for the entry fee, and gift, the prize that isn't money
  * (words, or null), and deal, what it meant to the maker you fly for (sentences). A season's bonus for winning the league is paid too. An entry fee still not paid is let go.
  */
 export function scoreLeagueRace(c, order, rand) {
   const { run } = c.season, pay = podiumBonus(c);
-  noteRace(c, order.some((e) => e.key === YOU && e.dnf));
+  if (!isOpen(c.season.calendar[c.season.at])) noteRace(c, order.some((e) => e.key === YOU && e.dnf));
   const done = scoreSeasonRace(c.season, order, rand);
   return done && payEvent(c, done, pay, rand, run);
 }
@@ -316,11 +364,12 @@ const PART_CHANCE = 3;
 
 /** podium: what a maker pays for one, in the league the event was in (deals.js). */
 function payEvent(c, done, podium, rand = Math.random, run = null) {
+  if (run?.spared) makeActive(c, run.spared);               // the pod you came in goes back on the stands
   const prize = done.cup && done.place ? settleCup(c, done.cup, done.place, done.loaner) : 0;
-  const bonus = done.season?.bonus ?? 0;
-  c.credits += bonus;
-  c.earned += bonus;
-  const fee = takeFee(c, run, prize + bonus);
+  const bonus = done.season?.bonus ?? 0, purse = run?.purse ?? 0;
+  c.credits += bonus + purse;
+  c.earned += bonus + purse;
+  const fee = takeFee(c, run, prize + bonus + purse), tab = done.cup && run ? payTab(c, Infinity) : 0;
   let gift = grantPrizes(c);
   if (!done.cup && done.place === 1 && done.points && rand() < 1 / PART_CHANCE) {
     // done.season: the event ended the season, so the league you won it in is the one before.
@@ -330,7 +379,7 @@ function payEvent(c, done, podium, rand = Math.random, run = null) {
     addItem(c, { slot, part, cond: round2(0.6 + 0.3 * rand()), roll: 1 + Math.floor(rand() * ROLL_MAX) });
     gift = `a used ${PARTS[slot][part].name}`;
   }
-  return { ...done, prize, fee, gift, deal: settleDeal(c, done, podium) };
+  return { ...done, prize, purse, fee, tab, gift, deal: settleDeal(c, done, podium) };
 }
 
 /** The parts these makers sell for a slot: [{ slot, part }]. The free "None" options aren't parts, and a hull is a pod, not a part to give away. */
@@ -373,36 +422,89 @@ export const canRace = (c) => missingSlots(c).length === 0;
 /**
  * The pod for the next race of a cup: 'garage' or 'loaner'.
  *   picked  the pod you entered the cup with
- *   wrecked your own pod was destroyed earlier in this cup: it stays in the hangar until everything on it is fixed
+ *   wrecked your own pod was destroyed earlier in this cup: it doesn't race until everything on it is fixed
  *   entry   what a pod must meet to enter (season.js eventEntry): your own stays out if it doesn't
  */
 export function cupPod(c, { picked = 'garage', wrecked = false, entry = null } = {}) {
   return picked === 'loaner' || !canRace(c) || (wrecked && fixCost(c) > 0) || (entry && entryProblems(garageSpec(c), entry).length) ? 'loaner' : 'garage';
 }
 
-/**
- * Has your own pod raced in the championship under way? Then its build is locked until it ends (canFit). While only
- * the loaner has raced for you, your pod is free to change, so one that didn't meet the rules can still join in.
- */
-export const buildLocked = (c) => !!(c.season.run?.own && c.season.calendar[c.season.at].cup);
+/* ---------- On the road ---------- */
+
+/** The most spare parts you can pack for a championship. 0 would leave repairs and setup changes only. */
+export const PACK_MAX = 3;
+/** The lowest league where a spare pod may come along (LEAGUES in season.js). */
+export const SPARE_FROM = 1;
+
+/** The spare parts packed for the next championship, or with you at it. */
+export const packedItems = (c) => spareItems(c).filter((it) => c.season.pack.parts.includes(it.id));
+
+/** Packs a spare part, or puts it back on the rack. { ok, text }. */
+export function packPart(c, id) {
+  const { pack } = c.season, item = spareItems(c).find((it) => it.id === id), packed = packedItems(c).map((it) => it.id);
+  if (!item || onRoad(c.season)) return { ok: false, text: 'You can only pack at home' };
+  if (packed.includes(id)) { pack.parts = packed.filter((p) => p !== id); return { ok: true, text: `${itemTitle(item)}: back on the rack` }; }
+  if (packed.length >= PACK_MAX) return { ok: false, text: `There is only room for ${PACK_MAX} parts` };
+  pack.parts = [...packed, id];
+  return { ok: true, text: `Packed: ${itemTitle(item)}` };
+}
+
+/** Why one of your other pods can't come along as the spare to the next championship, or null if it can. */
+export function spareTrouble(c, id) {
+  const pod = c.parked.find((p) => p.id === id);
+  if (!pod) return 'You don\'t have that pod';
+  if (leagueOf(c.season) < SPARE_FROM) return `Spare pods are allowed from the ${LEAGUES[SPARE_FROM].name} up.`;
+  if (c.deal && c.deal.kind !== 'cash') return 'While you fly a maker\'s parts or its pod, you race no other.';
+  const view = viewOf(c, id);
+  if (missingSlots(view).length) return 'It has empty slots.';
+  return entryProblems(garageSpec(view), eventEntry(c.season)).join(' ') || null;
+}
+
+/** Names one of your other pods as the spare for the next championship, or none (null). { ok, text }. */
+export function packPod(c, id) {
+  const why = onRoad(c.season) ? 'You can only pack at home' : id && spareTrouble(c, id);
+  if (why) return { ok: false, text: why };
+  c.season.pack.spare = id;
+  return { ok: true, text: id ? `${c.parked.find((p) => p.id === id).name} comes along as your spare` : 'No spare pod' };
+}
+
+/** The spare pod you brought, if it could still race for you: { id, name, ... }, or null. Not once you have changed to it. */
+export const sparePod = (c) => (c.season.run?.spared || !c.season.pack.spare || spareTrouble(c, c.season.pack.spare) ? null : c.parked.find((p) => p.id === c.season.pack.spare));
+
+/** Can you change to the spare pod now? Only once your own has been destroyed, or has a slot it can't fill. */
+export const spareReady = (c) => onRoad(c.season) && (c.season.run.wrecked || !canRace(c)) && !!sparePod(c);
+
+/** Your spare pod races the rest of the championship. The other waits, as it is, until you are home. { ok, text }. */
+export function switchToSpare(c) {
+  if (!spareReady(c)) return { ok: false, text: 'The spare is for when your own pod is destroyed' };
+  const { run } = c.season, { id, name } = sparePod(c);
+  run.spared = c.pod.id;
+  run.wrecked = false;
+  makeActive(c, id);
+  return { ok: true, text: `${name} races the rest of the championship` };
+}
 
 /**
- * Can this go in a slot now? item: a part with its cond and roll, or 'none'. What is part of a legendary pod never comes off. A maker's sealed engine stays on. With the build locked only an empty
- * slot takes a part, or a change that puts right what keeps the pod out: after a crash the wrong part may be all there was.
+ * Can this go in a slot now? item: a part with its cond and roll, or 'none'. What is part of a legendary pod never comes off. A maker's sealed engine stays on.
+ * On the road it has to be a part you packed, and the pod has to meet the entry rules with it, or at least come closer to
+ * them: after a crash the wrong part may be all there was. An empty slot takes anything.
  */
 export function canFit(c, slot, item) {
   if (isBodySlot(c.pod?.body, slot)) return false;
   if (isSealed(c, slot)) return item?.loan === true;
-  if (!buildLocked(c) || c.fitted[slot] === null) return true;
-  const entry = eventEntry(c.season), before = entryFaults(garageSpec(c), entry), after = entryFaults(specWith(c, slot, item), entry);
-  const breaks = (faults) => faults.some((f) => f.slots.includes(slot));
-  return after.length < before.length || (breaks(before) && !breaks(after));
+  if (!onRoad(c.season)) return true;
+  if (item !== 'none' && !packedItems(c).some((it) => it.id === item.id)) return false;
+  if (c.fitted[slot] === null) return true;
+  const entry = eventEntry(c.season), after = entryFaults(specWith(c, slot, item), entry);
+  return !after.length || after.length < entryFaults(garageSpec(c), entry).length;
 }
 
-/** Fits a part you own (or 'none'), unless the build is locked. Returns false if you can't. */
+/** Fits a part you own (or 'none'), if you can now (canFit). On the road the one that comes off is packed in its place. Returns false if you can't. */
 export function fitPart(c, slot, id) {
-  const item = id === 'none' ? id : c.items.find((it) => it.id === id);
-  return !!item && canFit(c, slot, item) && fitItem(c, slot, id);
+  const item = id === 'none' ? id : c.items.find((it) => it.id === id), off = c.fitted[slot], { pack } = c.season;
+  if (!item || !canFit(c, slot, item) || !fitItem(c, slot, id)) return false;
+  if (onRoad(c.season)) pack.parts = [...pack.parts.filter((p) => p !== id), ...(off && off !== 'none' && off !== id ? [off] : [])];
+  return true;
 }
 
 /**
@@ -412,7 +514,7 @@ export function fitPart(c, slot, id) {
 export function tradeHull(c, id) {
   const offer = findOffer(c, id), old = fittedItem(c, 'hull');
   if (offer?.slot !== 'hull') return { ok: false, text: 'That hull has gone' };
-  if (!old || old.loan || !canFit(c, 'hull', offer)) return { ok: false, text: 'This pod has to keep its hull for now' };
+  if (!old || old.loan || onRoad(c.season) || !canFit(c, 'hull', offer)) return { ok: false, text: 'This pod has to keep its hull for now' };
   const price = tradePrice(c, offer);
   if (price > c.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr with yours traded in` };
   c.credits -= price;
@@ -461,16 +563,6 @@ export function legendGuest(c, track, rand = Math.random) {
   const ids = Object.keys(LEGENDS).filter((id) => LEGENDS[id].guest.includes(track) && !hasLegend(c, id));
   return ids.length && rand() < 1 / GUEST_CHANCE ? legendDriver(ids[Math.floor(rand() * ids.length)]) : null;
 }
-
-/** Is the build lock in the way of a plan for the engine bench (garage.js draftEngine)? Only on the engine that is on the pod. */
-export function benchLocked(c, plan) {
-  if (!plan.into || c.fitted.engines !== plan.into || !changesEngine(c, plan)) return false;
-  const made = draftEngine(c, plan);
-  return !!made && !canFit(c, 'engines', made);
-}
-
-/** Builds an engine (garage.js buildEngine), unless the build is locked. { ok, text, item }. */
-export const buildEngineFor = (c, plan) => (benchLocked(c, plan) ? { ok: false, text: 'Your build is locked until this championship ends' } : buildEngine(c, plan));
 
 /** A damage report in words, for the results screen: a list of short lines. */
 export function damageLines(report) {

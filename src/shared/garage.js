@@ -460,13 +460,13 @@ export function prizeFor(place, out, difficulty, win = null) {
 }
 
 /**
- * Pays a career race and counts it towards the junk yard's new ads. share: how much of the prize is yours.
+ * Pays a career race and counts it towards the junk yard's new ads. share: how much of the prize is yours. hold: it is
+ * worked out but not paid yet (a championship pays when it is over, career.js).
  * Returns { prize, restocked }.
  */
-export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, shopSeed = newShopSeed()) {
+export function awardRace(g, { place, out, difficulty, win = null, share = 1, hold = false }, shopSeed = newShopSeed()) {
   const prize = round10(prizeFor(place, out, difficulty, win) * share);
-  g.credits += prize;
-  g.earned += prize;
+  if (!hold) { g.credits += prize; g.earned += prize; }
   g.races += 1;
   g.shop.racesLeft -= 1;
   const restocked = g.shop.racesLeft <= 0;

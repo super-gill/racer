@@ -9,13 +9,14 @@
  *   legendary   won, never bought or sold (legends.js). It brings its own bay, and only LEGEND_SLOTS can be changed
  *   works       a maker's pod on loan, for a season (deals.js)
  *
- * In a championship one pod races the whole of it, so there is no swapping once it has started (canSwitch).
+ * On the road at a championship there is no swapping (canSwitch), but for a spare pod you brought (career.js switchToSpare).
  * Rules only, no browser.
  */
 import { SLOT_KEYS, ROLL_MAX, PARTS } from './parts.js';
 import { PRESETS, clone } from './podPresets.js';
 import { BRANDS } from './brands.js';
 import { LEGENDS, legendDef, isBodySlot } from './legends.js';
+import { onRoad } from './season.js';
 import { BAYS_MAX, addItem, defaultLook, isFreePart, newPrice, priceAt, rng, sellPrice } from './garage.js';
 
 /** What the second bay costs, the third and so on. */
@@ -103,8 +104,7 @@ export function makeActive(g, id) {
 
 /** Why you can't change pods now, or null if you can. */
 export function canSwitch(c) {
-  const { run, calendar, at } = c.season;
-  if (run?.own && calendar[at].cup) return 'One pod for the whole championship: change once it is over.';
+  if (onRoad(c.season)) return 'Your other pods are at home until the championship is over.';
   if (c.deal && c.deal.kind !== 'cash') return `You race for ${BRANDS[c.deal.maker].name} until the deal ends, in the pod it looks after.`;
   return null;
 }
