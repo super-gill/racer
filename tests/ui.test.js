@@ -1061,7 +1061,7 @@ const parts = {
     const stick = (i, value) => page.evaluate(([axis, v]) => { __pad.axes[axis] = v; }, [i, value]);
     const at = await me();
     await stick(1, -1); await page.waitForFunction((z) => __walker.z < z - 2, at.z); await stick(1, 0);
-    await stick(2, 1); await page.waitForTimeout(400); await stick(2, 0); await frames();
+    await stick(2, 1); await page.waitForFunction((yaw) => __walker.yaw < yaw - 0.3, at.yaw); await stick(2, 0); await frames();
     const turned = await me();
     check('the sticks walk and look round', turned.z < at.z - 2 && turned.yaw < at.yaw - 0.2, `${(at.z - turned.z).toFixed(1)} forward`);
 
@@ -1126,7 +1126,8 @@ const parts = {
     const first = await on();
     await press(DOWN);
     const second = await on();
-    await stick(1, 1); await page.waitForTimeout(1500); await stick(1, 0); await frames();
+    // Held until it has repeated its way past the first few, however long this machine takes over its frames.
+    await stick(1, 1); await page.waitForFunction(() => !['season', 'board', 'home'].includes(/** @type {any} */ (document.activeElement).dataset.id)); await stick(1, 0); await frames();
     check('the d-pad and the left stick move down it', second !== first && !['season', 'board', 'home'].includes(await on()), `${first}, ${second}, ${await on()}`);
     await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-id="season"]')).focus());
     await press(CROSS);
