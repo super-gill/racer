@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'replay', 'school' (the flying lesson's track) or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'replay', 'school' (the flying lesson's track), 'reversed' or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -59,6 +59,7 @@ import * as Shops from '../src/shared/shops.js';
 import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
+import { reversed } from '../src/shared/reverse.js';
 import * as Season from '../src/shared/season.js';
 import { RACERS, WORKS_PODS, racerDef, racerPod, legendDriver, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
 import { KINDS, STYLES, isTrackId, isSprint, trackDef } from '../src/shared/tracks.js';
@@ -1101,7 +1102,7 @@ function seasonChecks() {
   check([[2, 'salt-week'], [2, 'stadium-series'], [4, 'grand-championship']].map(([l, cup]) => kits(l, { cup })).join() === '2,0,0', 'water kits are not kept to the cups that are all sprints');
   check([[2, 'slag-run'], [2, 'mirror'], [4, 'salt-dash'], [3, 'salt-dash']].map(([l, track]) => kits(l, { track })).join() === '2,0,2,0', 'water kits are not kept to the sprints');
   check(LEAGUES.every((l, i) => CREWS[i].pace >= (CREWS[i - 1]?.pace ?? 1) && CREWS[i].wage >= (CREWS[i - 1]?.wage ?? 0)) && CREWS[0].wage === 0, 'the crews do not get dearer and quicker, or the first is not free');
-  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track belongs to no league, or to two');
+  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length <= 1 && Season.trackLeague(t.id)), 'a track belongs to no league, or to two');
 
   const whole = (s) => s.leagues.length === 5 && s.leagues.every((l) => l.length === LEAGUE_SIZE) && new Set(s.leagues.flat()).size === 60
     && s.leagues[Season.leagueOf(s)].includes(YOU) && s.field.length === 5 && !s.field.includes(YOU) && s.field.every((id) => s.leagues[Season.leagueOf(s)].includes(id));
@@ -2930,7 +2931,7 @@ function aiFuelMapChecks() {
 
 // Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'replay', 'school'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school', 'reversed'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -3216,6 +3217,52 @@ for (const def of TRACKS.filter((t) => wanted(t.id))) {
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
 
+/**
+ * A reversed track is the same place driven the other way (reverse.js): what stands there stands where it did, but for
+ * what its own data changes, and you come at everything from the far side.
+ */
+function reversedChecks() {
+  console.log('\n=== Reversed tracks ===');
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`reversed: ${what}`); };
+  const now = () => ({ n: N, pts: track.pts, neg: track.edgeN, pos: track.edgeP, heat: heatAt, rocks: obstacles.filter((o) => o.kind !== 'rubble'), rubble: obstacles.filter((o) => o.kind === 'rubble'),
+    rockfalls, gardens,
+    cracks: faults.map((f) => { const p = routes[f.route].pts[f.index]; return { near: p, far: { x: p.x + p.tx * f.span, y: p.y + p.ty * f.span } }; }), open: !track.closed });
+  const near = (list, o, within) => list.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < within);
+  for (const def of TRACKS.filter((t) => t.reverseOf)) {
+    loadTrack(def.reverseOf);
+    const was = now();
+    loadTrack(def.id);
+    const is = now();
+    const back = (i) => (was.open ? was.n - 1 - i : (was.n - i) % was.n);
+    let off = 0, walls = 0, turned = -1, heat = 0;
+    // (The Switchback Dash runs on a little past where the Canyon Dash starts.)
+    for (let i = 0; i < Math.min(is.n, was.n); i++) {
+      const a = is.pts[i], j = back(i), b = was.pts[j];
+      off = Math.max(off, Math.min(...[-2, -1, 0, 1, 2].map((k) => was.pts[j + k]).filter(Boolean).map((q) => Math.hypot(a.x - q.x, a.y - q.y))));
+      turned = Math.max(turned, a.tx * b.tx + a.ty * b.ty);
+      walls = Math.max(walls, Math.abs(is.neg[i] - was.pos[j]), Math.abs(is.pos[i] - was.neg[j]));
+      if (is.heat[i] !== was.heat[j]) heat++;
+    }
+    check(is.n >= was.n && off < 2.5 && turned < -0.99, `${def.name}: the road of ${trackDef(def.reverseOf).name}, the other way`);
+    // The Switchback Dash has walls of its own, for its grid.
+    check(def.id === 'switchback' || walls < 0.5, `${def.name}: the walls stand where they stood`);
+    check(heat <= def.hotZones.length * 2, `${def.name}: the hot air is where it was`);
+    const put = is.rocks.filter((o) => !near(was.rocks, o, 0.5));
+    check(put.length <= 1 && was.rocks.length - is.rocks.length <= 4, `${def.name}: the rocks stand where they stood (${put.length} moved, ${was.rocks.length - is.rocks.length} cleared)`);
+    check(is.rockfalls.length === was.rockfalls.length && is.rockfalls.every((o) => near(was.rockfalls, o, 0.5)), `${def.name}: rocks fall where they fell`);
+    check(is.gardens.length === was.gardens.length && is.gardens.every((g) => was.gardens.some((w) => Math.abs(back(w.to) - g.from) <= 1 && w.lo + g.hi === 0 && w.hi + g.lo === 0)), `${def.name}: the rock gardens lie where they lay`);
+check(is.cracks.length === was.cracks.length && is.cracks.every((c) => near(was.cracks.map((w) => w.far), c.near, 6)), `${def.name}: the cracks run where they ran, and are jumped from the other edge`);
+    // Nothing in the way of the grid, which is behind the line where the far side of it used to be.
+    if (track.closed) check(![...ramps.filter((r) => r.route === 0), ...obstacles.filter((o) => o.route === 0 && Math.abs(o.lateral) < 20)].some((o) => indexDelta(o.index, 0) > -2 && indexDelta(o.index, 0) < 40), `${def.name}: the grid is clear`);
+    else check(def.grid.every(([behind, lateral]) => insideRoute(track, { index: startIndex + behind, lateral, along: 0 }, 5)), `${def.name}: the grid fits between the walls`);
+  }
+  const twice = reversed(reversed(trackDef('rockfall'), { id: 'a' }), { id: 'b' }), once = trackDef('rockfall');
+  const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)) === JSON.stringify(b, (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  check(['controlPoints', 'obstacles', 'gardens', 'rockfalls', 'hotZones'].every((k) => same(twice[k], once[k])), 'turned round twice, a track is itself again');
+  return fails;
+}
+
 /** The flying school: not in the game's list of tracks, slow rivals that all get round, and crashes that don't count. */
 function schoolChecks() {
   console.log('\n=== Flying school ===');
@@ -3243,6 +3290,7 @@ function schoolChecks() {
   drainEvents();
   return fails;
 }
+if (wanted('reversed')) failures.push(...reversedChecks());
 if (wanted('school')) failures.push(...schoolChecks());
 
 /**

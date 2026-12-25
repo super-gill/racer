@@ -108,5 +108,5 @@ export function mash(seed, { target, league = 0, from = null }) {
   const kit = { on: Object.fromEntries(['hull', 'engines', 'intakes', 'tank'].map((slot) => [slot, parts[slot]])), painted: base, body, paint: from?.kit.paint ?? base, engines, bits };
   const livery = { base, accent: from?.paint.accent ?? accent, trim, pattern: from?.paint.pattern ?? pick(PATTERNS), number: from?.paint.number ?? 2 + Math.floor(r() * 97),
     font: pick(['stencil', 'race']), metal: Math.round((0.2 + r() * 0.35) * 20) / 20, wear: 0.5 };
-  return { name: mashName(seed, { league, from }).name, makers, spec: specOf(parts, { kit, livery }) };
+  return { name: mashName(seed, { league, from }).name, spec: specOf(parts, { kit, livery }), makers };
 }

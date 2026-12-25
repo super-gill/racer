@@ -5,7 +5,7 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.98.0] - 2026-12-25
+## [0.99.0] - 2026-12-25
 
 ### Added
 - **A used lot.** Up to three second-hand machines on the page with frames for sale, each bolted together from different makers' pieces, in looks and in parts, so there is only ever one of each. Every one has its own name, wear, price and past
@@ -13,6 +13,15 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - One machine leaves and another comes each time the junk yard has new ads. A career already under way finds the lot full
 
 New frames from the makers cost what they did.
+
+## [0.98.0] - 2026-12-25
+
+### Added
+- **Nine tracks run the other way round**, each a place of its own with its own name, times and home track price: Gully Grounds (from Desert Grounds), Tailings Grounds (Foundry), Crustbreak Grounds (Salt Flats), Rattler Grounds (Wreckers), Smuggler's Grounds (Mesa), Backdraft Grounds (Smelter), Landslide Grounds (Rockfall), Dry River Grounds (Badlands) and Switchback Dash (Canyon Dash). A track's tags say which one it is the reverse of
+- They are in Practice and in a career's test tracks, and the season's open races and the Grand Circuit's Trials can land on them
+
+### Changed
+- AI pilots cruising after the finish take a jump at full power, so they don't come down in the rubble behind it
 
 ## [0.97.0] - 2026-12-25
 

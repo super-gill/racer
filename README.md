@@ -315,6 +315,24 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Rockfall Grounds** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
 | **Badlands Grounds** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
 
+**Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
+
+| Track | The reverse of | What changed on the ground |
+|---|---|---|
+| **Gully Grounds** | Desert Grounds | One jump moved up its straight and one pillar gone, so that nobody lands in a bend or on a rock |
+| **Tailings Grounds** | Foundry Grounds | Both jumps moved up their straights, one pillar gone |
+| **Crustbreak Grounds** | Salt Flats Grounds | Nothing |
+| **Rattler Grounds** | Wreckers Grounds | The ravine has a new, gentler mouth, and the weave between the spires that crossed it is a plain run. Four spires and an old wreck are cleared or moved back |
+| **Smuggler's Grounds** | Mesa Grounds | Nothing |
+| **Backdraft Grounds** | Smelter Grounds | Nothing |
+| **Landslide Grounds** | Rockfall Grounds | Nothing |
+| **Dry River Grounds** | Badlands Grounds | Nothing |
+| **Switchback Dash** | Canyon Dash | Wide at the new start, and a longer run past the last bend to the finish |
+
+The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end.
+
+To turn round another one, add a `reversed(...)` entry to `src/shared/tracks.js` with a name, a blurb and a lap time; `src/shared/reverse.js` does the rest. A third argument changes whatever doesn't work backwards. `node tests/sim.test.js reversed` checks that it is still the same place.
+
 ### 5.1.1 Jumps and shortcuts
 - **Jumps:** three ramps (yellow and black lip, yellow bars on the minimap), two on the main track and one in the Gully. Cross one going forwards and you're thrown into the air: the faster you hit it, the higher and further you fly (about 6 units up and 80 along at 80 units per second, about 560 km/h).
 - **In the air** you have almost no sideways grip, so you carry on the way you left the ramp. The engines still push and still turn the frame, but turning only swings the nose: land with the nose off your line of travel and you dig in sideways, which wears the cockpit like a scrape (more the more crooked you are; it can finish off a worn frame but never destroys a perfect one). Line up before the lip and keep the levers even in the air.
@@ -772,7 +790,7 @@ You race one frame at a time, the one on the stands. The others wait behind the 
 
 - **Bays:** each ordinary frame needs one. You start with one bay, and four more cost 500, 1,500, 3,500 and 7,000 cr. Frames you win bring their own.
 - **Factory frames** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 16,790 cr for the Cone Ranger. Anything on them can be changed.
-- **The used lot** has up to three second-hand machines, each bolted together from different makers' pieces, so there is only one of each. They come whole and race as they stand, worn as shown, for about 1,500 to 5,500 cr in the Yard League and up to about 10,000 cr at the top. With their parts as new they rate 4 to 45 points under the limit of the league you were in when they came. About half are a rival's last machine, in their colours and with their cockpit. When the yard gets new ads (every 3 paid races) one machine leaves and another comes. One you buy keeps its looks and its past; paint it and the new colour covers it all, and an engine, tank, intake or hull you change looks like what you fitted.
+- **The used lot** has up to three second-hand machines, each bolted together from different makers' pieces, so there is only one of each. They come whole and race as they stand, worn as shown, mostly for about 2,200 cr in the Yard League (from 1,100 to 5,700) and up to about 10,700 cr at the top. With their parts as new they rate 4 to 45 points under the limit of the league you were in when they came. About half are a rival's last machine, in their colours and with their cockpit. When the yard gets new ads (every 3 paid races) one machine leaves and another comes. One you buy keeps its looks and its past; paint it and the new colour covers it all, and an engine, tank, intake or hull you change looks like what you fitted.
 - **A wreck** is in the junk yard's ads, one at a time, with three parts missing and most of the rest badly worn. One part is always a good find.
 - **Selling** a parked frame pays what its parts would. **Stripping** it puts them on the rack instead, and sells the hull.
 
