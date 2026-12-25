@@ -1,6 +1,6 @@
 /**
  * Kitbashed pods: how a rival's pod is bolted together from the workshops' pieces. Looks only and data only: what a
- * pod does comes from its parts, as always. A spec with kit: 'id' is drawn as that pod (client/makerLooks.js).
+ * pod does comes from its parts, as always. A spec with kit: 'id' is drawn as that pod (makerLooks.js).
  * One thing to know: a rival's hull is the one sold by whoever makes their kit's cockpit (makerOfBody, racers.js), so
  * another body can mean another hull.
  *

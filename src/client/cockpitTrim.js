@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { makerOfBody } from '../shared/kitbash.js';
-import { looksOf } from './makerLooks.js';
+import { looksOf } from '../shared/makerLooks.js';
 import { placeBits } from './kitBits.js';
 import { Kit, DRESS_MATERIALS, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, rivet, tube } from './podKit.js';
 

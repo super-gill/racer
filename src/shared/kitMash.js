@@ -109,7 +109,7 @@ export function mash(seed, { target, league = 0, from = null }) {
   }, misfit(specOf(tried), goal, SLACK)));
 
   const [cockpit, left, right, accent, trim] = pick(PAINTS), base = from?.paint.base ?? cockpit;
-  // A standard part takes after its engine, as on any machine (client/makerLooks.js). A stock engine has no look, so there it is the second maker's.
+  // A standard part takes after its engine, as on any machine (makerLooks.js). A stock engine has no look, so there it is the second maker's.
   const by = (/** @type {string} */ slot) => { const { maker } = PARTS[slot][parts[slot]]; return maker === 'stock' || parts[slot] === BASE_PARTS[slot] ? second : maker; };
   const bit = (/** @type {string} */ maker, /** @type {number} */ odds) => (r() < odds ? [[pick(PIECES_BY[maker].bits), r(), r() * 14, 0.75 + r() * 0.25, pick([accent, left, right])]] : []);
   const odd = was?.intake ?? pick(PIECES_BY[third].intakes), unlike = PIECES_BY[by('intakes')].intakes.filter((id) => id !== odd);

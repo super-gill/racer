@@ -11,9 +11,9 @@
  * Most parts bring their maker's look. The standard ones (the baseline of their slot) take after the engine they are
  * on, so that a pod with only its engines changed already looks like that maker's. The stock engine leaves them plain.
  */
-import { PARTS } from '../shared/parts.js';
-import { KITS, FORMULA } from '../shared/kitbash.js';
-import { ROOFS } from '../shared/kitPieces.js';
+import { PARTS } from './parts.js';
+import { KITS, FORMULA } from './kitbash.js';
+import { ROOFS } from './kitPieces.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
 const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard',

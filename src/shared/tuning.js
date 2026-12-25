@@ -23,7 +23,7 @@ export const TUNING_DEFAULTS = {
   linearDrag: 0.25,
   quadDrag: 0.004,         // drag that grows with speed, sets top speed
   wallDrag: 0.0025,        // the wall of air: extra drag for each unit/s past it, squared (podBuild.js wallDrag)
-  wallSpeed: 104,          // speed where the stock hull meets it (units/s, 728 km/h on the HUD); other hulls sooner or later (parts.js)
+  wallSpeed: 106,          // speed where the stock frame meets it (units/s, 742 km/h on the HUD); others sooner or later, by their shape (shapes.js)
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
   buildEffect: 1,          // how much a pod's parts change its handling; 0 = all the same (podBuild.js, parts.js)
   // Aero (aero.js): slipstream, jet wash, compressor stalls, air brakes

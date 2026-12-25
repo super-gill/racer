@@ -17,6 +17,7 @@
 import { tuning, TUNING_DEFAULTS } from './tuning.js';
 import { clamp } from './utils.js';
 import { FUEL_CAPACITY, SPEED_DISPLAY } from './config.js';
+import { shapeStats } from './shapes.js';
 import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS, wallKmh } from './parts.js';
 
 /** Every build multiplier, each 1 on the reference pod. */
@@ -50,7 +51,7 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'wall', 'draft', 'washH
  *   water       1 + seconds of water injection    waterPush   1 + the extra push while it flows (water.js)
  */
 function rawBuild(spec) {
-  const list = specStats(spec);
+  const list = [...specStats(spec), shapeStats(spec)];
   const out = {};
   for (const key of KEYS) {
     out[key] = MULTIPLY_STATS.has(key)
@@ -67,6 +68,13 @@ export function podBuild(spec, effect = tuning.buildEffect) {
   const out = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(k === 'airBrake' ? 0 : 0.05, 1 + effect * (v - 1));
   return out;
+}
+
+/** The reference pod's multipliers. @type {Map<number, any>} */
+const references = new Map();
+function referenceBuild(effect = 1) {
+  if (!references.has(effect)) { if (references.size > 20) references.clear(); references.set(effect, podBuild(null, effect)); }
+  return references.get(effect);
 }
 
 /** A pod's build multipliers, cached until its spec or the build effect changes. */
@@ -124,7 +132,7 @@ export const STOCK_RATING = 500;
 
 /** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
 export function podRating(spec) {
-  const b = podBuild(spec, 1), stock = podBuild(null, 1);
+  const b = podBuild(spec, 1), stock = referenceBuild();
   const st = { ...podStats(spec, 1), speed: warmTopSpeed({ ...b, wall: Infinity }) / topSpeed({ ...stock, wall: Infinity }) };
   const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
     + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
@@ -185,7 +193,7 @@ const cruiseHeat = (b, T) => Math.min(T.flapTopHeat + b.flapTop - 1, T.overstres
 /** Top speed on dry thrust with the engines warm. Hotter engines push harder, so the cooler's working heat counts. The reference pod's is its topSpeed. */
 function warmTopSpeed(build, T = TUNING_DEFAULTS) {
   const warm = (x) => 1 + T.heatPowerBonus * cruiseHeat(x, T);
-  return topSpeed({ ...build, thrust: build.thrust * warm(build) / warm(podBuild(null, 1)) }, T);
+  return topSpeed({ ...build, thrust: build.thrust * warm(build) / warm(referenceBuild()) }, T);
 }
 
 /**
@@ -198,7 +206,7 @@ function warmTopSpeed(build, T = TUNING_DEFAULTS) {
  */
 export function podStats(spec, effect = tuning.buildEffect) {
   const b = podBuild(spec, effect);
-  const ref = podBuild(null, effect);
+  const ref = referenceBuild(effect);
   const T = TUNING_DEFAULTS;
   const top = warmTopSpeed(b), refTop = topSpeed(ref);
   // Cooling with the vents wide open and the afterburner lit, reheat mode included.

@@ -8,7 +8,7 @@
  * places, so the drawing can fit it to whatever engines it is on:
  *
  *   on       the parts it was built with: { hull, engines, intakes, tank }. A piece is only there while its part is: fit
- *            other engines and they look like themselves (client/makerLooks.js)
+ *            other engines and they look like themselves (makerLooks.js)
  *   painted  the livery's base colour as it came. Paint the machine another, and it covers all the colours below
  *   body     the cockpit, one of its hull's maker's
  *   paint    the cockpit's colour

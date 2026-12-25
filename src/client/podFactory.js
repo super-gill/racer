@@ -8,7 +8,7 @@ import { dressLegend } from './legendBodies.js';
 import { DRESS_MATERIALS, Kit } from './podKit.js';
 import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
-import { looksOf, engineLooks } from './makerLooks.js';
+import { looksOf, engineLooks } from '../shared/makerLooks.js';
 import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
