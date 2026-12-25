@@ -556,7 +556,7 @@ const parts = {
 
   async split(browser, errors) {
     // Nothing outside a simulation step may change a pod or the race: not the drawing, the display, the sound, or a replay.
-    const { page, context, go, text, shown, hidden } = await open(browser, '', errors);
+    const { page, context, go, text, shown } = await open(browser, '', errors);
     await context.route('**/shared/race.js', async (route) => {
       const response = await route.fetch(), code = await response.text();
       await route.fulfill({ response, body: guardSteps(code) });
@@ -580,7 +580,7 @@ const parts = {
     await page.keyboard.press('i');
     await page.waitForFunction(() => __dev.replay?.time > 1);
     await page.keyboard.press('Escape');
-    await hidden('body.replaying');
+    await page.waitForFunction(() => !document.body.classList.contains('replaying'));
     const before = await guard();
     await fly(1);
     const { steps, changed } = await guard();
