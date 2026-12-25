@@ -3,6 +3,23 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.92.0] - 2026-12-25
+
+### Added
+- **A road garage between a championship's races.** A tent at the track where you repair, repaint and change parts. There are no shops: you have what you packed, up to 3 spare parts
+- **A spare pod.** From the Territory Series up you can bring a second pod of your own. If yours is destroyed, the spare races the rest of the championship for full prizes
+- **A season calendar,** on its own board in the hangar and as a page: every event in order, how each one went, how far through you are, and whether you are going up or down as it stands
+- **The crew's tab.** On the road the crew keep working once your money has run out, up to a limit, and take it out of your winnings
+
+### Changed
+- **Championship winnings are paid when it is over,** not after each race. Sponsors still pay after each race
+- **Single races are part of the season.** A season is now 12 events: 3 ranked events, 2 championships and 7 open races for money, which cost nothing to skip. A season under way keeps its results and gets the open races that are still to come
+- After a championship race you go to the road garage, not straight to the next race
+
+### Removed
+- The race board, with its endless races for money. Its place in the hangar is now the calendar
+- The locked championship build
+
 ## [0.91.0] - 2026-12-25
 
 ### Added

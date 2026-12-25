@@ -46,7 +46,7 @@ import { $ } from './dom.js';
 import { client, usesMouse } from './state.js';
 import { makeRoom } from './podRig.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
-import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, backToMenu } from './soloRace.js';
+import { startRace, startSeasonEvent, goHangar, startTestRun, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
 import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
@@ -77,8 +77,7 @@ $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 initMainMenu();
 initHangar({
-  race: (pick) => raceFromHangar(pick),
-  testRun: (id, pod) => raceFromHangar({ track: id, pod }, true),
+  testRun: (id, pod) => startTestRun(id, pod),
   seasonRace: (pod) => startSeasonEvent(pod),
   challenge: (id) => startChallenge(id),
   leave: () => backToMenu(),

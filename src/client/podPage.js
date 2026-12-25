@@ -69,7 +69,7 @@ function yourPods(career) {
       ${figures(career, spec)}<div>${missing.length ? `<span class="cost">Can't race: no ${escapeHtml(missing.map((slot) => slotName(slot).toLowerCase()).join(', '))}</span>` : `Rates ${podRating(spec)} as it stands.${cost ? ` Fixing everything: ${credits(cost)}.` : ''}`}</div>
       ${buttons}</div>`;
   });
-  return `<p class="about">You race one pod at a time. The rest wait here with their own parts and paint, and any of them can use what is on the rack. A championship is raced in one pod from start to finish.</p>
+  return `<p class="about">You race one pod at a time. The rest wait here with their own parts and paint, and any of them can use what is on the rack. From the Territory Series up, one of them can come along to a championship as your spare.</p>
     ${why && career.parked.length ? `<div class="notice">${escapeHtml(why)}</div>` : ''}<div class="goods">${cards.join('')}</div>
     <h2>Bays: ${career.bays}</h2><p class="about">Every pod you buy needs one. Pods you win bring their own, and so do pods on loan.</p>
     ${price === null ? '<p class="about">There is no room for more.</p>' : `<button data-do="buybay"${price > career.credits ? ' disabled' : ''}>Clear out another bay · ${credits(price)}</button>`}`;

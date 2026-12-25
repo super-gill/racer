@@ -8,7 +8,6 @@ import { MAKER_DEALS, MISSES_ALLOWED, SPONSOR_PAY, SPONSOR_RACES, SPOTS, freeSpo
   makerOffers, signDeal, leaveDeal, loanItems, podiumBonus, worksSpec, WORKS_DRIVES } from '../shared/deals.js';
 import { PARTS, describeStats, partStats } from '../shared/parts.js';
 import { specWithAll } from '../shared/garage.js';
-import { buildLocked } from '../shared/career.js';
 import { ratingAsNew } from '../shared/podBuild.js';
 import { LEAGUES, leagueOf, leagueEntry, eventEntry } from '../shared/season.js';
 import { cupDef } from '../shared/cups.js';
@@ -59,7 +58,7 @@ function letter(career, { maker, closed, cash, parts, works, price, cup, cold })
   const { name } = BRANDS[maker], { says } = MAKER_DEALS[maker], want = wants(cup), { limit } = leagueEntry(career.season);
   const head = `<div class="letter site-${maker}"><div class="masthead"><div class="name">${escapeHtml(name)}</div></div>`;
   if (closed) return `${head}<p class="about">${escapeHtml(closed)}</p></div>`;
-  const rating = ratingAsNew(dealSpec(career, maker)), locked = buildLocked(career), legend = !!career.pod.body, short = price > career.credits;
+  const rating = ratingAsNew(dealSpec(career, maker)), legend = !!career.pod.body, short = price > career.credits;
   const over = limit && rating > limit ? `<div class="cost">Your pod would rate ${rating} as new. The limit here is ${limit}, so something else has to come off.</div>` : '';
   return `${head}<p class="about">"${escapeHtml(says)}"</p>${cold ? '<div class="cost">You let them down, so there is no offer this season.</div>' : ''}
     <div class="card-part"><div class="part-name">Cash</div><div>${escapeHtml(cashWords(career, maker))}</div><div class="against">They want: ${escapeHtml(want.cash)}</div>
@@ -67,32 +66,32 @@ function letter(career, { maker, closed, cash, parts, works, price, cup, cold })
     <div class="card-part" data-preview="deal:${maker}"><div class="part-name">Special parts, on loan</div>${specials(maker)}
       <div>Kept as new for nothing. The engine is sealed: it stays on until the deal ends.</div>${over}
       <div class="against">They want: ${escapeHtml(want.parts)} It pays ${credits(podiumBonus(career))}, and if you win, the ${escapeHtml(otherPart(maker))} is yours to keep.</div>
-      ${parts ? `<button class="buy" data-do="sign" data-id="${maker}:parts"${locked || legend ? ' disabled' : ''}>Sign for the parts</button>`
+      ${parts ? `<button class="buy" data-do="sign" data-id="${maker}:parts"${legend ? ' disabled' : ''}>Sign for the parts</button>`
     : `<div class="have">No offer yet. A championship podium or a top three season brings one. You can pay your way in, and then missing the podium costs you nothing.</div>
-      <button data-do="sign" data-id="${maker}:buy"${locked || short || legend ? ' disabled' : ''}>Buy in for ${credits(price)}</button>${short ? ` <span class="sub">${credits(price - career.credits)} short</span>` : ''}`}
-      ${locked ? '<div class="have">Your build is locked until this championship ends.</div>' : legend ? '<div class="have">Its parts don\'t go on a legendary pod. Put another one on the stands first.</div>' : ''}</div>
-    ${works === null ? '' : worksCard(career, maker, works, locked)}</div>`;
+      <button data-do="sign" data-id="${maker}:buy"${short || legend ? ' disabled' : ''}>Buy in for ${credits(price)}</button>${short ? ` <span class="sub">${credits(price - career.credits)} short</span>` : ''}`}
+      ${legend ? '<div class="have">Its parts don\'t go on a legendary pod. Put another one on the stands first.</div>' : ''}</div>
+    ${works === null ? '' : worksCard(career, maker, works)}</div>`;
 }
 
 /** A works drive: the pod, what it takes and what they want. */
-function worksCard(career, maker, offered, locked) {
+function worksCard(career, maker, offered) {
   const spec = worksPodSpec(career, maker);
   return `<div class="card-part" data-preview="works:${maker}">${podPicture(spec)}<div class="part-name">Works drive: the ${escapeHtml(WORKS_DRIVES[maker].name)}</div>
     <div>Its own pod until the season ends, rating ${ratingAsNew(spec)}, with every repair paid. They set it up for each championship's rule, and nobody else touches it.</div><div class="against">They want: ${escapeHtml(wants(null).works)}</div>
-    ${offered ? `<button class="buy" data-do="sign" data-id="${maker}:works"${locked ? ' disabled' : ''}>Take the works drive</button>` : '<div class="have">Not for money. A top three season in the Homeworld Championship or above brings an offer.</div>'}</div>`;
+    ${offered ? `<button class="buy" data-do="sign" data-id="${maker}:works">Take the works drive</button>` : '<div class="have">Not for money. A top three season in the Homeworld Championship or above brings an offer.</div>'}</div>`;
 }
 
 /** The deal you have: what you get, how it is going and the way out. */
 function dealCard(career) {
   const { maker, kind, cup, met, misses, bought } = career.deal, parts = kind === 'parts', { name } = BRANDS[maker];
-  const works = kind === 'works', locked = kind !== 'cash' && buildLocked(career);
+  const works = kind === 'works';
   const how = works ? '<div class="against">Decided when the season ends.</div>' : !parts ? `<div class="${misses ? 'cost' : 'gain'}">${misses ? `${misses} missed so far. ${misses < MISSES_ALLOWED ? 'One more is forgiven.' : 'The next one ends it.'}` : 'None missed so far.'}</div>`
     : met === null ? '<div class="against">Still to come.</div>' : met ? '<div class="gain">Done. They are delighted.</div>' : `<div class="cost">Missed.${bought ? '' : ' They won\'t make you an offer next season.'}</div>`;
   return `<div class="letter site-${maker}"><div class="masthead"><div class="name">${escapeHtml(name)}</div><div class="slogan">Until the end of season ${career.season.n}</div></div>
     <div class="card-part"><div class="part-name">${works ? `Works drive: the ${escapeHtml(WORKS_DRIVES[maker].name)}` : parts ? 'Special parts, on loan' : 'Cash'}</div>${works ? `${podPicture(worksPodSpec(career, maker))}<div>Every repair is paid. They set it up for each championship's rule.</div>` : parts ? `${specials(maker)}<div>Kept as new for nothing. The engine is sealed: it stays on until the deal ends.</div>` : `<div>${escapeHtml(cashWords(career, maker))}</div>`}
     <div class="against">They want: ${escapeHtml(wants(cup)[kind])}</div>${how}
     ${leaving ? `<div class="notice">Walk out on ${escapeHtml(name)}? ${works ? 'The pod goes back, and ' : parts ? 'The parts go back, and ' : ''}there will be no offer from them next season.</div><button data-do="leaveyes">Yes, walk out</button><button data-do="leaveno">Stay</button>`
-    : `<button data-do="leavedeal"${locked ? ' disabled' : ''}>Walk out</button>`}</div></div>`;
+    : `<button data-do="leavedeal">Walk out</button>`}</div></div>`;
 }
 
 /** The small sponsors: whose stickers are on, and who else has written. */

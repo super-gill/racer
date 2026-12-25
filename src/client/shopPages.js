@@ -10,7 +10,7 @@ import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS, catalogue, findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
 import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
-import { buildLocked, canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
+import { canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
@@ -55,11 +55,10 @@ export function shopPage(career) {
 }
 
 const slotRow = () => row('shopslot', [['all', 'Everything'], ...SLOTS], shop.slot);
-const lockedNote = (career) => (buildLocked(career) ? '<div class="notice">Your build is locked until this championship ends. You can buy parts for the rack, and fit one that gets your pod back within the entry rules.</div>' : '');
 
 /** The front page: the shops, or everything there is for one slot. */
 function indexPage(career) {
-  const head = `<div class="masthead"><div class="name">The Parts Index</div><div class="slogan">Every shop on the plain, on one page</div></div>${lockedNote(career)}<h2>What do you need?</h2>${slotRow()}`;
+  const head = `<div class="masthead"><div class="name">The Parts Index</div><div class="slogan">Every shop on the plain, on one page</div></div><h2>What do you need?</h2>${slotRow()}`;
   if (shop.slot !== 'all') {
     const offers = offersFor(career, shop.slot);
     return `${head}<h2>${escapeHtml(slotName(shop.slot))}: ${offers.length} for sale, cheapest first</h2><div class="goods">${offers.map((o) => goods(career, o)).join('')}</div>`;
@@ -73,7 +72,7 @@ function indexPage(career) {
 function makerPage(career, maker) {
   const { name, slogan, about } = SHOPS[maker], offers = inSlot(catalogue(maker));
   return `<div class="masthead"><div class="name">${escapeHtml(name)}</div><div class="slogan">${escapeHtml(slogan)}</div></div>
-    <p class="about">${escapeHtml(about)} ${catalogue(maker).every((o) => o.slot === 'hull') ? '' : 'All parts new. '}Delivered while you wait.</p>${lockedNote(career)}${slotRow()}
+    <p class="about">${escapeHtml(about)} ${catalogue(maker).every((o) => o.slot === 'hull') ? '' : 'All parts new. '}Delivered while you wait.</p>${slotRow()}
     <div class="goods">${offers.map((o) => goods(career, o)).join('') || '<p class="about">Nothing in our range for that. Try the parts index.</p>'}</div>`;
 }
 
@@ -82,7 +81,7 @@ function yardPage(career) {
   // Left over from the engine bench. While that is shut, this is the only place to get anything for them.
   const pieces = ENGINE_BENCH.open || !['all', 'engines'].includes(shop.slot) ? [] : career.pieces;
   return `<div class="masthead"><div class="name">The Junk Yard</div><div class="slogan">Small ads. New ones every ${SHOP_RESTOCK_RACES} career races, next in ${n}</div></div>
-    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${lockedNote(career)}${slotRow()}
+    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${slotRow()}
     <div class="goods">${ads.map((o) => goods(career, o)).join('') || '<p class="about">No ads for that. Race to bring in new ones, or try the parts index.</p>'}</div>
     <h2>Sell your spares</h2><div class="goods">${spares.map((it) => `<div class="card-part slim">${partHead(it)}<button data-do="sell" data-id="${it.id}">Sell · ${credits(sellPrice(it))}</button></div>`).join('')
       + pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${Math.round(p.cond * 100)}%</div><button data-do="piecesell" data-id="${p.id}">Sell · ${credits(sellPrice(p))}</button></div>`).join('')
@@ -96,7 +95,7 @@ function basketPage(career) {
   if (!offers.length) return `${head}<p class="about">Empty. Add parts from any shop to see what they would do together.</p>`;
   const twice = new Set(offers.map((o) => o.slot)).size < offers.length;
   const after = basketSpec(career), off = short > 0 ? ' disabled' : '';
-  return `${head}${lockedNote(career)}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
+  return `${head}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
       <tr class="total"><td colspan="2">Total</td><td>${credits(total)}</td><td></td></tr></table>
     <div class="card-part" data-preview="basket"><div class="against">All of it on your pod:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
     ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the pod, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}

@@ -13,8 +13,8 @@
  */
 import { PARTS, engineAir, rolledStats, describeStats } from '../shared/parts.js';
 import { PIECES, PIECE_KINDS, TUNING, TUNE_MAX, cleanTuning, pieceStats } from '../shared/engineBuild.js';
-import { ENGINE_NAME_MAX, garageSpec, specWith, fittedItem, spareItems, pieceSources, draftEngine, changesEngine, repairItem, repairCost, sellPiece, sellPrice, itemTitle } from '../shared/garage.js';
-import { benchLocked, buildEngineFor, fitPart } from '../shared/career.js';
+import { ENGINE_NAME_MAX, garageSpec, specWith, fittedItem, spareItems, pieceSources, draftEngine, changesEngine, buildEngine, repairItem, repairCost, sellPiece, sellPrice, itemTitle } from '../shared/garage.js';
+import { fitPart } from '../shared/career.js';
 import { isSealed } from '../shared/deals.js';
 import { ratingAsNew, compareBuilds, podBuild, podStats, topSpeedKmh } from '../shared/podBuild.js';
 import { openCooling } from '../shared/flaps.js';
@@ -59,7 +59,7 @@ const own = (career) => career.items.find((it) => it.id === plan.into) ?? null;
 /** Is there anything to build, if only a new name? */
 function canBuild(career) {
   const draft = benchDraft(career);
-  return !!draft && !benchLocked(career, plan) && (changesEngine(career, plan) || (own(career)?.name ?? '') !== (draft.name ?? ''));
+  return !!draft && (changesEngine(career, plan) || (own(career)?.name ?? '') !== (draft.name ?? ''));
 }
 
 /* ---------- The page ---------- */
@@ -144,8 +144,7 @@ function verdict(career, spec, air) {
   const engines = career.items.filter((it) => it.slot === 'engines' && !it.loan);
   const alone = engines.length === 1 && !career.pieces.length
     ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap. <button class="small" data-do="open" data-id="shop">Look in the junk yard</button></div>' : '';
-  const locked = benchLocked(career, plan) ? '<div class="cost">Your build is locked until this championship ends, so the engine on your pod stays as it is.</div>'
-    : isSealed(career, 'engines') ? '<div class="cost">Your pod has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
+  const locked = isSealed(career, 'engines') ? '<div class="cost">Your pod has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
   return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines'])}</div>`;
 }
 
@@ -190,7 +189,7 @@ export function benchSound(career) {
 }
 
 function build(career, fit) {
-  const result = buildEngineFor(career, plan);
+  const result = buildEngine(career, plan);
   if (!result.ok) return result;
   const on = fit && fitPart(career, 'engines', result.item.id);
   openBench(career, result.item.id);

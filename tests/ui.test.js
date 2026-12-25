@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
- * several pods and a race for a legendary one, a season event, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, a championship on the road, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -20,7 +20,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
-const LONGEST = ['pods', 'career', 'lesson'];        // the last of these starts first
+const LONGEST = ['pods', 'road', 'career', 'lesson'];        // the last of these starts first
 const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
@@ -973,16 +973,18 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
-    await click('#hangar-panel [data-do="go"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    check('a season starts with an open race', (await text('#hangar-panel')).includes('Open race'));
+    await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await finish();
     const paid = await career();
-    check('a career race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
+    check('an open race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
     check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
     await page.keyboard.press('Enter');
     await shown('#hangar');
-    check('and goes back to the hangar', true);
+    const opened = await career();
+    check('and goes back to the hangar, scoring nothing and moving the calendar on', opened.season.at === 1 && !opened.season.points.you, JSON.stringify(opened.season.results));
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await click('#hangar-panel [data-do="seasongo"]');
@@ -1017,8 +1019,8 @@ const parts = {
         [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
         delete c.season.calendar;
         c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
-        C.skipLeagueEvent(c);
-        if (S.eventInfo(c.season.calendar[c.season.at]).name !== 'Dash Trophy') C.skipLeagueEvent(c), C.skipLeagueEvent(c);
+        while (!c.season.calendar[c.season.at].cup) C.skipLeagueEvent(c);
+        if (S.eventInfo(c.season.calendar[c.season.at]).name !== 'Dash Trophy') do C.skipLeagueEvent(c); while (!c.season.calendar[c.season.at].cup);
         if (S.eventInfo(c.season.calendar[c.season.at]).name === 'Dash Trophy') break;
       }
       store.saveCareer(c);
@@ -1037,7 +1039,7 @@ const parts = {
     await page.keyboard.press('Escape');
     await shown('#hangar');
     const { run } = (await career()).season;
-    check('Esc between races goes to the hangar, with the championship under way', run.t.round === 1 && run.own && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
+    check('Esc between races goes to the road garage, with the championship under way', run.t.round === 1 && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
 
     await go('?menu=settings');
     await click('[data-go="reset"]');
@@ -1046,6 +1048,127 @@ const parts = {
     await shown('#hangar');
     const fresh = await career();
     check('and gives a new career', fresh.record.races === 0 && fresh.credits === start.credits);
+  },
+
+  /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */
+  async road(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
+    const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
+    await shown('#hangar');
+    // The Territory Series, where a spare pod may come along: its first championship is next, with a second pod in a bay.
+    await page.evaluate(async () => {
+      const [C, B, Shops, store] = await Promise.all(['shared/career.js', 'shared/podBays.js', 'shared/shops.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      let c = C.newCareer(3);
+      const [yard, territory] = c.season.leagues;
+      [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+      delete c.season.calendar;
+      c = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
+      while (!c.season.calendar[c.season.at].cup) C.skipLeagueEvent(c);
+      c.credits = 30000;
+      const ok = [B.buyBay(c), B.buyFactory(c, 'sharktooth'), Shops.orderParts(c, ['new:compressor:stock'])];
+      if (ok.some((x) => x?.ok === false)) throw new Error(JSON.stringify(ok));
+      c.credits = 0;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await place('board');
+    const rows = await page.locator('#hangar-panel .calendar tr').count();
+    check('the calendar shows the whole season', rows === 12 && await page.locator('#hangar-panel .calendar tr.me').count() === 1, `${rows} events`);
+    await shot('calendar');
+    await place('season');
+    await click('#hangar-panel [data-do="page"][data-id="pack"]');
+    await shot('pack');
+    await click('#hangar-panel [data-do="pack"]');
+    await click('#hangar-panel [data-do="packpod"]');
+    const packed = (await career()).season.pack;
+    check('a part and a spare pod are packed', packed.parts.length === 1 && !!packed.spare, JSON.stringify(packed));
+    await click('#hangar-panel [data-do="page"][data-id="next"]');
+    await shot('next');
+    await click('#hangar-panel [data-do="seasongo"]');
+    await hidden('#hangar');
+    const had = (await career()).credits;
+    await finish();
+    check('the prize is held until the championship is over', (await career()).credits === had, await text('#results-pay'));
+    await page.keyboard.press('Enter');
+    await shown('#standings-screen');
+    await page.keyboard.press('Enter');
+    await shown('#hangar');
+    const tags = () => page.evaluate(() => [...document.querySelectorAll('#hangar-tags .place')].map((t) => /** @type {any} */ (t).dataset.tag).join());
+    check('after a race you are in the road garage, with no shops', await tags() === 'season,board,bench,leave', await tags());
+    await shot('road-panel');
+    await click('#hangar-panel [data-do="close"]');
+    await hidden('#hangar-panel');
+    await shot('road');
+
+    // Wrecked, with no money: the crew mend it on the tab, or the spare takes over.
+    const wear = async (wrecked) => {
+      await page.evaluate(async (gone) => {
+        const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+        for (const id of Object.values(c.fitted)) { const it = c.items.find((x) => x.id === id); if (it) it.cond = Math.min(it.cond, 0.5); }
+        if (gone) c.season.run.wrecked = true;
+        store.saveCareer(c);
+      }, wrecked);
+      await go('?menu=hangar&autodrive');
+      await shown('#hangar');
+    };
+    await wear(true);
+    await place('season');
+    await shot('wrecked');
+    const own = (await career()).pod.name;
+    await click('#hangar-panel [data-do="usespare"]');
+    const swapped = await career();
+    check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
+    await wear(false);
+    await click('#hangar-bar [data-do="fix"]');
+    const mended = await career();
+    check('repairs go on the crew\'s tab', mended.tab > 0 && mended.credits === 0, `${mended.tab} cr`);
+    await shot('tab');
+
+    // Every place in the tent can be walked to, and is offered to a controller there.
+    const { press } = await madeUpPad(page);
+    const wrong = await page.evaluate(async () => {
+      const room = await import(new URL('client/hangarScene.js', document.baseURI).href), walk = await import(new URL('client/hangarWalk.js', document.baseURI).href);
+      const solids = room.solids(), clear = (x, z) => solids.every((s) => { const [a, b] = walk.pushOut(x, z, s); return a === x && b === z; });
+      room.stand();
+      const start = [Math.round(walk.walker.x * 2), Math.round(walk.walker.z * 2)], seen = new Set([start.join()]), queue = [start], out = [];
+      while (queue.length && seen.size < 6000) {
+        const [i, j] = queue.pop();
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const next = [i + di, j + dj], key = next.join();
+          if (!seen.has(key) && clear(next[0] / 2, next[1] / 2)) { seen.add(key); queue.push(next); }
+        }
+      }
+      if (seen.size > 5000) out.push('a way out through the walls');
+      for (const kind of ['season', 'board', 'bench', 'leave']) {
+        room.stand(kind);
+        const { x, z } = walk.walker;
+        if (!clear(x, z) || ![0, 1].some((a) => [0, 1].some((b) => seen.has(`${Math.floor(x * 2) + a},${Math.floor(z * 2) + b}`)))) out.push(kind);
+      }
+      room.stand('season');
+      return out;
+    });
+    check('you can walk to every place in the tent', !wrong.length, wrong.join(', '));
+    await page.waitForFunction(() => document.getElementById('hangar-use').textContent.includes('Season'));
+    await press(0); await shown('#hangar-panel');
+    check('and Cross on the season board has the next race ready', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'seasongo'), await text('#hangar-panel [data-do="seasongo"]'));
+
+    // To the end of it: paid then, with the tab taken out, and home again with your own pod.
+    const rounds = await page.evaluate(async () => (await import(new URL('shared/season.js', document.baseURI).href)).eventInfo(JSON.parse(localStorage.getItem('pod-proto.career.v2')).season.calendar.find((e) => e.cup)).tracks.length);
+    for (let i = 1; i < rounds; i++) {
+      await place('season');
+      await click('#hangar-panel [data-do="seasongo"]');
+      await hidden('#hangar');
+      await finish();
+      await page.keyboard.press('Enter');
+      await shown('#standings-screen');
+      if (i === rounds - 1) { await shot('paid'); check('the end of it lists the winnings and the tab', /winnings/i.test(await text('#standings-pay')) && /tab/i.test(await text('#standings-pay')), await text('#standings-pay')); }
+      await page.keyboard.press('Enter');
+      await shown('#hangar');
+    }
+    const home = await career();
+    check('home again: paid, with your own pod on the stands and the shops back', (home.credits > 0 || home.tab < mended.tab) && home.pod.name === own && !home.season.run && (await tags()).includes('shop'), `${home.credits} cr, ${home.tab} on the tab`);
   },
 
   /** The hangar on foot: a controller first, then the keys and the mouse. */
@@ -1096,7 +1219,7 @@ const parts = {
     });
     check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
     const wrong = [];
-    for (const [kind, name] of [['season', 'Season'], ['board', 'Race board'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Pods'], ['leave', 'Main menu']]) {
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Pods'], ['leave', 'Main menu']]) {
       await stand(kind);
       await offers(name).catch(() => wrong.push(kind));
     }
@@ -1133,7 +1256,7 @@ const parts = {
     await press(CROSS);
     await page.waitForFunction(() => document.querySelector('#hangar-panel h1')?.textContent.startsWith('Season'));
     await press(R1);
-    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'League');
+    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'Calendar');
     await stick(3, 1); await page.waitForFunction(() => document.getElementById('hangar-panel').scrollTop > 40); await stick(3, 0);
     check('and the right stick scrolls it', true);
     await press(CIRCLE); await hidden('#hangar-panel');
@@ -1233,8 +1356,11 @@ const parts = {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
     const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
-    const before = await career();
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    // The open race the season starts with scores nothing.
+    await click('#hangar-panel [data-do="skip"]');
+    await click('#hangar-panel [data-do="skipyes"]');
+    const before = await career();
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await page.evaluate(async () => {
@@ -1257,7 +1383,7 @@ const parts = {
     const after = await career();
     check('and the win in the career record', after.record.wins === before.record.wins + 1, `${after.record.wins} wins`);
     // The first event is a single ranked race, or the first round of a championship.
-    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[0];
+    const run = after.season.run?.t.entries.find((e) => e.human)?.results[0], result = run ?? after.season.results[1];
     check('and the points for 1st', run ? run.pos === 1 && run.points === 10 : result?.place === 1 && result.points === 25, JSON.stringify(result));
   },
 

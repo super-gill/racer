@@ -71,7 +71,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Pod Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the race board, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your pod, your spare parts, the season board, the calendar, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -297,7 +297,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
 ### 5.1.0 Tracks
-Pick the track on the menu's race setup page (Practice, Single race) or on the hangar's race board (Career); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
+Pick the track on the menu's race setup page (Practice, Single race) (in a career the season's calendar sets it); the pick is remembered for solo races. In the LAN lobby any seated player can change the track for the next race, which un-readies everyone so nobody starts on a track they didn't see. Handling is the same on every track.
 
 | Track | What it's like |
 |---|---|
@@ -339,10 +339,10 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
 - Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
-- In a career championship the final top three also win its prize (half if any race was in the loaner). Damage carries over between the races; R on the standings pays for repairs. If your pod is destroyed, the rest of the cup is in the loaner, unless you fix everything on your pod first.
+- In a career championship the final top three also win its prize (half if any race was in the loaner). Damage carries over between the races, and you repair it in the road garage (section 5.8.3). If your pod is destroyed, the rest of the cup is in your spare pod or the loaner, unless you fix everything on your pod first.
 
 ### 5.1.2.1 Sprint
-Our drag race. Sprint on the race board in your hangar (Career), or under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
+Our drag race. In a career some of the season's events are sprints. Otherwise it is under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
 Four courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
 
 | Sprint | Length | Tank | Normal AI | What it's like |
@@ -579,7 +579,7 @@ Two ways to build:
 - **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy pod at 85% condition: an old steel hull, mining engines, Garrison air brakes and fins. It is slower than stock, but tough and steady. Race that pod to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage pod". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
-In the hangar your pod sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, and closing it puts you back on your feet.
+In the hangar your pod sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, and closing it puts you back on your feet. Between a championship's races it is a tent at the track instead (section 5.8.3).
 
 | | Controller | Keys and mouse |
 |---|---|---|
@@ -596,8 +596,8 @@ The keys in brackets go straight to a place:
 |---|---|
 | A part on the pod | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
 | A spare on the racks | The same panel, on that spare, ready to fit |
-| Season board (7) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, your league's calendar and table, the ranking of 60 and the titles (section 5.8.3) |
-| Race board (R) | Any other race or sprint for prize money: the track, your pod or the loaner |
+| Season board (7) | The next race and whether your pod can enter it. Other pages have its rivals and prizes, what to pack for a championship, the calendar, your league's table, the ranking of 60 and the titles (section 5.8.3) |
+| Calendar (R) | The whole season in order: what is behind you and how it went, what is next, what is to come, and whether you are going up or down as it stands |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
 | Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
@@ -628,7 +628,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, cooler, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
 - **Repairs** are in the hangar: click the part on the pod, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the pod home better than it left.
 - **Destroyed:** the pod is towed home. Up to two parts at the end that took the hit are scrapped (never the hull), the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the pod can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
-- **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it. In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
+- **The loaner:** the scrap dealer always lends you a Backyard pod for free. Its damage isn't yours to fix, but he keeps half the prize. A pod destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it or brought a spare pod (section 5.8.3). In a LAN cup the lobby picks the loaner for you; pick your garage pod again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the season and your titles, your crew, and your results, overall, per track kind and per championship.
 
 The career is kept in the desktop app's save file, or in this browser (`pod-proto.career.v2`; a `pod-proto.garage.v1` save from before v0.24 is carried over, and one from before hulls, v0.87, is converted by `src/shared/oldSaves.js` and kept as it was in `pod-proto.career.v2.before-hulls`). In a LAN race everyone can bring any pod (free builds and presets included), and only your garage pod earns you credits; each player's garage stays on their own machine. To begin a brand new career, use **Start career again** at the bottom of the Settings page: it says what you lose and asks first. Settings and free builds stay. The rules are in `src/shared/career.js` and `src/shared/garage.js`.
@@ -644,14 +644,19 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 | Sector Tour (24 to 13) | Wreckers Basin, Rockfall Pass, Mesa Loop, Badlands Marathon | Iron Cup, Basin Endurance | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
-- **A season** is five events at your league's level: ranked event (one race), championship, ranked event, championship, ranked event. The calendar moves only when you race the next event or skip it (no points). Between events, repair, shop, test and race for money as much as you like.
-- **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not the race board, Practice or LAN.
+- **A season** is 12 events: 3 ranked events (one race each), 2 championships and 7 open races. In order: open, ranked, open, open, championship, open, ranked, open, open, championship, open, ranked. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
+- **Open races** are for money: the same prize for a win as a ranked event, no entry fee and no points. Skipping one costs nothing. Two of the seven are sprints, their tracks come from your league and up to two above it, and they are where a legendary pod may turn up.
+- **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a ranked event. Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid and the other leagues are settled by each racer's skill and some luck.
 - **At the end of a season** the top three of each league go up and the bottom three go down, then points start again. Nobody drops out of the Yard League.
-- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for the race board too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (a Deepcut, Garrison or Shipyard hull) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
-- **In a championship your build is locked** from the first race in your own pod to the last. Repairs are fine, and so is a part for a slot a crash has emptied, or a change that gets the pod back within the entry rules. While you have only raced the loaner, your pod is still free to change.
-- **If your pod can't enter,** both boards tick or cross each rule and show what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Between a championship's races, Esc on the standings goes back to the hangar.
-- **Every track is open** from the start: on the race board, for test runs and as your home track.
+- **To enter** a career race, your pod has to meet the league's **rating limit**, with its parts as new: 515 in the Yard League, then 535, 555 and 580, and none in the Grand Circuit. It holds for open races too. Some championships also have a rule about the pod: Surplus Series (no Vellani racing parts), Dash Trophy (no air brakes), Iron Cup (a Deepcut, Garrison or Shipyard hull) and Basin Endurance (the standard fuel tank). Rivals meet the same rules. The rules are in `src/shared/entry.js`.
+- **On the road.** Between a championship's races you are in a tent at the track, not at home. You can repair, repaint, take parts off and fit what you packed. There are no shops, no crew to hire, no home track and no other pods until it is over.
+- **Packing:** before the first race, up to 3 spare parts from your rack. From the Territory Series up, also one spare pod of your own. It has to meet the championship's entry rules.
+- **The spare pod** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own pod goes back on the stands when you are home. A spare can't be used while you race a maker's pod or parts.
+- **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
+- **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: 375, 660, 1,265, 1,855 and 2,665 cr by league. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
+- **If your pod can't enter,** the season board ticks or crosses each rule and shows what your pod has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Enter on a championship's standings goes to the road garage.
+- **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
 
   | League | Entry fee: ranked event | Championship | Whole season | Home track there, a race | Test visit there |
@@ -713,7 +718,7 @@ The engine stands there taken apart, in the order the air goes through it: compr
 - **Settings.** The burner, the turbine and the compressor each go up to three steps either way: push against cooling, spool-up against red line, air against stalls. A step is worth about one rating point, and the burner's and compressor's move the airflow too, so a near miss can be brought into balance.
 - **Nothing happens until you build it.** The bench shows what the plan would do to your pod, what it rates as new and how many points are left under your league's limit. **Fire it up** runs it on the stand: hear it, and read the heat it settles at. Pieces left over go on the shelf, to use again, repair or sell. An engine can have a name.
 - **Pieces wear on their own.** The turbine takes about twice what the burner does. A crash that scraps the engines scraps both.
-- **Rules still count.** The rating limit goes by the finished pod, a championship that bars a maker bars its pieces too, and the engine on your pod can't be changed while your build is locked.
+- **Rules still count.** The rating limit goes by the finished pod, a championship that bars a maker bars its pieces too, and there is no bench on the road.
 
 The numbers are in `src/shared/engineBuild.js`, the airflow of each part (`flow`) in `parts.js`.
 
@@ -1010,7 +1015,7 @@ pod-racer/
     brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a pod must meet to be let into a career race
-    season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
+    season.js             the career's seasons: leagues, ranking, calendar, what a championship is owed, going up and down, titles
     kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
     rivalPods.js          the pods they fly: ten a maker, written by tools/rival-pods.mjs
@@ -1069,7 +1074,7 @@ pod-racer/
     steerRate.js          mouse steering amount, one for circuits and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
-    hangar.js             the hangar's panels: parts, season board, race board, workbench, home track
+    hangar.js             the hangar's panels, at home and on the road: parts, season board, calendar, packing, workbench, home track
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the parts shops' pages: index, makers, junk yard, basket

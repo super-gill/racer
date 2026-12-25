@@ -30,7 +30,7 @@ import { prototypeOf } from './kitbash.js';
 import { SLOT_KEYS, PARTS, BASE_PARTS } from './parts.js';
 import { BRANDS, SPONSORS, sponsorDef } from './brands.js';
 import { addItem, defaultLook, fittedItem, isFreePart, spareItems, REPLACEMENT_COND } from './garage.js';
-import { LEAGUES, eventEntry, leagueOf } from './season.js';
+import { LEAGUES, eventEntry, leagueOf, onRoad } from './season.js';
 import { crewDef, CREWS } from './crew.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
@@ -171,8 +171,8 @@ function cupAhead({ calendar, at, run }) {
   return calendar.find((e, i) => e.cup && (i > at || (i === at && !run)))?.cup ?? null;
 }
 
-/** Is a championship's build locked? The same as career.js buildLocked, which imports this file. */
-const locked = (c) => !!(c.season.run?.own && c.season.calendar[c.season.at].cup);
+/** On the road there is nobody to sign with, or to hand anything back to. */
+const locked = (c) => onRoad(c.season);
 
 /**
  * What each maker says to you now, in board order: [{ maker, closed, cash, parts, works, price, cup }].
@@ -203,7 +203,7 @@ export function signDeal(c, maker, kind) {
   const offer = makerOffers(c).find((o) => o.maker === maker), name = BRANDS[maker]?.name;
   if (c.deal) return { ok: false, text: 'You already fly for a maker. One at a time' };
   if (!offer || offer.closed || (kind === 'buy' ? false : !offer[kind])) return { ok: false, text: 'That isn\'t on offer' };
-  if (kind !== 'cash' && locked(c)) return { ok: false, text: 'Your build is locked until this championship ends' };
+  if (kind !== 'cash' && locked(c)) return { ok: false, text: 'Not until this championship is over' };
   if (['parts', 'buy'].includes(kind) && c.pod.body) return { ok: false, text: 'Its parts don\'t go on a legendary pod. Race another of your pods first' };
   if (kind === 'buy') {
     if (offer.price > c.credits) return { ok: false, text: `Not enough credits: it costs ${offer.price} cr` };
@@ -272,13 +272,13 @@ const BACK = { cash: '', parts: ' Its parts have gone back.', works: ' Its pod h
 /** Walks out on a maker before the season is over. { ok, text }. */
 export function leaveDeal(c) {
   if (!c.deal) return { ok: false, text: 'You don\'t fly for anybody' };
-  if (c.deal.kind !== 'cash' && locked(c)) return { ok: false, text: 'Your build is locked until this championship ends' };
+  if (c.deal.kind !== 'cash' && locked(c)) return { ok: false, text: 'Not until this championship is over' };
   const { name } = BRANDS[c.deal.maker], { kind } = c.deal;
   endDeal(c, false);
   return { ok: true, text: `You no longer fly for ${name}.${BACK[kind]}` };
 }
 
-/** A season race is over: one you didn't finish counts against a cash deal. */
+/** A race for ranking points is over: one you didn't finish counts against a cash deal. */
 export function noteRace(c, out) { if (out && c.deal) c.deal.misses++; }
 
 /** What a maker pays for the podium it asked for. */
@@ -293,7 +293,7 @@ export function settleDeal(c, done, pay) {
   const { deal } = c;
   if (!deal) return [];
   const { name } = BRANDS[deal.maker], lines = [];
-  if (done.place === null) deal.misses++;
+  if (done.place === null && !done.open) deal.misses++;
   if (deal.kind === 'parts' && done.cup === deal.cup && deal.met === null) {
     deal.met = !!done.points && done.place <= PODIUM;
     if (deal.met) {
