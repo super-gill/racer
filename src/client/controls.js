@@ -126,7 +126,7 @@ export function padButtons(dt) {
   if (me && (me.state !== 'racing' || me.components.engineL.flameout > 0 || me.components.engineR.flameout > 0)) dropBurners();
   // Menus move with the d-pad or the left stick, and the right stick scrolls them.
   const hangar = client.screen === 'hangar', menu = !client.replay && (client.screen === 'title' || (hangar && !onFoot()));
-  const step = menuStep(menu, performance.now() / 1000);
+  const step = menuStep(menu, dt);
   if (step) pressKey(step);
   if (menu) scrollMenu(hangar ? $('hangar-panel') : document.querySelector('#title-screen .menu-card'), padSticks().right.y, dt);
   if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);

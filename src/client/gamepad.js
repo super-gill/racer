@@ -184,13 +184,14 @@ export function padSticks() {
 }
 
 const FIRST_REPEAT = 0.38, NEXT_REPEAT = 0.11;      // seconds a direction is held before it repeats, and between repeats
-let steer = null, stale = false, repeatAt = 0;
+let steer = null, stale = false, wait = 0;
 /**
  * Moving round a menu, once a frame: the arrow key for the d-pad or the left stick, at once and then over and over while
  * held. menu: is there a menu to move round? A direction already held when it opens does nothing until it is let go,
- * so a thumb still on the stick from a race or a walk doesn't run off down the list.
+ * so a thumb still on the stick from a race or a walk doesn't run off down the list. dt: the frame's time, which the
+ * caller caps, so that one slow frame doesn't turn a tap into a hold.
  */
-export function menuStep(menu, now) {
+export function menuStep(menu, dt) {
   const { x, y } = padSticks().left, far = Math.max(Math.abs(x), Math.abs(y));
   const to = held.has('up') ? 'ArrowUp' : held.has('down') ? 'ArrowDown' : held.has('left') ? 'ArrowLeft' : held.has('right') ? 'ArrowRight'
     : far < (steer ? 0.25 : 0.4) ? null : Math.abs(y) >= Math.abs(x) ? (y > 0 ? 'ArrowUp' : 'ArrowDown') : (x > 0 ? 'ArrowRight' : 'ArrowLeft');
@@ -199,8 +200,9 @@ export function menuStep(menu, now) {
   if (!menu) { stale = true; return null; }
   if (!to) { stale = false; return null; }
   if (fresh) stale = false;
-  if (stale || (!fresh && now < repeatAt)) return null;
-  repeatAt = now + (fresh ? FIRST_REPEAT : NEXT_REPEAT);
+  wait -= dt;
+  if (stale || (!fresh && wait > 0)) return null;
+  wait = fresh ? FIRST_REPEAT : NEXT_REPEAT;
   return to;
 }
 
