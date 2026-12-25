@@ -23,6 +23,9 @@ const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of 
 const LONGEST = ['pods', 'career', 'lesson'];        // the last of these starts first
 const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
+// How long a page may take over one thing, in ms. All pages share one drawing process, and on GitHub's Windows machines it can hold every one of them up
+// for the best part of a minute when several hangars open together. A page that is really stuck still fails.
+const PATIENCE = 180000;
 let failed = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
@@ -96,7 +99,7 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   // The tutorial is for someone new: every part but its own has had it.
   if (!fresh) await context.addInitScript(() => { try { localStorage.setItem('pod-proto.lessons', '{"flight":true,"tour":true}'); } catch { /* not a page of the game */ } });
   const page = await context.newPage();
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(PATIENCE);
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`${msg.text()} ${msg.location().url}`); });
   const go = async (to) => { await page.goto(HOME + to); await page.waitForFunction(() => window.__dev || document.title.includes('Workshop')); };
