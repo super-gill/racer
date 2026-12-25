@@ -26,7 +26,8 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 
 ### Added
 - **Formula frames.** Twelve frames built for the Grand Circuit and nothing else, eight from the makers and four from teams that build their own: Stiletto, Halberd, Trapeze, Swallow, Swordfish, Skimmer, Corebit, Dragonfly, Sidecar, Box Kite, Lantern and Hearsay. They are the sleekest hulls there are, and the easiest to break
-- **Buy one yourself.** From the Sector Tour up they are for sale with the other new frames, whole and ready to race there, for 17,240 to 27,630 cr. On the best parts a Stiletto laps about 2% quicker than a Teardrop
+- **Buy one yourself.** From the Sector Tour up they are for sale with the other new frames, whole and ready to race there, for 17,150 to 27,030 cr. On the same parts a Stiletto finishes a Grand Circuit race about 1.5% quicker than a Teardrop
+- **Rivals and cracks in the ground.** A rival pushed wide before a crack takes the ramp nearest to it, where it used to cut back across to the middle one, leave the ground sideways and land in the rocks. Quick frames run wide of the ramps at Wreckers Basin far less often
 
 ### Changed
 - **Machines go out of date up the leagues.** The Yard League is all kitbashes but one, the middle leagues are more and more workshop and factory machines, and the Grand Circuit is nearly all formula frames
