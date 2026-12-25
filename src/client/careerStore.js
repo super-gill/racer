@@ -14,7 +14,7 @@ const BEFORE_HULLS_KEY = `${CAREER_KEY}.before-hulls`;
 /** Pod choice values (POD_CHOICE_KEY) for your own pod and the scrap dealer's loaner. */
 export const GARAGE_CHOICE = '__garage';
 export const LOANER_CHOICE = '__loaner';
-export const GARAGE_POD_NAME = 'Garage pod';
+export const GARAGE_POD_NAME = 'Garage frame';
 export const LOANER_NAME = 'Loaner';
 
 /** The saved career; the old garage save, upgraded; or a new one. Saved straight away, so its shop stays put. */

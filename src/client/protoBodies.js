@@ -21,7 +21,7 @@ const BOTH = [-1, 1];
 const tube = (kit, points, r, color, painted = false, sides = 7) => kit.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), points.length * 5, r, sides), color, painted);
 
 /** Flat facets: rows of points joined up with hard edges. Each row runs the same way round; rows run from back to front. */
-function facets(rows, closed = true) {
+export function facets(rows, closed = true) {
   const pos = [], n = rows[0].length, last = closed ? n : n - 1;
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < last; i++) {
     const a = rows[j][i], b = rows[j][(i + 1) % n], c = rows[j + 1][i], d = rows[j + 1][(i + 1) % n];

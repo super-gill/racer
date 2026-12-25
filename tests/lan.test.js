@@ -19,6 +19,8 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const failures = [];
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+
+check(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version === VERSION, `the version the game shows (${VERSION}) is package.json's`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Snapshot packing: a pod survives the round trip.

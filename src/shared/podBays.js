@@ -5,17 +5,22 @@
  *   ordinary    your first pod, factory pods and wrecks. Each needs a bay; more bays cost credits. Sell one whole, or
  *               strip it for the rack
  *   factory     a maker's complete new pod (FACTORY), for a little less than its parts. After that it is yours to change
+ *   formula     the same, built for the top league and nothing else (FORMULA_FRAMES): the dearest there is
  *   wreck       one in the junk yard at a time (wreckAd), with parts missing and the rest in a sorry state
+ *   used        one of a kind, off the used lot (usedLot.js), as worn as it comes. It keeps its looks (kit) and its past (story)
  *   legendary   won, never bought or sold (legends.js). It brings its own bay, and only LEGEND_SLOTS can be changed
  *   works       a maker's pod on loan, for a season (deals.js)
  *
- * In a championship one pod races the whole of it, so there is no swapping once it has started (canSwitch).
+ * On the road at a championship there is no swapping (canSwitch), but for a spare pod you brought (career.js switchToSpare).
  * Rules only, no browser.
  */
 import { SLOT_KEYS, ROLL_MAX, PARTS } from './parts.js';
-import { PRESETS, clone } from './podPresets.js';
+import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
 import { BRANDS } from './brands.js';
 import { LEGENDS, legendDef, isBodySlot } from './legends.js';
+import { FORMULA } from './kitbash.js';
+import { rivalParts, RIVAL_SEED } from './rivalPods.js';
+import { LEAGUES, leagueOf, onRoad } from './season.js';
 import { BAYS_MAX, addItem, defaultLook, isFreePart, newPrice, priceAt, rng, sellPrice } from './garage.js';
 
 /** What the second bay costs, the third and so on. */
@@ -36,15 +41,27 @@ export const FACTORY = [
   { id: 'copperhead', pod: 'Copperhead', maker: 'vellani', says: 'No fins and no brakes, to save you from second thoughts.' },
   { id: 'bluebird', pod: 'Bluebird', maker: 'vellani', says: 'All engine. Look after the red line and it will look after you.' },
   { id: 'ghost', pod: 'Grey Ghost', maker: 'vellani', says: 'You will hear it after it has gone.' },
-  { id: 'cone', pod: 'Cone Ranger', maker: 'vellani', says: 'Our finest pod with a price on it.' },
+  { id: 'cone', pod: 'Cone Ranger', maker: 'vellani', says: 'Our finest frame with a price on it.' },
 ];
+
+/** The first league whose pilots may order a formula frame: where the first rivals have one. */
+export const FORMULA_LEAGUE = 3;
+/** What a formula frame rates as it is delivered: a rung of its hull's ladder (rivalPods.js) that the Sector Tour lets in, with room to grow. */
+const FORMULA_RUNG = 570;
+/** The formula frames, cheapest first. The hull is never sold without the rest. */
+export const FORMULA_FRAMES = Object.entries(FORMULA).map(([id, { name, maker, team }]) => ({ id, pod: name, maker, team, says: PARTS.hull[id].blurb }))
+  .sort((a, b) => PARTS.hull[a.id].price - PARTS.hull[b.id].price);
+/** What you get for your money, as a spec: a preset, or a formula frame in its own colours. */
+export const factorySpec = ({ id, pod }) => (Object.hasOwn(FORMULA, id) ? sanitizeSpec({ parts: rivalParts(id, FORMULA_RUNG), rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED])), livery: FORMULA[id].livery }) : PRESETS[pod]);
+/** Why nobody will sell you a formula frame yet, or null if they will. */
+export const formulaWait = (c) => (leagueOf(c.season) >= FORMULA_LEAGUE ? null : `Nobody builds one for a pilot they have never heard of. Reach the ${LEAGUES[FORMULA_LEAGUE].name} and they will take your order.`);
 
 const round10 = (v) => Math.round(v / 10) * 10;
 /** The parts of a spec that are parts: not the free "None"s. */
-const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
+export const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
 
-/** Every pod you have, the garage pod first: [{ id, name, body, works, active }]. */
-export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ id, name, body, works }) => ({ id, name, body, works, active: false }))];
+/** Every pod you have, the garage pod first: [{ id, name, body, works, kit, story, active }]. */
+export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ fitted, look, ...pod }) => ({ ...pod, active: false }))];
 /** The career as if another of your pods were the garage pod, to look at only: garageSpec, fixCost and so on work on it. */
 export const viewOf = (g, id) => {
   const p = g.parked.find((q) => q.id === id);
@@ -71,16 +88,16 @@ export function buyBay(g) {
 /**
  * Parks a new pod. spec: its parts, rolls, trims and paint. cond(slot): each part's condition, or null for a slot with
  * nothing in it. Returns its id.
- * @param {any} g @param {{ name: string, spec: any, body?: string | null, works?: string | null, cond?: (slot: string) => number | null, loan?: boolean }} pod
+ * @param {any} g @param {{ name: string, spec: any, body?: string | null, works?: string | null, cond?: (slot: string) => number | null, loan?: boolean, kit?: any, story?: string }} pod
  */
-export function addPod(g, { name, spec, body = null, works = null, cond = () => 1, loan = false }) {
+export function addPod(g, { name, spec, body = null, works = null, cond = () => 1, loan = false, kit = null, story = '' }) {
   const id = `k${g.nextId++}`, fitted = {}, on = partsOf(spec);
   for (const slot of SLOT_KEYS) {
     const it = on.find((o) => o.slot === slot), c = it ? cond(slot) : 1;
     fitted[slot] = !it ? 'none' : c === null ? null : addItem(g, { ...it, cond: c, loan, bound: isBodySlot(body, slot) }).id;
   }
   const look = defaultLook();
-  g.parked.push({ id, name, body, works, fitted, look: { trim: clone(spec.trim ?? look.trim), flaps: { ease: 0 }, livery: clone(spec.livery ?? look.livery) } });
+  g.parked.push({ id, name, body, works, ...(kit ? { kit: clone(kit) } : {}), ...(story ? { story } : {}), fitted, look: { trim: clone(spec.trim ?? look.trim), flaps: { ease: 0 }, livery: clone(spec.livery ?? look.livery) } });
   return id;
 }
 
@@ -103,16 +120,15 @@ export function makeActive(g, id) {
 
 /** Why you can't change pods now, or null if you can. */
 export function canSwitch(c) {
-  const { run, calendar, at } = c.season;
-  if (run?.own && calendar[at].cup) return 'One pod for the whole championship: change once it is over.';
-  if (c.deal && c.deal.kind !== 'cash') return `You race for ${BRANDS[c.deal.maker].name} until the deal ends, in the pod it looks after.`;
+  if (onRoad(c.season)) return 'Your other frames are at home until the championship is over.';
+  if (c.deal && c.deal.kind !== 'cash') return `You race for ${BRANDS[c.deal.maker].name} until the deal ends, in the frame it looks after.`;
   return null;
 }
 
 /** Another of your pods becomes the one you race. { ok, text }. */
 export function switchPod(c, id) {
   const why = canSwitch(c), pod = c.parked.find((p) => p.id === id);
-  if (!pod || why) return { ok: false, text: why ?? 'You don\'t have that pod' };
+  if (!pod || why) return { ok: false, text: why ?? 'You don\'t have that frame' };
   makeActive(c, id);
   return { ok: true, text: `${pod.name} is on the stands` };
 }
@@ -127,7 +143,7 @@ export const podSellPrice = (g, id) => partsOn(g, yours(g, id) ?? { fitted: {} }
 /** Sells a parked pod with everything on it. { ok, text }. */
 export function sellPod(g, id) {
   const pod = yours(g, id);
-  if (!pod) return { ok: false, text: 'That pod is not for sale' };
+  if (!pod) return { ok: false, text: 'That frame is not for sale' };
   const price = podSellPrice(g, id);
   removePod(g, id);
   g.credits += price;
@@ -137,7 +153,7 @@ export function sellPod(g, id) {
 /** Takes a parked pod apart: its parts go on the rack, its hull is sold, and the bay is free. { ok, text }. */
 export function stripPod(g, id) {
   const pod = yours(g, id);
-  if (!pod) return { ok: false, text: 'That pod stays in one piece' };
+  if (!pod) return { ok: false, text: 'That frame stays in one piece' };
   const hull = g.items.find((it) => it.id === pod.fitted.hull), price = hull ? sellPrice(hull) : 0, n = partsOn(g, pod).length - (hull ? 1 : 0);
   g.parked = g.parked.filter((p) => p !== pod);
   g.items = g.items.filter((it) => it !== hull);
@@ -147,22 +163,24 @@ export function stripPod(g, id) {
 
 /* ---------- Buying ---------- */
 
-export const factoryPrice = ({ pod }) => round10(partsOf(PRESETS[pod]).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
+export const factoryPrice = (offer) => round10(partsOf(factorySpec(offer)).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
 
 /** Buys something that needs a bay and credits. buy() parks it. */
-function intoBay(g, price, buy) {
+export function intoBay(g, price, buy) {
   if (!freeBays(g)) return { ok: false, text: 'No bay free for it' };
   if (price > g.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr` };
   g.credits -= price;
   return buy();
 }
 
-/** Buys a factory pod. It is parked, not raced. { ok, text }. */
+export const factoryOffer = (id) => FACTORY.find((f) => f.id === id) ?? FORMULA_FRAMES.find((f) => f.id === id) ?? null;
+
+/** Buys a factory pod or a formula frame. It is parked, not raced. { ok, text }. */
 export function buyFactory(g, id) {
-  const offer = FACTORY.find((f) => f.id === id);
-  if (!offer) return { ok: false, text: 'Nobody builds that' };
+  const offer = factoryOffer(id), wait = Object.hasOwn(FORMULA, id) ? formulaWait(g) : null;
+  if (!offer || wait) return { ok: false, text: wait ?? 'Nobody builds that' };
   return intoBay(g, factoryPrice(offer), () => {
-    addPod(g, { name: offer.pod, spec: PRESETS[offer.pod] });
+    addPod(g, { name: offer.pod, spec: factorySpec(offer) });
     return { ok: true, text: `The ${offer.pod} is yours, and parked` };
   });
 }

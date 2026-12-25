@@ -17,10 +17,10 @@
 import { tuning, TUNING_DEFAULTS } from './tuning.js';
 import { clamp } from './utils.js';
 import { FUEL_CAPACITY, SPEED_DISPLAY } from './config.js';
-import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS } from './parts.js';
+import { specStats, startCondition, MULTIPLY_STATS, STAT_WORDS, wallKmh } from './parts.js';
 
 /** Every build multiplier, each 1 on the reference pod. */
-const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
+const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'wall', 'draft', 'washHeat', 'stall', 'airBrake', 'airBrakeRate',
   'grip', 'turn', 'damping', 'toughness', 'cooling', 'reheat', 'reheatFuel', 'reheatHeat', 'tank',
   'engineDamage', 'cockpitDamage', 'heat', 'redLine', 'wear', 'flapTop', 'flapOpen', 'flapDrag', 'flapSpeed',
   'reheatCooling', 'reheatWear',
@@ -31,6 +31,7 @@ const KEYS = ['thrust', 'spool', 'fuel', 'mass', 'drag', 'draft', 'washHeat', 's
  *   thrust      dry and afterburner push          spool       how fast revs climb
  *   fuel        fuel burn                         mass        weight without fuel (acceleration, turning, shoves)
  *   drag        air drag, sets top speed          draft       drag saved in another pod's slipstream (aero.js)
+ *   wall        the speed where the pod meets its wall of air (wallDrag below): what sets the league it is good for
  *   washHeat    heat from another pod's jet wash  stall       how easily the engines stall in wash and smoke
  *   airBrake    drag from the air brakes          airBrakeRate how fast they open and close
  *   grip        how fast sideways sliding dies    turn        turning force from the thrust split
@@ -108,6 +109,12 @@ const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
  * entry limit.
  */
 const RATING_WATER = 0.0185;
+/**
+ * What the wall of air costs (wallDrag below), as a share of the top speed it takes: [push, weight], once on dry thrust and
+ * once with the afterburner's help, as a race has some of both. Fitted to builds for every league, raced on nine tracks
+ * with 21 different walls, to half a percent of pace.
+ */
+const RATING_WALL = [[1, 0.48], [1.3, 0.19]];
 /** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
 const RATING_ENGINE_WEAR = 0.22;
 /** Rating points for each 1% of pace, times 100. */
@@ -117,9 +124,11 @@ export const STOCK_RATING = 500;
 
 /** One number for how quick a pod is, parts and wear included: STOCK_RATING for new stock parts, higher is quicker. */
 export function podRating(spec) {
-  const st = podStats(spec, 1), b = podBuild(spec, 1);
+  const b = podBuild(spec, 1), stock = podBuild(null, 1);
+  const st = { ...podStats(spec, 1), speed: warmTopSpeed({ ...b, wall: Infinity }) / topSpeed({ ...stock, wall: Infinity }) };
   const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
     + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
+    + RATING_WALL.reduce((sum, [push, w]) => sum + w * Math.log(wallLeaves(b, push) / wallLeaves(stock, push)), 0)
     + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 1.5;
   return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }
@@ -142,21 +151,42 @@ export const roughFelt = (build) => Math.max(ROUGH_MIN, build.rough);
 /** Are a pod's drop tanks (if it has them) still on? They fall away at half fuel; a pit crew fits new ones. */
 export const tanksOn = (pod) => pod.fuel > fuelCapacity(pod) / 2;
 
-/** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag. */
+/**
+ * The wall of air: every pod has a speed where being big starts to tell (its hull's, build.wall), and past it drag climbs
+ * steeply, on top of linearDrag and quadDrag. Under it, nothing. So a big rig and a sleek one with modest engines are close,
+ * but the more push both get, the more of the big one's goes on air, fuel and all. That is how a hull goes out of date:
+ * the walls are a league apart, comfortable in one, a stretch in the next and outclassed in the one after.
+ */
+export const wallDrag = (build, speed, T = tuning) => T.wallDrag * Math.max(0, speed - T.wallSpeed * build.wall) ** 2;
+
+/** Top speed on dry thrust, sim units per second: both engines' thrust against linear and speed drag, and the wall of air. */
 export function topSpeed(build, T = TUNING_DEFAULTS) {
-  const thrust = 2 * T.engineThrust * build.thrust * build.ram;
-  const a = T.quadDrag * build.drag, b = T.linearDrag * build.drag;
-  return a > 0 ? (-b + Math.sqrt(b * b + 4 * a * thrust)) / (2 * a) : thrust / b;
+  const push = 2 * T.engineThrust * build.thrust * build.ram / build.drag;
+  const plain = T.quadDrag > 0 ? (-T.linearDrag + Math.sqrt(T.linearDrag ** 2 + 4 * T.quadDrag * push)) / (2 * T.quadDrag) : push / T.linearDrag;
+  if (!(wallDrag(build, plain, T) > 0)) return plain;
+  // Into the wall of air: the speed where push and drag meet is somewhere between the two.
+  let slow = 0, fast = plain;
+  for (let i = 0; i < 24; i++) {
+    const v = (slow + fast) / 2;
+    if (v * (T.linearDrag + T.quadDrag * v + wallDrag(build, v, T)) < push) slow = v; else fast = v;
+  }
+  return slow;
 }
 
-/** A pod's top speed as a fraction of the reference pod's. The AI scales its target speeds by it. */
-export function speedRatio(pod) {
-  const b = buildOf(pod);
-  return Math.sqrt(b.thrust * b.ram / b.drag);
+/** The share of its top speed the wall of air leaves a pod with this much of its dry push. */
+function wallLeaves(build, push) {
+  const pushed = { ...build, thrust: build.thrust * push };
+  return warmTopSpeed(pushed) / warmTopSpeed({ ...pushed, wall: Infinity });
 }
 
 /** The heat a build's engines cruise at: its cooler's working heat, kept under the red line, less the thermostat's margin (flaps.js). */
 const cruiseHeat = (b, T) => Math.min(T.flapTopHeat + b.flapTop - 1, T.overstressHeat + b.redLine - 1 - 0.05) - T.flapAutoMargin;
+
+/** Top speed on dry thrust with the engines warm. Hotter engines push harder, so the cooler's working heat counts. The reference pod's is its topSpeed. */
+function warmTopSpeed(build, T = TUNING_DEFAULTS) {
+  const warm = (x) => 1 + T.heatPowerBonus * cruiseHeat(x, T);
+  return topSpeed({ ...build, thrust: build.thrust * warm(build) / warm(podBuild(null, 1)) }, T);
+}
 
 /**
  * The workshop's stat bars, each relative to the Redline Special (1 = the same). Handling: speed (top
@@ -170,9 +200,7 @@ export function podStats(spec, effect = tuning.buildEffect) {
   const b = podBuild(spec, effect);
   const ref = podBuild(null, effect);
   const T = TUNING_DEFAULTS;
-  // Hotter engines push harder, so the cooler's working heat counts towards top speed.
-  const warm = (x) => (1 + T.heatPowerBonus * cruiseHeat(x, T)) / (1 + T.heatPowerBonus * cruiseHeat(ref, T));
-  const top = topSpeed({ ...b, thrust: b.thrust * warm(b) }), refTop = topSpeed(ref);
+  const top = warmTopSpeed(b), refTop = topSpeed(ref);
   // Cooling with the vents wide open and the afterburner lit, reheat mode included.
   const vents = (x) => 1 + (T.flapCoolOpen - 1) * x.flapOpen + (x.reheatCooling - 1);
   const loaded = (x) => x.mass + T.fuelWeight * x.tank;            // weight with a full tank
@@ -211,7 +239,7 @@ export const STAT_GROUPS = [
 export const STAT_RANGE = 0.3;
 
 /** Build multipliers the bars don't show, listed in words when a change of part moves them. */
-const EXTRA_STATS = ['fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
+const EXTRA_STATS = ['wall', 'fuel', 'stall', 'washHeat', 'draft', 'airBrake', 'airBrakeRate', 'flapTop', 'flapDrag', 'flapSpeed', 'reheatCooling', 'reheatWear',
   'limp', 'relight', 'rough', 'wake', 'light', 'reverse', 'turnDrag', 'air', 'shove', 'dropDrag', 'water', 'waterPush'];
 
 /** The cooler's working heat in percent, from its build stat. */
@@ -247,7 +275,7 @@ export function compareBuilds(before, after) {
     const change = y[key] - x[key];                     // amounts of the stock pod's: air brakes can be 0
     if (Math.abs(change) < 0.005) continue;
     const [words, good] = STAT_WORDS[key];
-    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : key === 'flapTop' ? `runs at ${workingHeat(x[key])}% to ${workingHeat(y[key])}% heat` : key === 'water' ? `${signed(Math.round(change * 10) / 10)} ${words}` : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
+    rows.push({ key, label: words, change, text: key === 'airBrake' && y[key] <= 0 ? 'no air brakes' : key === 'wall' ? `${words} from ${wallKmh(x[key])} to ${wallKmh(y[key])} km/h` : key === 'flapTop' ? `runs at ${workingHeat(x[key])}% to ${workingHeat(y[key])}% heat` : key === 'water' ? `${signed(Math.round(change * 10) / 10)} ${words}` : `${signed(Math.round(change * 100))}% ${words}`, good: change * good > 0 });
   }
   const rank = (r) => { const k = PACE_STATS.indexOf(r.key); return k < 0 ? PACE_STATS.length : k; };
   rows.sort((p, q) => rank(p) - rank(q) || Math.abs(q.change) - Math.abs(p.change));

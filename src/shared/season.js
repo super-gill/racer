@@ -1,10 +1,15 @@
 /**
- * The career's racing seasons: one ranking of 60 pod racers (you and racers.js), in five leagues of twelve.
+ * The career's racing seasons: one ranking of 60 pilots (you and racers.js), in five leagues of twelve.
  *
- * A season is five events at your own league's level: ranked event, championship, ranked event,
- * championship, ranked event. Only these score ranking points. The calendar waits for you: it moves on when
- * you race the next event or skip it. Each event splits the league into two grids of six. You race yours;
- * the other grid and the other four leagues are settled by the racers' skill and some luck.
+ * A season is a calendar of events: ranked events and championships at your own league's level, which score ranking
+ * points, and open races between them, which only pay. Every league has a season of its own shape (season in LEAGUES),
+ * and part of it is drawn afresh each year. It is drawn once, and kept in the save. The calendar waits for you: it
+ * moves on when you race the next event or skip it. Each scoring event splits the league into two grids of six. You
+ * race yours; the other grid is settled by the racers' skill and some luck. So are the other four leagues, which race
+ * through their own seasons as you do through yours (raceElsewhere).
+ *
+ * A championship is raced away from home. From its first race to its last you are on the road (onRoad), with what you
+ * packed (pack) and no shops: what you can do there, and the money, is in career.js.
  *
  * After the last event the top three of each league go up and the bottom three go down, the points start
  * again from zero, and the next season is drawn up. Championships and leagues each have a title, held by
@@ -14,19 +19,24 @@
  *   n                season number, from 1
  *   leagues          five lists of twelve ids, Yard League first, each best first as the season began
  *   points           { id: ranking points this season }
- *   calendar, at     the five events ({ track } or { cup }) and which is next
+ *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }) and which is next
+ *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
+ *                    through them they are goes by how far through yours you are
  *   field            the five racers on your grid for the next event
- *   run              the event you are part way through ({ t: tournament.js, loaner, own, wrecked, owes }), or null: whether the
- *                    loaner and your own pod have raced in it for you, whether yours was destroyed, and what is left of the entry fee
- *   results          how each event went for you: { place, points }, or null if you skipped it
+ *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked, owes, purse, spared }), or null: whether the
+ *                    loaner has raced in it for you, whether your pod was destroyed, what is left of the entry fee, the prize money
+ *                    a championship holds until it is over, and the id of the pod you left for your spare one (or null)
+ *   pack             what goes with you to the next championship: { parts: [ids], spare: a parked pod's id or null }
+ *   results          how each event so far went for you: { place, points }, or null if you skipped it
  *   last             last season in brief ({ n, league, place, to, bonus }), or null
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
  *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
  */
-import { TRACKS, isTrackId, trackDef, isSprint } from './tracks.js';
-import { cupDef } from './cups.js';
+import { TRACKS, isTrackId, trackDef, isSprint, trialName } from './tracks.js';
+import { cupDef, isCupId } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
+import { machinesIn } from './machines.js';
 import { CREWS } from './crew.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
@@ -37,8 +47,10 @@ const GRID_SIZE = 6;
 /** How many go up and down between leagues after a season. */
 export const MOVERS = 3;
 /** Ranking points for 1st to 6th on your grid: a championship by its final table, a ranked event by the race. */
-export const CUP_POINTS = [100, 80, 60, 50, 40, 30];
+const CUP_POINTS = [100, 80, 60, 50, 40, 30];
 export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
+/** The same for one championship: a short one is worth less and a great one more (worth in cups.js). */
+export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id).worth ?? 1)));
 
 /**
  * The leagues, bottom first. tracks: where its ranked events are (you can race on any track in any league). bonus: credits for winning it. win: what winning
@@ -46,33 +58,50 @@ export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
  * have there with its parts as new (entry.js), or null for none.
  * What racing costs there: fees are the entry fees for a ranked event and a championship. base is what having one
  * of its tracks as your home costs after each career race, and visit what one practice visit to one costs (career.js).
+ *
+ * season: the shape of its season, which drawSeason makes a calendar of. Counts are a number, or [fewest, most]:
+ *   says      what a season there is like, in words
+ *   ranked    how many ranked events. borrows: tracks of other leagues it also holds them at
+ *   opens     how many open races, at least one more than it has championships. sprints: how many of those are sprints
+ *   cups      its championships. Each entry is one place in the calendar: of, the championships that take turns in it,
+ *             chance, how often it is there at all (always, if left out), and last if it closes the season
  */
 export const LEAGUES = [
-  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn pods, but the front runners are flat out in pods close to the limit.',
-    makers: ['garrison', 'backyard'], cups: ['scrap-derby', 'surplus-series'],
-    fees: [0, 0], base: 10, visit: 10,
-    tracks: ['desert', 'salt-mile', 'crossroads'] },
-  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy drivers in working pods. The front runners are flat out in quicker ones.',
-    makers: ['garrison', 'deepcut'], cups: ['canyon-cup', 'dash-trophy'],
-    fees: [50, 175], base: 20, visit: 20,
-    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
-  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp drivers in good pods, the best of them flat out.',
-    makers: ['deepcut', 'vellani'], cups: ['salt-week', 'stadium-series'],
-    fees: [70, 270], base: 30, visit: 30,
-    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
-  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker pods.',
-    makers: ['deepcut', 'vellani'], cups: ['iron-cup', 'basin-endurance'],
-    fees: [100, 400], base: 45, visit: 40,
-    tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
-  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works pods built for nothing but speed.',
-    makers: ['vellani'], cups: ['long-road', 'grand-championship'],
-    fees: [140, 540], base: 0, visit: 0,
-    tracks: [] },
-];
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn frames, but the front runners are flat out in frames close to the limit.',
+    makers: ['garrison', 'backyard'], fees: [0, 0], base: 10, visit: 10,
+    tracks: ['desert', 'salt-mile', 'crossroads', 'gully'],
+    season: { says: 'A pile of scrappy single races, and the Scrap Derby. Some seasons there are enough pilots for the Surplus Series too.',
+      ranked: [5, 6], borrows: ['mirror', 'flats'], opens: [6, 7], sprints: 2,
+      cups: [{ of: ['surplus-series'], chance: 0.5 }, { of: ['scrap-derby'] }] } },
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy pilots in working frames. The front runners are flat out in quicker ones.',
+    makers: ['garrison', 'deepcut'], fees: [50, 130], base: 20, visit: 20,
+    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash', 'tailings', 'crustbreak', 'switchback'],
+    season: { says: 'A travelling show: three championships, one of them a different one each season, and hardly a race that stands alone. The Canyon Cup closes it.',
+      ranked: [1, 2], opens: [5, 6], sprints: [1, 3],
+      cups: [{ of: ['prospectors-double', 'gorge-and-salt'] }, { of: ['dash-trophy'] }, { of: ['canyon-cup'], last: true }] } },
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp pilots in good frames, the best of them flat out.',
+    makers: ['deepcut', 'vellani'], fees: [60, 255], base: 30, visit: 30,
+    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror', 'backdraft'],
+    season: { says: 'Run by the book: four trials, Salt Week, and one big final. The Stadium Series and the Furnace Cup take turns at that.',
+      ranked: 4, opens: 6, sprints: 1,
+      cups: [{ of: ['salt-week'] }, { of: ['furnace-cup', 'stadium-series'], last: true }] } },
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker frames.',
+    makers: ['deepcut', 'vellani'], fees: [100, 360], base: 45, visit: 40,
+    tracks: ['basin', 'rockfall', 'mesa', 'badlands', 'rattler', 'landslide', 'smugglers', 'dry-river'],
+    season: { says: 'Hard championships and time to mend between them. The Rockhopper Trophy is only run some seasons, and any of them may come last.',
+      ranked: [1, 2], opens: [6, 7], sprints: [0, 1],
+      cups: [{ of: ['rockhopper'], chance: 0.6 }, { of: ['basin-endurance'] }, { of: ['iron-cup'] }] } },
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works frames built for nothing but speed.',
+    makers: ['vellani'], fees: [140, 680], base: 0, visit: 0,
+    tracks: [],
+    season: { says: 'Few events, and all of them count: the Long Road, one trial, and the Grand Championship to settle it.',
+      ranked: 1, opens: [4, 5], sprints: [0, 2],
+      cups: [{ of: ['long-road'] }, { of: ['grand-championship'], last: true }] } },
+].map((l) => ({ ...l, cups: l.season.cups.flatMap((place) => place.of) }));         // cups: all of its championships, whether they run this season or not
 const TOP = LEAGUES.length - 1;
 
-/** The league that a track belongs to, which sets what it costs to use. */
-export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
+/** The league that a track belongs to, which sets what it costs to use. A reversed one goes with the track it was made from, unless a league lists it. */
+export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId)) ?? LEAGUES.find((l) => l.tracks.includes(trackDef(trackId).reverseOf));
 
 /** Every title there is, grandest first: { key, name, league }. */
 export const TITLES = LEAGUES.flatMap((l, league) => [
@@ -100,8 +129,9 @@ function onTheDay(ids, rand) {
 /** Which league a racer is in (0 to 4). */
 export const leagueOf = (s, id = YOU) => s.leagues.findIndex((l) => l.includes(id));
 
-/** One league's table, best first: [{ id, points }]. Level on points, the one who started the season higher leads. */
-export const leagueTable = (s, league) => s.leagues[league].map((id) => ({ id, points: s.points[id] ?? 0 })).sort((a, b) => b.points - a.points);
+/** One league's table, best first: [{ id, points }]. Level on points you lead, so that winning everything always wins the league; otherwise the one who started the season higher does. */
+export const leagueTable = (s, league) => s.leagues[league].map((id) => ({ id, points: s.points[id] ?? 0 }))
+  .sort((a, b) => b.points - a.points || (a.points ? Number(b.id === YOU) - Number(a.id === YOU) : 0));
 
 /** All sixty, best first: the league tables, one on top of the other. [{ id, points, league }] */
 export const ranking = (s) => s.leagues.flatMap((_, k) => leagueTable(s, TOP - k).map((row) => ({ ...row, league: TOP - k })));
@@ -112,11 +142,30 @@ export function standingOf(s, id = YOU) {
   return { league, place: leagueTable(s, league).findIndex((r) => r.id === id) + 1, rank: ranking(s).findIndex((r) => r.id === id) + 1 };
 }
 
+/**
+ * Where you would go if the season ended now: { place, points, move, clear, behind, begun }.
+ *   move    1 up a league, -1 down one, 0 neither
+ *   clear   points between you and the first place where that would be worse: dropping out of the top three, going down, or
+ *           losing the top league's title. Null if it couldn't be
+ *   behind  points between you and the next place that is better: the top three, safety, or the top league's title. Null at the top
+ *   begun   has anyone scored yet?
+ */
+export function outlook(s) {
+  const { league, place } = standingOf(s), rows = leagueTable(s, league), at = (n) => rows[n - 1].points, mine = at(place);
+  const goal = league === TOP ? 1 : MOVERS, safe = LEAGUE_SIZE - MOVERS, falls = league > 0 && place > safe;
+  const next = place <= goal ? goal + 1 : league > 0 && !falls ? safe + 1 : null;
+  return { place, points: mine, move: place <= goal && league < TOP ? 1 : falls ? -1 : 0, clear: next && mine - at(next), behind: place <= goal ? null : at(falls ? safe : goal) - mine,
+    begun: rows[0].points > 0 };
+}
+
 /** The title a racer goes by: the one you chose to wear, or the grandest one a rival holds. Null without one. */
 export const titleOf = (s, id) => (id === YOU ? titleName(s.worn) : TITLES.find((t) => s.holders[t.key] === id)?.name ?? null);
 
 /** The titles you have ever won, latest first: [{ title: key, season, name }]. */
 export const wonTitles = (s) => s.won.map((w) => ({ ...w, name: titleName(w.title) })).reverse();
+
+/** Is a title raced for this season? A league's always is, but not every championship runs every year. */
+export const isContested = (s, key) => !isCupId(key) || [s.calendar, ...s.elsewhere].some((events) => events.some((e) => e.cup === key));
 
 /** Goes by a title you have won, or by none (null). Returns false if you never won it. */
 export function wearTitle(s, key) {
@@ -127,10 +176,57 @@ export function wearTitle(s, key) {
 
 /* ---------- The calendar ---------- */
 
-function drawCalendar(league, rand) {
-  const own = LEAGUES[league].tracks.length ? LEAGUES[league].tracks : TRACKS.map((t) => t.id);
-  const tracks = shuffle(own, rand), [a, b] = LEAGUES[league].cups;
-  return [{ track: tracks[0] }, { cup: a }, { track: tracks[1] }, { cup: b }, { track: tracks[2] }];
+/** Open races are on your own league's tracks, those below it and the ones up to this many leagues above. */
+const OPEN_REACH = 2;
+
+/** Is it an open race: money, but no ranking points? */
+export const isOpen = (event) => !!event.open;
+/** The events that score ranking points, in order. */
+const scoring = (calendar) => calendar.filter((e) => !isOpen(e));
+
+/** A count from LEAGUES: a number as it is, or one from [fewest, most]. */
+const draw = (count, rand) => (Array.isArray(count) ? count[0] + Math.floor(rand() * (count[1] - count[0] + 1)) : count);
+
+/** This many tracks in random order. None comes round again before all the others have been, and a track and its reverse only once every place has had a turn. */
+function dealTracks(ids, count, rand) {
+  const from = shuffle(ids, rand), places = new Set();
+  const repeat = from.map((id) => { const place = trackDef(id).reverseOf ?? id, had = places.has(place); places.add(place); return had; });
+  const order = [...from.filter((_, i) => !repeat[i]), ...from.filter((_, i) => repeat[i])];
+  return Array.from({ length: count }, (_, i) => order[i % order.length]);
+}
+
+function drawOpens(league, rand) {
+  const { opens, sprints } = LEAGUES[league].season, count = draw(opens, rand), fast = draw(sprints, rand);
+  const near = TRACKS.filter((t) => LEAGUES.indexOf(trackLeague(t.id)) <= league + OPEN_REACH);
+  const pick = (sprint, n) => dealTracks(near.filter((t) => isSprint(t) === sprint).map((t) => t.id), n, rand).map((open) => ({ open }));
+  return shuffle([...pick(true, fast), ...pick(false, count - fast)], rand);
+}
+
+/** The events that score in one season of a league, in order. before: the league's events last season, so that championships which share a place take turns. */
+function drawScoring(league, rand, before = []) {
+  const { tracks, season } = LEAGUES[league], ran = (id) => before.some((e) => e.cup === id);
+  const cups = season.cups.filter(({ chance = 1 }) => rand() < chance).map(({ of, last }) => {
+    const rested = of.filter((id) => !ran(id));
+    return { cup: shuffle(rested.length ? rested : of, rand)[0], last: !!last };
+  });
+  const own = tracks.length ? [...tracks, ...(season.borrows ?? [])] : TRACKS.map((t) => t.id);
+  const ranked = dealTracks(own, draw(season.ranked, rand), rand).map((track) => ({ track }));
+  const event = ({ cup }) => ({ cup });
+  return [...shuffle([...cups.filter((c) => !c.last).map(event), ...ranked], rand), ...cups.filter((c) => c.last).map(event)];
+}
+
+/**
+ * Puts open races between the events that score: one before the first, one after each championship to pay for its repairs,
+ * and the rest anywhere. None goes last, so that a season never ends on one.
+ */
+function mixIn(events, opens, rand) {
+  const slots = events.map((_, i) => (i === 0 || events[i - 1].cup ? 1 : 0));
+  for (let left = opens.length - slots.reduce((n, k) => n + k, 0); left > 0; left--) {
+    const fewest = Math.min(...slots), free = slots.flatMap((k, i) => (k <= fewest + 1 ? [i] : []));    // never a long run of them while other gaps are empty
+    slots[free[Math.floor(rand() * free.length)]]++;
+  }
+  let at = 0;
+  return events.flatMap((e, i) => [...opens.slice(at, at += slots[i]), e]);
 }
 
 const FRONT_RUNNERS = 2, BACK_MARKERS = 3;            // of the eleven or twelve racers in a league
@@ -149,11 +245,16 @@ export function drawField(s, rand = Math.random) {
   return shuffle([first, ...shuffle(ids.filter((id) => id !== first), rand).slice(0, GRID_SIZE - 2)], rand);
 }
 
+export const newPack = () => ({ parts: [], spare: null });
+
 /** Draws up a season for these leagues. keep: the last season's object, for its titles. */
 function drawSeason(leagues, n, rand, keep) {
-  const s = { n, leagues, points: {}, calendar: [], at: 0, field: [], run: null, results: [], last: keep?.last ?? null,
-    holders: keep?.holders ?? {}, won: keep?.won ?? [], worn: keep?.worn ?? null };
-  s.calendar = drawCalendar(leagueOf(s), rand);
+  const s = { n, leagues, points: {}, calendar: [], at: 0, field: [], run: null, pack: newPack(), results: [], last: keep?.last ?? null,
+    holders: keep?.holders ?? {}, won: keep?.won ?? [], worn: keep?.worn ?? null, elsewhere: [] };
+  const mine = leagueOf(s), was = keep?.leagues ? leagueOf(keep) : null;
+  const drawn = LEAGUES.map((_, k) => drawScoring(k, rand, k === was ? scoring(keep.calendar) : keep?.elsewhere?.[k]));
+  s.calendar = mixIn(drawn[mine], drawOpens(mine, rand), rand);
+  s.elsewhere = drawn.map((events, k) => (k === mine ? [] : events));
   s.field = drawField(s, rand);
   return s;
 }
@@ -170,20 +271,25 @@ export function newSeason(rand = Math.random) {
 export function eventInfo(event) {
   if (event.cup) {
     const cup = cupDef(event.cup);
-    return { name: cup.name, blurb: cup.blurb, cup, tracks: cup.tracks, points: CUP_POINTS, title: cup.title };
+    return { name: cup.name, blurb: cup.blurb, cup, tracks: cup.tracks, points: cupPoints(event.cup), title: cup.title };
   }
-  return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
+  if (isOpen(event)) {
+    return { name: `Open ${isSprint(trackDef(event.open)) ? 'sprint' : 'race'}: ${trackDef(event.open).name}`, blurb: 'It pays like any other race, but scores no ranking points. Skip it and all you lose is the chance.',
+      cup: null, tracks: [event.open], points: [], title: null };
+  }
+  return { name: trialName(trackDef(event.track)), blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
 /** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
 export function lineUp(s, id, rule = null, sprints = false) {
-  const league = leagueOf(s, id), { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id), sprints);
+  const league = leagueOf(s, id), kit = machinesIn(league, s.leagues[league])[id];
+  const { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id), sprints, kit);
   return { ...racerDef(id), pod, level, spec: meetRule(spec, rule), crew: CREWS[league].id };
 }
 
 /**
  * The racers on your grid for the event that is next or under way. Their pods are set up for the whole event, like
- * yours: a build is locked once a championship is under way, so one sprint among other races gets no sprint pods.
+ * yours: only a few packed parts can change once a championship is under way, so one sprint among other races gets no sprint pods.
  */
 export function rivals(s) {
   const sprints = eventInfo(s.calendar[s.at]).tracks.every((id) => isSprint(trackDef(id)));
@@ -192,26 +298,36 @@ export function rivals(s) {
 
 /** What a pod must meet to enter the event that is next or under way, for entry.js: { limit, rule }. */
 export const eventEntry = (s) => ({ limit: leagueEntry(s).limit, rule: cupRule(s.calendar[s.at]) });
-/** The same for an ordinary race in your league, which has its limit and no more. */
+/** The same for any race in your league without a rule of its own: its limit and no more. */
 export const leagueEntry = (s) => ({ limit: LEAGUES[leagueOf(s)].limit, rule: null });
 const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 
 /** What it costs to enter the event that is next. */
-export const entryFee = (s) => LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0];
+export const entryFee = (s) => (isOpen(s.calendar[s.at]) ? 0 : LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0]);
+
+/** Have you entered the championship that is next? Its races are away from home, the first one too. */
+export const isAway = (s) => !!s.run && !!s.calendar[s.at].cup;
+/** Are you between a championship's races? Then you are at the road garage, not the hangar. */
+export const onRoad = (s) => isAway(s) && s.run.t.round > 0;
 
 /* ---------- Racing an event ---------- */
 
 /** Starts the next event, or carries on with the one under way. Returns s.run. */
 export function startEvent(s) {
   if (!s.run) {
-    const { name, tracks } = eventInfo(s.calendar[s.at]);
-    s.run = { t: newTournament({ id: s.calendar[s.at].cup ?? 'ranked', name, tracks }), loaner: false, own: false, wrecked: false, owes: 0 };
+    s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null };
   }
   return s.run;
 }
 
-/** Notes which pod you raced in the event under way. Once your own has, a championship's build is locked (career.js). */
-export function racedIn(s, loaner) { s.run[loaner ? 'loaner' : 'own'] = true; }
+/** An event's empty table. */
+function runTable(event) {
+  const { name, tracks } = eventInfo(event);
+  return newTournament({ id: event.cup ?? (isOpen(event) ? 'open' : 'ranked'), name, tracks });
+}
+
+/** Notes that the loaner raced for you in the event under way. */
+export function racedIn(s, loaner) { if (loaner) s.run.loaner = true; }
 
 /**
  * Scores a race of the event under way. order: as tournament.js scoreRace, with racers' ids (and YOU) as keys.
@@ -230,39 +346,59 @@ export const skipEvent = (s, rand = Math.random) => settleEvent(s, null, rand);
 /**
  * Shares out the points and the title for an event, in every league, and moves the calendar on.
  *   grid   your grid's final order [{ id, scored }] (scored false: out of every race, so no points), or null if you skipped it
- * Returns { cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
+ * An open race changes nothing but the calendar.
+ * Returns { open, cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
  * season (the season that just ended, see endSeason, or null) }.
  */
 function settleEvent(s, grid, rand) {
-  const event = s.calendar[s.at], mine = leagueOf(s), round = s.at;
+  const event = s.calendar[s.at], mine = leagueOf(s), open = isOpen(event);
+  if (open) {
+    // A guest (career.js legendGuest) races for the show, and isn't in the way of your place.
+    const place = grid ? grid.filter((e) => isMember(e.id)).findIndex((e) => e.id === YOU) + 1 : null;
+    s.results.push(grid ? { place, points: 0 } : null);
+    s.run = null;
+    s.at++;
+    s.field = drawField(s, rand);
+    return { open, cup: null, place, points: 0, title: null, season: null };
+  }
   const place = grid ? grid.findIndex((e) => e.id === YOU) + 1 : null;
   const before = s.points[YOU] ?? 0;
-  let title = null;
-  s.leagues.forEach((members, league) => {
-    const cup = event.cup ? LEAGUES[league].cups[LEAGUES[mine].cups.indexOf(event.cup)] : null;
-    const scale = cup ? CUP_POINTS : EVENT_POINTS;
-    const raced = league === mine && grid ? grid : [];
-    raced.forEach((e, i) => { if (e.scored) s.points[e.id] = (s.points[e.id] ?? 0) + scale[i]; });
-    // Everyone else, in grids of six. If you skipped it, one grid is a pod short.
-    const rest = shuffle(members.filter((id) => id !== YOU && !raced.some((e) => e.id === id)), rand);
-    const grids = [];
-    for (let i = 0; i < rest.length; i += GRID_SIZE) grids.push(onTheDay(rest.slice(i, i + GRID_SIZE), rand));
-    for (const g of grids) g.forEach((id, i) => { s.points[id] = (s.points[id] ?? 0) + scale[i]; });
-    if (!cup) return;
-    // The title goes to the winner of your grid if you raced, or of the first grid.
-    const champion = raced.length ? raced[0].id : grids[0][0];
-    s.holders[cup] = champion;
-    if (champion === YOU) { title = cup; winTitle(s, cup); }
-  });
+  raceElsewhere(s, rand);
+  const title = scoreEvent(s, mine, event, grid ?? [], rand) === YOU ? event.cup : null;
+  if (title) winTitle(s, title);
   const points = (s.points[YOU] ?? 0) - before;
   s.results.push(grid ? { place, points } : null);
   s.run = null;
+  if (event.cup) s.pack = newPack();
   s.at++;
   if (s.at < s.calendar.length) {
     s.field = drawField(s, rand);
-    return { cup: event.cup ?? null, round, place, points, title, season: null };
+    return { open, cup: event.cup ?? null, place, points, title, season: null };
   }
-  return { cup: event.cup ?? null, round, place, points, title, season: endSeason(s, rand) };
+  return { open, cup: event.cup ?? null, place, points, title, season: endSeason(s, rand) };
+}
+
+/** One event of a league, for ranking points. raced: your grid's final order, if you were in it. Returns who it made a champion, or null if it isn't a championship. */
+function scoreEvent(s, league, event, raced, rand) {
+  const scale = event.cup ? cupPoints(event.cup) : EVENT_POINTS;
+  raced.forEach((e, i) => { if (e.scored) s.points[e.id] = (s.points[e.id] ?? 0) + scale[i]; });
+  // Everyone else, in grids of six. If you skipped it, one grid is a pod short.
+  const rest = shuffle(s.leagues[league].filter((id) => id !== YOU && !raced.some((e) => e.id === id)), rand);
+  const grids = [];
+  for (let i = 0; i < rest.length; i += GRID_SIZE) grids.push(onTheDay(rest.slice(i, i + GRID_SIZE), rand));
+  for (const g of grids) g.forEach((id, i) => { s.points[id] = (s.points[id] ?? 0) + scale[i]; });
+  if (!event.cup) return null;
+  // The title goes to the winner of your grid if you raced, or of the first grid.
+  return (s.holders[event.cup] = raced.length ? raced[0].id : grids[0][0]);
+}
+
+/** The other leagues race on while you settle an event that scores: as far through their seasons as you will then be through yours. */
+function raceElsewhere(s, rand) {
+  const done = scoring(s.calendar.slice(0, s.at)).length, all = scoring(s.calendar).length;
+  s.elsewhere.forEach((events, league) => {
+    const upTo = (k) => Math.floor((events.length * k) / all);
+    for (const event of events.slice(upTo(done), upTo(done + 1))) scoreEvent(s, league, event, [], rand);
+  });
 }
 
 function winTitle(s, key) {
@@ -297,7 +433,7 @@ const isMember = (id) => id === YOU || !!racerDef(id);
 
 /**
  * A safe season from a saved one, or a new one. Racers this version doesn't know (or knows twice) give up
- * their places to the ones missing. A calendar that no longer fits starts that season again from its first event.
+ * their places to the ones missing. A calendar that can't be raced in your league starts that season again from its first event.
  */
 export function sanitizeSeason(raw, rand = Math.random) {
   if (!isObject(raw) || !Array.isArray(raw.leagues)) return newSeason(rand);
@@ -319,12 +455,13 @@ export function sanitizeSeason(raw, rand = Math.random) {
     ? { n: l.n, league: l.league, place: l.place, to: l.to, bonus: l.bonus } : null;
   const s = drawSeason(leagues, isCount(raw.n) && raw.n ? raw.n : 1, rand, { last, holders, won, worn: won.some((w) => w.title === raw.worn) ? raw.worn : null });
 
-  const mine = leagueOf(s), cups = LEAGUES[mine].cups;
-  const fits = Array.isArray(raw.calendar) && raw.calendar.length === s.calendar.length && raw.calendar.every((e, i) => (i % 2 ? e?.cup === cups[(i - 1) / 2] : isTrackId(e?.track)))
-    && isCount(raw.at) && raw.at < s.calendar.length && Array.isArray(raw.results) && raw.results.length === raw.at;
-  if (!fits) return s;
-  s.calendar = raw.calendar.map((e) => (e.cup ? { cup: e.cup } : { track: e.track }));
+  const mine = leagueOf(s), calendar = savedCalendar(raw.calendar, mine);
+  if (!calendar || !isCount(raw.at) || raw.at >= calendar.length || !Array.isArray(raw.results) || raw.results.length !== raw.at) return s;
+  s.calendar = calendar.some(isOpen) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
+  // A season from before the leagues had shapes of their own (v0.99) has none of these, and keeps the new ones.
+  s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.at = raw.at;
+  s.pack = { parts: (Array.isArray(raw.pack?.parts) ? raw.pack.parts : []).filter((id) => typeof id === 'string').slice(0, 20), spare: typeof raw.pack?.spare === 'string' ? raw.pack.spare : null };
   s.results = raw.results.map((r) => (isCount(r?.place) && isCount(r.points) ? { place: r.place, points: r.points } : null));
   if (isObject(raw.points)) for (const [id, p] of Object.entries(raw.points)) if (isMember(id) && isCount(p)) s.points[id] = p;
   const field = Array.isArray(raw.field) ? raw.field : [];
@@ -335,9 +472,35 @@ export function sanitizeSeason(raw, rand = Math.random) {
   return s;
 }
 
+/** An event from a save with nothing else in it, or null if a season of this league can't have it. */
+function savedEvent(e, league) {
+  if (e?.cup) return LEAGUES[league].cups.includes(e.cup) ? { cup: e.cup } : null;
+  return isTrackId(e?.open) ? { open: e.open } : isTrackId(e?.track) ? { track: e.track } : null;
+}
+
+/** A saved calendar, or null if it can't be raced in this league. It doesn't have to have the shape a new one gets: what was drawn stands. */
+function savedCalendar(raw, league) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > MOST_EVENTS) return null;
+  const calendar = raw.map((e) => savedEvent(e, league)), cups = calendar.flatMap((e) => e?.cup ?? []);
+  return calendar.includes(null) || new Set(cups).size < cups.length || isOpen(calendar.at(-1)) ? null : calendar;
+}
+/** The same for another league's events (elsewhere). */
+function savedScoring(raw, league) {
+  const events = savedCalendar(raw, league);
+  return events?.some(isOpen) ? null : events;
+}
+/** No season is anywhere near this long. */
+const MOST_EVENTS = 40;
+
+/** A season begun before there were open races (v0.96): they go into what is left of it. started: the event at `at` is under way. */
+function withOpens(calendar, at, started, opens, rand) {
+  const from = at + (started ? 1 : 0), left = calendar.slice(from);
+  return left.length ? [...calendar.slice(0, from), ...mixIn(left, opens.slice(0, 2 * left.length), rand)] : calendar;
+}
+
 /** The event under way, if every part of it still makes sense; otherwise null, and it starts again. */
 function sanitizeRun(s, raw) {
-  const t = raw?.t, event = s.calendar[s.at], { name, tracks } = eventInfo(event), known = [YOU, ...s.field];
+  const t = raw?.t, event = s.calendar[s.at], { tracks } = eventInfo(event), known = [YOU, ...s.field];
   if (!isObject(t) || !Array.isArray(t.entries) || !isCount(t.round) || t.round >= tracks.length || t.tracks?.join() !== tracks.join()) return null;
   const result = (r) => (isCount(r?.pos) && r.pos >= 1 ? { pos: r.pos, points: r.dnf ? 0 : POINTS[r.pos - 1] ?? 0, dnf: r.dnf ? String(r.dnf).slice(0, 40) : null } : null);
   const entries = [];
@@ -349,7 +512,6 @@ function sanitizeRun(s, raw) {
   }
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.
-  return { t: { ...newTournament({ id: event.cup ?? 'ranked', name, tracks }), round: t.round, entries }, loaner: raw.loaner === true,
-    // Saves from before v0.44 don't say if your own pod raced: it did, unless the loaner was used.
-    own: typeof raw.own === 'boolean' ? raw.own : raw.loaner !== true, wrecked: raw.wrecked === true, owes: isCount(raw.owes) ? raw.owes : 0 };
+  return { t: { ...runTable(event), round: t.round, entries }, loaner: raw.loaner === true, wrecked: raw.wrecked === true, owes: isCount(raw.owes) ? raw.owes : 0,
+    purse: isCount(raw.purse) ? raw.purse : 0, spared: typeof raw.spared === 'string' ? raw.spared : null };
 }

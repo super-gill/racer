@@ -383,9 +383,11 @@ const TRIMS = {
   },
 };
 
+/** Teams that build their own frames (kitbash.js FORMULA) had the inside done by somebody else: whose it is, by cockpit. */
+const TEAM_INSIDES = { sidecar: 'vellani', boxkite: 'backyard', lantern: 'coach' };
 /** Whose trim a spec's cockpit has: a maker, or 'stock'. */
 export function trimOf(spec) {
-  const body = spec.body ?? looksOf(spec)?.body, maker = makerOfBody(body);
+  const body = spec.body ?? looksOf(spec)?.body, maker = TEAM_INSIDES[body] ?? makerOfBody(body);
   return Object.hasOwn(TRIMS, maker ?? '') ? maker : 'stock';
 }
 export const TRIM_NAMES = ['stock', ...Object.keys(TRIMS)];
