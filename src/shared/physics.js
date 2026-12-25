@@ -6,6 +6,7 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { podContact } from './podShape.js';
+import { rideOver } from './rideOver.js';
 import { podMass } from './podMass.js';
 import { caughtTooLong, noteCaught } from './tangle.js';
 import { gives, shareOf, shift } from './podGive.js';
@@ -218,7 +219,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
   // In the air there is almost no grip: the pod carries on the way it left the ramp.
-  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? Math.min(0.8, T.airGrip * build.air) : 1) * (1 - (1 - T.roughGrip) * rough);
+  const grip = T.lateralGrip * build.grip * groundHold(pod, Math.min(0.8, T.airGrip * build.air)) * (1 - (1 - T.roughGrip) * rough);
   const forward = pod.vx * fx + pod.vy * fy;
   const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
@@ -270,6 +271,11 @@ function clatter(pod, rough, garden, dt) {
   }
 }
 
+/** Up to this high (units) a pod still has some of the ground's grip, less the higher it is. */
+const GRIP_HEIGHT = 2;
+/** The share of its grip a pod has at its height. inAir: what is left well clear of the ground. */
+const groundHold = (pod, inAir) => (pod.z <= 0 ? 1 : pod.z >= GRIP_HEIGHT ? inAir : 1 + (inAir - 1) * pod.z / GRIP_HEIGHT);
+
 /** Lowest forward speed that launches off a ramp. Slower than this and the pod just rolls over it. */
 const MIN_JUMP_SPEED = 15;
 
@@ -299,6 +305,9 @@ export function updateHeight(pod, ox, oy, dt) {
   }
 }
 
+/** Coming down slower than SOFT_DROP (units/s, a hop over a downed pod) a crooked landing doesn't dig in; from HARD_DROP it does all it can. */
+const SOFT_DROP = 10.5, HARD_DROP = 18;
+
 /**
  * Touchdown. A pod that lands lined up with the way it is travelling carries on. One that lands
  * crooked (it was steered in the air, where there is no grip to bring the travel round with it)
@@ -312,7 +321,7 @@ function land(pod) {
   const drop = -pod.vz;
   pod.z = pod.vz = 0;
   emit('land', { pod, x: pod.x, y: pod.y, strength: drop, slip });
-  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
+  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip * clamp((drop - SOFT_DROP) / (HARD_DROP - SOFT_DROP), 0, 1) / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
 /** A pod with its engines off for good: it glides, losing speed slowly, then crash lands and skids to a stop. */
@@ -321,7 +330,7 @@ export function stepDeadPod(pod, dt) {
   // In the air the drag grows with speed; the ground takes off the same speed every second, so it comes to a dead stop.
   const kept = gliding ? Math.exp(-tuning.coastDrag * dt) : speed > 0 ? Math.max(0, 1 - tuning.skidDrag * dt / speed) : 0;
   pod.vx *= kept; pod.vy *= kept;
-  if (gliding && !pod.coasting) pod.touchDown();
+  if (Number.isFinite(pod.touchSpeed) && !pod.coasting) pod.touchDown();     // slowed enough, or stopped short by what it hit
   pod.angVel *= Math.exp(-(!pod.coasting && speed > 5 ? 1.5 : 4) * dt);
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
@@ -440,11 +449,14 @@ const SLIDE_OFF = 0.45;
  * Pod-on-pod bumps, engine by engine and cockpit by cockpit (podShape.js). The heavier pod is shoved less (build
  * and fuel, see podMass). Hard hits damage the part of each pod that touched (damage.js), and can destroy a worn
  * pod, but pod contact alone doesn't wreck a healthy one. One that comes down on another off a jump bounces off it.
+ * With their engines off, two pods sliding or lying there knock into each other, and a pod still flying hops over them.
  */
 export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
-  if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
+  if (a.state === 'crashed' || b.state === 'crashed' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
   if (pitLane && (a.route === pitLane.id || b.route === pitLane.id)) return;   // the crews keep the pit lane clear
-  const held = heldBy(a, b);
+  const held = heldBy(a, b), offA = a.state === 'dead', offB = b.state === 'dead';
+  if (offA && offB) { knockTogether(a, b, held, dt); return; }
+  if (offA || offB) { held.over = rideOver(offA ? b : a, offA ? a : b, held.over === true); return; }
   let clear = true;
   for (let i = 0; i < TOUCHES; i++) {
     const hit = podContact(a, b);
@@ -458,6 +470,23 @@ export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
     if (a.state !== 'racing' || b.state !== 'racing') return;
   }
   workFree(a, b, held, clear, dt);
+}
+
+/** How far from its middle a sliding pod's weight sits (units), for a knock that slews it round. */
+const SLEW_ARM = 5;
+
+/** Two pods with their engines off touch: apart, and each is slewed round by where it was hit. No damage: they are finished already. */
+function knockTogether(a, b, held, dt) {
+  const hit = podContact(a, b);
+  held.pushes = held.pushes.filter((p) => (p.age += dt) < 0.1);
+  if (!hit) return;
+  const met = held.pushes.length === 0, was = [a, b].map((pod) => ({ vx: pod.vx, vy: pod.vy }));
+  held.pushes.push({ nx: hit.nx, ny: hit.ny, parts: hit.parts, age: 0 });
+  touch(a, b, hit, false, met);
+  [a, b].forEach((pod, i) => {
+    const dvx = pod.vx - was[i].vx, dvy = pod.vy - was[i].vy;
+    pod.angVel += ((hit.x - pod.x) * dvy - (hit.y - pod.y) * dvx) / (SLEW_ARM * SLEW_ARM);
+  });
 }
 
 /** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top hops off. */

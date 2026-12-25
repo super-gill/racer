@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.94.0] - 2026-12-25
+
+### Added
+- **Pods on the ground hit each other.** Two pods that have run dry or crash landed knock into each other and slew round, where they used to slide straight through
+- **Fly over a pod that's down and you hop.** A little one, at any speed. In a turn your engines roll level just before it, so the low one clears the pod below instead of digging through it, and roll back into the turn after. You lose a moment's grip, and nobody is damaged
+
+### Changed
+- Within two units of the ground a pod in the air keeps some of its grip, less the higher it is, and a soft, crooked landing (from a small hop or a slow jump) does less damage or none
+
 ## [0.92.0] - 2026-12-25
 
 ### Added

@@ -86,6 +86,13 @@ export function handleEvents() {
         if (heard || e.other === (client.replay ? seat : client.localPod)) audio.bang(0.45, 0.4, 1400);
         if (aboard || e.other === seat) thump(0.6, 0);
         break;
+      case 'hop':
+        // Over a pod lying there: scraps and dust off it, and a bump.
+        grit.impact({ pod: e.pod, other: e.over, x: e.x, y: e.y, strength: clamp(e.speed / 4, 6, 24), kind: 'pod' });
+        effects.dustBurst(e.x, e.y, 10);
+        if (heard) audio.bang(clamp(e.speed / 300, 0.1, 0.35));
+        if (aboard) thump(0.35, 0);
+        break;
       case 'lap':
         if (mine && e.lap < raceLaps) toast(`Lap ${e.lap}: ${formatTime(e.time)}${lapGap(e.time)}`);
         break;

@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
 import { offsetOf } from '../shared/podGive.js';
-import { podBars, barGap } from '../shared/podShape.js';
+import { podBars, barGap, podShape } from '../shared/podShape.js';
 
 const STEP = 1 / 120;            // fixed substep, so the springs behave the same at any frame rate
 const MAX_STEPS = 10;
@@ -57,14 +57,26 @@ const CABLE_SLACK = 1.035;       // matches the cable length in podFactory
 const GAP_SHARE = { engine: 0.4, cockpit: 0.6 }, TIGHT = 0.1;
 const CLOSE = 20;                // pods further apart than this (middle to middle) don't matter
 
+// Coming up to a pod lying on the ground, this long before (seconds), the engine pair rolls level: rolled into a turn, the low engine would plough through it.
+const LEVEL_EARLY = 0.25;
+function overSoon(pod, downed) {
+  if (pod.state !== 'racing' || downed.state !== 'dead') return false;
+  // The nearest it comes in that time, going the way it is.
+  const dx = downed.x - pod.x, dy = downed.y - pod.y, vx = pod.vx - downed.vx, vy = pod.vy - downed.vy;
+  const when = clamp((dx * vx + dy * vy) / (vx * vx + vy * vy || 1), 0, LEVEL_EARLY);
+  return Math.hypot(dx - vx * when, dy - vy * when) < podShape(pod.spec).reach + podShape(downed.spec).reach;
+}
+
 /**
  * Tells each pod's rig how far its parts can swing before they reach another pod (podShape.js). Once a frame, before
- * the pods are drawn. views: the PodViews.
+ * the pods are drawn, and whether to stay level to clear one on the ground. views: the PodViews.
  */
 export function makeRoom(views) {
-  const all = [...views].map(({ pod, rig }) => { rig.room = [Infinity, Infinity, Infinity]; return { pod, rig, bars: null }; });
+  const all = [...views].map(({ pod, rig }) => { rig.room = [Infinity, Infinity, Infinity]; rig.level = false; return { pod, rig, bars: null }; });
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
+    if (overSoon(a.pod, b.pod)) a.rig.level = true;
+    if (overSoon(b.pod, a.pod)) b.rig.level = true;
     if (a.pod.state === 'crashed' || b.pod.state === 'crashed' || Math.hypot(a.pod.x - b.pod.x, a.pod.y - b.pod.y) > CLOSE || Math.abs(a.pod.z - b.pod.z) > 3) continue;
     for (const one of [a, b]) one.bars ??= podBars(one.pod).filter((bar) => bar.part !== 'coupling');     // engines, then the cockpit, as the rig has them
     a.bars.forEach((p, k) => b.bars.forEach((q, l) => {
@@ -103,6 +115,8 @@ export class PodRig {
     this.coupling = coupling ? (coupling.flexible ? 'cable' : 'bar') : 'none';
     /** How far each engine and the cockpit may swing sideways and along (makeRoom). */
     this.room = [Infinity, Infinity, Infinity];
+    /** Over a pod lying on the ground, or about to be: it doesn't roll into the turn (makeRoom). */
+    this.level = false;
     this.reset();
   }
 
@@ -248,7 +262,7 @@ export class PodRig {
 
   /** Rolls the engine pair into the turn, and the cockpit after it. */
   stepTurnRoll(pod, h) {
-    const hard = clamp(pod.angVel * pod.speed / HARD_TURN, -1, 1);
+    const hard = this.level ? 0 : clamp(pod.angVel * pod.speed / HARD_TURN, -1, 1);
     const want = tuning.turnRoll * hard * Math.PI / 2, bank = this.model.body.rotation.x;
     // The bank the whole body already has is part of the roll, not added to it.
     const target = want * bank > 0 ? Math.sign(want) * Math.max(0, Math.abs(want) - Math.abs(bank)) : want;

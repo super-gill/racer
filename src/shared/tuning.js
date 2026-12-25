@@ -121,6 +121,7 @@ export const TUNING_DEFAULTS = {
   podGive: 1,              // how far the engines and cockpit swing on their cables when another pod shoves them (0 = a pod is one block)
   kickSpeed: 24,           // how fast a tap on slide catch parts two tangled pods (0 = no kick)
   kickHeat: 0.12,          // engine heat it costs
+  hopSpeed: 10,            // how fast a pod hops up when it flies over one lying on the ground (0 = straight through it)
   kickRest: 3,             // seconds before it can kick again
   airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
   // Open courses (tracks.js course): rough ground off the marked course, checkpoint gates, pit stops (pits.js)
@@ -289,6 +290,7 @@ export const TUNING_META = [
   ['Tangles', 'kickSpeed', 'Kick free', 0, 40, 1],
   ['Tangles', 'kickHeat', 'Kick heat', 0, 0.5, 0.01],
   ['Tangles', 'kickRest', 'Kick ready again (s)', 0, 10, 0.5],
+  ['Jumps', 'hopSpeed', 'Hop over a downed pod', 0, 25, 1],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],
