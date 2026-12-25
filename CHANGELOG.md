@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.92.0] - 2026-12-25
+## [0.95.0] - 2026-12-25
 
 ### Added
 - **A road garage between a championship's races.** A tent at the track where you repair, repaint and change parts. There are no shops: you have what you packed, up to 3 spare parts
@@ -19,6 +19,15 @@ Versions stay below 1.0 until the first full release.
 ### Removed
 - The race board, with its endless races for money. Its place in the hangar is now the calendar
 - The locked championship build
+
+## [0.93.0] - 2026-12-25
+
+### Added
+- **Engines that touch the ground scrape it.** In a hard turn the lower engine can catch the ground: it throws up sparks, dirt, clods and a tail of dust, jolts, and leaves a scar. Scars stay on the track for the rest of the race. The same goes for a nose that dips as a jump lands, and for a pod skidding to a stop with its engines dead. Looks only: it costs no speed and does no damage
+- **Replays show the scars too**, and when you skip to another moment the track has the ones made by then
+
+### Fixed
+- Engines no longer sink into the ground in turns. They were in it about 6% of the time on Desert Canyon, up to half an engine deep. They now touch it a little over half as often and ride along the surface, and open air brakes fold back instead of going through it
 
 ## [0.91.0] - 2026-12-25
 

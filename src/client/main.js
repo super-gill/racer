@@ -29,6 +29,7 @@ import { renderer, scene, camera } from './scene.js';
 import { updateHazardView } from './hazardView.js';
 import { particles, COLORS } from './effects.js';
 import { grit } from './grit.js';
+import { scarCount } from './scars.js';
 import { updateCamera, cameraName } from './camera.js';
 import { updateHud, hudWarnings } from './hud.js';
 import { buildTuningPanel, loadSavedTuning } from './tuningPanel.js';
@@ -182,6 +183,7 @@ requestAnimationFrame(frame);
   get replay() { return client.replay; },
   start: startRace,
   grit,
+  get scars() { return scarCount(); },
   /** Drawing cost of the last frame: draw calls, triangles, textures and geometries in memory. */
   renderInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }),

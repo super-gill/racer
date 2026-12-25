@@ -1,5 +1,5 @@
 /**
- * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
+ * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, engines scraping the ground, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
  * several pods and a race for a legendary one, a season event, a championship on the road, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
@@ -486,6 +486,48 @@ const parts = {
     check('a pile-up stays within the limit', made.pileUp.bits <= 900 && made.pileUp.scraps <= 60 && made.pileUp.dust <= 36, JSON.stringify(made.pileUp));
     check('nothing is made out of sight', made.far.bits === 0);
     check('and it all clears away', made.gone.bits === 0 && made.gone.scraps === 0, JSON.stringify(made.gone));
+  },
+
+  async scrape(browser, errors) {
+    const { page, shown, finish } = await open(browser, '?solo&autodrive', errors);
+    // A stretch of race with the models moved at 60 frames a second, whatever this computer manages.
+    const flown = await page.evaluate(() => {
+      const { views } = __dev, seen = { touches: 0, lowest: 0 };
+      for (let t = 0; t < 45; t += 1 / 60) {
+        __dev.fastForward(1 / 60);
+        for (const v of views.values()) {
+          v.update(1 / 60, t);
+          if (v.pod.state !== 'racing' || !v.rig.overGround) continue;
+          for (const { group, points } of v.rig.ground.parts) {
+            const e = group.matrixWorld.elements;
+            const low = Math.min(...points.map((p) => e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]));
+            if (low < 0) seen.touches++;
+            seen.lowest = Math.min(seen.lowest, low);
+          }
+        }
+      }
+      return { ...seen, scars: __dev.scars };
+    });
+    check('engines touch the ground in a race, and never sink in', flown.touches > 20 && flown.lowest > -0.25, JSON.stringify(flown));
+    check('and leave scars', flown.scars > 20, flown.scars);
+    await finish();
+    const all = await page.evaluate(() => __dev.scars);
+    await page.keyboard.press('i');
+    await page.waitForFunction(() => __dev.replay);
+    await page.keyboard.press('Space');
+    const jump = async (time) => {
+      await page.evaluate((t) => { const el = document.getElementById('replay-seek'); el.value = String(t); el.dispatchEvent(new Event('input')); }, time);
+      await page.waitForFunction((t) => Math.abs(__dev.replay.time - t) < 0.2, time);
+      return page.evaluate(() => __dev.scars);
+    };
+    const late = await jump(40), early = await jump(0), half = await jump(25);
+    check('a replay has the scars made by the moment it jumps to', early === 0 && half > 0 && half < late, `${early}, ${half}, ${late} of ${all}`);
+    await page.keyboard.press('Escape');
+    await shown('#results-screen');
+    check('leaving it puts them all back', await page.evaluate(() => __dev.scars) === all);
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => __dev.race.phase === 'countdown');
+    check('a new race starts on smooth ground', await page.evaluate(() => __dev.scars) === 0);
   },
 
   async split(browser, errors) {

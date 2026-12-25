@@ -10,7 +10,7 @@ import { standingsTableHtml, standingsSummary } from './standings.js';
 import { drainEvents } from '../shared/events.js';
 import { trackInfo, loadTrack } from '../shared/track.js';
 import { trackDef, SCHOOL_TRACK } from '../shared/tracks.js';
-import { clearScorchMarks } from './effects.js';
+import { clearGroundMarks } from './effects.js';
 import { snapCamera } from './camera.js';
 import { takePressed, resetSystems } from './input.js';
 import { centreWheel } from './mouse.js';
@@ -49,7 +49,7 @@ function restart() {
   resetRace();
   startTape();
   for (const v of client.views.values()) v.resetPieces();
-  clearScorchMarks();
+  clearGroundMarks();
   drainEvents();
   client.resultsTimer = 0;
   client.paid = false;

@@ -4,7 +4,7 @@
 import { pods } from '../shared/race.js';
 import { trackInfo } from '../shared/track.js';
 import { renderer, camera, ensureWorld } from './scene.js';
-import { particles, clearScorchMarks, COLORS } from './effects.js';
+import { particles, clearGroundMarks, COLORS } from './effects.js';
 import { grit } from './grit.js';
 import { PodView } from './podView.js';
 import { followPod, snapCamera } from './camera.js';
@@ -15,7 +15,7 @@ import { client } from './state.js';
 export function showWorld() {
   if (!ensureWorld()) return;
   COLORS.dust.splice(0, 3, ...trackInfo.look.dust);
-  clearScorchMarks();
+  clearGroundMarks();
 }
 
 /** Replaces the pod models with ones for the current field. */
