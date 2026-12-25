@@ -30,6 +30,7 @@ import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, wallDrag, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
+import { shapeStats } from '../src/shared/shapes.js';
 import { KITS, KITBASHES, PROTOTYPES, FORMULA, hullOf, makerOfBody } from '../src/shared/kitbash.js';
 import { MIX, kindOf, machinesIn } from '../src/shared/machines.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
@@ -1100,8 +1101,8 @@ function seasonChecks() {
   for (const [l] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) {
     const all = RACERS.map((r) => racerPod(r, l, part).spec), rated = all.map(ratingAsNew);
     check(all.every((spec, i) => PARTS.hull[spec.parts.hull].maker === makerOfBody(KITS[RACERS[i].kit].body)), `a racer of the ${LEAGUES[l].name} is on someone else's hull`);
-    // Much the same but for the hulls that are out of date there: those have the best their maker's ladder can do for them.
-    const most = Math.max(...rated), best = (r) => Math.max(...RACERS.filter((o) => o.maker === r.maker).map((o) => ratingAsNew(racerPod(o, LEAGUES.length - 1, FRONT).spec)));
+    // Much the same but for the hulls that are out of date there: those have the best that can be done with them.
+    const most = Math.max(...rated), best = (r) => ratingAsNew(racerPod(r, LEAGUES.length - 1, FRONT).spec);
     check(rated.every((v, i) => most - v <= 8 || best(RACERS[i]) - v <= 4), `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${most}, too far apart for one part of the field`);
   }
   // Machines go out of date up the leagues: each has the mix it should, no two alike in it, and nobody loses their colours over it.
@@ -1646,12 +1647,12 @@ function buildChecks() {
   const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
   if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
   // The wall of air: nothing under it, and past it the good engines go to waste. So the hulls are close on modest parts,
-  // and on the best ones each league's are a clear step above the last's: that is what makes a machine go out of date.
+  // and on the best ones the blunt are left behind step by step: that is what makes a machine go out of date.
   const modest = { engines: 'pitpony', compressor: 'low', nozzle: 'plain' }, strong = { engines: 'straight8', compressor: 'high', intakes: 'ram', nozzle: 'vortex', fins: 'none' };
-  const steps = [['faithful', 'tractor'], ['turret', 'tug', 'digger'], ['redline', 'chopper'], ['tourer', 'bubble', 'teardrop']];
+  const steps = [['faithful', 'digger'], ['tug', 'turret'], ['chopper', 'bubble', 'tractor'], ['redline', 'tourer'], ['teardrop'], ['stiletto', 'swallow']];
   const ratesOn = (parts) => steps.map((hulls) => hulls.map((hull) => podRating(fit({ ...parts, hull }))));
-  const spread = (parts) => { const all = ratesOn(parts).flat(); return Math.max(...all) - Math.min(...all); };
-  if (!ratesOn(strong).every((step, i, all) => !i || Math.min(...step) > Math.max(...all[i - 1]) + 5)) errors.push(`on the best parts the hulls aren't a step apart by league (${ratesOn(strong).map((step) => step.join(' ')).join(' / ')})`);
+  const spread = (parts) => { const all = ratesOn(parts).slice(0, 5).flat(); return Math.max(...all) - Math.min(...all); };
+  if (!ratesOn(strong).every((step, i, all) => !i || Math.min(...step) > Math.max(...all[i - 1]) + 5)) errors.push(`on the best parts the hulls aren't a step apart by shape (${ratesOn(strong).map((step) => step.join(' ')).join(' / ')})`);
   if (!(spread(strong) > 2 * spread(modest))) errors.push(`the hulls are ${spread(modest)} points apart on modest parts and ${spread(strong)} on the best`);
   const past = 5, wallOf = (spec) => TUNING_DEFAULTS.wallSpeed * podBuild(spec).wall;
   if (wallDrag(podBuild(ref), wallOf(ref) - 1) !== 0 || !(wallDrag(podBuild(ref), wallOf(ref) + past) > 0)) errors.push('the wall of air is not where the hull says');
@@ -2046,8 +2047,9 @@ function hullChecks() {
   check(hullOf(start).part === 'faithful' && hullOf(start).cond === 0.85 && JSON.stringify(podBuild(Garage.garageSpec(start))) === JSON.stringify(podBuild(Garage.garageSpec(fresh))), 'the first pod of an old save does not fly like a new one');
   check(start.credits >= 1000 && Career.isCareerSave(kept) && JSON.stringify(first) === JSON.stringify(kept), 'an old save lost credits, or was changed by loading it');
   check(JSON.stringify(Career.sanitizeCareer(json(start))) === JSON.stringify(start) && start.v === Career.CAREER_VERSION, 'an old save does not load the same twice');
+  // The hull that comes for the old parts costs less than they did (the 1450): the rest is paid back, with what the spares were worth.
   const racy = Career.sanitizeCareer(before({ cockpit: ['needle', 1], plating: ['bare', 1], rigging: ['short', 1] }, [['plating', 'mine', 1], ['rigging', 'wide', 0.5], ['cockpit', 'remora', 1, { loan: true }]]));
-  check(hullOf(racy).part === 'teardrop' && racy.credits === 1000 + 700 + 300, `old parts became a ${hullOf(racy).part} and ${racy.credits} cr`);
+  check(hullOf(racy).part === 'teardrop' && racy.credits === 1000 + 700 + 300 + 1450, `old parts became a ${hullOf(racy).part} and ${racy.credits} cr`);
   check(racy.items.every((it) => PARTS[it.slot]) && hulls(racy) === 1, 'an old part is still on the rack');
   const crashed = Career.sanitizeCareer(before({ cockpit: [null], plating: ['mine', 0.4], rigging: [null] }));
   check(hullOf(crashed).part === 'digger' && hullOf(crashed).cond === 0.4 && Career.canRace(crashed), 'an old save with empty slots has no pod');
@@ -2548,7 +2550,8 @@ function podChecks() {
     check(Bays.buyFactory(g, offer.id).ok && g.credits === 100000 - price, `the ${offer.pod} is not for sale in the Sector Tour, or not at its price`);
     const view = Bays.viewOf(g, g.parked[0].id), spec = Garage.garageSpec(view);
     check(spec.parts.hull === offer.id && Career.canRace(view) && ratingAsNew(spec) <= Season.LEAGUES[3].limit && ratingAsNew(spec) > Season.LEAGUES[3].limit - 20 && Bays.podSellPrice(g, g.parked[0].id) < price, `the ${offer.pod} can't race in the Sector Tour, or sells for more than it cost`);
-    check(stats.wall > PARTS.hull.teardrop.stats.wall + 0.05 && stats.cockpitDamage >= 1.3 && stats.toughness < 0, `the ${offer.pod} meets the wall of air too soon, or is too tough`);
+    const wallOn = (hull) => shapeStats(sanitizeSpec({ parts: { ...BASE_PARTS, hull } })).wall;
+    check(wallOn(offer.id) > wallOn('tourer') && stats.cockpitDamage >= 1.3 && stats.toughness < 0, `the ${offer.pod} meets the wall of air too soon, or is too tough`);
     move();                                          // back home: its season is the Yard League's
     same(g, `a career with the ${offer.pod}`);
   }

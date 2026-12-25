@@ -9,7 +9,7 @@ import { PRESETS, sanitizeSpec } from './podPresets.js';
 import { SLOT_KEYS, PARTS } from './parts.js';
 import { BRANDS, adsFor } from './brands.js';
 import { LEGENDS } from './legends.js';
-import { KITBASHES, KITS as DRAWN, FORMULA, hullOf, makerOfBody } from './kitbash.js';
+import { KITBASHES, KITS as DRAWN, FORMULA, makerOfBody } from './kitbash.js';
 import { rivalParts, RIVAL_SEED } from './rivalPods.js';
 
 // name, number, base colour, accent colour, pattern, lane, pace, rough
@@ -84,8 +84,8 @@ const ROWS = [
 /**
  * Every racer's own pod, by number: one of a kind, bolted together from the kit (kitbash.js). Factory machines at the
  * top of the ranking, whatever was in the yard at the bottom. It is what they fly at home; in a league it is
- * too old for they fly another (machines.js). Its cockpit says which hull they race on, and so what parts they go for
- * first (rivalPods.js). The rest of the kit is looks only.
+ * too old for they fly another (machines.js). Its cockpit says which hull they race on, and its shape what parts they need
+ * to be quick enough (rivalPods.js).
  */
 /** @type {Record<number, string>} */
 const KITS = {
@@ -114,7 +114,7 @@ export const WORKS_PODS = {
 
 /**
  * Who races in each league, bottom first: its front runners, the middle of the field and the back markers. level: how
- * well they drive (ai.js). rung: what their pods rate with new parts, a rung of their hull's ladder (rivalPods.js).
+ * well they drive (ai.js). rung: what their pods rate with new parts, a rung of their machine's ladder (rivalPods.js).
  * cond: the condition its parts are in (worst, best). water: for an event that is nothing but sprints they fit a
  * water injection kit (water.js), to the pod at this rung so that it stays under the league's limit.
  * The front runners are there to give a good driver in a pod at the league's rating limit a race; the back markers
@@ -163,7 +163,7 @@ export const FRONT = 0, MIDDLE = 1, BACK = 2;
  */
 export function racerPod(racer, league, part, sprints = false, kit = racer.kit) {
   const { level, rung, water, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
-  const wet = sprints && water, hull = hullOf(kit), parts = rivalParts(hull, wet || rung), { maker } = PARTS.hull[hull];
+  const wet = sprints && water, parts = rivalParts(kit, wet || rung), { maker } = PARTS.hull[parts.hull];
   if (wet) parts.compressor = 'methanol';
   const livery = { ...finishOf(kit, maker), ...racer.paint, ...rivalBranding(racer, maker, league) };
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100, each = (value) => Object.fromEntries(SLOT_KEYS.map((slot) => [slot, value]));

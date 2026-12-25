@@ -17,6 +17,7 @@
  * made, and the space they are in, is in podKit.js.
  */
 import * as THREE from 'three';
+import { TANK_FAT } from '../shared/shapes.js';
 import { KIT_INTAKES, KIT_MOUTHS, KIT_TANKS, KIT_DETAIL, LONG_INTAKES } from './kitEngines.js';
 import { PROTO_INTAKES, PROTO_MOUTHS } from './protoBodies.js';
 import { FORMULA_INTAKES, FORMULA_MOUTHS, FORMULA_DETAIL } from './formulaBodies.js';
@@ -403,8 +404,8 @@ const DETAIL = {
   },
 };
 
-/** How long and how fat the tanks on the engines are, by spec.cockpit.tank. */
-const TANK_SIZE = { small: [0.75, 0.85], slim: [1.15, 0.75], standard: [1, 1], 'long range': [1.3, 1.16], drop: [1, 1] };
+/** How long the tanks on the engines are, by spec.cockpit.tank. How fat: TANK_FAT, which the air meets too. */
+const TANK_LONG = { small: 0.75, slim: 1.15, 'long range': 1.3 };
 
 /** How much of an engine's length is hidden under its intake structure, from the front: what is painted there needs moving back. */
 export const hiddenBy = (look, spec) => (look ? Math.min(0.32, (LONG_INTAKES.includes(look) ? 1.7 : 1.1) / spec.engine.length) : 0);
@@ -422,7 +423,7 @@ export const hiddenBy = (look, spec) => (look ? Math.min(0.32, (LONG_INTAKES.inc
  */
 export function dressEngine(spec, side, looks, { radius, back, front, finFront, brakeFront, brakesRound, paintwork, only = ['intake', 'tank', 'detail'], merged = false }) {
   const e = spec.engine, livery = spec.livery, wear = livery?.wear ?? 0;
-  const base = new THREE.Color(paintwork ?? livery.base), [long, fat] = TANK_SIZE[spec.cockpit.tank] ?? TANK_SIZE.standard;
+  const base = new THREE.Color(paintwork ?? livery.base), long = TANK_LONG[spec.cockpit.tank] ?? 1, fat = TANK_FAT[spec.cockpit.tank] ?? 1;
   const place = {
     R: e.bodyRadius, I: e.intakeRadius, back, front, long, fat, cowl: looks.intake === 'vellani',
     tail: back + e.nozzleLength,

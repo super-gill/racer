@@ -17,6 +17,7 @@
  * handlers.seasonRace(pod), handlers.testRun(trackId, pod), handlers.challenge(legend) and handlers.leave().
  */
 import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '../shared/parts.js';
+import { withShape } from '../shared/shapes.js';
 import { garageSpec, specWith, spareItems, fittedItem, isFreePart, itemStats, repairCost, replacementPrice, fixCost, itemTitle, sellPrice, setCond } from '../shared/garage.js';
 import { findOffer } from '../shared/shops.js';
 import { canRace, missingSlots, skipLeagueEvent, cupPod, fitPart, canFit, budget, tabLimit, repairPart, replacePart, fixPod, sparesHere, packedItems, packPart, packPod, spareTrouble, sparePod, spareReady, switchToSpare, PACK_MAX, SPARE_FROM, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
@@ -299,7 +300,7 @@ function slotPanel() {
   const spares = sparesHere(career, slot), road = onRoad(career.season);
   let on;
   if (item) {
-    const { gains, costs } = describeStats(itemStats(item));
+    const { gains, costs } = describeStats(withShape(item.slot, item.part, itemStats(item)));
     const cost = repairCost(item);
     on = `<div class="card-part fitted"${cost ? ' data-preview="repair"' : ''}>${partHead(item)}${item.build ? '' : `<div class="blurb">${escapeHtml(PARTS[slot][item.part].blurb)}</div>`}
       <div class="against">The part itself, against stock:</div>${changeLines({ better: gains, worse: costs }, 'This is the baseline.')}`

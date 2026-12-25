@@ -13,7 +13,7 @@
  */
 import { BODIES, ENGINES, TANKS, LEGENDARY } from './shapeCards.js';
 import { looksOf, engineLooks } from './makerLooks.js';
-import { BASE_PARTS, applyParts } from './parts.js';
+import { PARTS, BASE_PARTS, applyParts } from './parts.js';
 
 /** The engine the cards are for. A bigger one has a bigger everything. */
 export const REFERENCE_ENGINE = { bodyRadius: 0.6, intakeRadius: 0.72, length: 5 };
@@ -21,6 +21,8 @@ export const REFERENCE_ENGINE = { bodyRadius: 0.6, intakeRadius: 0.72, length: 5
 const FACE = 0.9, LEE = 0.35, SKIN = 0.006;
 /** Engines swallow a good part of the air they meet and fill the hole behind them with exhaust, so only this much of their shape counts. */
 const ENGINE_SHARE = 0.5;
+/** Legendary machines whose cockpit is a chair on top of an engine: all of it counts as one. */
+const ALL_ENGINE = ['candle'];
 /** How fat a tank is, by spec.cockpit.tank. How they are drawn: client/engineDress.js. */
 export const TANK_FAT = { small: 0.85, slim: 0.75, 'long range': 1.16 };
 
@@ -39,7 +41,7 @@ const MADE_OF = {
 };
 const MATERIAL = Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material])));
 
-const plate = ([face, lee]) => FACE * face + LEE * lee;
+const plate = (/** @type {number[]} */ [face, lee]) => FACE * face + LEE * lee;
 
 /** One engine's drag area. */
 function engineArea({ bodyRadius, intakeRadius, length }, tank, looks) {
@@ -54,7 +56,7 @@ export function dragArea(spec) {
   const { engine, cockpit: { tank }, body } = spec, looks = looksOf(spec);
   const own = body ? LEGENDARY[body] : null, [face, lee, skin] = own ?? BODIES[looks.body ?? 'plain'];
   const engines = [-1, 1].map((side) => (own ? ENGINE_SHARE * plate(own.slice(3)) + SKIN * 2 * Math.PI * engine.bodyRadius * engine.length : engineArea(engine, tank, engineLooks(looks, side))));
-  const cockpit = plate([face, lee]) + SKIN * skin;
+  const cockpit = plate([face, lee]) * (ALL_ENGINE.includes(body) ? ENGINE_SHARE : 1) + SKIN * skin;
   return { cockpit, engines, total: cockpit + engines[0] + engines[1] };
 }
 
@@ -84,7 +86,15 @@ export function shapeStats(spec) {
   return { drag: DRAG * bigger, wall: Math.exp(-WALL * bigger) - 1, mass: MASS * heavier };
 }
 
-/** The same for one part, on an otherwise stock frame: what its card says about its shape. Nothing for a part whose shape doesn't count. */
-export function partShape(slot, id) {
-  return ['hull', 'engines', 'intakes', 'tank'].includes(slot) ? shapeStats(applyParts({ parts: { ...BASE_PARTS, [slot]: id } })) : {};
+/**
+ * A part's stats with what its shape does on an otherwise stock frame, for its card. A cockpit's are as above. An engine,
+ * an intake or a tank has its size to the air, next to the stock frame's: { bulk }, a signed fraction. What that costs
+ * goes by the rest of the machine.
+ */
+export function withShape(slot, id, stats) {
+  if (!['hull', 'engines', 'intakes', 'tank'].includes(slot) || !Object.hasOwn(PARTS[slot], id) || id === 'legend') return stats;
+  const spec = applyParts({ parts: { ...BASE_PARTS, [slot]: id } }), shape = shapeStats(spec), out = { ...stats };
+  if (slot !== 'hull') return { ...out, bulk: dragArea(spec).total / stock.area - 1 };
+  for (const [key, v] of Object.entries(shape)) out[key] = (out[key] ?? 0) + v;
+  return out;
 }

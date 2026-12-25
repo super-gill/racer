@@ -13,7 +13,7 @@
  *   comet      coach      a 1930s streamliner with a roof
  */
 import * as THREE from 'three';
-import { STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, bolt, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, slab, sweep } from './podKit.js';
+import { STEEL, DARK, BLACK, CHROME, BRASS, COPPER, LAMP, rounded, bolt, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, slab, sweep } from './podKit.js';
 
 const { lerp } = THREE.MathUtils;
 const GLASS = 0x9fc3c8, SMOKED = 0x101c26, GOLD = 0xb8862c, CREAM = 0xf0e6cc, LEATHER = 0x8a3a24, CYAN = 0x59f0ff;

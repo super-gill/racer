@@ -5,6 +5,23 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.102.0] - 2026-12-25
+
+### Added
+- **Frames race as they look.** Drag, weight and the wall of air are now worked out from each machine's shape and what it is made of, engines and all, where they were numbers set by hand for each hull. Flat and bulky is slow through the air, long and pointed is quick, and a lifeboat and a wheelhouse are no longer the same machine
+- **25 frames to try without a career:** five kitbashes, all eight prototypes and all twelve formula frames, in the frame list of a practice race and of the workshop. They are built to the same rating, or as near as their shape lets them
+- Part cards show how big an engine, an intake or a tank is to the air
+
+### Changed
+- **The Mole, the X-9 and the Champion are sleeker,** as prototypes should be: a long drill, rings turned edge on to the wind, and a brass bullet of a nose
+- Bulky engines have more power, and most burn more: Haulmaster, Warden, Pit Pony, Donkey engine, Veteran, Airliner fan and Frankenjet. They earn it back on a blunt frame and waste it on a sleek one
+- Machines go out of date more evenly, a step in every league, the Homeworld Championship included
+- Hulls cost what they are now worth: the Teardrop 5,200 cr, the Grand tourer and Glass bubble 2,600, the Helicopter cabin 1,500, the Gun turret 1,200, the Digger cab and Tug wheelhouse 1,000. Whole new frames follow
+- When racers outgrow their kitbashes, the bluntest go first
+- Every rival has parts chosen for the shape of their own machine, and so has everything on the used lot
+- The wall of air starts at 742 km/h for a stock frame, where it was 728. Frame ratings are fitted again
+- The legendary frames and the works drives have new power or parts to stay about as quick as they were
+
 ## [0.101.0] - 2026-12-25
 
 ### Added

@@ -119,10 +119,10 @@ const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
 const RATING_WATER = 0.0185;
 /**
  * What the wall of air costs (wallDrag below), as a share of the top speed it takes: [push, weight], once on dry thrust and
- * once with the afterburner's help, as a race has some of both. Fitted to builds for every league, raced on nine tracks
- * with 21 different walls, to half a percent of pace.
+ * once with the afterburner's help, as a race has some of both. Fitted to 99 machines of every shape, raced on eight
+ * tracks: a rating comes out within about 7 points, or 1% of pace.
  */
-const RATING_WALL = [[1, 0.48], [1.3, 0.19]];
+const RATING_WALL = [[1, 0.49], [1.3, 0.105]];
 /** What worn engines cost on top of their stats: they start a race already damaged, which takes thrust (physics.js). */
 const RATING_ENGINE_WEAR = 0.22;
 /** Rating points for each 1% of pace, times 100. */

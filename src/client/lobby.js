@@ -2,7 +2,8 @@
  * LAN lobby screen: your name and pod, who else is in, which AI drivers fill the grid, and the
  * ready button. Pure display and form handling; lanPlay.js wires it to the connection.
  */
-import { PRESETS, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
+import { MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE as MY_POD, sanitizeSavedPod } from '../shared/podPresets.js';
+import { FRAMES, FRAME_GROUPS } from '../shared/tryOuts.js';
 import { TRACKS, DEFAULT_TRACK, isTrackId, trackDef, trackTags, isSprint } from '../shared/tracks.js';
 import { DEFAULT_DIFFICULTY, sanitizeDifficulty } from '../shared/ai.js';
 import { standingsTableHtml, standingsSummary } from './standings.js';
@@ -25,9 +26,13 @@ export function loadWorkshopPod() {
   catch { return sanitizeSavedPod(null); }
 }
 
+/** Every frame there is to try, in its groups, as <option>s. */
+export const frameOptions = () => Object.entries(FRAME_GROUPS).map(([group, frames]) => `<optgroup label="${escapeHtml(group)}">`
+  + `${Object.keys(frames).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</optgroup>`).join('');
+
 /**
  * Fills a pod <select>: your garage pod and the loaner (the ones that earn credits), your free-build
- * workshop pod, then every preset. Shows the saved choice; with parts missing from the garage pod that is
+ * workshop pod, then every frame there is to try. Shows the saved choice; with parts missing from the garage pod that is
  * the loaner. withGarage false leaves the career pods out (the menu's Practice setup).
  */
 export function fillPodSelect(select, withGarage = true) {
@@ -36,10 +41,10 @@ export function fillPodSelect(select, withGarage = true) {
   select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}"${ready ? '' : ' disabled'}>My garage frame (${ready ? 'earns credits' : 'parts missing'})</option>`
     + `<option value="${LOANER_CHOICE}">Scrap dealer's loaner (earns half)</option>` : '')
     + `<option value="${MY_POD}">Free build (${escapeHtml(workshop.name)})</option>`
-    + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    + frameOptions();
   let saved = load(POD_CHOICE_KEY, MY_POD);
   if (saved === GARAGE_CHOICE && !ready) saved = LOANER_CHOICE;
-  select.value = saved === MY_POD || (withGarage && [GARAGE_CHOICE, LOANER_CHOICE].includes(saved)) || PRESETS[saved] ? saved : MY_POD;
+  select.value = saved === MY_POD || (withGarage && [GARAGE_CHOICE, LOANER_CHOICE].includes(saved)) || FRAMES[saved] ? saved : MY_POD;
 }
 
 /**
@@ -50,7 +55,7 @@ export function choosePod(choice) {
   save(POD_CHOICE_KEY, choice);
   if (choice === GARAGE_CHOICE) return loadGaragePod();
   if (choice === LOANER_CHOICE) return loanerPod();
-  return choice === MY_POD || !PRESETS[choice] ? loadWorkshopPod() : { name: choice, spec: PRESETS[choice] };
+  return choice === MY_POD || !FRAMES[choice] ? loadWorkshopPod() : { name: choice, spec: FRAMES[choice] };
 }
 
 /** The pod picked last time on the title screen or in the lobby, or the workshop pod. */

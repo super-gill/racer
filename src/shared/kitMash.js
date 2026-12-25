@@ -100,29 +100,33 @@ export function mash(seed, { target, league = 0, from = null }) {
   const whims = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, Object.fromEntries(Object.keys(PARTS[slot]).map((id) => [id, r() * WHIM]))]));
   const theirs = Object.keys(PARTS.engines).filter((id) => PARTS.engines[id].maker === second && isSold('engines', id));
   const goal = Math.min(target, sensibleRating(first));
+  const [cockpit, left, right, accent, trim] = pick(PAINTS), base = from?.paint.base ?? cockpit;
+  // How it looks with these parts on. That is what it is to the air (shapes.js) too, so the search below asks every
+  // time, and gets the same whims each time.
+  const kitWith = (/** @type {any} */ parts) => {
+    const r = rng(seed ^ 0x2c1b3c6d), pick = (/** @type {any[]} */ list) => list[Math.floor(r() * list.length)];
+    // A standard part takes after its engine, as on any machine (makerLooks.js). A stock engine has no look, so there it is the second maker's.
+    const by = (/** @type {string} */ slot) => { const { maker } = PARTS[slot][parts[slot]]; return maker === 'stock' || parts[slot] === BASE_PARTS[slot] ? second : maker; };
+    const bit = (/** @type {string} */ maker, /** @type {number} */ odds) => (r() < odds ? [[pick(PIECES_BY[maker].bits), r(), r() * 14, 0.75 + r() * 0.25, pick([accent, left, right])]] : []);
+    const odd = was?.intake ?? pick(PIECES_BY[third].intakes), unlike = PIECES_BY[by('intakes')].intakes.filter((id) => id !== odd);
+    const engines = [
+      { intake: pick(unlike), tank: pick(PIECES_BY[by('tank')].tanks), detail: second, paint: from ? base : left, accent, fat: 1, bits: bit(second, 0.55) },
+      was ? { intake: was.intake, tank: was.tank, detail: was.detail, paint: was.paint ?? base, accent: from.paint.accent, fat: 0.95, bits: bit(was.detail, 0.8) }
+        : { intake: odd, tank: pick(PIECES_BY[third].tanks), detail: third, paint: right, accent, fat: 0.9 + r() * 0.1, bits: bit(third, 0.8) },
+    ];
+    if (from) engines[0].paint = right;
+    const body = from?.kit.body ?? pick(PIECES_BY[first].bodies), roofs = ROOFS[body] ?? [], small = makers.flatMap((m) => PIECES_BY[m].small);
+    const bits = roofs.length && small.length && r() < 0.7 ? [[pick(small), Math.floor(r() * roofs.length), pick([0, 20, 340]), 0.75 + r() * 0.25, pick([accent, right])]] : [];
+    return { on: Object.fromEntries(['hull', 'engines', 'intakes', 'tank'].map((slot) => [slot, parts[slot]])), painted: base, body, paint: from?.kit.paint ?? base, engines, bits };
+  };
   const parts = improve({ ...BASE_PARTS, hull: MAKER_HULLS[first], engines: pick(theirs) }, (tried) => SLOT_KEYS.reduce((sum, slot) => {
     const id = tried[slot], { maker } = PARTS[slot][id];
     if (slot === 'hull' || id === 'none') return sum;
     // The engines are the second maker's if at all possible: they are most of what there is to see.
     const whose = slot === 'engines' ? (maker === second ? -4 : 2) : makers.includes(maker) ? OURS : OTHERS;
     return sum + whose + newPrice(slot, id) / CREDITS[league] + whims[slot][id];
-  }, misfit(specOf(tried), goal, SLACK)));
-
-  const [cockpit, left, right, accent, trim] = pick(PAINTS), base = from?.paint.base ?? cockpit;
-  // A standard part takes after its engine, as on any machine (makerLooks.js). A stock engine has no look, so there it is the second maker's.
-  const by = (/** @type {string} */ slot) => { const { maker } = PARTS[slot][parts[slot]]; return maker === 'stock' || parts[slot] === BASE_PARTS[slot] ? second : maker; };
-  const bit = (/** @type {string} */ maker, /** @type {number} */ odds) => (r() < odds ? [[pick(PIECES_BY[maker].bits), r(), r() * 14, 0.75 + r() * 0.25, pick([accent, left, right])]] : []);
-  const odd = was?.intake ?? pick(PIECES_BY[third].intakes), unlike = PIECES_BY[by('intakes')].intakes.filter((id) => id !== odd);
-  const engines = [
-    { intake: pick(unlike), tank: pick(PIECES_BY[by('tank')].tanks), detail: second, paint: from ? base : left, accent, fat: 1, bits: bit(second, 0.55) },
-    was ? { intake: was.intake, tank: was.tank, detail: was.detail, paint: was.paint ?? base, accent: from.paint.accent, fat: 0.95, bits: bit(was.detail, 0.8) }
-      : { intake: odd, tank: pick(PIECES_BY[third].tanks), detail: third, paint: right, accent, fat: 0.9 + r() * 0.1, bits: bit(third, 0.8) },
-  ];
-  if (from) engines[0].paint = right;
-  const body = from?.kit.body ?? pick(PIECES_BY[first].bodies), roofs = ROOFS[body] ?? [], small = makers.flatMap((m) => PIECES_BY[m].small);
-  const bits = roofs.length && small.length && r() < 0.7 ? [[pick(small), Math.floor(r() * roofs.length), pick([0, 20, 340]), 0.75 + r() * 0.25, pick([accent, right])]] : [];
-  const kit = { on: Object.fromEntries(['hull', 'engines', 'intakes', 'tank'].map((slot) => [slot, parts[slot]])), painted: base, body, paint: from?.kit.paint ?? base, engines, bits };
+  }, misfit(specOf(tried, { kit: kitWith(tried) }), goal, SLACK)));
   const livery = { base, accent: from?.paint.accent ?? accent, trim, pattern: from?.paint.pattern ?? pick(PATTERNS), number: from?.paint.number ?? 2 + Math.floor(r() * 97),
     font: pick(['stencil', 'race']), metal: Math.round((0.2 + r() * 0.35) * 20) / 20, wear: 0.5 };
-  return { name: mashName(seed, { league, from }).name, spec: specOf(parts, { kit, livery }), makers };
+  return { name: mashName(seed, { league, from }).name, spec: specOf(parts, { kit: kitWith(parts), livery }), makers };
 }

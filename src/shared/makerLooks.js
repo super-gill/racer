@@ -1,6 +1,7 @@
 /**
  * Whose work each piece of a pod is, so what it looks like. The pieces mix freely: a Garrison turret behind Vellani
- * rings with a Deepcut tank is a pod somebody bolted together, and looks it. Looks only: nothing here touches a stat.
+ * rings with a Deepcut tank is a pod somebody bolted together, and looks it. It races like it too: how much air
+ * each piece meets and what it is made of come from here (shapes.js).
  *
  *   body    the hull's cockpit (makerBodies.js), or null for the plain painted one
  *   intake  the structure round the mouths of the engines (engineDress.js INTAKES), or null for a plain intake

@@ -5,10 +5,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE } from '../shared/podPresets.js';
+import { FRAMES } from '../shared/tryOuts.js';
+import { frameOptions } from './lobby.js';
 import { PodFactory } from './podFactory.js';
 import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
 import { podStats, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
 import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, newRollSeed, applyParts, TRIMS, TRIM_RANGE } from '../shared/parts.js';
+import { withShape } from '../shared/shapes.js';
 import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
@@ -143,7 +146,7 @@ function showPartTradeOffs(host) {
   host.appendChild(h);
   for (const [slot, label] of SLOTS) {
     const part = partIn(spec, slot), seed = spec.rolls?.[slot];
-    const { gains, costs } = describeStats(partStats(slot, part, seed), TUNING_DEFAULTS.overstressHeat, TUNING_DEFAULTS.flapTopHeat);
+    const { gains, costs } = describeStats(withShape(slot, spec.parts[slot], partStats(slot, part, seed)), TUNING_DEFAULTS.overstressHeat, TUNING_DEFAULTS.flapTopHeat);
     const roll = rollQuality(part, seed);
     const row = document.createElement('div');
     row.className = 'part-stat';
@@ -287,6 +290,7 @@ function queueRebuild() {
 /** Fits any part in a slot. A Backyard part rolls its stats once, now. */
 function fitPart(slot, id) {
   spec.parts[slot] = id;
+  if (slot === 'hull') delete spec.kit;            // another cockpit, so no longer drawn as the machine it was
   if (PARTS[slot][id].roll) spec.rolls[slot] = newRollSeed();
   else delete spec.rolls[slot];
   spec = sanitizeSpec(spec);
@@ -407,9 +411,9 @@ function loadSpec(next) {
 
 const presetSelect = $('preset');
 presetSelect.add(new Option('(custom)', ''));
-for (const name of Object.keys(PRESETS)) presetSelect.add(new Option(name, name));
+presetSelect.insertAdjacentHTML('beforeend', frameOptions());
 presetSelect.value = 'Redline Special';
-presetSelect.addEventListener('change', () => { if (presetSelect.value) loadSpec(PRESETS[presetSelect.value]); });
+presetSelect.addEventListener('change', () => { if (presetSelect.value) loadSpec(FRAMES[presetSelect.value]); });
 
 document.getElementById('btn-random').onclick = () => { presetSelect.value = ''; loadSpec(randomSpec()); };
 document.getElementById('btn-copy').onclick = async () => {
@@ -436,7 +440,7 @@ function showMyPod() {
   let choice = WORKSHOP_CHOICE;
   try { choice = storage.getItem(POD_CHOICE_KEY) ?? WORKSHOP_CHOICE; } catch { /* storage blocked */ }
   document.getElementById('my-pod').textContent = choice === GARAGE_CHOICE ? GARAGE_POD_NAME : choice === LOANER_CHOICE ? LOANER_NAME
-    : PRESETS[choice] ? choice : `Free build (${readMyPod().name})`;
+    : FRAMES[choice] ? choice : `Free build (${readMyPod().name})`;
 }
 showMyPod();
 
@@ -451,7 +455,7 @@ document.getElementById('btn-mine').onclick = () => {
 };
 document.getElementById('btn-load-mine').onclick = () => {
   const mine = readMyPod();
-  presetSelect.value = PRESETS[mine.name] ? mine.name : '';
+  presetSelect.value = FRAMES[mine.name] ? mine.name : '';
   loadSpec(mine.spec);
   toast(`Loaded ${mine.name}`);
 };
@@ -469,5 +473,5 @@ setView('turntable');
 frame();
 
 // Developer hook, e.g. __workshop.load('Bluebird') or __workshop.view('race').
-/** @type {any} */ (window).__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec, eye: () => camera.position.toArray(),
+/** @type {any} */ (window).__workshop = { load: (name) => loadSpec(FRAMES[name]), view: setView, spec: () => spec, eye: () => camera.position.toArray(),
   afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; }, vents: (on) => { ventsWanted = on; } };

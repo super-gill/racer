@@ -61,11 +61,11 @@ export const MAKER_DEALS = {
 /** The lowest league with works drives, and what each maker lends: a pod's parts, inside that league's rating limit. */
 export const WORKS_FROM = 3;
 export const WORKS_DRIVES = {
-  garrison: { name: 'Warden Guards', number: 1, pattern: 'stripes', parts: { hull: 'citadel', engines: 'guards', compressor: 'depot', intakes: 'cone', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals',
+  garrison: { name: 'Warden Guards', number: 1, pattern: 'stripes', parts: { hull: 'citadel', engines: 'guards', compressor: 'depot', intakes: 'ram', nozzle: 'vortex', flaps: 'shutters', airBrakes: 'petals',
     fins: 'swept', tank: 'long' } },
-  deepcut: { name: 'Foreman Special', number: 2, pattern: 'hazard', parts: { hull: 'mole', engines: 'foreman', compressor: 'high', intakes: 'cone', nozzle: 'cryo', flaps: 'shutters', airBrakes: 'petals',
-    fins: 'delta', tank: 'long' } },
-  vellani: { name: 'Corsa Ufficiale', number: 3, pattern: 'split', parts: { hull: 'manta', engines: 'corsa', compressor: 'stock', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals',
+  deepcut: { name: 'Foreman Special', number: 2, pattern: 'hazard', parts: { hull: 'mole', engines: 'foreman', compressor: 'high', intakes: 'ram', nozzle: 'cryo', flaps: 'shutters', airBrakes: 'petals',
+    fins: 'blades', tank: 'drop' } },
+  vellani: { name: 'Corsa Ufficiale', number: 3, pattern: 'split', parts: { hull: 'manta', engines: 'corsa', compressor: 'roots', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals',
     fins: 'swept', tank: 'long' } },
 };
 /** A maker's works pod as it lends it, set up for a championship's rule (cups.js) if there is one. */

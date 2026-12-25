@@ -7,6 +7,7 @@ import { BRANDS, sponsorDef } from '../shared/brands.js';
 import { MAKER_DEALS, MISSES_ALLOWED, SPONSOR_PAY, SPONSOR_RACES, SPOTS, freeSpots, sponsorLetters, sponsorPay, signSponsor, dropSponsor,
   makerOffers, signDeal, leaveDeal, loanItems, podiumBonus, worksSpec, WORKS_DRIVES } from '../shared/deals.js';
 import { PARTS, describeStats, partStats } from '../shared/parts.js';
+import { withShape } from '../shared/shapes.js';
 import { specWithAll } from '../shared/garage.js';
 import { ratingAsNew } from '../shared/podBuild.js';
 import { LEAGUES, leagueOf, leagueEntry, eventEntry } from '../shared/season.js';
@@ -48,7 +49,7 @@ const otherPart = (maker) => { const [, [slot, part]] = Object.entries(MAKER_DEA
 
 function specials(maker) {
   return `<div class="specials">${Object.entries(MAKER_DEALS[maker].parts).map(([slot, part]) => {
-    const { gains, costs } = describeStats(partStats(slot, PARTS[slot][part]));
+    const { gains, costs } = describeStats(withShape(slot, part, partStats(slot, PARTS[slot][part])));
     return `<div>${partPicture(slot, part)}<b>${escapeHtml(PARTS[slot][part].name)}</b>${changeLines({ better: gains, worse: costs })}</div>`;
   }).join('')}</div>`;
 }

@@ -1385,7 +1385,7 @@ const parts = {
     const story = await page.locator('.card-part', { has: page.locator('[data-do="buyused"]') }).first().locator('.blurb').textContent();
     const spare = await page.evaluate(async () => {
       const load = (path) => import(new URL(path, document.baseURI).href);
-      const [{ loadCareer }, { buyUsed }, { viewOf }, { garageSpec }, { looksOf }] = await Promise.all(['client/careerStore.js', 'shared/usedLot.js', 'shared/podBays.js', 'shared/garage.js', 'client/makerLooks.js'].map(load));
+      const [{ loadCareer }, { buyUsed }, { viewOf }, { garageSpec }, { looksOf }] = await Promise.all(['client/careerStore.js', 'shared/usedLot.js', 'shared/podBays.js', 'shared/garage.js', 'shared/makerLooks.js'].map(load));
       const c = loadCareer();
       c.bays = 5;
       const ok = buyUsed(c, c.lot[0].id).ok, pod = c.parked.at(-1), spec = garageSpec(viewOf(c, pod.id)), sold = looksOf(spec);
@@ -1572,7 +1572,7 @@ const parts = {
     // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
     const odd = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
-      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod, legendDriver }, { LEGENDS }, { PROTOTYPES, FORMULA }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/legends.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod, legendDriver }, { LEGENDS }, { PROTOTYPES, FORMULA }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('shared/makerLooks.js'), from('shared/racers.js'), from('shared/legends.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
       const wrong = [], base = structuredClone(PRESETS['Redline Special']);
       const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
       const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
