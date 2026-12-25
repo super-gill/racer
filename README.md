@@ -520,6 +520,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
+- **Scraping the ground:** in a hard turn the lower engine can touch the ground, as can the nose of one after a jump. It rides along the surface with sparks, dirt and dust, and leaves a scar that stays for the race, in replays too. Looks only (`src/client/scrape.js`, `groundTouch.js`): it costs no speed and no wear.
 - **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after a quarter of a second, and if something is hooked behind something, let through each other after one. Touching never turns a pod or makes it spin faster: a pod swung round by a stall is stopped by the one it swings into.
 - **Pods give** (podGive.js): the engines and the cockpit hang together on cables, so when another pod shoves one sideways, that part goes first and pulls the rest of the pod after it. The cockpit swings up to 2.2 units out of its place and an engine up to 0.9; only past that is the whole pod shoved. Only other pods do this, not walls, rocks or turning.
 - **Tangled?** Tap slide catch to kick free (section 4.4).
@@ -1039,6 +1040,9 @@ pod-racer/
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Canyon)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
+    scrape.js             something dragging along the ground: sparks, dirt, dust and a scar. For anything, not only pods
+    scars.js              the scars: one draw call, kept for the whole race, and put back when a replay skips
+    groundTouch.js        where a pod's engines and cockpit touch the ground, and keeping them out of it
     grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
     splutter.js           engines cutting out and catching on the last of the fuel: looks and sound only
     crashLanding.js       how a pod with dead engines comes down, skips and skids
@@ -1187,7 +1191,7 @@ GitHub runs all of them on every pull request.
 | 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0 |
 | 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0 |
 | 0.89 | Rivals on the hulls they look like, with parts to suit their maker and league. Done in 0.89.0. Next: racing it, then the tuning pass |
-| 0.92 | Tangled pods: parts that give when shoved, and a kick to get free. Done in 0.92.0 |
+| 0.94 | Tangled pods: parts that give when shoved, and a kick to get free. Done in 0.94.0 |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |

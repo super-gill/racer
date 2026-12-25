@@ -5,7 +5,7 @@
 import { setupRaceFromRoster, pods, standings, IDLE_INPUT } from '../shared/race.js';
 import { drainEvents } from '../shared/events.js';
 import { applyTuning } from '../shared/tuning.js';
-import { clearScorchMarks } from './effects.js';
+import { clearGroundMarks } from './effects.js';
 import { toast } from './hud.js';
 import { buildTuningPanel, setHostTuning, refreshTuningPanel } from './tuningPanel.js';
 import { readLocalInput, anyKeyDown, resetSystems } from './input.js';
@@ -44,7 +44,7 @@ export function startLan() {
         ? 'Standings in the lobby once everyone has finished' : 'Back to the lobby once everyone has finished';
       showWorld();
       buildViews();
-      clearScorchMarks();
+      clearGroundMarks();
       drainEvents();
       const mine = msg.roster.find((r) => r.playerId === net.playerId);
       client.localPod = mine ? pods.find((p) => p.id === mine.id) : null;
