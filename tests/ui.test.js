@@ -31,7 +31,8 @@ const check = (name, ok, detail = '') => {
 
 async function launch() {
   // Software drawing: slow, but the same on every machine, with or without a graphics card.
-  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
+  // Sound goes nowhere rather than to the machine's sound device: a build machine has none, and Chrome reports that as an error on the page.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required'];
   for (const channel of ['chrome', 'msedge']) {
     try { return await chromium.launch({ channel, args }); } catch (err) { if (channel === 'msedge') throw err; }
   }
