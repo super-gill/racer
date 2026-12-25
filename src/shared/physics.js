@@ -16,7 +16,7 @@ import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
 import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.js';
-import { buildOf, ramPush, roughFelt, tanksOn, bulkDrag } from './podBuild.js';
+import { buildOf, ramPush, roughFelt, tanksOn, wallDrag } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush, reheatWear } from './flaps.js';
 import { updateWater, waterPush, waterCooling } from './water.js';
 import { burnFuel, crossfeed } from './fuelTanks.js';
@@ -213,7 +213,7 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   // pod's slipstream and raised by open air brakes (aero.js); both act along the travel, so neither turns the pod.
   const speed = pod.speed;
   const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod) * (tanksOn(pod) ? build.dropDrag : 1);
-  const drag = (T.linearDrag + T.quadDrag * speed + bulkDrag(build, speed)) * air * (1 + T.roughDrag * rough) + T.turnDrag * build.turnDrag * Math.abs(pod.angVel);
+  const drag = (T.linearDrag + T.quadDrag * speed + wallDrag(build, speed)) * air * (1 + T.roughDrag * rough) + T.turnDrag * build.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 

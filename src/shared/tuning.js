@@ -22,8 +22,8 @@ export const TUNING_DEFAULTS = {
   lateralGrip: 3.5,        // how fast sideways sliding is killed (low = drifty)
   linearDrag: 0.25,
   quadDrag: 0.004,         // drag that grows with speed, sets top speed
-  bulkDrag: 0.007,         // extra speed drag of a frame twice as bulky as stock, above bulkSpeed; a sleek one saves it (podBuild.js bulkDrag)
-  bulkSpeed: 95,           // speed where bulk starts to matter: a stock frame flat out without the afterburner (units/s, 665 km/h on the HUD)
+  wallDrag: 0.0025,        // the wall of air: extra drag for each unit/s past it, squared (podBuild.js wallDrag)
+  wallSpeed: 104,          // speed where the stock hull meets it (units/s, 728 km/h on the HUD); other hulls sooner or later (parts.js)
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
   buildEffect: 1,          // how much a pod's parts change its handling; 0 = all the same (podBuild.js, parts.js)
   // Aero (aero.js): slipstream, jet wash, compressor stalls, air brakes
@@ -189,8 +189,8 @@ export const TUNING_META = [
   ['Handling', 'quadDrag', 'Drag (speed)', 0, 0.02, 0.0005],
   ['Handling', 'turnDrag', 'Turn drag', 0, 0.3, 0.005],
   ['Handling', 'buildEffect', 'Frame build effect', 0, 2, 0.05],
-  ['Aero', 'bulkDrag', 'Bulky frames: drag at speed', 0, 0.02, 0.0005],
-  ['Aero', 'bulkSpeed', 'Bulky frames: from speed', 0, 150, 1],
+  ['Aero', 'wallDrag', 'Wall of air: drag past it', 0, 0.01, 0.0001],
+  ['Aero', 'wallSpeed', 'Wall of air: from speed', 50, 200, 1],
   ['Aero', 'draftDrag', 'Slipstream: drag saved', 0, 0.6, 0.01],
   ['Aero', 'slipLength', 'Slipstream: length', 10, 150, 1],
   ['Aero', 'slipWidth', 'Slipstream: width behind', 1, 10, 0.1],

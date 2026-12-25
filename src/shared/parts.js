@@ -41,6 +41,8 @@
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
 
+import { SPEED_DISPLAY } from './config.js';
+import { TUNING_DEFAULTS } from './tuning.js';
 import { legendDef } from './legends.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
@@ -83,82 +85,83 @@ const FORMULA_LOOK = { spacing: 2.0, distance: 6.6, tether: 'cables', coupling: 
  */
 export const PARTS = {
   // The hull is the pod: who built it, how tough and heavy it is, how it is tied to its engines, and one thing it does that
-  // no other does. bulk: how big a hole it makes in the air next to the Redline, which only counts at speed (bulkDrag in podBuild.js). price, on any part: what it costs new, in place of its maker's going rate (garage.js). made: only ever sold or lent with the pod it is on.
+  // no other does. wall: how much sooner or later than the Redline it meets the wall of air (wallDrag in podBuild.js), which is what league it is good for: Yard about
+  // -0.12, Territory -0.08, Homeworld 0, Sector 0.06 to 0.09, Grand Circuit about 0.18. price, on any part: what it costs new, in place of its maker's going rate (garage.js). made: only ever sold or lent with the pod it is on.
   hull: {
     redline: { name: 'Redline', maker: 'stock', price: 770, blurb: 'The all-round baseline.',
       look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
     tractor: { name: 'Tractor seat', maker: 'backyard', price: 440, blurb: 'A seat, a roll cage and somebody\'s best intentions. No two are alike.',
-      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none', shape: 'tub', length: 2.8, width: 1.1 }, stats: { bulk: 0.4 },
+      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none', shape: 'tub', length: 2.8, width: 1.1 }, stats: { wall: -0.12 },
       roll: { mass: [-0.07, 0.02], drag: [-0.03, 0.03], turn: [-0.03, 0.08], damping: [-0.18, 0], toughness: [-0.08, 0.05], cockpitDamage: [0.75, 1.3] } },
     turret: { name: 'Gun turret', maker: 'garrison', price: 1700, blurb: 'The guns are gone, the attitude stayed. You shove rivals; they do not shove you. Heavy.',
       look: { spacing: 1.9, distance: 7.4, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.6, width: 1.15 },
-      stats: { shove: 0.8, mass: 0.05, drag: 0.01, damping: 0.05, toughness: 0.06, cockpitDamage: 0.75, bulk: 0.35 } },
+      stats: { shove: 0.8, mass: 0.05, drag: 0.01, damping: 0.05, toughness: 0.06, cockpitDamage: 0.75, wall: -0.08 } },
     tug: { name: 'Tug wheelhouse', maker: 'shipyard', price: 1500, blurb: 'Built for weather. Rides over rough ground and stones that would stop another frame. As sleek as a shed, which tells once you are going fast.',
       look: { spacing: 2.2, distance: 7.6, tether: 'struts', coupling: 'cable', shape: 'tub', length: 3.6, width: 1.0 },
-      stats: { rough: -0.6, mass: 0.01, drag: 0.01, damping: 0.05, cockpitDamage: 0.9, bulk: 0.45 } },
+      stats: { rough: -0.6, mass: 0.01, drag: 0.01, damping: 0.05, cockpitDamage: 0.9, wall: -0.08 } },
     digger: { name: 'Digger cab', maker: 'deepcut', price: 1900, blurb: 'Rated for falling rock. Shrugs off hits that would finish anything else, and shelters the engines too. Slow, and slower still next to the quick ones.',
       look: { spacing: 2.3, distance: 7.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.3, width: 1.05 },
-      stats: { cockpitDamage: 0.55, engineDamage: 0.7, toughness: 0.12, mass: 0.05, drag: 0.02, damping: 0.05, bulk: 0.5 } },
+      stats: { cockpitDamage: 0.55, engineDamage: 0.7, toughness: 0.12, mass: 0.05, drag: 0.02, damping: 0.05, wall: -0.075 } },
     chopper: { name: 'Helicopter cabin', maker: 'boneyard', price: 2500, blurb: 'Still thinks it can fly. Steers in the air and sets you down straight. Mostly window.',
       look: { spacing: 2.0, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 0.9 },
-      stats: { air: 3, mass: -0.01, drag: -0.005, toughness: -0.02, cockpitDamage: 1.05, bulk: 0.1 } },
+      stats: { air: 3, mass: -0.01, drag: -0.005, toughness: -0.02, cockpitDamage: 1.05, wall: -0.015 } },
     tourer: { name: 'Grand tourer', maker: 'coach', price: 4500, blurb: 'Beaten out by hand over a wooden buck. Sits in another frame\'s slipstream like a guest at dinner.',
       look: { spacing: 1.9, distance: 7.2, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
-      stats: { draft: 0.8, drag: -0.02, mass: 0.01, toughness: -0.02, cockpitDamage: 1.1, bulk: -0.2 } },
+      stats: { draft: 0.8, drag: -0.02, mass: 0.01, toughness: -0.02, cockpitDamage: 1.1, wall: 0.06 } },
     bubble: { name: 'Glass bubble', maker: 'lab', price: 6000, blurb: 'Turns on a coin, because there is nothing to it. Do not hit anything. Do not let anything hit you.',
       look: { spacing: 2.1, distance: 6.2, tether: 'cables', coupling: 'none', shape: 'teardrop', length: 3.5, width: 0.9 },
-      stats: { turn: 0.12, mass: -0.07, drag: -0.01, damping: -0.06, toughness: -0.12, cockpitDamage: 1.7, bulk: -0.1 } },
+      stats: { turn: 0.12, mass: -0.07, drag: -0.01, damping: -0.06, toughness: -0.12, cockpitDamage: 1.7, wall: 0.055 } },
     teardrop: { name: 'Teardrop', maker: 'vellani', price: 6650, blurb: 'Sculpted, polished and not to be leaned on. Slips through the air like nothing else, and the faster you go the more it pays.',
       look: { spacing: 2.0, distance: 6.6, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.88 },
-      stats: { drag: -0.035, mass: -0.05, toughness: -0.08, cockpitDamage: 1.35, bulk: -0.3 } },
+      stats: { drag: -0.035, mass: -0.05, toughness: -0.08, cockpitDamage: 1.35, wall: 0.08 } },
     faithful: { name: 'Old Faithful', maker: 'stock', price: 900, made: true, blurb: 'It came with the hangar. Heavy, steady, and it forgives a great deal.',
       look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.2, width: 1.25 },
-      stats: { turn: -0.05, damping: 0.1, toughness: 0.08, mass: 0.05, drag: 0.02, cockpitDamage: 0.85, bulk: 0.45 } },
+      stats: { turn: -0.05, damping: 0.1, toughness: 0.08, mass: 0.05, drag: 0.02, cockpitDamage: 0.85, wall: -0.11 } },
     // The prototypes the makers lend (deals.js): their quirk, on something as light as a Teardrop.
     citadel: { name: 'Citadel', maker: 'garrison', price: 6000, made: true, blurb: 'What Garrison builds when nobody is asking for a receipt. All of the shove, none of the weight.',
       look: PROTOTYPE_LOOK,
-      stats: { shove: 0.8, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, bulk: -0.2 } },
+      stats: { shove: 0.8, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, wall: 0.09 } },
     mole: { name: 'Mole', maker: 'deepcut', price: 6000, made: true, blurb: 'It digs its own tunnels. A wall is only a suggestion.',
       look: PROTOTYPE_LOOK,
-      stats: { engineDamage: 0.7, cockpitDamage: 0.65, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, bulk: -0.15 } },
+      stats: { engineDamage: 0.7, cockpitDamage: 0.65, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, wall: 0.07 } },
     manta: { name: 'Manta', maker: 'vellani', price: 7000, made: true, blurb: 'A flying wing you sit in. Not for sale at any price, and they do like being asked.',
       look: PROTOTYPE_LOOK,
-      stats: { drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, bulk: -0.15 } },
+      stats: { drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, wall: 0.075 } },
     champion: { name: 'Champion', maker: 'backyard', price: 5500, made: true, blurb: 'Somebody\'s whole winter. The welds are straight, the seat is not off a tractor, and nobody can say where the money came from.',
-      look: PROTOTYPE_LOOK, stats: { mass: -0.07, drag: -0.025, turn: 0.1, damping: -0.1, toughness: -0.05, cockpitDamage: 1.2, bulk: -0.15 } },
+      look: PROTOTYPE_LOOK, stats: { mass: -0.07, drag: -0.025, turn: 0.1, damping: -0.1, toughness: -0.05, cockpitDamage: 1.2, wall: 0.07 } },
     launch: { name: 'Admiral', maker: 'shipyard', price: 6000, made: true, blurb: 'Varnished, brass bound and quick. It takes rough ground the way it used to take a swell.',
-      look: PROTOTYPE_LOOK, stats: { rough: -0.6, mass: -0.04, drag: -0.03, turn: 0.06, damping: -0.06, toughness: -0.04, cockpitDamage: 1.15, bulk: -0.15 } },
+      look: PROTOTYPE_LOOK, stats: { rough: -0.6, mass: -0.04, drag: -0.03, turn: 0.06, damping: -0.06, toughness: -0.04, cockpitDamage: 1.15, wall: 0.07 } },
     dart: { name: 'Dart', maker: 'boneyard', price: 6000, made: true, blurb: 'The front of something that was never declared. Goes where you point it, on the ground or off it.',
-      look: PROTOTYPE_LOOK, stats: { air: 3, mass: -0.05, drag: -0.03, turn: 0.06, damping: -0.1, toughness: -0.05, cockpitDamage: 1.2, bulk: -0.2 } },
+      look: PROTOTYPE_LOOK, stats: { air: 3, mass: -0.05, drag: -0.03, turn: 0.06, damping: -0.1, toughness: -0.05, cockpitDamage: 1.2, wall: 0.085 } },
     gyro: { name: 'X-9', maker: 'lab', price: 7000, made: true, blurb: 'X-1 to X-8 are not discussed. Turns before you have decided to.',
-      look: PROTOTYPE_LOOK, stats: { turn: 0.15, mass: -0.07, drag: -0.02, damping: -0.1, toughness: -0.1, cockpitDamage: 1.5, bulk: -0.15 } },
+      look: PROTOTYPE_LOOK, stats: { turn: 0.15, mass: -0.07, drag: -0.02, damping: -0.1, toughness: -0.1, cockpitDamage: 1.5, wall: 0.075 } },
     comet: { name: 'Comet', maker: 'coach', price: 7000, made: true, blurb: 'One was ordered. The customer has not been seen since, but the cheque was good. Rides in a slipstream like a letter in an envelope.',
-      look: PROTOTYPE_LOOK, stats: { draft: 0.8, mass: -0.04, drag: -0.035, turn: 0.05, damping: -0.06, toughness: -0.05, cockpitDamage: 1.2, bulk: -0.2 } },
+      look: PROTOTYPE_LOOK, stats: { draft: 0.8, mass: -0.04, drag: -0.035, turn: 0.05, damping: -0.06, toughness: -0.05, cockpitDamage: 1.2, wall: 0.09 } },
     // The formula frames (kitbash.js FORMULA): built for the top league, sleek above all and easily broken, each with a little of what its maker is known for. Sold whole (podBays.js), never loose.
-    stiletto: { name: 'Stiletto', maker: 'vellani', price: 16000, made: true, blurb: 'The quickest thing in a straight line that anyone will sell you. Do not touch anything with it.',
-      look: FORMULA_LOOK, stats: { drag: -0.05, mass: -0.06, turn: 0.04, damping: -0.06, toughness: -0.12, cockpitDamage: 1.6, bulk: -0.5 } },
-    halberd: { name: 'Halberd', maker: 'garrison', price: 14500, made: true, blurb: 'Garrison was asked to build something light. This is as light as Garrison gets, and it still wins an argument.',
-      look: FORMULA_LOOK, stats: { shove: 0.3, drag: -0.04, mass: -0.04, turn: 0.03, damping: -0.04, toughness: -0.08, cockpitDamage: 1.3, bulk: -0.42 } },
-    trapeze: { name: 'Trapeze', maker: 'lab', price: 15500, made: true, blurb: 'Turns inside anything else on the grid. The Lab would like it back in one piece, for once.',
-      look: FORMULA_LOOK, stats: { turn: 0.11, drag: -0.035, mass: -0.07, damping: -0.08, toughness: -0.13, cockpitDamage: 1.6, bulk: -0.44 } },
-    swallow: { name: 'Swallow', maker: 'coach', price: 15500, made: true, blurb: 'Nine months, two hammers. Tucks in behind another frame and stays there until it is time to leave.',
-      look: FORMULA_LOOK, stats: { draft: 0.4, drag: -0.045, mass: -0.05, turn: 0.04, damping: -0.05, toughness: -0.1, cockpitDamage: 1.4, bulk: -0.47 } },
-    swordfish: { name: 'Swordfish', maker: 'boneyard', price: 15000, made: true, blurb: 'A wing, a seat and a rumour. Steers in the air and does not mind being there.',
-      look: FORMULA_LOOK, stats: { air: 2, drag: -0.045, mass: -0.06, turn: 0.04, damping: -0.08, toughness: -0.1, cockpitDamage: 1.45, bulk: -0.46 } },
-    skimmer: { name: 'Skimmer', maker: 'shipyard', price: 14500, made: true, blurb: 'Skips over rough ground on its floats like a flat stone. Not to be put in water.',
-      look: FORMULA_LOOK, stats: { rough: -0.35, drag: -0.04, mass: -0.05, turn: 0.03, damping: -0.05, toughness: -0.09, cockpitDamage: 1.35, bulk: -0.44 } },
-    corebit: { name: 'Corebit', maker: 'deepcut', price: 14500, made: true, blurb: 'Deepcut calls it a survey tool. It has surveyed every Grounds there is, at some speed.',
-      look: FORMULA_LOOK, stats: { engineDamage: 0.85, drag: -0.04, mass: -0.045, turn: 0.03, damping: -0.05, toughness: -0.08, cockpitDamage: 1.3, bulk: -0.43 } },
-    dragonfly: { name: 'Dragonfly', maker: 'backyard', price: 14000, made: true, blurb: 'Spruce, linen and forty evenings. It weighs nothing, and nothing is what is between you and the wall.',
-      look: FORMULA_LOOK, stats: { drag: -0.035, mass: -0.09, turn: 0.07, damping: -0.1, toughness: -0.13, cockpitDamage: 1.65, bulk: -0.43 } },
-    sidecar: { name: 'Sidecar', maker: 'team', price: 14500, made: true, blurb: 'Crooked Mile Racing sat the pilot off to one side to see what would happen. It won, so nobody has moved the seat.',
-      look: FORMULA_LOOK, stats: { drag: -0.042, mass: -0.06, turn: 0.07, damping: -0.09, toughness: -0.1, cockpitDamage: 1.4, bulk: -0.45 } },
-    boxkite: { name: 'Box Kite', maker: 'team', price: 14500, made: true, blurb: 'The Kite Club meets on Thursdays. It holds on in a corner like nothing else and needs a firm hand in a wind.',
-      look: FORMULA_LOOK, stats: { drag: -0.035, mass: -0.07, turn: 0.09, damping: -0.06, toughness: -0.11, cockpitDamage: 1.5, bulk: -0.41 } },
-    lantern: { name: 'Lantern', maker: 'team', price: 15000, made: true, blurb: 'The Lamplighters only test at night. Calm, steady and very hard to follow.',
-      look: FORMULA_LOOK, stats: { drag: -0.045, mass: -0.05, turn: 0.02, damping: 0.02, toughness: -0.09, cockpitDamage: 1.35, bulk: -0.46 } },
-    hearsay: { name: 'Hearsay', maker: 'team', price: 12000, made: true, blurb: 'Last year\'s Stiletto with an engine off last year\'s Swallow, and no questions asked. Second Hand Racing says it is nearly as good. It is.',
-      look: FORMULA_LOOK, stats: { drag: -0.04, mass: -0.05, turn: 0.03, damping: -0.06, toughness: -0.1, cockpitDamage: 1.45, bulk: -0.42 } },
+    stiletto: { name: 'Stiletto', maker: 'vellani', price: 21000, made: true, blurb: 'The quickest thing in a straight line that anyone will sell you. Do not touch anything with it.',
+      look: FORMULA_LOOK, stats: { drag: -0.05, mass: -0.06, turn: 0.04, damping: -0.06, toughness: -0.12, cockpitDamage: 1.6, wall: 0.195 } },
+    halberd: { name: 'Halberd', maker: 'garrison', price: 19500, made: true, blurb: 'Garrison was asked to build something light. This is as light as Garrison gets, and it still wins an argument.',
+      look: FORMULA_LOOK, stats: { shove: 0.3, drag: -0.04, mass: -0.04, turn: 0.03, damping: -0.04, toughness: -0.08, cockpitDamage: 1.3, wall: 0.17 } },
+    trapeze: { name: 'Trapeze', maker: 'lab', price: 20500, made: true, blurb: 'Turns inside anything else on the grid. The Lab would like it back in one piece, for once.',
+      look: FORMULA_LOOK, stats: { turn: 0.11, drag: -0.035, mass: -0.07, damping: -0.08, toughness: -0.13, cockpitDamage: 1.6, wall: 0.175 } },
+    swallow: { name: 'Swallow', maker: 'coach', price: 20500, made: true, blurb: 'Nine months, two hammers. Tucks in behind another frame and stays there until it is time to leave.',
+      look: FORMULA_LOOK, stats: { draft: 0.4, drag: -0.045, mass: -0.05, turn: 0.04, damping: -0.05, toughness: -0.1, cockpitDamage: 1.4, wall: 0.185 } },
+    swordfish: { name: 'Swordfish', maker: 'boneyard', price: 20000, made: true, blurb: 'A wing, a seat and a rumour. Steers in the air and does not mind being there.',
+      look: FORMULA_LOOK, stats: { air: 2, drag: -0.045, mass: -0.06, turn: 0.04, damping: -0.08, toughness: -0.1, cockpitDamage: 1.45, wall: 0.185 } },
+    skimmer: { name: 'Skimmer', maker: 'shipyard', price: 19500, made: true, blurb: 'Skips over rough ground on its floats like a flat stone. Not to be put in water.',
+      look: FORMULA_LOOK, stats: { rough: -0.35, drag: -0.04, mass: -0.05, turn: 0.03, damping: -0.05, toughness: -0.09, cockpitDamage: 1.35, wall: 0.175 } },
+    corebit: { name: 'Corebit', maker: 'deepcut', price: 19500, made: true, blurb: 'Deepcut calls it a survey tool. It has surveyed every Grounds there is, at some speed.',
+      look: FORMULA_LOOK, stats: { engineDamage: 0.85, drag: -0.04, mass: -0.045, turn: 0.03, damping: -0.05, toughness: -0.08, cockpitDamage: 1.3, wall: 0.17 } },
+    dragonfly: { name: 'Dragonfly', maker: 'backyard', price: 19000, made: true, blurb: 'Spruce, linen and forty evenings. It weighs nothing, and nothing is what is between you and the wall.',
+      look: FORMULA_LOOK, stats: { drag: -0.035, mass: -0.09, turn: 0.07, damping: -0.1, toughness: -0.13, cockpitDamage: 1.65, wall: 0.17 } },
+    sidecar: { name: 'Sidecar', maker: 'team', price: 19500, made: true, blurb: 'Crooked Mile Racing sat the pilot off to one side to see what would happen. It won, so nobody has moved the seat.',
+      look: FORMULA_LOOK, stats: { drag: -0.042, mass: -0.06, turn: 0.07, damping: -0.09, toughness: -0.1, cockpitDamage: 1.4, wall: 0.18 } },
+    boxkite: { name: 'Box Kite', maker: 'team', price: 19500, made: true, blurb: 'The Kite Club meets on Thursdays. It holds on in a corner like nothing else and needs a firm hand in a wind.',
+      look: FORMULA_LOOK, stats: { drag: -0.035, mass: -0.07, turn: 0.09, damping: -0.06, toughness: -0.11, cockpitDamage: 1.5, wall: 0.165 } },
+    lantern: { name: 'Lantern', maker: 'team', price: 20000, made: true, blurb: 'The Lamplighters only test at night. Calm, steady and very hard to follow.',
+      look: FORMULA_LOOK, stats: { drag: -0.045, mass: -0.05, turn: 0.02, damping: 0.02, toughness: -0.09, cockpitDamage: 1.35, wall: 0.185 } },
+    hearsay: { name: 'Hearsay', maker: 'team', price: 17000, made: true, blurb: 'Last year\'s Stiletto with an engine off last year\'s Swallow, and no questions asked. Second Hand Racing says it is nearly as good. It is.',
+      look: FORMULA_LOOK, stats: { drag: -0.04, mass: -0.05, turn: 0.03, damping: -0.06, toughness: -0.1, cockpitDamage: 1.45, wall: 0.17 } },
     // A legendary pod's own: all it does is in legends.js.
     legend: { name: 'The frame itself', maker: 'stock', price: 3000, made: true, blurb: 'There is only the one.',
       look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
@@ -517,7 +520,7 @@ export const engineAir = (spec) => (!spec?.build || asSold(spec.build) ? null
  * Multiplying stats (the *Damage ones) are stored as a factor; the rest as an amount added to 1.
  */
 export const STAT_WORDS = {
-  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], bulk: ['bulk (drag at high speed)', -1],
+  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], wall: ['wall of air', 1],
   draft: ['tow', 1], washHeat: ['heat from wash', -1], stall: ['stall risk', -1],
   airBrake: ['air brake drag', 1], airBrakeRate: ['air brake speed', 1],
   grip: ['grip', 1], turn: ['turning', 1], damping: ['stability', 1], toughness: ['crash toughness', 1],
@@ -535,6 +538,9 @@ export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
 
 /** A stat's change as a signed fraction (0.1 = 10% more), whichever way it is stored. */
 const change = (key, v) => (MULTIPLY_STATS.has(key) ? v - 1 : v);
+
+/** Where a hull meets the wall of air (podBuild.js wallDrag) as the HUD shows speed, from its build stat. */
+export const wallKmh = (wall) => Math.round(TUNING_DEFAULTS.wallSpeed * wall * SPEED_DISPLAY);
 
 /** Ram works both ways, so it takes two phrases: what it does at top speed, and from a standstill. */
 export function ramWords(d) {
@@ -555,6 +561,7 @@ export function describeStats(stats, redLineAt = 0.85, coolerAt = 0.6) {
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
     else if (key === 'flapTop') text = `runs at ${Math.round((coolerAt + d) * 100)}% heat`;
+    else if (key === 'wall') text = `${STAT_WORDS.wall[0]} at ${wallKmh(1 + d)} km/h`;
     else if (key === 'water') text = `${Math.round(d * 10) / 10} ${words[0]}`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
     else if (key === 'ram') {
