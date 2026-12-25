@@ -261,7 +261,7 @@ export const grit = {
     }
   },
 
-  /** Part of a pod dragging along the ground at x, z with its engines off: sparks and dirt. amount: how many, on average. */
+  /** Something dragging along the ground at x, z: sparks and dirt. amount: how many, on average. */
   scrape(x, z, vx, vz, amount) {
     amount *= share(x, z);
     for (let n = some(amount); n > 0; n--) {
@@ -270,6 +270,15 @@ export const grit = {
         randRange(0.02, 0.045), randRange(0.15, 0.5), Math.random() < 0.3 ? COLORS.boost : COLORS.spark, 1);
     }
     this.kickUp(x, z, vx, vz, amount * 0.6);
+  },
+
+  /** Something dug into the ground at x, z: clods of it thrown up. amount: how many, on average. */
+  clods(x, z, vx, vz, amount) {
+    for (let n = some(amount * share(x, z)); n > 0; n--) {
+      const keep = randRange(0.35, 0.8);
+      scrap(x + randRange(-0.4, 0.4), 0.2, z + randRange(-0.4, 0.4), vx * keep + randRange(-6, 6), randRange(5, 14), vz * keep + randRange(-6, 6),
+        randRange(0.06, 0.2), new THREE.Color().setRGB(.../** @type {[number, number, number]} */ (shaded(Math.random() < 0.5 ? COLORS.dust : rockTint())), THREE.SRGBColorSpace), false);
+    }
   },
 
   /** A pod came down on the ground after a jump, or a boulder did: stones out in a ring. */
