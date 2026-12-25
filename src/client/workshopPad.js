@@ -24,7 +24,7 @@ function switchBar() {
 
 /** Every frame. turning: the close-up, where the pod can be turned. Returns true while the right stick or a trigger moves the camera. */
 export function workshopPad(dt, camera, target, turning, { minDistance, maxDistance }) {
-  const pressed = pollPad(), step = menuStep(true, performance.now() / 1000), at = focused();
+  const pressed = pollPad(), step = menuStep(true, dt), at = focused();
   document.body.classList.toggle('on-pad', padInHand());
   if (pressed.has('r1') || pressed.has('l1')) switchBar();
   else if (pressed.has('circle')) {
