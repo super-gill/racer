@@ -13,3 +13,14 @@
 The one exception is the flying lesson (`src/client/flightLesson.js`), which holds the countdown, tops up the fuel and keeps the laps from running out, because it isn't a race.
 
 `tests/split.test.js` (in `npm test`) and `npm run test:ui split` check the first two on every pull request. If one fails, move the code; don't loosen the check.
+
+## The game's words
+
+Players and visitors never read "pod", "pod racer", "droid" or "Old Empire": those belong to somebody else. This covers the screens, README, changelog, pull requests and file names of what we publish.
+
+- The vehicle is a **frame** (or a machine, or a racer). Whoever flies it is a **pilot**. Racing is just racing.
+- Its parts keep their real names: engines, jets (rockets on a rocket one), cockpit, tethers, hull.
+- Many circuits are **Grounds**, but not all: there are stadiums, an oval, a loop, a pass. Places get named by different people, so a new one can have any name that suits it. A ranked event there is a **Trial** (`trialName` in `tracks.js`), a sprint is a **sprint** with Dash, Run or Bolt in its name. Pit crews have **bots**.
+- The game has no name yet: use `GAME_TITLE` (`src/shared/config.js`), never type one in.
+
+The code still says `pod` in its own names, and so do the saves (`pod-proto.` keys, the `PodRacer` save folder, the app id). Never rename the saved ones, or players lose their careers. `tests/words.test.js` checks the rest.

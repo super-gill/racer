@@ -6,15 +6,19 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { podContact } from './podShape.js';
-import { COLLISION_CIRCLES, FIXED_DT, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { rideOver } from './rideOver.js';
+import { podMass } from './podMass.js';
+import { caughtTooLong, noteCaught } from './tangle.js';
+import { gives, shareOf, shift } from './podGive.js';
+import { COLLISION_CIRCLES, FIXED_DT, DRY_CRUISE_POWER, IDLE_SPOOL } from './config.js';
 import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder, rockfalls } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
 import { emit } from './events.js';
 import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.js';
-import { buildOf, ramPush, roughFelt, tanksOn } from './podBuild.js';
+import { buildOf, ramPush, roughFelt, tanksOn, wallDrag } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush, reheatWear } from './flaps.js';
-import { updateWater, waterPush, waterCooling, waterWeight } from './water.js';
+import { updateWater, waterPush, waterCooling } from './water.js';
 import { burnFuel, crossfeed } from './fuelTanks.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
@@ -146,12 +150,6 @@ export function updateEngine(pod, engine, lever, dt) {
 }
 
 /**
- * Fuel is weight: a full tank makes the pod accelerate and turn more slowly. So is a heavy build (podBuild.js).
- * Water for the injection counts until it is spent (water.js). The weight is per unit of fuel, so a long-range tank filled up weighs more than a standard one.
- */
-export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY) + waterWeight(pod);
-
-/**
  * Roughly how much fuel the pod needs to finish the race without the afterburner.
  * Anything above this is fuel you can spend on afterburner. Read by the AI and shown on the HUD.
  * map: the fuel map to work it out for (fuelMap.js), the pod's current one by default.
@@ -215,13 +213,13 @@ export function stepPodPhysics(pod, controls, dt, held = false) {
   // pod's slipstream and raised by open air brakes (aero.js); both act along the travel, so neither turns the pod.
   const speed = pod.speed;
   const air = build.drag * flapDrag(pod) * draftDrag(pod) * airBrakeDrag(pod) * (tanksOn(pod) ? build.dropDrag : 1);
-  const drag = (T.linearDrag + T.quadDrag * speed) * air * (1 + T.roughDrag * rough) + T.turnDrag * build.turnDrag * Math.abs(pod.angVel);
+  const drag = (T.linearDrag + T.quadDrag * speed + wallDrag(build, speed)) * air * (1 + T.roughDrag * rough) + T.turnDrag * build.turnDrag * Math.abs(pod.angVel);
   pod.vx += ((fx * (thrustL + thrustR) - pod.vx * drag) / mass) * dt;
   pod.vy += ((fy * (thrustL + thrustR) - pod.vy * drag) / mass) * dt;
 
   // Grip: split velocity into forward and sideways, and bleed off the sideways part.
   // In the air there is almost no grip: the pod carries on the way it left the ramp.
-  const grip = T.lateralGrip * build.grip * (pod.z > 0 ? Math.min(0.8, T.airGrip * build.air) : 1) * (1 - (1 - T.roughGrip) * rough);
+  const grip = T.lateralGrip * build.grip * groundHold(pod, Math.min(0.8, T.airGrip * build.air)) * (1 - (1 - T.roughGrip) * rough);
   const forward = pod.vx * fx + pod.vy * fy;
   const sideways = (pod.vx * rx + pod.vy * ry) * Math.exp(-grip * dt);
   pod.vx = fx * forward + rx * sideways;
@@ -273,6 +271,11 @@ function clatter(pod, rough, garden, dt) {
   }
 }
 
+/** Up to this high (units) a pod still has some of the ground's grip, less the higher it is. */
+const GRIP_HEIGHT = 2;
+/** The share of its grip a pod has at its height. inAir: what is left well clear of the ground. */
+const groundHold = (pod, inAir) => (pod.z <= 0 ? 1 : pod.z >= GRIP_HEIGHT ? inAir : 1 + (inAir - 1) * pod.z / GRIP_HEIGHT);
+
 /** Lowest forward speed that launches off a ramp. Slower than this and the pod just rolls over it. */
 const MIN_JUMP_SPEED = 15;
 
@@ -302,6 +305,9 @@ export function updateHeight(pod, ox, oy, dt) {
   }
 }
 
+/** Coming down slower than SOFT_DROP (units/s, a hop over a downed pod) a crooked landing doesn't dig in; from HARD_DROP it does all it can. */
+const SOFT_DROP = 10.5, HARD_DROP = 18;
+
 /**
  * Touchdown. A pod that lands lined up with the way it is travelling carries on. One that lands
  * crooked (it was steered in the air, where there is no grip to bring the travel round with it)
@@ -315,7 +321,7 @@ function land(pod) {
   const drop = -pod.vz;
   pod.z = pod.vz = 0;
   emit('land', { pod, x: pod.x, y: pod.y, strength: drop, slip });
-  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
+  hitPod(pod, pod.x - fx * 4.4, pod.y - fy * 4.4, Math.min(slip * clamp((drop - SOFT_DROP) / (HARD_DROP - SOFT_DROP), 0, 1) / Math.max(1, buildOf(pod).air), fullWreckSpeed(pod)), 'Landed sideways', true);
 }
 
 /** A pod with its engines off for good: it glides, losing speed slowly, then crash lands and skids to a stop. */
@@ -324,7 +330,7 @@ export function stepDeadPod(pod, dt) {
   // In the air the drag grows with speed; the ground takes off the same speed every second, so it comes to a dead stop.
   const kept = gliding ? Math.exp(-tuning.coastDrag * dt) : speed > 0 ? Math.max(0, 1 - tuning.skidDrag * dt / speed) : 0;
   pod.vx *= kept; pod.vy *= kept;
-  if (gliding && !pod.coasting) pod.touchDown();
+  if (Number.isFinite(pod.touchSpeed) && !pod.coasting) pod.touchDown();     // slowed enough, or stopped short by what it hit
   pod.angVel *= Math.exp(-(!pod.coasting && speed > 5 ? 1.5 : 4) * dt);
   pod.heading = wrapAngle(pod.heading + pod.angVel * dt);
   pod.x += pod.vx * dt;
@@ -443,11 +449,14 @@ const SLIDE_OFF = 0.45;
  * Pod-on-pod bumps, engine by engine and cockpit by cockpit (podShape.js). The heavier pod is shoved less (build
  * and fuel, see podMass). Hard hits damage the part of each pod that touched (damage.js), and can destroy a worn
  * pod, but pod contact alone doesn't wreck a healthy one. One that comes down on another off a jump bounces off it.
+ * With their engines off, two pods sliding or lying there knock into each other, and a pod still flying hops over them.
  */
 export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
-  if (a.state !== 'racing' || b.state !== 'racing' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
+  if (a.state === 'crashed' || b.state === 'crashed' || a.ghostTimer > 0 || b.ghostTimer > 0) return;
   if (pitLane && (a.route === pitLane.id || b.route === pitLane.id)) return;   // the crews keep the pit lane clear
-  const held = heldBy(a, b);
+  const held = heldBy(a, b), offA = a.state === 'dead', offB = b.state === 'dead';
+  if (offA && offB) { knockTogether(a, b, held, dt); return; }
+  if (offA || offB) { held.over = rideOver(offA ? b : a, offA ? a : b, held.over === true); return; }
   let clear = true;
   for (let i = 0; i < TOUCHES; i++) {
     const hit = podContact(a, b);
@@ -457,9 +466,27 @@ export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
     noteTouch(held, hit, askew(a, b));
     if (held.time > LET_GO) break;
     touch(a, b, hit, canDamage, met);
+    noteCaught(a); noteCaught(b);
     if (a.state !== 'racing' || b.state !== 'racing') return;
   }
   workFree(a, b, held, clear, dt);
+}
+
+/** How far from its middle a sliding pod's weight sits (units), for a knock that slews it round. */
+const SLEW_ARM = 5;
+
+/** Two pods with their engines off touch: apart, and each is slewed round by where it was hit. No damage: they are finished already. */
+function knockTogether(a, b, held, dt) {
+  const hit = podContact(a, b);
+  held.pushes = held.pushes.filter((p) => (p.age += dt) < 0.1);
+  if (!hit) return;
+  const met = held.pushes.length === 0, was = [a, b].map((pod) => ({ vx: pod.vx, vy: pod.vy }));
+  held.pushes.push({ nx: hit.nx, ny: hit.ny, parts: hit.parts, age: 0 });
+  touch(a, b, hit, false, met);
+  [a, b].forEach((pod, i) => {
+    const dvx = pod.vx - was[i].vx, dvy = pod.vy - was[i].vy;
+    pod.angVel += ((hit.x - pod.x) * dvy - (hit.y - pod.y) * dvx) / (SLEW_ARM * SLEW_ARM);
+  });
 }
 
 /** Two pods pushed both ways at once for this long (seconds) are caught in each other: the one behind is eased back out, one on top hops off. */
@@ -506,6 +533,7 @@ function workFree(a, b, held, clear, dt) {
   else if (held.squeezed > 0 || held.time > LET_GO) held.time += dt;
   else if (held.hooked > 0) held.time = Math.max(held.time, Math.min(held.time + dt, CAUGHT));
   else held.time = Math.max(0, held.time - 2 * dt);
+  if (caughtTooLong(a, b) && held.time < LET_GO) held.time = Math.max(held.time, CAUGHT);
   if (held.time < CAUGHT) return;
   const fx = Math.cos(a.heading) + Math.cos(b.heading), fy = Math.sin(a.heading) + Math.sin(b.heading), len = Math.hypot(fx, fy) || 1;
   const dx = a.x - b.x, dy = a.y - b.y, side = Math.sign(dy * fx - dx * fy) || 1;       // which side of b a is on
@@ -529,8 +557,35 @@ function workFree(a, b, held, clear, dt) {
 /** A touch never sets a pod spinning or spins it faster: the part of this change in spin that slows it, down to a stop. */
 const slowed = (spin, change) => (spin * change >= 0 ? spin : Math.abs(change) >= Math.abs(spin) ? 0 : spin + change);
 
+/** How much of a push (nx, ny) on this part goes to the pod's right, if the part can still give that way. null: it can't, and the pod is pushed. */
+function givingSide(pod, part, nx, ny) {
+  const side = ny * Math.cos(pod.heading) - nx * Math.sin(pod.heading);
+  return Math.abs(side) > 0.01 && gives(pod, part, Math.sign(side)) ? side : null;
+}
+/** How fast a part is going along (nx, ny) on top of its pod's own speed. */
+const partSpeed = (pod, part, nx, ny) => (pod.give[part]?.v ?? 0) * (ny * Math.cos(pod.heading) - nx * Math.sin(pod.heading));
+/** How easily a push moves what it lands on: 1 for a whole pod, more for a part that gives. */
+const lightness = (part, side) => (side == null ? 1 : 1 + side * side * (1 / shareOf(part) - 1));
+/** Moves a pod by (dx, dy), the sideways part of it by the part's give first. */
+function moveBy(pod, part, side, dx, dy) {
+  if (side != null) {
+    const rx = -Math.sin(pod.heading), ry = Math.cos(pod.heading), across = dx * rx + dy * ry, over = shift(pod, part, across) - across;
+    dx += rx * over; dy += ry * over;
+  }
+  pod.x += dx; pod.y += dy;
+}
+/** Changes a pod's speed by (dvx, dvy): the sideways part of it goes to the part, which passes it on through its cable. */
+function shove(pod, part, side, dvx, dvy) {
+  if (side != null) {
+    const rx = -Math.sin(pod.heading), ry = Math.cos(pod.heading), across = dvx * rx + dvy * ry;
+    pod.give[part].v += across / shareOf(part);
+    dvx -= rx * across; dvy -= ry * across;
+  }
+  pod.vx += dvx; pod.vy += dvy;
+}
+
 /** One touch: apart, bounce, damage. n points from b to a, up as well if one is in the air. met: they weren't touching just before. */
-function touch(a, b, { depth, nx, ny, nz, x, y }, canDamage, met) {
+function touch(a, b, { depth, nx, ny, nz, x, y, partA, partB }, canDamage, met) {
   const above = nz > 0 ? a : b, onTop = Math.abs(nz) > 0.5;
   if (onTop) {
     const flat = Math.hypot(nx, ny);
@@ -549,26 +604,30 @@ function touch(a, b, { depth, nx, ny, nz, x, y }, canDamage, met) {
   // apart over a few steps, so neither is seen to jump. Moved, never turned: turned as well, a pod with its engines
   // in between another's was swung further round by every step it was held there.
   const push = Math.min(depth, PART_STEP) / 2;
-  a.x += nx * push; a.y += ny * push;
-  b.x -= nx * push; b.y -= ny * push;
+  // Sideways, the part that was touched goes first, and the pod only once that is at the end of its cable (podGive.js).
+  const sideA = onTop ? null : givingSide(a, partA, nx, ny), sideB = onTop ? null : givingSide(b, partB, -nx, -ny);
+  moveBy(a, partA, sideA, nx * push, ny * push);
+  moveBy(b, partB, sideB, -nx * push, -ny * push);
   if (above.z > 0) above.z += Math.abs(nz) * push * 2;     // the one below is held up by the ground
 
-  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz;
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz - partSpeed(a, partA, nx, ny) - partSpeed(b, partB, -nx, -ny);
+  // A part that gives is lighter than the whole pod, so it takes less of a hit to turn it round.
+  const lightA = lightness(partA, sideA), lightB = lightness(partB, sideB);
   // An engine swinging into the other pod is stopped by it. Without this a pod turned by a stalled engine keeps
   // turning with its engines between the other's, and is pushed out harder and harder.
   const armA = (x - a.x) * ny - (y - a.y) * nx, armB = (x - b.x) * ny - (y - b.y) * nx;
   const swing = armB * b.angVel - armA * a.angVel + Math.min(0, closing);
   if (swing > 0) {
     const inA = shareA / 2, inB = shareB / 2, turnA = armA / (SWING_ARM * SWING_ARM), turnB = armB / (SWING_ARM * SWING_ARM);
-    const stop = swing / (1 + inA * armA * turnA + inB * armB * turnB);
-    a.vx += nx * stop * inA; a.vy += ny * stop * inA; a.angVel = slowed(a.angVel, turnA * stop * inA);
-    b.vx -= nx * stop * inB; b.vy -= ny * stop * inB; b.angVel = slowed(b.angVel, -turnB * stop * inB);
+    const stop = swing / (inA * (lightA + armA * turnA) + inB * (lightB + armB * turnB));
+    shove(a, partA, sideA, nx * stop * inA, ny * stop * inA); a.angVel = slowed(a.angVel, turnA * stop * inA);
+    shove(b, partB, sideB, -nx * stop * inB, -ny * stop * inB); b.angVel = slowed(b.angVel, -turnB * stop * inB);
   }
   if (closing <= 0) return;
-  const impulse = closing * (1 + (met ? POD_BOUNCE : 0)) / 2;            // per pod when the masses are equal
+  const impulse = closing * (1 + (met ? POD_BOUNCE : 0)) / (shareA * lightA + shareB * lightB);            // per pod when the masses are equal
   const ia = impulse * shareA, ib = impulse * shareB;
-  a.vx += nx * ia; a.vy += ny * ia;
-  b.vx -= nx * ib; b.vy -= ny * ib;
+  shove(a, partA, sideA, nx * ia, ny * ia);
+  shove(b, partB, sideB, -nx * ib, -ny * ib);
   if (above.z > 0) above.vz += Math.abs(nz) * impulse * 2;
   if (met) {
     const spin = Math.hypot(nx, ny) * closing * 0.05;

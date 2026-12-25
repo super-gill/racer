@@ -3,7 +3,7 @@
  * Node host will. Fails (exit code 1) if any pod doesn't finish.
  *
  *   npm test
- *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'replay', 'school' (the flying lesson's track) or track ids (several can be given)
+ *   node tests/sim.test.js general     only that part: 'general', 'tournament', 'racers', 'reset', 'replay', 'school' (the flying lesson's track), 'reversed' or track ids (several can be given)
  *
  * Scenarios: 1 human with 5 AI (single player), and 4 humans with 2 AI (a full LAN race), on every
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
@@ -12,22 +12,25 @@ import { FIXED_DT, LAPS, SAMPLE_SPACING } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
-import { formatTime } from '../src/shared/utils.js';
+import { formatTime, seededRandom } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collidePods } from '../src/shared/physics.js';
-import { podBars, barGap } from '../src/shared/podShape.js';
+import { podMass } from '../src/shared/podMass.js';
+import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collidePods } from '../src/shared/physics.js';
+import { podBars, barGap, tangled } from '../src/shared/podShape.js';
+import { aiKicks, updateTangles } from '../src/shared/tangle.js';
+import { mostGive, shareOf, stepGive } from '../src/shared/podGive.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
 import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
-import { hitPod, wreckSpeed } from '../src/shared/damage.js';
-import { tuning } from '../src/shared/tuning.js';
+import { podCondition, hitPod, wreckSpeed } from '../src/shared/damage.js';
+import { tuning, TUNING_DEFAULTS } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
-import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
+import { podBuild, podStats, podRating, ratingAsNew, wallDrag, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
-import { KITS, makerOfBody } from '../src/shared/kitbash.js';
+import { KITS, KITBASHES, makerOfBody } from '../src/shared/kitbash.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -45,6 +48,9 @@ import { updateAero, washHeat, draftDrag } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import * as Deals from '../src/shared/deals.js';
 import * as Bays from '../src/shared/podBays.js';
+import * as Lot from '../src/shared/usedLot.js';
+import { mash, sensibleRating } from '../src/shared/kitMash.js';
+import { cleanRecipe } from '../src/shared/kitPieces.js';
 import { LEGENDS, LEGEND_SLOTS } from '../src/shared/legends.js';
 import { BRANDS, SPONSORS, sponsorDef } from '../src/shared/brands.js';
 import { CREWS } from '../src/shared/crew.js';
@@ -53,15 +59,16 @@ import * as Shops from '../src/shared/shops.js';
 import * as Career from '../src/shared/career.js';
 import * as CareerStore from '../src/client/careerStore.js';
 import { CUPS, cupDef, isCupId } from '../src/shared/cups.js';
+import { reversed } from '../src/shared/reverse.js';
 import * as Season from '../src/shared/season.js';
 import { RACERS, WORKS_PODS, racerDef, racerPod, legendDriver, FRONT, MIDDLE, BACK } from '../src/shared/racers.js';
-import { KINDS, STYLES, isTrackId } from '../src/shared/tracks.js';
+import { KINDS, STYLES, isTrackId, isSprint, trackDef } from '../src/shared/tracks.js';
 import { dropLoose } from '../src/client/looseGlass.js';
 import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/shared/hazards.js';
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 import { ReplayTape, ROW_DT } from '../src/shared/replayTape.js';
-import { placeCameras } from '../src/shared/trackCameras.js';
+import { placeCameras, placeBeside, stillSees } from '../src/shared/trackCameras.js';
 
 const PARTS_OF_FIELD = [FRONT, MIDDLE, BACK];
 
@@ -1047,6 +1054,21 @@ function coolerChecks() {
   return errors.map((e) => `coolers: ${e}`);
 }
 
+/**
+ * A season to test with that is the same every time: ranked events and two of the league's championships in turn, with
+ * open races between. Real ones differ from league to league and year to year (seasonShapeChecks).
+ */
+const plainCalendar = (league) => {
+  const { cups, tracks } = Season.LEAGUES[league], always = [['scrap-derby', 'surplus-series'], ['canyon-cup', 'dash-trophy'], ['salt-week', 'stadium-series'], ['iron-cup', 'basin-endurance'], ['long-road', 'grand-championship']][league];
+  const own = tracks.length ? tracks : ['desert', 'flats', 'basin'], open = (id) => ({ open: id }), [first, second] = always.map((cup) => ({ cup }));
+  if (!always.every((id) => cups.includes(id))) throw new Error('a championship has left its league');
+  return [open('desert'), { track: own[0] }, open('salt-mile'), open('flats'), first, open('crossroads'), { track: own[1] }, open('foundry'), open('salt-dash'), second, open('leapfrog'), { track: own[2] }];
+};
+/** Lets a career's open races go by, up to the next event that scores. */
+const skipOpens = (c) => { while (Season.isOpen(c.season.calendar[c.season.at])) Career.skipLeagueEvent(c, () => 0.99); return c; };
+/** Skips the next event that scores, and any open races before it. */
+const skipScoring = (c, rand) => Career.skipLeagueEvent(skipOpens(c), rand);
+
 /** Seasons, the ranking of 60, going up and down, titles, and what they pay (shared/season.js, racers.js). */
 function seasonChecks() {
   const errors = [];
@@ -1066,7 +1088,6 @@ function seasonChecks() {
   LEAGUES.forEach((l) => l.cups.forEach((id) => {
     check(isCupId(id) && cupDef(id).title && cupDef(id).prize[0] > 0, `${l.name}: ${id} is not a championship`);
   }));
-  check(LEAGUES.map((l) => 3 * l.fees[0] + 2 * l.fees[1]).join() === '0,500,750,1100,1500', 'the entry fees for a season are not the planned ones');
   // Water injection: on the front runners' pods in the third league and the top one, for events that are all sprints, within the limit.
   for (const [l, league] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) for (const r of RACERS) {
     const pod = racerPod(r, l, part, true).spec, wet = pod.parts.compressor === 'methanol';
@@ -1078,7 +1099,9 @@ function seasonChecks() {
   for (const [l] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) {
     const all = RACERS.map((r) => racerPod(r, l, part).spec), rated = all.map(ratingAsNew);
     check(all.every((spec, i) => PARTS.hull[spec.parts.hull].maker === makerOfBody(KITS[RACERS[i].kit].body)), `a racer of the ${LEAGUES[l].name} is on someone else's hull`);
-    check(Math.max(...rated) - Math.min(...rated) <= 8, `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${Math.max(...rated)}, too far apart for one part of the field`);
+    // Much the same but for the hulls that are out of date there: those have the best their maker's ladder can do for them.
+    const most = Math.max(...rated), best = (r) => Math.max(...RACERS.filter((o) => o.maker === r.maker).map((o) => ratingAsNew(racerPod(o, LEAGUES.length - 1, FRONT).spec)));
+    check(rated.every((v, i) => most - v <= 8 || best(RACERS[i]) - v <= 4), `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${most}, too far apart for one part of the field`);
   }
   const kits = (l, event) => {
     const s = Season.newSeason(() => 0.5);
@@ -1090,17 +1113,17 @@ function seasonChecks() {
   check([[2, 'salt-week'], [2, 'stadium-series'], [4, 'grand-championship']].map(([l, cup]) => kits(l, { cup })).join() === '2,0,0', 'water kits are not kept to the cups that are all sprints');
   check([[2, 'slag-run'], [2, 'mirror'], [4, 'salt-dash'], [3, 'salt-dash']].map(([l, track]) => kits(l, { track })).join() === '2,0,2,0', 'water kits are not kept to the sprints');
   check(LEAGUES.every((l, i) => CREWS[i].pace >= (CREWS[i - 1]?.pace ?? 1) && CREWS[i].wage >= (CREWS[i - 1]?.wage ?? 0)) && CREWS[0].wage === 0, 'the crews do not get dearer and quicker, or the first is not free');
-  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length === 1), 'a track belongs to no league, or to two');
+  check(TRACKS.every((t) => LEAGUES.filter((l) => l.tracks.includes(t.id)).length <= 1 && Season.trackLeague(t.id)), 'a track belongs to no league, or to two');
 
   const whole = (s) => s.leagues.length === 5 && s.leagues.every((l) => l.length === LEAGUE_SIZE) && new Set(s.leagues.flat()).size === 60
     && s.leagues[Season.leagueOf(s)].includes(YOU) && s.field.length === 5 && !s.field.includes(YOU) && s.field.every((id) => s.leagues[Season.leagueOf(s)].includes(id));
   /** Races the next event, always finishing in this place. */
-  const raceEvent = (c, place) => {
-    Season.startEvent(c.season);
+  const raceEvent = (c, place, rand = Math.random) => {
+    Season.startEvent(skipOpens(c).season);
     for (;;) {
       const order = [...c.season.field];
       order.splice(place - 1, 0, YOU);
-      const done = Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })));
+      const done = Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), rand);
       if (done) return done;
     }
   };
@@ -1113,45 +1136,53 @@ function seasonChecks() {
   const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `a season does not load the same: ${what}`);
 
   // Winning everything: 60th to first in the world in five seasons, with every title won.
+  // The luck is fixed: once in about 1,500 seasons someone in the other grid also wins all they enter, and level on points they lead.
   let c = Career.newCareer(3);
+  const luck = seededRandom(3);
+  c.season = Season.newSeason(luck);
   check(whole(c.season) && Season.standingOf(c.season).rank === 60 && Season.TITLES.every((t) => racerDef(c.season.holders[t.key])), 'a new career does not start 60th with every title held');
   same(c, 'new');
-  const creditsBefore = c.credits;
+  const creditsBefore = c.credits, titles = [];
+  let paid = 0;
   for (let league = 0; league < 5; league++) {
     let done;
-    for (let i = 0; i < 5; i++) {
+    const events = skipOpens(c).season.calendar.filter((e) => !Season.isOpen(e)), cups = events.flatMap((e) => e.cup ?? []);
+    paid += LEAGUES[league].bonus + cups.reduce((n, id) => n + cupDef(id).prize[0], 0);
+    titles.push(...cups, LEAGUES[league].id);
+    for (const [i, { cup = null }] of events.entries()) {
       check(!done?.season, 'a season ended early');
-      done = raceEvent(c, 1);
-      check(done.place === 1 && done.points === (i % 2 ? 100 : 25) && (i % 2 ? done.title === LEAGUES[league].cups[(i - 1) / 2] : done.title === null), `a win in ${LEAGUES[league].name} paid ${done.points} points, title ${done.title}`);
+      done = raceEvent(c, 1, luck);
+      check(done.place === 1 && done.points === (cup ? Season.cupPoints(cup)[0] : 25) && done.title === cup, `a win in ${LEAGUES[league].name} paid ${done.points} points, title ${done.title}`);
       check(whole(c.season), 'the leagues do not add up');
       same(c, `${LEAGUES[league].name}, event ${i + 1}`);
     }
     check(done.season?.place === 1 && done.season.to === Math.min(4, league + 1) && c.season.holders[LEAGUES[league].id] === YOU, `winning the ${LEAGUES[league].name} did not move you up`);
     check(c.season.at === 0 && Object.keys(c.season.points).length === 0 && c.season.n === league + 2, 'the next season did not start clean');
   }
-  check(c.season.won.length === 15, `not every title came with it (${c.season.won.length})`);
-  const paid = LEAGUES.reduce((n, l) => n + l.bonus + l.cups.reduce((m, id) => m + cupDef(id).prize[0], 0), 0);
+  check(c.season.won.map((w) => w.title).join() === titles.join(), `not every title came with it (${c.season.won.length} of ${titles.length})`);
   check(c.credits - creditsBefore === paid, `five seasons of wins paid ${c.credits - creditsBefore} cr, not ${paid}`);
-  check(c.season.worn === 'scrap-derby' && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
+  check(c.season.worn === titles[0] && Season.wearTitle(c.season, 'grand') && Season.titleOf(c.season, YOU) === 'Champion of the World' && !Season.wearTitle(c.season, 'nothing'), 'titles are not worn as picked');
 
   // First wins bring their prizes, once: parts, a choice of part, whole pods.
-  check(c.prizes.given.length === 10 && c.prizes.owed.join() === 'surplus-series,canyon-cup,stadium-series,basin-endurance', `the first wins paid out wrong (${c.prizes.given.length}, ${c.prizes.owed.join()})`);
+  const wonCups = titles.filter(isCupId), picks = wonCups.filter((id) => cupDef(id).first.pick);
+  check(c.prizes.given.join() === wonCups.join() && c.prizes.owed.join() === picks.join() && picks.includes('canyon-cup') && picks.includes('basin-endurance'), `the first wins paid out wrong (${c.prizes.given.length}, ${c.prizes.owed.join()})`);
   check(c.items.some((it) => it.part === 'strada') && c.items.some((it) => it.part === 'frankenjet' && it.roll > 1), 'a prize part is not on the rack');
   check(!Career.choosePrize(c, 'canyon-cup', 'engines', 'strada').ok && Career.choosePrize(c, 'canyon-cup', 'engines', 'haulmaster').ok && !Career.choosePrize(c, 'canyon-cup', 'engines', 'haulmaster').ok
-    && Career.choosePrize(c, 'basin-endurance', 'engines', 'strada').ok && c.prizes.owed.length === 2, 'a prize could be taken wrongly, or twice');
+    && Career.choosePrize(c, 'basin-endurance', 'engines', 'strada').ok && c.prizes.owed.length === picks.length - 2, 'a prize could be taken wrongly, or twice');
   same(c, 'prizes');
   const items = c.items.length;
   const { prizes: _, ...unpaid } = json(c);
-  check(Career.sanitizeCareer(unpaid).prizes.given.length === 10, 'titles won before there were prizes did not pay out');
+  check(Career.sanitizeCareer(unpaid).prizes.given.length === wonCups.length, 'titles won before there were prizes did not pay out');
   c.season.won.push({ title: 'dash-trophy', season: 9 });
   check(Career.sanitizeCareer(json(c)).items.length === items, 'a second win paid the prize again');
   c.season.won.pop();
 
+  const plain = () => { const v = Career.newCareer(3); v.season.calendar = plainCalendar(0); return v; };
   // A win pays the league's rate, and a ranked event win now and then brings a part.
   check(LEAGUES.every((l) => Garage.prizeFor(1, false, 'easy', l.win) === l.win) && Garage.prizeFor(2, false, 'hard', 180) === 130, 'a league race does not pay its own rate');
   for (const [luck, gift] of [[0, true], [0.99, false]]) {
-    const g = Career.newCareer(3), had = g.items.length;
-    Season.startEvent(g.season);
+    const g = plain(), had = g.items.length;
+    Season.startEvent(skipOpens(g).season);
     const won = Career.scoreLeagueRace(g, [YOU, ...g.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => luck);
     check(!!won.gift === gift && g.items.length === had + (gift ? 1 : 0), 'a ranked event win gave a part when it should not, or the other way round');
   }
@@ -1159,20 +1190,20 @@ function seasonChecks() {
   // A bad season drops you, and nobody falls out of the Yard League.
   for (let league = 4; league >= 0; league--) {
     let last;
-    for (let i = 0; i < 5; i++) last = Career.skipLeagueEvent(c);
+    do last = skipScoring(c); while (!last.season);
     check(last.season.place === LEAGUE_SIZE && last.season.to === Math.max(0, league - 1) && last.prize === 0 && whole(c.season), `skipping a season in the ${LEAGUES[league].name} went wrong (${JSON.stringify(last.season)})`);
   }
-  check(c.season.holders['grand'] !== YOU && c.season.won.length === 15, 'a title was not lost, or the record of it was');
+  check(c.season.holders['grand'] !== YOU && c.season.won.length === titles.length, 'a title was not lost, or the record of it was');
 
   // Exactly three go each way.
   const was = json(c.season.leagues);
-  for (let i = 0; i < 5; i++) Career.skipLeagueEvent(c);
+  while (!skipScoring(c).season);
   for (let k = 0; k < 4; k++) check(was[k].filter((id) => c.season.leagues[k + 1].includes(id)).length === MOVERS && was[k + 1].filter((id) => c.season.leagues[k].includes(id)).length === MOVERS, `not ${MOVERS} each way between leagues ${k} and ${k + 1}`);
 
   // Part way through a championship: saved after each race, in the loaner it pays half, out of every race scores nothing.
-  c = Career.newCareer(3);
+  c = plain();
   raceEvent(c, 2);
-  const run = Season.startEvent(c.season);
+  const run = Season.startEvent(skipOpens(c).season);
   run.loaner = true;
   const out = () => [...c.season.field.map((id) => ({ key: id, name: racerDef(id).name, human: false, dnf: null })), { key: YOU, name: 'You', human: true, dnf: 'Retired' }];
   check(Career.scoreLeagueRace(c, out()) === null, 'a championship was over after one race');
@@ -1182,9 +1213,9 @@ function seasonChecks() {
   Career.scoreLeagueRace(c, out());
   const nothing = Career.scoreLeagueRace(c, out());
   check(nothing.place === 6 && nothing.points === 0, `out of every race still paid ${nothing.points} points`);
-  c = Career.newCareer(3);
-  Career.skipLeagueEvent(c);
-  Season.startEvent(c.season).loaner = true;
+  c = plain();
+  skipScoring(c);
+  Season.startEvent(skipOpens(c).season).loaner = true;
   check(raceEvent(c, 1).prize === cupDef('scrap-derby').prize[0] / 2, 'the loaner did not halve the championship prize');
 
   // Damaged or older saves: no season joins in 60th, a broken one is put right without losing its league or titles.
@@ -1200,6 +1231,250 @@ function seasonChecks() {
   for (const junk of [null, [], 5, { leagues: 'x' }, { leagues: [[YOU, YOU]], run: { t: 5 }, points: 3, holders: 2, won: [null], last: {} }]) check(whole(Season.sanitizeSeason(junk)), 'junk did not become a season');
   console.log(`Seasons: 60 racers, ${Season.TITLES.length} titles, five seasons of wins pay ${paid} cr in prizes and bonuses`);
   return errors.map((e) => `season: ${e}`);
+}
+
+/** The calendar: open races among the ones that score, what they pay, and saves from before there were any. */
+function calendarChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU, LEAGUES, isOpen } = Season;
+  // An open race pays, moves the calendar on and changes nothing else. Skipping it costs nothing.
+  const c = Career.newCareer(3), order = () => ['legend-heron', YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), fee = c.credits;
+  const run = Career.enterEvent(c), points = json(c.season.points);
+  const paid = Career.settleRace(c, { place: 1, out: false, win: 180, season: true, track: run.t.tracks[0], end: { engineL: 1, engineR: 1, cockpit: 1 } }, { shopSeed: 5 });
+  const done = Career.scoreLeagueRace(c, order());
+  check(!paid.held && c.credits === fee + 180 && done.open && done.place === 1 && done.points === 0 && done.season === null && !done.gift, 'an open race did not pay, or did more than that');
+  check(c.season.at === 1 && c.season.run === null && JSON.stringify(c.season.points) === JSON.stringify(points) && c.season.results[0].place === 1, 'an open race did not move the calendar on, or scored points');
+  check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'a season with an open race behind it does not load the same');
+
+  // A season begun before v0.92 keeps its results, points and race under way, and gets the open races still ahead of it.
+  const old = (at, round) => {
+    const v = Career.newCareer(3), s = v.season;
+    s.calendar = plainCalendar(0).filter((e) => !isOpen(e));
+    delete s.elsewhere;
+    Object.assign(s, { at, results: Array.from({ length: at }, () => ({ place: 2, points: 20 })), points: { [YOU]: 20 * at } });
+    if (round) Season.racedIn(Season.startEvent(s) && s, false), Season.scoreSeasonRace(s, [YOU, ...s.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })));
+    const raw = json(v);
+    delete raw.season.pack; delete raw.tab;
+    if (raw.season.run) { raw.season.run.own = true; delete raw.season.run.purse; delete raw.season.run.spared; }
+    return Career.sanitizeCareer(raw).season;
+  };
+  const fresh = old(0), middle = old(2), under = old(1, true);
+  const left = middle.calendar.slice(2), opens = left.filter(isOpen).length;
+  check(fresh.calendar.length > 9 && middle.at === 2 && middle.points[YOU] === 40 && middle.results.length === 2, 'an older season lost something');
+  check(left.length === opens + 3 && opens > 3 && isOpen(left[0]) && !isOpen(left.at(-1)) && middle.elsewhere.filter((l) => l.length).length === 4, `an older season has these events left: ${JSON.stringify(middle.calendar.slice(2))}`);
+  check(under.run?.t.round === 1 && under.calendar[under.at].cup === 'scrap-derby' && isOpen(under.calendar[under.at + 1]), 'a championship under way was lost with the new calendar');
+  return errors.map((e) => `calendar: ${e}`);
+}
+
+/** The shape of each league's season: how many events of each kind, what changes from year to year, and that the save keeps it. */
+function seasonShapeChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU, LEAGUES, isOpen } = Season, rand = seededRandom(11);
+  const planned = [0, 500, 750, 1100, 1500], shapes = [];
+  /** Lets a season go by without racing in it. held: with third place's points before each event, which mostly keeps you in the league. */
+  const nextSeason = (s, held = false) => {
+    const { n } = s;
+    while (s.n === n) {
+      if (held) s.points[YOU] = Season.leagueTable(s, Season.leagueOf(s))[2].points;
+      Season.skipEvent(s, rand);
+    }
+  };
+  for (const [league, { name, tracks, cups, fees, season }] of LEAGUES.entries()) {
+    const seen = new Set(), ran = new Set(), all = [];
+    for (let i = 0; i < 60; i++) {
+      const raw = json(Season.newSeason(rand)), [from, to] = [raw.leagues[0], raw.leagues[league]];
+      if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
+      delete raw.calendar;
+      const s = Season.sanitizeSeason(raw, rand), { calendar } = s, opens = calendar.filter(isOpen), ranked = calendar.filter((e) => e.track), held = calendar.flatMap((e) => e.cup ?? []);
+      const within = (n, count) => (Array.isArray(count) ? n >= count[0] && n <= count[1] : n === count);
+      check(within(opens.length, season.opens) && within(ranked.length, season.ranked) && within(opens.filter((e) => isSprint(trackDef(e.open))).length, season.sprints), `${name}: a season has the wrong number of events (${JSON.stringify(calendar)})`);
+      check(isOpen(calendar[0]) && !isOpen(calendar.at(-1)) && calendar.every((e, k) => !e.cup || k === calendar.length - 1 || isOpen(calendar[k + 1])), `${name}: no open race at the start or after a championship, or one at the end`);
+      check(season.cups.every(({ of, chance }) => { const n = of.filter((id) => held.includes(id)).length; return n === 1 || (chance && n === 0); }) && season.cups.every(({ of, last }) => !last || of.includes(calendar.at(-1).cup)), `${name}: the wrong championships run (${held.join(', ')})`);
+      check(!tracks.length || ranked.every((e) => [...tracks, ...season.borrows ?? []].includes(e.track)), `${name}: a ranked event is on another league's track`);
+      check(JSON.stringify(Season.sanitizeSeason(json(s), rand)) === JSON.stringify(s), `${name}: loading a season draws it again`);
+      check(s.elsewhere.every((events, k) => (k === league ? !events.length : events.length && events.every((e) => !isOpen(e) && (!e.cup || LEAGUES[k].cups.includes(e.cup))))), `${name}: another league has the wrong events`);
+      seen.add(JSON.stringify(calendar.filter((e) => !isOpen(e))));
+      held.forEach((id) => ran.add(id));
+      all.push({ events: calendar.length, held: held.length, fee: ranked.length * fees[0] + held.length * fees[1], best: calendar.reduce((n, e) => n + (Season.eventInfo(e).points[0] ?? 0), 0) });
+    }
+    const mean = (key) => all.reduce((n, a) => n + a[key], 0) / all.length;
+    check(seen.size >= 4 && cups.every((id) => ran.has(id)), `${name}: seasons are all alike (${seen.size} of them), or a championship never runs`);
+    check(Math.abs(mean('fee') - planned[league]) <= planned[league] * 0.1, `${name}: a season's entry fees come to ${mean('fee')} cr, not about ${planned[league]}`);
+    shapes.push(`${name} ${Math.min(...all.map((a) => a.events))} to ${Math.max(...all.map((a) => a.events))}`);
+  }
+  check(new Set(LEAGUES.map((l) => JSON.stringify([l.season.ranked, l.season.opens, l.season.cups.map(({ chance, last }) => [chance, last])]))).size === LEAGUES.length, 'two leagues have the same shape');
+
+  // Championships that share a place take turns, also in the leagues you are not in.
+  const s = Season.newSeason(rand), final = (events) => events.at(-1).cup;
+  for (let i = 0, was = final(s.elsewhere[2]); i < 6; i++, was = final(s.elsewhere[2])) { nextSeason(s); check(final(s.elsewhere[2]) !== was, 'the same final came twice running'); }
+  let stayed = 0;
+  for (let i = 0; i < 12; i++) {
+    const raw = json(Season.newSeason(rand)), [from, to] = [raw.leagues[0], raw.leagues[2]];
+    [from[from.indexOf(YOU)], to[5]] = [to[5], YOU];
+    raw.calendar = null;
+    const mine = Season.sanitizeSeason(raw, rand), was = final(mine.calendar);
+    nextSeason(mine, true);
+    if (Season.leagueOf(mine) !== 2) continue;
+    stayed++;
+    check(final(mine.calendar) !== was, 'the same final came twice running in your own league');
+  }
+  check(stayed > 3, 'no season was followed by another in the same league');
+
+  // Every league gets through all of its own season, whatever yours is like: the points add up, and a title nobody raced for stays where it is.
+  for (let i = 0; i < 20; i++) {
+    const v = Season.newSeason(rand), elsewhere = json(v.elsewhere), holders = { ...v.holders };
+    let before;
+    while (v.n === 1) { before = { points: { ...v.points }, leagues: json(v.leagues) }; if (v.at === v.calendar.length - 1) break; Season.skipEvent(v, rand); }
+    const spare = json(v);
+    Season.skipEvent(v, rand);
+    check(v.last?.n === 1, 'the season did not end with its last event');
+    for (const { key, league } of Season.TITLES.filter((x) => isCupId(x.key) && x.league)) {
+      if (!Season.isContested(spare, key)) check(v.holders[key] === holders[key], `${key} changed hands without a race`);
+      check(Season.isContested(spare, key) === elsewhere[league].some((e) => e.cup === key), `${key} is said to run when it does not, or the other way round`);
+    }
+    // All but the last events are in: twelve racers in two grids share out each one.
+    const worth = (e) => 2 * (e.cup ? Season.cupPoints(e.cup) : Season.EVENT_POINTS).reduce((n, p) => n + p, 0), done = spare.calendar.slice(0, -1).filter((e) => !isOpen(e)).length, total = done + 1;
+    for (let k = 1; k < 5; k++) {
+      const scored = before.leagues[k].reduce((n, id) => n + (before.points[id] ?? 0), 0), due = elsewhere[k].slice(0, Math.floor((elsewhere[k].length * done) / total)).reduce((n, e) => n + worth(e), 0);
+      check(scored === due, `${LEAGUES[k].name} has shared out ${scored} points, not ${due}`);
+    }
+  }
+
+  // Level on points, you lead. Before anyone has any, the order the season began in stands.
+  const tie = Season.newSeason(rand), [rival] = tie.leagues[0];
+  check(Season.standingOf(tie).place === 12, 'a new season does not start in last season\'s order');
+  Object.assign(tie.points, { [rival]: 50, [YOU]: 50 });
+  check(Season.standingOf(tie).place === 1, 'level on points, you do not lead');
+
+  // The calendar of an older version stands until its season is over, and one from another league doesn't.
+  const older = json(Season.newSeason(rand));
+  older.calendar = plainCalendar(0);
+  delete older.elsewhere;
+  const kept = Season.sanitizeSeason(older, rand);
+  check(JSON.stringify(kept.calendar) === JSON.stringify(older.calendar) && kept.elsewhere.slice(1).every((l) => l.length), 'a season under way from an older version was drawn again');
+  older.calendar = plainCalendar(3);
+  check(JSON.stringify(Season.sanitizeSeason(older, rand).calendar) !== JSON.stringify(older.calendar), 'another league\'s championships were let in');
+  console.log(`Season shapes, events: ${shapes.join(', ')}. ${Season.TITLES.length} titles`);
+  return errors.map((e) => `season shape: ${e}`);
+}
+
+/** At a championship: the winnings held to the end, the crew's tab, what was packed and the spare pod. */
+function roadChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v));
+  const { YOU, LEAGUES } = Season, perfect = { engineL: 1, engineR: 1, cockpit: 1 };
+  /** A career in this league, with its first championship next. */
+  const atCup = (league, credits = 1000) => {
+    const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
+    if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
+    c.season.calendar = plainCalendar(league);
+    const out = Career.sanitizeCareer(json(c));
+    while (!out.season.calendar[out.season.at].cup) Career.skipLeagueEvent(out);
+    out.credits = credits;
+    return out;
+  };
+  /** One race of it, as the client runs it. */
+  const race = (c, place, how = {}) => {
+    const run = Career.enterEvent(c), order = [...c.season.field];
+    const paid = Career.settleRace(c, { place, out: false, win: LEAGUES[Season.leagueOf(c.season)].win, season: true, track: run.t.tracks[run.t.round], end: perfect, ...how }, { rand: () => 1, shopSeed: 5 });
+    if (how.wrecked && !how.loaner) run.wrecked = true;
+    order.splice(place - 1, 0, YOU);
+    Season.racedIn(c.season, !!how.loaner);
+    return { paid, done: Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: racerDef(id)?.name ?? 'You', human: id === YOU, dnf: null })), () => 0.99) };
+  };
+  // The latest race's own table is only for the screen straight after it, and isn't kept.
+  const same = (c, what) => { if (c.season.run) c.season.run.t.lastRound = null; check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `${what} does not load the same`); };
+
+  // Nothing is paid until it is over, and then all of it.
+  const c = atCup(0), had = c.credits;
+  check(race(c, 1).paid.held && c.credits === had && c.season.run.purse === 180 && Season.onRoad(c.season), 'a championship race was paid on the spot');
+  same(c, 'a career on the road');
+  race(c, 2);
+  const { done } = race(c, 1);
+  check(done.purse === 180 + 130 + 180 && done.prize === cupDef('scrap-derby').prize[0] && c.credits === had + done.purse + done.prize && !Season.onRoad(c.season), `a championship paid ${c.credits - had} cr`);
+
+  // The tab: only at a championship, up to a limit, your own credits first, and out of the winnings.
+  const d = atCup(0, 100);
+  check(Career.tabLimit(d) === 0 && Career.budget(d) === 100, 'the crew runs a tab at home');
+  race(d, 3, { end: { engineL: 0.1, engineR: 0.1, cockpit: 0.1 } });
+  const limit = Career.tabLimit(d), cost = Garage.fixCost(d);
+  check(limit === 375 && Career.budget(d) === 475, `the tab goes to ${limit} cr`);
+  const fixed = Career.fixPod(d);
+  check(fixed.ok && d.credits === 0 && d.tab === Math.min(cost, 475) - 100 && d.tab <= limit && fixed.text.includes('on the tab'), `repairs of ${cost} cr put ${d.tab} on the tab`);
+  same(d, 'a career with a tab');
+  const owed = d.tab;
+  race(d, 6);
+  const end = race(d, 6).done;
+  check(end.tab === Math.min(owed, end.purse) && d.tab === owed - end.tab && d.credits === end.purse - end.tab, 'the tab did not come out of the winnings');
+  // What the winnings don't cover is paid out of half of every prize after that.
+  d.tab = 100; d.credits = 0;
+  Career.enterEvent(d);
+  const later = Career.settleRace(d, { place: 1, out: false, win: 180, season: true, track: 'desert', end: perfect }, { rand: () => 1, shopSeed: 5 });
+  check(later.tab === 90 && d.tab === 10 && d.credits === 90, 'a tab was not paid off from the next prize');
+  // The crew and the home track go on it too, so nobody loses them for winnings they haven't had yet.
+  const e = atCup(1, 0);
+  Career.hireCrew(e, 'mechanics');
+  race(e, 1);
+  check(e.crew === 'mechanics' && e.tab === 25 && e.credits === 0, 'a crew left in the middle of a championship');
+
+  // Packing: a few parts from the rack, those only, and what comes off comes along.
+  const p = atCup(1), spares = Array.from({ length: 4 }, () => Garage.addItem(p, { slot: 'fins', part: 'delta', cond: 0.9 }));
+  check(spares.map((it) => Career.packPart(p, it.id).ok).join() === 'true,true,true,false' && Career.packPart(p, spares[0].id).ok && Career.packedItems(p).length === 2, 'the wrong number of parts can be packed');
+  const old = p.fitted.fins;
+  race(p, 3);
+  check(!Career.packPart(p, spares[3].id).ok && !Career.fitPart(p, 'fins', spares[3].id) && Career.fitPart(p, 'fins', spares[1].id) && Career.packedItems(p).some((it) => it.id === old) && Career.fitPart(p, 'fins', old), 'the packed parts are not what can be fitted');
+  same(p, 'a career with a packed part');
+  // A crash that scraps a part takes the next one from what was packed, never from the rack at home.
+  const bare = atCup(0);
+  for (const slot of SLOT_KEYS.filter((k) => k !== 'hull')) Garage.addItem(bare, { slot, part: Garage.fittedItem(bare, slot)?.part ?? BASE_PARTS[slot], cond: 1 });
+  const crash = race(bare, 6, { out: true, end: { engineL: 0, engineR: 0, cockpit: 0 }, wrecked: 'engineL' });
+  check(crash.paid.damage.scrapped.length > 0 && !crash.paid.damage.refitted.length && !Career.canRace(bare), 'a part turned up from home');
+
+  // A spare pod: from the second league up, only one that may enter, and only once the first is destroyed.
+  const parkOne = (k) => { k.bays = 2; return Bays.addPod(k, { name: 'Old Reliable', spec: Garage.garageSpec(k) }); };
+  const yard = atCup(0), y = atCup(1), id = parkOne(y);
+  check(!Career.packPod(yard, parkOne(yard)).ok && Career.packPod(y, id).ok && y.season.pack.spare === id, 'a spare pod goes to the wrong league');
+  const fast = Bays.addPod(y, { name: 'Too quick', spec: WORKS_PODS['Works Strada'] });
+  check(!Career.packPod(y, fast).ok, 'a spare pod over the limit was let in');
+  const first = y.pod.id;
+  race(y, 2);
+  check(!Career.switchToSpare(y).ok && !Bays.switchPod(y, id).ok, 'pods can be swapped freely at a championship');
+  race(y, 6, { out: true, end: { engineL: 0, engineR: 0.3, cockpit: 0.3 }, wrecked: 'engineL' });
+  same(y, 'a career with a destroyed pod and a spare');
+  const entry = Season.eventEntry(y.season), up = () => Career.cupPod(y, { wrecked: y.season.run.wrecked, entry });
+  check(up() === 'loaner' && Career.switchToSpare(y).ok && y.pod.id === id && up() === 'garage' && !Career.switchToSpare(y).ok, 'the spare pod did not take over');
+  same(y, 'a career in its spare pod');
+  const last = race(y, 1).done;
+  check(last.cup && !last.loaner && y.pod.id === first && y.parked.some((k) => k.id === id) && last.prize === cupDef(last.cup).prize[last.place - 1], 'the spare pod cost half the prize, or stayed on the stands');
+  const lent = atCup(2, 20000);
+  Deals.signDeal(lent, 'garrison', 'buy');
+  check(!Career.packPod(lent, parkOne(lent)).ok, 'a spare pod came along on a parts deal');
+
+  // The worst start there is: destroyed in the first race with nothing in the bank, and never better than 4th after it.
+  // Racing what the calendar has puts it right, whatever season was drawn: in about 22 races, and in 32 at most.
+  let bill = 0;
+  const took = Array.from({ length: 40 }, () => {
+    const w = Career.newCareer(3);
+    let races = 0;
+    w.credits = 0;
+    Career.applyDamage(w, { end: { engineL: 0, engineR: 0.3, cockpit: 0.3 }, wrecked: 'engineL' }, () => 1);
+    bill = Garage.fixCost(w);
+    while (Garage.fixCost(w) > 60 && races < 100) {
+      const loaner = !Career.canRace(w);
+      race(w, loaner ? 5 : 4, { loaner });
+      races++;
+      Career.fixPod(w);
+    }
+    return races;
+  }).sort((x, y) => x - y), races = took[20];
+  check(races <= 25 && took.at(-1) <= 34, `the worst start took ${races} races to put right, and ${took.at(-1)} in the worst season for it`);
+  console.log(`On the road: a tab of ${LEAGUES.map((_, l) => { const k = atCup(l); Career.enterEvent(k); return Career.tabLimit(k); }).join(', ')} cr by league. The worst crash of a new career costs ${bill} cr, and 4th and 5th places in ${races} races of the calendar pay for it`);
+  return errors.map((e) => `road: ${e}`);
 }
 
 /** Entry rules (shared/entry.js): league limits, championship rules, the locked build, and that rivals keep to them. */
@@ -1239,42 +1514,45 @@ function entryRuleChecks() {
   // A new career: a worn, heavy pod that gets into the Yard League, a little quicker than the loaner.
   const c = Career.newCareer(3), mine = Garage.garageSpec(c), yard = c.season.leagues[0].filter((id) => id !== YOU).map((id) => podRating(Season.lineUp(c.season, id).spec)).sort((a, b) => a - b);
   check(podRating(mine) > podRating(Career.LOANER_SPEC) && podRating(mine) > yard[0] && podRating(mine) < yard[5], `the starting pod rates ${podRating(mine)}, the loaner ${podRating(Career.LOANER_SPEC)}, the Yard League ${yard[0]} to ${yard.at(-1)}`);
+  c.season.calendar = plainCalendar(0);
   check(!entryProblems(mine, Season.eventEntry(c.season)).length, 'the starting pod is not let into its own league');
 
-  // In a championship the build is locked: no swaps, but an empty slot can be filled. Too good a pod means the loaner.
+  // On the road only what was packed can go on, in an empty slot too. Too good a pod means the loaner.
   const spare = Garage.addItem(c, { slot: 'compressor', part: 'high', cond: 1 });
   const lap = (loaner = false) => { Season.racedIn(c.season, loaner); return score(); };
   const score = () => Career.scoreLeagueRace(c, [YOU, ...c.season.field].map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99);
-  Season.startEvent(c.season);
-  check(!Career.buildLocked(c), 'a ranked event locked the build');
+  Season.startEvent(skipOpens(c).season);
   lap();
-  Season.startEvent(c.season);
-  check(!Career.buildLocked(c), 'the build is locked before a championship\'s first race');
+  Season.startEvent(skipOpens(c).season);
   lap();
-  check(Career.buildLocked(c) && !Career.fitPart(c, 'compressor', spare.id), 'a part was swapped during a championship');
+  check(Season.onRoad(c.season) && !Career.fitPart(c, 'compressor', spare.id), 'a part from home was fitted on the road');
+  c.season.pack.parts = [spare.id];
   c.fitted.compressor = null;
   check(Career.fitPart(c, 'compressor', spare.id), 'an empty slot could not be filled during a championship');
   for (let i = 0; i < 2; i++) lap();
-  check(!Career.buildLocked(c) && Career.fitPart(c, 'fins', 'none'), 'the build was still locked after the championship');
+  check(!Season.onRoad(c.season) && Career.fitPart(c, 'compressor', 'none') === false && Career.fitPart(c, 'fins', 'none'), 'the rack was still out of reach after the championship');
   check(Career.cupPod(c, { entry: limited(400) }) === 'loaner' && Career.cupPod(c, { entry: open }) === 'garage', 'a pod over the limit was let in');
 
-  // The Dash Trophy, as it was played: a pod with air brakes is kept out and told why, taking them off lets it in, and
-  // a first race in the loaner doesn't lock the brakes on for the rest of it.
+  // The Dash Trophy, as it was played: a pod with air brakes is kept out and told why, taking them off lets it in, also
+  // on the road, after a first race in the loaner.
   const d = Career.newCareer(3), s = d.season;
   s.leagues[1][0] = YOU; s.leagues[0] = s.leagues[0].map((id) => (id === YOU ? 'swapped' : id));
   s.calendar[s.at] = { cup: 'dash-trophy' };
   const entry = Season.eventEntry(s), pick = () => Career.cupPod(d, { entry }), faults = entryFaults(Garage.garageSpec(d), entry);
   check(entry.limit === 535 && pick() === 'loaner' && faults.length === 1 && faults[0].slots[0] === 'airBrakes' && faults[0].part === 'none' && /must come off/.test(faults[0].text), 'the Dash Trophy does not say what is wrong');
-  Season.startEvent(s);
+  Season.startEvent(s).t.round = 1;
   Season.racedIn(s, true);
-  check(!Career.buildLocked(d) && Career.fitPart(d, 'airBrakes', 'none') && pick() === 'garage', 'a pod with its air brakes off is not let into the Dash Trophy');
-  Season.racedIn(s, false);
+  check(Season.onRoad(s) && Career.fitPart(d, 'airBrakes', 'none') && pick() === 'garage', 'a pod with its air brakes off is not let into the Dash Trophy');
   const petals = Garage.addItem(d, { slot: 'airBrakes', part: 'petals', cond: 1 }), delta = Garage.addItem(d, { slot: 'fins', part: 'delta', cond: 1 });
-  check(Career.buildLocked(d) && !Career.fitPart(d, 'airBrakes', petals.id) && !Career.fitPart(d, 'fins', delta.id), 'the build was not locked once your own pod had raced');
-  // A crash can leave the wrong part on: the right one can still go back, and nothing else can change.
+  s.pack.parts = [petals.id, delta.id];
+  const fins = d.fitted.fins;
+  check(!Career.fitPart(d, 'airBrakes', petals.id) && Career.fitPart(d, 'fins', delta.id) && Career.fitPart(d, 'fins', fins), 'the entry rules do not hold on the road, or a packed part could not be swapped and back');
+  // At home a hull that a championship asks for can be traded in. There is nobody to trade with on the road.
   s.calendar[s.at] = { cup: 'iron-cup' };
   d.credits = 5000;
-  check(!Career.tradeHull(d, 'new:hull:chopper').ok && !Career.fitPart(d, 'fins', delta.id) && Career.tradeHull(d, 'new:hull:digger').ok && !entryProblems(Garage.garageSpec(d), Season.eventEntry(s)).length, 'the hull a championship asks for could not be had');
+  check(!Career.tradeHull(d, 'new:hull:digger').ok, 'a hull was traded in on the road');
+  s.run = null;
+  check(Career.tradeHull(d, 'new:hull:digger').ok && !entryProblems(Garage.garageSpec(d), Season.eventEntry(s)).length, 'the hull a championship asks for could not be had');
   const kettle = legendDriver('kettle').spec, heron = legendDriver('heron').spec, tough = { limit: null, rule: cupDef('iron-cup').rule };
   check(!entryFaults(kettle, tough).length && entryFaults(heron, tough).length === 1 && entryFaults(meetRule(pod({}), tough.rule), tough).length === 0 && meetRule(pod({ hull: 'tug' }), tough.rule).parts.hull === 'tug', 'the Iron Cup lets the wrong hulls in');
   // Every rule reads as a tick when it is met and a cross when it isn't.
@@ -1350,6 +1628,16 @@ function buildChecks() {
   });
   const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
   if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
+  // The wall of air: nothing under it, and past it the good engines go to waste. So the hulls are close on modest parts,
+  // and on the best ones each league's are a clear step above the last's: that is what makes a machine go out of date.
+  const modest = { engines: 'pitpony', compressor: 'low', nozzle: 'plain' }, strong = { engines: 'straight8', compressor: 'high', intakes: 'ram', nozzle: 'vortex', fins: 'none' };
+  const steps = [['faithful', 'tractor'], ['turret', 'tug', 'digger'], ['redline', 'chopper'], ['tourer', 'bubble', 'teardrop']];
+  const ratesOn = (parts) => steps.map((hulls) => hulls.map((hull) => podRating(fit({ ...parts, hull }))));
+  const spread = (parts) => { const all = ratesOn(parts).flat(); return Math.max(...all) - Math.min(...all); };
+  if (!ratesOn(strong).every((step, i, all) => !i || Math.min(...step) > Math.max(...all[i - 1]) + 5)) errors.push(`on the best parts the hulls aren't a step apart by league (${ratesOn(strong).map((step) => step.join(' ')).join(' / ')})`);
+  if (!(spread(strong) > 2 * spread(modest))) errors.push(`the hulls are ${spread(modest)} points apart on modest parts and ${spread(strong)} on the best`);
+  const past = 5, wallOf = (spec) => TUNING_DEFAULTS.wallSpeed * podBuild(spec).wall;
+  if (wallDrag(podBuild(ref), wallOf(ref) - 1) !== 0 || !(wallDrag(podBuild(ref), wallOf(ref) + past) > 0)) errors.push('the wall of air is not where the hull says');
   // Intakes, nozzles, hulls and fuel tanks each trade one thing for another.
   const statOf = (parts) => podStats(fit(parts));
   const cone = statOf({ intakes: 'cone' }), screen = statOf({ intakes: 'screen' }), scoop = statOf({ intakes: 'scoop' });
@@ -1448,10 +1736,11 @@ function partEffectChecks() {
     const a = make(parts), b = make({});
     b.id = 1; a.x = 0; a.y = 0; b.x = 0; b.y = 2.5; a.heading = b.heading = 0; a.vx = b.vx = 50; a.vy = 8; b.vy = -8;
     collidePods(a, b);
+    for (let t = 0; t < 2; t += FIXED_DT) { stepGive(a, FIXED_DT); stepGive(b, FIXED_DT); }      // the engine that was hit has pulled the pod along
     return { mine: Math.abs(a.vy - 8), theirs: Math.abs(b.vy + 8) };
   };
   const bars = bump({ hull: 'turret' }), even = bump({});
-  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-6 && bars.theirs > bars.mine * 1.5, 'a gun turret does not shove the other pod harder');
+  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-2 && bars.theirs > bars.mine * 1.5, 'a gun turret does not shove the other pod harder');
   // The wash: a dirty flare leaves more of it, a snorkel swallows less heat from it, a grand tourer gets a bigger tow.
   const follow = (lead, mine, rolls) => {
     const a = atSpeed(lead, 80, rolls), b = atSpeed(mine, 80);
@@ -1596,7 +1885,7 @@ function engineChecks() {
   // Its good piece goes into the engine on the pod, which stays on the pod. The leftovers go on the shelf.
   const good = wreck.wreck, plan = { into: own.id, burner: own.id, turbine: own.id, [good]: w.id, set: { ...none, burner: -1 }, name: '  <b>Old "Smokey"  ' };
   const wanted = Garage.draftEngine(g, plan), rating = podRating(Garage.specWith(g, 'engines', wanted));
-  check(Career.buildEngineFor(g, plan).ok && g.fitted.engines === own.id && own.build[good].part === wreck.part && own.name === 'bOld Smokey', `the bench did not build the plan (${own.name})`);
+  check(Garage.buildEngine(g, plan).ok && g.fitted.engines === own.id && own.build[good].part === wreck.part && own.name === 'bOld Smokey', `the bench did not build the plan (${own.name})`);
   check(podRating(Garage.garageSpec(g)) === rating && !g.items.includes(w) && g.pieces.length === 2, 'the engine is not what the bench said, or the leftovers are gone');
   check(g.pieces.some((p) => p.kind === good && p.part === before) && g.pieces.some((p) => p.kind !== good && p.part === wreck.part), 'the wrong pieces are on the shelf');
   check(JSON.stringify(Career.sanitizeCareer(JSON.parse(JSON.stringify(g)))) === JSON.stringify(g), 'a career with a built engine does not load the same');
@@ -1618,12 +1907,6 @@ function engineChecks() {
   check(!!e.build, 'a setting did not take');
   Garage.buildEngine(h, { into: e.id, burner: e.id, turbine: e.id, set: none });
   check(!e.build && h.pieces.length === 0 && JSON.stringify(Garage.garageSpec(h)) === JSON.stringify(Garage.garageSpec(Garage.newGarage(3))), 'an engine put back as sold is not the one that was sold');
-  // In a championship the engine on the pod stays as it is, apart from its name. A spare is fair game.
-  h.season = { ...Career.newCareer(3).season };
-  h.season.at = h.season.calendar.findIndex((ev) => ev.cup);
-  h.season.run = { own: true, t: { round: 1 } };
-  const locked = { into: e.id, burner: e.id, turbine: e.id, set: { ...none, turbine: 1 } };
-  check(Career.buildLocked(h) && !Career.buildEngineFor(h, locked).ok && Career.buildEngineFor(h, { ...locked, set: none, name: 'Mags' }).ok && e.name === 'Mags', 'the build lock does not hold the engine');
   // A save from before the wrecks gets them once; after that a bought one stays gone.
   const old = JSON.parse(JSON.stringify(Garage.newGarage(42)));
   old.shop.stock = old.shop.stock.filter((l) => !l.build); delete old.shop.wrecks; delete old.pieces;
@@ -1948,8 +2231,8 @@ function runningCostChecks() {
   const inLeague = (league, credits) => {
     const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
     if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    c.season.calendar = null;
-    return Object.assign(Career.sanitizeCareer(json(c)), { credits });
+    c.season.calendar = plainCalendar(league);
+    return skipOpens(Object.assign(Career.sanitizeCareer(json(c)), { credits }));
   };
   const race = (c, how = {}) => Career.settleRace(c, { place: 4, out: false, win: 300, track: 'desert', end: perfect, ...how }, { rand: () => 0.5, shopSeed: 5 });
   const score = (c, place) => { const order = [...c.season.field]; order.splice(place - 1, 0, YOU); return Career.scoreLeagueRace(c, order.map((id) => ({ key: id, name: id, human: id === YOU, dnf: null })), () => 0.99); };
@@ -1962,9 +2245,10 @@ function runningCostChecks() {
   Career.enterEvent(c);
   check(c.credits === 950, `a ranked event took ${1000 - c.credits} cr, not 50`);
   score(c, 1);
+  skipOpens(c);
   const before = c.credits;
   Career.enterEvent(c); Career.enterEvent(c);
-  check(before - c.credits === 175, `a championship took ${before - c.credits} cr, not 175 once`);
+  check(before - c.credits === 130, `a championship took ${before - c.credits} cr, not 130 once`);
   check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'an event that is paid for does not load the same');
 
   // With too little money the rest comes out of the winnings, once, and what is never earned is let go.
@@ -2035,14 +2319,14 @@ function dealChecks() {
   const inLeague = (league, { place = 5, last = league, credits = 20000 } = {}) => {
     const c = Career.newCareer(3), from = c.season.leagues[0], to = c.season.leagues[league];
     if (league) [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    Object.assign(c.season, { n: 2, calendar: null, last: { n: 1, league: last, place, to: league, bonus: 0 } });
-    return Object.assign(Career.sanitizeCareer(json(c)), { credits });
+    Object.assign(c.season, { n: 2, calendar: plainCalendar(league), last: { n: 1, league: last, place, to: league, bonus: 0 } });
+    return skipOpens(Object.assign(Career.sanitizeCareer(json(c)), { credits }));
   };
   const same = (c, what) => check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), `${what} does not load the same`);
   const race = (c, how = {}) => Career.settleRace(c, { place: 4, out: false, win: 300, track: 'desert', end: perfect, ...how }, { rand: () => 0.5, shopSeed: 5 });
   /** Runs the next event to its end, with this place in every race, or out of them all. */
   const event = (c, place, dnf = null) => {
-    const { at, n } = c.season;
+    const { at, n } = skipOpens(c).season;
     for (let races = 0; races < 9; races++) {
       Career.enterEvent(c);
       const order = [...c.season.field];
@@ -2133,9 +2417,11 @@ function dealChecks() {
   check(free.crew === 0 && free.home === 0 && dear.crew === CREWS[2].wage - CREWS[1].wage, 'Garrison does not pay the bills it said it would');
   event(works, 12, 'crashed');
   check(works.deal?.misses === 1, `one race not finished counts as ${works.deal?.misses}`);
-  Career.skipLeagueEvent(works, () => 0.99);
+  skipOpens(works);
+  check(works.deal?.misses === 1, 'a skipped open race is a miss');
+  skipScoring(works, () => 0.99);
   check(works.deal?.misses === 2, 'a skipped event is not a miss');
-  const dropped = Career.skipLeagueEvent(works, () => 0.99);
+  const dropped = skipScoring(works, () => 0.99);
   check(works.deal === null && dropped.deal.length === 1 && works.dealt.garrison.ok === false, 'a third miss did not end the deal');
 
   // Small sponsors: room by league, paid by result, in your own pod only, for so many races.
@@ -2177,7 +2463,7 @@ function dealChecks() {
   event(gate, 5);
   check(gate.sponsors.length === 1, 'a small sponsor paid for a ranked event');
   const purse = gate.credits;
-  Career.enterEvent(gate);
+  Career.enterEvent(skipOpens(gate));
   check(gate.credits === purse && gate.sponsors.length === 0, 'a small sponsor did not pay the championship\'s fee, once');
 
   // Saves from before deals, and ones that were tampered with.
@@ -2244,7 +2530,7 @@ function podChecks() {
   const run = json(c);
   while (!run.season.calendar[run.season.at].cup) Career.skipLeagueEvent(run);
   Career.enterEvent(run);
-  run.season.run.own = true;
+  run.season.run.t.round = 1;
   check(!Bays.switchPod(run, run.parked[0].id).ok, 'pods were swapped in a championship');
 
   // Selling and stripping, but never the pod on the stands.
@@ -2325,7 +2611,7 @@ function podChecks() {
   const inLeague = (league, place = 2) => {
     const k = Career.newCareer(3), from = k.season.leagues[0], to = k.season.leagues[league];
     [from[from.indexOf(YOU)], to[0]] = [to[0], YOU];
-    Object.assign(k.season, { n: 2, calendar: null, last: { n: 1, league, place, to: league, bonus: 0 } });
+    Object.assign(k.season, { n: 2, calendar: plainCalendar(league), last: { n: 1, league, place, to: league, bonus: 0 } });
     return Object.assign(Career.sanitizeCareer(json(k)), { credits: 20000 });
   };
   const offers = (k) => Deals.makerOffers(k).map((o) => o.works);
@@ -2362,6 +2648,76 @@ function podChecks() {
   const now = Career.sanitizeCareer(before);
   check(now.pod.name === Garage.FIRST_POD && now.bays === 1 && !now.parked.length && Career.canRace(now), 'an older save does not load');
   return errors.map((e) => `pods: ${e}`);
+}
+
+/** One-off machines (shared/kitMash.js) and the used lot that sells them (usedLot.js). */
+function lotChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v)), text = JSON.stringify;
+  const limits = Season.LEAGUES.map((l) => l.limit ?? 610);
+
+  // Any seed: a sound machine at its rating, whose cockpit is the hull it has, from three makers. The same one every time.
+  for (let seed = 1; seed <= 60; seed++) {
+    const league = seed % 5, target = limits[league] - seed % 40, racer = seed % 3 ? null : RACERS[seed % RACERS.length];
+    const from = racer && { kit: KITBASHES[racer.kit], paint: racer.paint }, { name, spec, makers } = mash(seed, { target, league, from }), { kit, parts } = spec;
+    const reach = Math.min(target, sensibleRating(PARTS.hull[parts.hull].maker));      // a hull that is out of date in its league only goes so high
+    check(Math.abs(ratingAsNew(spec) - reach) <= 4, `machine ${seed} rates ${ratingAsNew(spec)}, not ${reach}`);
+    check(new Set(makers).size === 3 && PARTS.hull[parts.hull].maker === makerOfBody(kit.body) && kit.engines[0].intake !== kit.engines[1].intake, `machine ${seed} is not a mix, or has a cockpit that isn't its hull`);
+    check(SLOT_KEYS.every((slot) => parts[slot] === 'none' || isSold(slot, parts[slot])) && text(sanitizeSpec(json(spec))) === text(spec), `machine ${seed} is not safe to race`);
+    check(name.length <= 24 && (!racer || (kit.body === from.kit.body && spec.livery.number === racer.number)), `machine ${seed} has too long a name, or isn't the racer's`);
+    if (seed < 4) check(text(mash(seed, { target, league, from })) === text({ name, spec, makers }), `machine ${seed} is different the second time`);
+  }
+  check([null, 'posy', {}, { body: 'nope', engines: [{}, {}] }, { body: 'lorry', engines: [{ intake: 'hen' }, null] }].every((raw) => cleanRecipe(raw) === null), 'nonsense was taken for a recipe');
+  const wild = cleanRecipe({ ...json(mash(1, { target: 500 }).spec.kit), paint: 'url(x)', bits: [['gnome', 99, 1e9, 50, null], ['x']] });
+  check(/^#/.test(wild.paint) && wild.bits.every(([, spot, turn, size]) => spot === 0 && turn <= 360 && size <= 1.1), 'a wild recipe was not made safe');
+
+  // On the lot: whole, worn, inside the league's limit, and never worth buying only to fix and sell.
+  for (let seed = 1; seed <= 25; seed++) {
+    const c = Career.newCareer(seed);
+    check(c.lot.length === Lot.LOT_SIZE && new Set(c.lot.map((m) => m.id)).size === Lot.LOT_SIZE, `lot ${seed} is not full`);
+    const cards = c.lot.map(Lot.lotMachine), own = (what) => new Set(cards.map(what)).size === cards.length;
+    check(own((m) => m.name.split(' ')[0]) && own((m) => m.seller) && own((m) => makerOfBody(m.spec.kit.body)), `lot ${seed} has two of a kind: ${cards.map((m) => `${m.name}, ${m.seller}`).join('; ')}`);
+    for (const entry of c.lot) {
+      entry.league = seed % 5;
+      const g = Object.assign(json(c), { credits: 100000, bays: 2 }), { name, spec, conds, story, price, fix } = Lot.lotMachine(entry);
+      check(ratingAsNew(spec) <= limits[entry.league] && podRating(spec) < ratingAsNew(spec), `${name} may not race in its league, or is as new`);
+      check(Lot.buyUsed(g, entry.id).ok && g.credits === 100000 - price && g.lot.length === 2 && !Lot.buyUsed(g, entry.id).ok, `${name} was sold twice, or for the wrong price`);
+      const id = g.parked[0].id, view = Bays.viewOf(g, id), mine = Garage.garageSpec(view);
+      check(Career.canRace(view) && text(mine.kit) === text(spec.kit) && text(mine.parts) === text(spec.parts) && podRating(mine) === podRating(sanitizeSpec(spec)) && g.parked[0].story === story, `${name} is not what was on the lot`);
+      check(Garage.fixCost(view) === fix, `fixing ${name} costs ${Garage.fixCost(view)}, not ${fix}`);
+      const before = Bays.podSellPrice(g, id);
+      for (const it of g.items) if (Object.values(g.parked[0].fitted).includes(it.id)) it.cond = 1;
+      check(before < price && Bays.podSellPrice(g, id) < price + fix && Object.values(conds).every((k) => k >= 0.45 && k < 1), `${name} sells at a profit`);
+    }
+  }
+
+  // Through the season: one goes and one comes with each new set of ads, and none is back after loading.
+  const c = Object.assign(Career.newCareer(5), { credits: 100000, bays: 3 });
+  const same = (what) => check(text(Career.sanitizeCareer(json(c))) === text(c), `${what} does not load the same`);
+  const seen = new Set(c.lot.map((m) => m.id));
+  for (let turn = 0; turn < 8; turn++) {
+    const [first] = c.lot, was = c.lot.length, left = Lot.racesLeft(c, first);
+    check(left === Garage.SHOP_RESTOCK_RACES, `the next to go is here for ${left} races`);
+    for (let k = 0; k < Garage.SHOP_RESTOCK_RACES; k++) Career.settleRace(c, { loaner: true, place: 6, out: false, win: 100, track: 'desert' }, { shopSeed: 100 + turn });
+    check(c.lot.length === was && !c.lot.includes(first) && !c.lot.some((m) => m.id === first.id), 'the oldest machine is still on the lot');
+    for (const m of c.lot) seen.add(m.id);
+    const sellers = c.lot.map((m) => m.from).filter(Boolean);
+    check(new Set(sellers).size === sellers.length && sellers.every((id) => Season.leagueOf(c.season, id) === 0), 'a rival sells two, or is from another league');
+  }
+  check(seen.size === Lot.LOT_SIZE + 8, `${seen.size} machines were ever on the lot`);
+  same('a career with a lot');
+  Lot.buyUsed(c, c.lot[1].id);
+  Bays.switchPod(c, c.parked[0].id);
+  same('a career with a machine off the lot');
+  check(c.lot.length === 2 && Garage.garageSpec(c).kit, 'the machine lost its looks on the stands');
+  Lot.turnLot(c);
+  check(c.lot.length === 2, 'the gap was filled by more than one');
+  Lot.turnLot(c);
+  const { lot, ...before } = json(c);
+  check(Career.sanitizeCareer(before).lot.length === Lot.LOT_SIZE, 'an older career has no lot');
+  check(Career.sanitizeCareer({ ...before, lot: [null, { seed: 'x' }, { ...lot[0], from: 'nobody' }, { ...lot[0], league: 9 }] }).lot.length === 0, 'nonsense was put on the lot');
+  return errors.map((e) => `used lot: ${e}`);
 }
 
 function presetChecks() {
@@ -2474,13 +2830,64 @@ function contactChecks() {
     const [a, b] = straight({ ahead: any(9), side: any(6), heading: any(0.8) });
     collidePods(a, b);                                       // they meet: this one may bounce and twist them
     for (const pod of [a, b]) { pod.vx += any(15); pod.vy += any(15); pod.angVel = any(2); }
-    const energy = () => [a, b].reduce((sum, pod) => sum + podMass(pod) * (pod.vx ** 2 + pod.vy ** 2), 0);
+    // The speed of the parts shoved out of place counts too (podGive.js).
+    const energy = () => [a, b].reduce((sum, pod) => {
+      const across = pod.vy * Math.cos(pod.heading) - pod.vx * Math.sin(pod.heading);
+      const parts = ['engineL', 'engineR', 'cockpit'].reduce((s, part) => s + shareOf(part) * pod.give[part].v * (pod.give[part].v + 2 * across), 0);
+      return sum + podMass(pod) * (pod.vx ** 2 + pod.vy ** 2 + parts);
+    }, 0);
     const before = energy() + 16 * (podMass(a) * a.angVel ** 2 + podMass(b) * b.angVel ** 2), spins = [Math.abs(a.angVel), Math.abs(b.angVel)];
     collidePods(a, b);
     if (energy() > before * 1.0001) errors.push(`touching added speed (${before.toFixed(0)} to ${energy().toFixed(0)})`);
     if (Math.abs(a.angVel) > spins[0] + 1e-9 || Math.abs(b.angVel) > spins[1] + 1e-9) errors.push('touching made a pod spin faster');
   }
   drainEvents();
+  // Shoved sideways, the part that was hit goes first and the pod after it, no further than its cable lets it, and then it comes back.
+  {
+    const [a, b] = straight({ side: 6.2 });
+    a.vy += track.pts[40].ny * 12; a.vx += track.pts[40].nx * 12;
+    let most = 0;
+    for (let t = 0; t < 4; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      most = Math.max(most, Math.abs(b.give.engineL.y));
+    }
+    if (most < 0.1 || most > mostGive()) errors.push(`an engine shoved by another pod went ${most.toFixed(2)} out of its place`);
+    for (let t = 0; t < 2; t += FIXED_DT) stepGive(b, FIXED_DT);      // on its own now
+    if (Math.abs(b.give.engineL.y) > 0.02) errors.push('a shoved engine never came back into place');
+  }
+  // The three tangles: their cockpit between your engines, yours between theirs, an engine beside a cockpit. One tap on slide
+  // catch and you are out, for some heat, and not again straight away. Rivals work it out for themselves. If nobody does anything they still come apart.
+  for (const [ahead, side] of [[-6.4, 0], [6.4, 0], [-4.6, 2.4]]) for (const who of ['tap', 'rival', 'nobody']) {
+    let slow = 0, tries = 10;
+    for (let i = 0; i < tries; i++) {
+      const [a, b] = straight({ ahead, side: side + (Math.random() - 0.5) * 0.4 });
+      b.ai.difficulty = 'normal';
+      b.human = who !== 'rival';
+      let kicks = 0, free = 0, heat = 0, tapped = false;
+      for (let t = 0; t < 5; t += FIXED_DT) {
+        // Both flat out and shoving against each other, as two people wanting the same bit of road do.
+        const shove = Math.sign(side || 1) * 0.3, held = who === 'tap' && t > 0.4 && t < 0.5;
+        const drive = (balance, slideCatch = false) => ({ ...IDLE_INPUT, mode: 'sticks', leverL: 1, leverR: 1, balance, slideCatch });
+        if (held && !tapped) { tapped = true; heat = b.components.engineL.heat; }
+        simStep(FIXED_DT, new Map([[a.id, drive(shove * (t < 1 ? 1 : 0))], [b.id, drive(-shove * (t < 1 ? 1 : 0), held)]]));
+        for (const e of drainEvents()) if (e.type === 'kick') {
+          kicks++;
+          if (who === 'tap' && !(b.components.engineL.heat > heat + tuning.kickHeat * 0.8 && b.kick.rest > tuning.kickRest * 0.9)) errors.push('kicking free cost nothing');
+        }
+        if (tangled(a, b)) free = t;
+      }
+      if (who === 'tap' && kicks !== 1) errors.push(`one tap in a tangle kicked ${kicks} times`);
+      if (free > (who === 'tap' ? 1.6 : 4)) slow++;
+    }
+    if (slow > tries * 0.2) errors.push(`tangled ${ahead}, ${side} (${who}): ${slow} of ${tries} took too long to come apart`);
+  }
+  // Tucked in close but touching nothing, a rival keeps its place there.
+  {
+    const [, b] = straight({ ahead: -6.8 });
+    b.human = false;
+    updateTangles(pods, 1); updateTangles(pods, 1);
+    if (aiKicks(b, 0.4)) errors.push('a rival tucked in behind, touching nobody, wants to kick');
+  }
   // Tucked in behind a pod at race speed with the throttles held and nobody steering, its engines stalling as they will:
   // it may twitch, but isn't swung right round with its engines in the other's (over a third were).
   let swung = 0;
@@ -2522,6 +2929,38 @@ function contactChecks() {
     if (jumped > 0.6) errors.push(`landing on a pod at ${ahead}, ${side} moved it ${jumped.toFixed(1)} in one step`);
     if (hit < 6 && ahead === 0) errors.push(`landing on a pod at ${ahead}, ${side} was not felt`);
     if (a.z !== 0 || b.z !== 0) errors.push(`landing on a pod at ${ahead}, ${side} left one up in the air`);
+  }
+  // With their engines off they knock into each other wherever they lie, are never left in one another, and never move faster for it.
+  for (const [ahead, side, speed] of [[-30, 1, 70], [-14, 3, 60], [-20, -2, 40]]) {
+    const [a, b] = straight({ ahead, side });
+    a.vx = a.vy = 0;
+    b.vx *= speed / 70; b.vy *= speed / 70;
+    a.shutDown(); b.shutDown();
+    let knocks = 0, deep = 0;
+    for (let t = 0; t < 5; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      for (const e of drainEvents()) if (e.type === 'impact' && e.kind === 'pod') knocks++;
+      deep = Math.max(deep, -gapOf(a, b));
+      if (Math.max(a.speed, b.speed) > speed + 1) errors.push('two sliding pods knocked each other faster');
+    }
+    if (!knocks || deep > 0.8) errors.push(`a pod sliding into one on the ground at ${speed}: ${knocks} knocks, ${deep.toFixed(2)} into it`);
+    if (Number.isFinite(b.touchSpeed)) errors.push('a pod stopped by another never came down');
+  }
+  // Flying over one: one hop, clear of it, a soft landing, whatever the speed, turning or not. The one below stays put.
+  for (const [speed, turn] of [[110, 0], [110, 1.2], [40, 0], [8, 0]]) {
+    const [a, b] = straight({ ahead: -20 });
+    a.vx = a.vy = 0; a.shutDown();
+    b.vx *= speed / 70; b.vy *= speed / 70; b.angVel = turn;
+    const whole = podCondition(b);
+    let hops = 0, high = 0, down = false;
+    for (let t = 0; t < 4 && !down; t += FIXED_DT) {
+      b.vx += Math.cos(b.heading) * Math.max(0, speed - b.speed); b.vy += Math.sin(b.heading) * Math.max(0, speed - b.speed);
+      simStep(FIXED_DT);
+      high = Math.max(high, b.z);
+      for (const e of drainEvents()) { if (e.type === 'hop') hops++; if (e.type === 'land') down = true; }
+    }
+    if (hops !== 1 || !down || high < 0.5 || high > 2) errors.push(`over a downed pod at ${speed}: ${hops} hops, ${high.toFixed(1)} high, ${down ? 'came down' : 'never came down'}`);
+    if (podCondition(b) < whole || a.speed > 0.1) errors.push(`hopping over a downed pod at ${speed} hurt or moved somebody`);
   }
   // Clear over it: nothing.
   const [under, over] = straight({ z: 2.5 });
@@ -2612,7 +3051,7 @@ function aiFuelMapChecks() {
 
 // Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'replay', 'school'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school', 'reversed'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -2627,8 +3066,8 @@ const failures = !general ? [] : [
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),
-  ...dealChecks(), ...podChecks(),
-  ...seasonChecks(),
+  ...dealChecks(), ...podChecks(), ...lotChecks(),
+  ...seasonChecks(), ...calendarChecks(), ...seasonShapeChecks(), ...roadChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),
   ...partEffectChecks(),
@@ -2898,6 +3337,52 @@ for (const def of TRACKS.filter((t) => wanted(t.id))) {
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
 
+/**
+ * A reversed track is the same place driven the other way (reverse.js): what stands there stands where it did, but for
+ * what its own data changes, and you come at everything from the far side.
+ */
+function reversedChecks() {
+  console.log('\n=== Reversed tracks ===');
+  const fails = [];
+  const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(`reversed: ${what}`); };
+  const now = () => ({ n: N, pts: track.pts, neg: track.edgeN, pos: track.edgeP, heat: heatAt, rocks: obstacles.filter((o) => o.kind !== 'rubble'), rubble: obstacles.filter((o) => o.kind === 'rubble'),
+    rockfalls, gardens,
+    cracks: faults.map((f) => { const p = routes[f.route].pts[f.index]; return { near: p, far: { x: p.x + p.tx * f.span, y: p.y + p.ty * f.span } }; }), open: !track.closed });
+  const near = (list, o, within) => list.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < within);
+  for (const def of TRACKS.filter((t) => t.reverseOf)) {
+    loadTrack(def.reverseOf);
+    const was = now();
+    loadTrack(def.id);
+    const is = now();
+    const back = (i) => (was.open ? was.n - 1 - i : (was.n - i) % was.n);
+    let off = 0, walls = 0, turned = -1, heat = 0;
+    // (The Switchback Dash runs on a little past where the Canyon Dash starts.)
+    for (let i = 0; i < Math.min(is.n, was.n); i++) {
+      const a = is.pts[i], j = back(i), b = was.pts[j];
+      off = Math.max(off, Math.min(...[-2, -1, 0, 1, 2].map((k) => was.pts[j + k]).filter(Boolean).map((q) => Math.hypot(a.x - q.x, a.y - q.y))));
+      turned = Math.max(turned, a.tx * b.tx + a.ty * b.ty);
+      walls = Math.max(walls, Math.abs(is.neg[i] - was.pos[j]), Math.abs(is.pos[i] - was.neg[j]));
+      if (is.heat[i] !== was.heat[j]) heat++;
+    }
+    check(is.n >= was.n && off < 2.5 && turned < -0.99, `${def.name}: the road of ${trackDef(def.reverseOf).name}, the other way`);
+    // The Switchback Dash has walls of its own, for its grid.
+    check(def.id === 'switchback' || walls < 0.5, `${def.name}: the walls stand where they stood`);
+    check(heat <= def.hotZones.length * 2, `${def.name}: the hot air is where it was`);
+    const put = is.rocks.filter((o) => !near(was.rocks, o, 0.5));
+    check(put.length <= 1 && was.rocks.length - is.rocks.length <= 4, `${def.name}: the rocks stand where they stood (${put.length} moved, ${was.rocks.length - is.rocks.length} cleared)`);
+    check(is.rockfalls.length === was.rockfalls.length && is.rockfalls.every((o) => near(was.rockfalls, o, 0.5)), `${def.name}: rocks fall where they fell`);
+    check(is.gardens.length === was.gardens.length && is.gardens.every((g) => was.gardens.some((w) => Math.abs(back(w.to) - g.from) <= 1 && w.lo + g.hi === 0 && w.hi + g.lo === 0)), `${def.name}: the rock gardens lie where they lay`);
+check(is.cracks.length === was.cracks.length && is.cracks.every((c) => near(was.cracks.map((w) => w.far), c.near, 6)), `${def.name}: the cracks run where they ran, and are jumped from the other edge`);
+    // Nothing in the way of the grid, which is behind the line where the far side of it used to be.
+    if (track.closed) check(![...ramps.filter((r) => r.route === 0), ...obstacles.filter((o) => o.route === 0 && Math.abs(o.lateral) < 20)].some((o) => indexDelta(o.index, 0) > -2 && indexDelta(o.index, 0) < 40), `${def.name}: the grid is clear`);
+    else check(def.grid.every(([behind, lateral]) => insideRoute(track, { index: startIndex + behind, lateral, along: 0 }, 5)), `${def.name}: the grid fits between the walls`);
+  }
+  const twice = reversed(reversed(trackDef('rockfall'), { id: 'a' }), { id: 'b' }), once = trackDef('rockfall');
+  const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)) === JSON.stringify(b, (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  check(['controlPoints', 'obstacles', 'gardens', 'rockfalls', 'hotZones'].every((k) => same(twice[k], once[k])), 'turned round twice, a track is itself again');
+  return fails;
+}
+
 /** The flying school: not in the game's list of tracks, slow rivals that all get round, and crashes that don't count. */
 function schoolChecks() {
   console.log('\n=== Flying school ===');
@@ -2914,7 +3399,11 @@ function schoolChecks() {
   }
   const rivals = pods.filter((p) => p !== me).map((p) => p.finishTime);
   check(pods.every((p) => p.finished && !p.crashCount), 'the whole field finishes without a crash');
-  check(!lit && Math.min(...rivals) > me.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${me.finishTime?.toFixed(0)})`);
+  // Against the same pod with the track to itself: in the race it can lose ten seconds getting past them.
+  const [solo] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
+  solo.autodrive = true;
+  while (solo.active && race.time < 200) simStep(FIXED_DT);
+  check(!lit && Math.min(...rivals) > solo.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${solo.finishTime?.toFixed(0)})`);
   const [pupil] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
   pupil.training = true;
   while (race.phase === 'countdown') simStep(FIXED_DT);
@@ -2925,6 +3414,7 @@ function schoolChecks() {
   drainEvents();
   return fails;
 }
+if (wanted('reversed')) failures.push(...reversedChecks());
 if (wanted('school')) failures.push(...schoolChecks());
 
 /**
@@ -3114,6 +3604,25 @@ function replayChecks() {
     const whole = cams.every((list, r) => list[0].from === 0 && list[list.length - 1].to === routes[r].count && list.every((c, i) => c.to > c.from && (!i || c.from === list[i - 1].to)));
     const clear = cams.every((list, r) => list.every((c) => insideRoute(routes[r], nearestOnRoute(routes[r], c.x, c.y, c.index === routes[r].count ? (routes[r].closed ? 0 : c.index - 1) : c.index), 1)));
     check(whole && clear, `${id}: ${cams.flat().length} trackside cameras cover all of it, none in a wall`);
+    // A camera on the ground, put down for a pod on its way down the middle of the road, from all along it.
+    let placed = 0, missed = 0;
+    const bad = [];
+    for (const route of routes) {
+      const at = (i) => {
+        const k = route.closed ? i % route.count : Math.min(i, route.count - 1), p = route.pts[k];
+        return { x: p.x, y: p.y, vx: p.tx * 90, vy: p.ty * 90, heading: Math.atan2(p.ty, p.tx), route: route.id, routeIndex: k, trackIndex: k };
+      };
+      for (let i = 0; i < route.count - 60; i += 40) {
+        const pod = at(i);
+        if (obstacles.some((r) => Math.hypot(r.x - pod.x, r.y - pod.y) < r.radius + 2)) continue;      // no pod is ever in a rock
+        const cam = placeBeside(pod, (s) => at(i + Math.round(s * 90 / SAMPLE_SPACING)), 10, 130, 1);
+        const k = route.closed ? cam.index % route.count : cam.index;
+        placed++;
+        if (!insideRoute(route, nearestOnRoute(route, cam.x, cam.y, k), 1) || !stillSees(cam, pod)) bad.push(`${route.id}:${i}`);
+        if (Math.hypot(cam.x - pod.x, cam.y - pod.y) < 20) missed++;
+      }
+    }
+    check(!bad.length && missed < placed * 0.1, `and a camera on the ground sees the pod coming from ${placed - missed} of ${placed} places (${bad.join(' ')})`);
   }
   return fails;
 }

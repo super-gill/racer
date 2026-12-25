@@ -8,16 +8,15 @@
  * cool and get home. Each rung starts from the one below, so a pod climbs by a few parts at a time.
  */
 import { writeFileSync } from 'node:fs';
-import { PARTS, SLOT_KEYS, BASE_PARTS, isSold } from '../src/shared/parts.js';
+import { PARTS, SLOT_KEYS, BASE_PARTS } from '../src/shared/parts.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
-import { podStats, ratingAsNew } from '../src/shared/podBuild.js';
+import { ratingAsNew } from '../src/shared/podBuild.js';
+import { misfit, partsToTry } from '../src/shared/partPicker.js';
 import { newPrice } from '../src/shared/garage.js';
 import { MAKER_HULLS } from '../src/shared/kitbash.js';
 
 /** The ratings a ladder has a pod for, new. How far off one may be, so that a league's pods aren't all alike. */
 const RUNGS = [472, 497, 507, 524, 530, 550, 570, 585, 597, 608], SLACK = 3;
-/** The least a build may have of these stats (podStats): it has to last a race. */
-const LEAST = { range: 0.85, cooling: 0.6, durability: 0.55, toughness: 0.8, response: 0.83, stability: 0.85, grip: 0.78, turning: 0.85 };
 /** The seed of a rival's Backyard parts: a fair example of each. */
 const SEED = 43;
 /** What a part costs a build in the search: whose it is, its price (credits for 1 point), and changing it at all. */
@@ -26,9 +25,7 @@ const OWN = -1.5, STOCK = 0, OTHER = 1, CREDITS = 2000, CHANGE = 0.4;
 const specOf = (parts) => sanitizeSpec({ ...PRESETS['Redline Special'], parts, rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, SEED])) });
 
 function cost(parts, maker, target, before) {
-  const spec = specOf(parts), off = Math.max(0, Math.abs(ratingAsNew(spec) - target) - SLACK), stats = podStats(spec, 1);
-  let sum = 5 * off;
-  for (const [key, least] of Object.entries(LEAST)) sum += 60 * Math.max(0, least - stats[key]);
+  let sum = misfit(specOf(parts), target, SLACK);
   for (const slot of SLOT_KEYS) {
     const id = parts[slot], by = PARTS[slot][id].maker;
     if (slot !== 'hull' && id !== 'none') sum += (by === maker ? OWN : by === 'stock' ? STOCK : OTHER) + newPrice(slot, id) / CREDITS;
@@ -39,9 +36,8 @@ function cost(parts, maker, target, before) {
 
 /** The best build found by swapping one or two parts at a time until nothing helps. */
 function build(maker, target, before) {
-  // Water is for sprints (racers.js), and only the Backyard's own flies on parts nobody else would trust.
-  const options = /** @type {[string, string[]][]} */ (SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot) => [slot, Object.keys(PARTS[slot]).filter((id) => (id === 'none' || isSold(slot, id))
-    && !(PARTS[slot][id].stats?.water) && (!PARTS[slot][id].roll || maker === 'backyard'))]));
+  // Only the Backyard's own flies on parts nobody else would trust.
+  const options = partsToTry(maker === 'backyard');
   let best = before ?? { ...BASE_PARTS, hull: MAKER_HULLS[maker] }, least = cost(best, maker, target, before);
   for (let better = true; better;) {
     better = false;
@@ -75,6 +71,9 @@ import { MAKER_HULLS } from './kitbash.js';
 
 /** The roll of a rival's Backyard parts. */
 export const RIVAL_SEED = ${SEED};
+
+/** The top of every ladder. A hull that is out of date before then has the best it can do there. */
+export const TOP_RUNG = ${RUNGS.at(-1)};
 
 /** @type {Record<string, Record<number, string>>} */
 const LADDERS = {

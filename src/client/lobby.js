@@ -33,7 +33,7 @@ export function loadWorkshopPod() {
 export function fillPodSelect(select, withGarage = true) {
   const workshop = loadWorkshopPod();
   const ready = withGarage && canRace(loadCareer());
-  select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}"${ready ? '' : ' disabled'}>My garage pod (${ready ? 'earns credits' : 'parts missing'})</option>`
+  select.innerHTML = (withGarage ? `<option value="${GARAGE_CHOICE}"${ready ? '' : ' disabled'}>My garage frame (${ready ? 'earns credits' : 'parts missing'})</option>`
     + `<option value="${LOANER_CHOICE}">Scrap dealer's loaner (earns half)</option>` : '')
     + `<option value="${MY_POD}">Free build (${escapeHtml(workshop.name)})</option>`
     + Object.keys(PRESETS).map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');

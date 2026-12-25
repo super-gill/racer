@@ -16,7 +16,7 @@ import { loadCareer, resetCareer } from './careerStore.js';
 import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
 import { initMenu, menuPage, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
-import { resetRaceBoard } from './hangar.js';
+import { resetHangar } from './hangar.js';
 import { $, focused, ordinal } from './dom.js';
 import { desktop } from './storage.js';
 import { CONTROL_MODE_NAMES, client } from './state.js';
@@ -142,17 +142,17 @@ export function showLessonPad() {
 /** Start career again page: what you would lose, and what stays. */
 function showResetNote() {
   const c = loadCareer(), spares = spareItems(c).length, titles = wonTitles(c.season).length;
-  const lose = [`your ${c.credits} cr`, `your pod${spares ? ` and ${spares} spare part${spares === 1 ? '' : 's'}` : ''}`,
+  const lose = [`your ${c.credits} cr`, `your frame${spares ? ` and ${spares} spare part${spares === 1 ? '' : 's'}` : ''}`,
     `your place in the ranking (${ordinal(standingOf(c.season).rank)})`, ...(titles ? [`${titles} title${titles === 1 ? '' : 's'}`] : []),
     'your open tracks, results and test times'];
-  $('reset-note').textContent = `You lose ${lose.slice(0, -1).join(', ')}, and ${lose.at(-1)}. You start again with ${STARTING_CREDITS} cr and a worn pod, in 60th. `
+  $('reset-note').textContent = `You lose ${lose.slice(0, -1).join(', ')}, and ${lose.at(-1)}. You start again with ${STARTING_CREDITS} cr and a worn frame, in 60th. `
     + 'Settings and free builds stay as they are.';
 }
 
 /** Wipes the career and opens the hangar on the new one. */
 function startCareerAgain() {
   if (!resetCareer()) { toast("Couldn't save: nothing was changed"); return; }
-  resetRaceBoard();
+  resetHangar();
   goHangar();
   toast('A new career. Good luck');
 }
