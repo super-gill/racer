@@ -4,6 +4,7 @@
  * passes on the clicks (podActions), like the parts shops.
  */
 import { allPods, viewOf, canSwitch, switchPod, freeBays, bayPrice, buyBay, sellPod, stripPod, podSellPrice, FACTORY, factoryPrice, buyFactory, wreckAd, buyWreck, hasLegend } from '../shared/podBays.js';
+import { lotMachine, buyUsed, racesLeft } from '../shared/usedLot.js';
 import { LEGENDS, LEGEND_SLOTS, legendDef } from '../shared/legends.js';
 import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS } from '../shared/shops.js';
@@ -31,14 +32,16 @@ export function openPods(tab = 'yours') { Object.assign(page, { tab, sure: null 
 const GRAND = 'grand-championship';
 const legendSpec = (id) => sanitizeSpec({ parts: LEGENDS[id].parts, body: id });
 
-/** A pod to look at before you have it, as a spec, for the before and after bars: 'factory:<id>', 'wreck', 'legend:<id>' or 'yours:<id>'. */
+/** A pod to look at before you have it, as a spec, for the before and after bars: 'factory:<id>', 'used:<id>', 'wreck', 'legend:<id>' or 'yours:<id>'. */
 export function podSpec(career, what) {
   const [kind, id] = what.split(':');
   if (kind === 'yours') return garageSpec(viewOf(career, id));
   if (kind === 'legend') return legendSpec(id);
+  if (kind === 'used') return usedSpec(career.lot.find((m) => m.id === id));
   if (kind === 'wreck') { const ad = wreckAd(career); return ad && wreckSpec(ad); }
   return PRESETS[FACTORY.find((f) => f.id === id).pod];
 }
+const usedSpec = (entry) => sanitizeSpec(lotMachine(entry).spec);
 const wreckSpec = ({ spec, conds }) => sanitizeSpec({ ...spec, livery: { ...spec.livery, wear: 1 }, cond: Object.fromEntries(Object.entries(conds).map(([slot, c]) => [slot, c ?? 0.1])) });
 
 export function podPage(career) {
@@ -65,7 +68,7 @@ function yourPods(career) {
       : page.sure?.endsWith(`:${pod.id}`) ? confirm(career, pod)
         : `<div class="buttons"><button class="buy" data-do="usepod" data-id="${pod.id}"${why ? ' disabled' : ''}>Put it on the stands</button>
           ${legend || pod.works ? '' : `<button data-do="asksell" data-id="${pod.id}">Sell</button><button data-do="askstrip" data-id="${pod.id}">Strip for parts</button>`}</div>`;
-    return `<div class="card-part${pod.active ? ' picked' : ''}"${pod.active ? '' : ` data-preview="pod:yours:${pod.id}"`}>${podPicture(spec)}<div class="part-name">${escapeHtml(pod.name)}</div>${kind ? `<div class="have">${escapeHtml(kind)}</div>` : ''}
+    return `<div class="card-part${pod.active ? ' picked' : ''}"${pod.active ? '' : ` data-preview="pod:yours:${pod.id}"`}>${podPicture(spec)}<div class="part-name">${escapeHtml(pod.name)}</div>${kind ? `<div class="have">${escapeHtml(kind)}</div>` : ''}${pod.story ? `<div class="blurb">${escapeHtml(pod.story)}</div>` : ''}
       ${figures(career, spec)}<div>${missing.length ? `<span class="cost">Can't race: no ${escapeHtml(missing.map((slot) => slotName(slot).toLowerCase()).join(', '))}</span>` : `Rates ${podRating(spec)} as it stands.${cost ? ` Fixing everything: ${credits(cost)}.` : ''}`}</div>
       ${buttons}</div>`;
   });
@@ -92,10 +95,21 @@ function podsForSale(career) {
       <div>${SLOTS.filter(([slot]) => ad.conds[slot]).map(([slot]) => `${escapeHtml(PARTS[slot][ad.spec.parts[slot]].name)} ${Math.round(ad.conds[slot] * 100)}%`).join(', ')}</div>${buy('buywreck', 'wreck', ad.price)}</div></div>`;
   return `${free ? '' : '<div class="notice">You have no bay free. Clear one out, or sell a frame, on the page with your frames.</div>'}
     <h2>In the junk yard</h2><p class="about">One wreck at a time, sold as it lies. A new one comes with the yard's new ads, in ${n} race${n === 1 ? '' : 's'}.</p>${wreck}
+    <h2>On the used lot</h2><p class="about">Bolted together out of whatever was going, so there is only one of each. They race as they stand. New ones come in through the season, and nobody holds one for you.</p>
+    ${career.lot.length ? `<div class="goods">${career.lot.map((entry) => usedCard(career, entry, buy)).join('')}</div>` : '<p class="about">You have cleared them out. Another comes with the yard\'s new ads.</p>'}
     <h2>From the makers</h2><p class="about">Whole frames, new, for a little less than their parts. Once it is yours you can change anything on it.</p>
     <div class="goods">${FACTORY.map((f) => { const price = factoryPrice(f);
     return `<div class="card-part" data-preview="pod:factory:${f.id}">${podPicture(PRESETS[f.pod])}<div class="price">${credits(price)}</div><div class="part-name">${escapeHtml(f.pod)}</div><div class="have">${escapeHtml(SHOPS[f.maker].name)}</div>
       <div class="blurb">"${escapeHtml(f.says)}"</div>${figures(career, PRESETS[f.pod])}${buy('buypod', f.id, price)}</div>`; }).join('')}</div>`;
+}
+
+/** One machine on the used lot: what is wrong with it is there to read. */
+function usedCard(career, entry, buy) {
+  const { name, conds, story, seller, price, fix } = lotMachine(entry), spec = usedSpec(entry), n = racesLeft(career, entry);
+  return `<div class="card-part" data-preview="pod:used:${entry.id}">${podPicture(spec)}<div class="price">${credits(price)}</div><div class="part-name">${escapeHtml(name)}</div><div class="have">${entry.from ? `${escapeHtml(seller)}'s last machine` : `Sold by ${escapeHtml(seller)}`}</div>
+    <div class="blurb">${escapeHtml(story)}</div>${figures(career, spec)}<div>Rates ${podRating(spec)} as it stands. Fixing everything: ${credits(fix)}.</div>
+    <div>${SLOTS.filter(([slot]) => conds[slot]).map(([slot]) => `${escapeHtml(PARTS[slot][spec.parts[slot]].name)} ${Math.round(conds[slot] * 100)}%`).join(', ')}</div>
+    <div class="sub">Here for ${n} more race${n === 1 ? '' : 's'}</div>${buy('buyused', entry.id, price)}</div>`;
 }
 
 /* ---------- Legendary ---------- */
@@ -132,6 +146,7 @@ export const podActions = {
   sellpod: (career, id) => { page.sure = null; return sellPod(career, id); },
   strippod: (career, id) => { page.sure = null; return stripPod(career, id); },
   buypod: (career, id) => buyFactory(career, id),
+  buyused: (career, id) => buyUsed(career, id),
   buywreck: (career) => buyWreck(career),
   challenge: (career, id) => { const result = enterChallenge(career, id); return result.ok ? { ...result, challenge: id } : result; },
 };

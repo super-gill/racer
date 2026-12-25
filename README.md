@@ -795,11 +795,12 @@ Both are on the cork board (5 in the hangar), and neither is needed to get anywh
 
 Rivals carry stickers too, more of them the higher the league, and some fly for a maker from the Homeworld Championship up. The rules are in `src/shared/deals.js`, the names and colours in `src/shared/brands.js`.
 
-### 5.8.6 Your frames: factory frames, wrecks and legendary frames
+### 5.8.6 Your frames: factory frames, the used lot, wrecks and legendary frames
 You race one frame at a time, the one on the stands. The others wait behind the roller door (6 in the hangar), each with its own parts and paint. The rack is shared. You can change frames at any time except during a championship, which is raced in one frame from start to finish, or while you fly a maker's parts or frame.
 
 - **Bays:** each ordinary frame needs one. You start with one bay, and four more cost 500, 1,500, 3,500 and 7,000 cr. Frames you win bring their own.
 - **Factory frames** are the nine presets, new and complete, for a tenth less than their parts: 2,720 cr for the Redline Special up to 16,790 cr for the Cone Ranger. Anything on them can be changed.
+- **The used lot** has up to three second-hand machines, each bolted together from different makers' pieces, so there is only one of each. They come whole and race as they stand, worn as shown, mostly for about 2,200 cr in the Yard League (from 1,100 to 5,700) and up to about 10,700 cr at the top. With their parts as new they rate 4 to 45 points under the limit of the league you were in when they came. About half are a rival's last machine, in their colours and with their cockpit. When the yard gets new ads (every 3 paid races) one machine leaves and another comes. One you buy keeps its looks and its past; paint it and the new colour covers it all, and an engine, tank, intake or hull you change looks like what you fitted.
 - **A wreck** is in the junk yard's ads, one at a time, with three parts missing and most of the rest badly worn. One part is always a good find.
 - **Selling** a parked frame pays what its parts would. **Stripping** it puts them on the rack instead, and sells the hull.
 
@@ -816,7 +817,7 @@ You race one frame at a time, the one on the stands. The others wait behind the 
 
 You can change a legendary frame's engines, compressor, cooler and tank. The rest is part of the frame, paint included, and no crash scraps it. Rating limits count for them like any frame, so most have to wait for the higher leagues. The ones you haven't won turn up in about one ordinary career race in five, on tracks that suit them, for the show: they don't count for the prize money.
 
-The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the legendary frames in `src/shared/legends.js`.
+The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the used lot in `src/shared/usedLot.js`, the legendary frames in `src/shared/legends.js`.
 
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
@@ -1059,12 +1060,16 @@ racer/
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
     podBays.js            whole frames: bays, swapping, factory frames, wrecks
+    usedLot.js            the used lot: which machines are on it, their wear, price and past
     legends.js            the legendary frames: parts, stats, story, where they race
     brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a frame must meet to be let into a career race
     season.js             the career's seasons: leagues, ranking, calendar, what a championship is owed, going up and down, titles
     kitbash.js            frames bolted together from the workshops' pieces: which pieces, where
+    kitPieces.js          the same pieces by maker, for machines nobody designed, and the recipes such machines are saved as
+    kitMash.js            puts such a machine together from a seed: parts, looks and name
+    partPicker.js         finds parts that add up to a rating and still last a race
     racers.js             the 59 racers you share the ranking with, and what each league flies
     rivalPods.js          the frames they fly: ten a maker, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every frame's state 30 times a second, and what happened
@@ -1303,6 +1308,7 @@ A frame is described entirely by a spec object: `parts` (the hull's id and one p
 - **Fins** are 2D outlines given thickness.
 - **Paint** is drawn on a canvas per part, as if the part were unrolled. The canvas width runs around the part (the top of the part is at 75% across) and the height runs front (top) to back. Markings are scaled by the part's real circumference and length so numbers and roundels stay in proportion.
 - **Makers' looks:** `src/client/makerLooks.js` decides whose work each piece of a frame is, from its parts: the body, the intake structure, the tank and the surface detail are separate and mix freely. Most parts bring their maker's look; the standard one in a slot takes after the engine's maker, and the stock engine leaves it plain. `engineDress.js` builds what goes on the engines, `makerBodies.js` the cockpits. Both are looks only. To add a maker, give it an entry in each table (`INTAKES`, `MOUTHS`, `TANKS`, `DETAIL`, `BODIES`, `FITTINGS`). `lab` and `coach` are finished looks that no part uses yet; `buildPod(spec, { look: 'lab' })` shows one.
+- **Machines nobody designed:** `mash(seed, { target, league, from })` in `src/shared/kitMash.js` makes a one-off for any rating, always the same one for the same seed. Its looks are a recipe of names in `spec.kit` (`kitPieces.js`), and the drawing finds the places. To let it use a new piece, add it to `PIECES_BY`; a cockpit with a flat roof can have a spot in `ROOFS`. `npm run test:ui -- workshop` builds a hundred and fails if one is unsound or too wide.
 - **Kitbashed frames:** `src/shared/kitbash.js` lists frames put together by hand from the pieces, one entry each: a cockpit, what goes on each engine (the two can differ, in shape and paint) and what is bolted on where. A spec with `kit: 'id'` is drawn as one; its parts still decide everything it does. The makers' **prototypes** are in the same file (`PROTOTYPES`) and drawn the same way; a works drive lends you its maker's, and the ones with no maker in the game yet are on no frame. `KITS` in `racers.js` gives every racer one, by number, and they keep it in every league. To make another, add an entry; the cockpits are in `kitBodies.js`, `yardBodies.js` and `factoryBodies.js`, the engine pieces in `kitEngines.js` and `moreIntakes.js`, and the rest in `kitBits.js` and `moreBits.js`, next to the makers' own. A new cockpit also needs a line in `FAMILY` in `cockpitTrim.js`, which says whose inside it has. Frames are as wide as the tracks can take: `npm run test:ui -- workshop` fails if a racer's is wider than the widest preset.
 - **Links** are anchored to points on each part. `updateLinks()` keeps them attached while the parts bob independently.
 - **Reflections** come from a generated room environment map, which makes chrome and metal read properly.

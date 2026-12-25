@@ -12,6 +12,9 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - **Seasons change from year to year.** Which championships run, how many events there are, where they are and in what order is drawn when a season begins, and saved. Some championships take turns, and some only run in some seasons
 - **Four new championships,** each with a title and a prize for the first win: Prospectors' Double, Gorge and Salt, Furnace Cup and Rockhopper Trophy
 - **Reversed tracks in the season.** All nine of them hold trials in the leagues they belong to, and five championships race on one
+- **A used lot.** Up to three second-hand machines on the page with frames for sale, each bolted together from different makers' pieces, in looks and in parts, so there is only ever one of each. Every one has its own name, wear, price and past
+- **Rivals sell their old machines there,** in their own colours and with their number on
+- One machine leaves and another comes each time the junk yard has new ads. A career already under way finds the lot full
 
 ### Changed
 - The Surplus Series runs at Gully Grounds instead of Desert Grounds. If you are part way through one, it starts again

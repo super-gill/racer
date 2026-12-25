@@ -74,7 +74,7 @@ export function orderParts(g, ids) {
 
 /* ---------- The junk yard's small ads ---------- */
 
-const SELLERS = ['Big Odo', 'Widow Tansy', 'Scrapper Lune', 'Honest Marl', 'Two-Tone Pike', 'The Fennick twins', 'Old Garrow', 'Quill', 'Mags at the crane',
+export const SELLERS = ['Big Odo', 'Widow Tansy', 'Scrapper Lune', 'Honest Marl', 'Two-Tone Pike', 'The Fennick twins', 'Old Garrow', 'Quill', 'Mags at the crane',
   'Sump', 'Dealer, plot 9', 'A gentleman', 'Rusty Bex', 'Nobody you know'];
 /** What sellers write. The honest ones go by the part's condition, the others by what they hope to get for it. */
 const HONEST = {
