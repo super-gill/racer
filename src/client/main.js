@@ -73,7 +73,7 @@ setFollowed(client.localPod);
 addEventListener('resize', onResize);
 onResize();
 
-$('title-name').textContent = GAME_TITLE;
+$('title-name').textContent = GAME_TITLE.toUpperCase();
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 initMainMenu();

@@ -431,27 +431,27 @@ function buildPlaces(steel, darkSteel) {
   const k = place('crew');
   const shell = std(0xc9b48a, 0.5, 0.3), band = std(0xd8572a, 0.6, 0.2), eye = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
   for (const [x, z, size, turn] of [[-0.75, 0, 1, 0.3], [0.75, -0.3, 0.78, -0.4]]) {
-    const droid = new THREE.Group();
+    const bot = new THREE.Group();
     const round = (top, bottom, h, y, material) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 18), material);
       m.position.y = y;
       m.castShadow = m.receiveShadow = true;
-      droid.add(m);
+      bot.add(m);
     };
     round(0.42, 0.34, 0.9, 0.95, shell);
     round(0.44, 0.44, 0.12, 1.2, band);
     round(0.1, 0.1, 0.2, 1.5, darkSteel);
     round(0.5, 0.4, 0.16, 1.66, shell);
-    box(0.34, 0.12, 0.06, eye, 0, 1.67, 0.46, droid);
+    box(0.34, 0.12, 0.06, eye, 0, 1.67, 0.46, bot);
     for (const side of [-1, 1]) {
-      box(0.12, 0.6, 0.14, darkSteel, side * 0.2, 0.3, 0, droid);
-      box(0.24, 0.1, 0.42, darkSteel, side * 0.2, 0.05, 0.08, droid);
-      box(0.1, 0.62, 0.1, steel, side * 0.52, 0.95, 0.06, droid);
+      box(0.12, 0.6, 0.14, darkSteel, side * 0.2, 0.3, 0, bot);
+      box(0.24, 0.1, 0.42, darkSteel, side * 0.2, 0.05, 0.08, bot);
+      box(0.1, 0.62, 0.1, steel, side * 0.52, 0.95, 0.06, bot);
     }
-    droid.position.set(x, 0, z);
-    droid.rotation.y = turn;
-    droid.scale.setScalar(size);
-    k.add(droid);
+    bot.position.set(x, 0, z);
+    bot.rotation.y = turn;
+    bot.scale.setScalar(size);
+    k.add(bot);
   }
 
   // Home track: its map, framed on the right-hand wall.

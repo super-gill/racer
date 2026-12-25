@@ -1,5 +1,5 @@
 /**
- * The career's racing seasons: one ranking of 60 pod racers (you and racers.js), in five leagues of twelve.
+ * The career's racing seasons: one ranking of 60 pilots (you and racers.js), in five leagues of twelve.
  *
  * A season is a calendar of events: ranked events and championships at your own league's level, which score ranking
  * points, and open races between them, which only pay. Every league has a season of its own shape (season in LEAGUES),
@@ -32,7 +32,7 @@
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
  *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
  */
-import { TRACKS, isTrackId, trackDef, isSprint } from './tracks.js';
+import { TRACKS, isTrackId, trackDef, isSprint, trialName } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
@@ -58,7 +58,7 @@ export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id
  * What racing costs there: fees are the entry fees for a ranked event and a championship. base is what having one
  * of its tracks as your home costs after each career race, and visit what one practice visit to one costs (career.js).
  *
- * season: the shape of its season, which drawCalendar makes a calendar of. Counts are a number, or [fewest, most]:
+ * season: the shape of its season, which drawSeason makes a calendar of. Counts are a number, or [fewest, most]:
  *   says      what a season there is like, in words
  *   ranked    how many ranked events. borrows: tracks of other leagues it also holds them at
  *   opens     how many open races, at least one more than it has championships. sprints: how many of those are sprints
@@ -66,34 +66,34 @@ export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id
  *             chance, how often it is there at all (always, if left out), and last if it closes the season
  */
 export const LEAGUES = [
-  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn pods, but the front runners are flat out in pods close to the limit.',
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn frames, but the front runners are flat out in frames close to the limit.',
     makers: ['garrison', 'backyard'], fees: [0, 0], base: 10, visit: 10,
     tracks: ['desert', 'salt-mile', 'crossroads'],
     season: { says: 'A pile of scrappy single races, and the Scrap Derby. Some seasons there are enough pilots for the Surplus Series too.',
       ranked: [5, 6], borrows: ['mirror', 'flats'], opens: [6, 7], sprints: 2,
       cups: [{ of: ['surplus-series'], chance: 0.5 }, { of: ['scrap-derby'] }] } },
-  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy drivers in working pods. The front runners are flat out in quicker ones.',
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy pilots in working frames. The front runners are flat out in quicker ones.',
     makers: ['garrison', 'deepcut'], fees: [50, 130], base: 20, visit: 20,
     tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'],
     season: { says: 'A travelling show: three championships, one of them a different one each season, and hardly a race that stands alone. The Canyon Cup closes it.',
       ranked: [1, 2], opens: [5, 6], sprints: [1, 3],
       cups: [{ of: ['prospectors-double', 'gorge-and-salt'] }, { of: ['dash-trophy'] }, { of: ['canyon-cup'], last: true }] } },
-  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp drivers in good pods, the best of them flat out.',
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp pilots in good frames, the best of them flat out.',
     makers: ['deepcut', 'vellani'], fees: [60, 255], base: 30, visit: 30,
     tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'],
-    season: { says: 'Run by the book: four ranked events, Salt Week, and one big final. The Stadium Series and the Furnace Cup take turns at that.',
+    season: { says: 'Run by the book: four trials, Salt Week, and one big final. The Stadium Series and the Furnace Cup take turns at that.',
       ranked: 4, opens: 6, sprints: 1,
       cups: [{ of: ['salt-week'] }, { of: ['furnace-cup', 'stadium-series'], last: true }] } },
-  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker pods.',
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker frames.',
     makers: ['deepcut', 'vellani'], fees: [100, 360], base: 45, visit: 40,
     tracks: ['basin', 'rockfall', 'mesa', 'badlands'],
     season: { says: 'Hard championships and time to mend between them. The Rockhopper Trophy is only run some seasons, and any of them may come last.',
       ranked: [1, 2], opens: [6, 7], sprints: [0, 1],
       cups: [{ of: ['rockhopper'], chance: 0.6 }, { of: ['basin-endurance'] }, { of: ['iron-cup'] }] } },
-  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works pods built for nothing but speed.',
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works frames built for nothing but speed.',
     makers: ['vellani'], fees: [140, 680], base: 0, visit: 0,
     tracks: [],
-    season: { says: 'Few events, and all of them count: the Long Road, one ranked event, and the Grand Championship to settle it.',
+    season: { says: 'Few events, and all of them count: the Long Road, one trial, and the Grand Championship to settle it.',
       ranked: 1, opens: [4, 5], sprints: [0, 2],
       cups: [{ of: ['long-road'] }, { of: ['grand-championship'], last: true }] } },
 ].map((l) => ({ ...l, cups: l.season.cups.flatMap((place) => place.of) }));         // cups: all of its championships, whether they run this season or not
@@ -274,7 +274,7 @@ export function eventInfo(event) {
     return { name: `Open ${isSprint(trackDef(event.open)) ? 'sprint' : 'race'}: ${trackDef(event.open).name}`, blurb: 'It pays like any other race, but scores no ranking points. Skip it and all you lose is the chance.',
       cup: null, tracks: [event.open], points: [], title: null };
   }
-  return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
+  return { name: trialName(trackDef(event.track)), blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
 /** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
@@ -454,7 +454,7 @@ export function sanitizeSeason(raw, rand = Math.random) {
   const mine = leagueOf(s), calendar = savedCalendar(raw.calendar, mine);
   if (!calendar || !isCount(raw.at) || raw.at >= calendar.length || !Array.isArray(raw.results) || raw.results.length !== raw.at) return s;
   s.calendar = calendar.some(isOpen) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
-  // A season from before the leagues had shapes of their own (v0.96) has none of these, and keeps the new ones.
+  // A season from before the leagues had shapes of their own (v0.98) has none of these, and keeps the new ones.
   s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.at = raw.at;
   s.pack = { parts: (Array.isArray(raw.pack?.parts) ? raw.pack.parts : []).filter((id) => typeof id === 'string').slice(0, 20), spare: typeof raw.pack?.spare === 'string' ? raw.pack.spare : null };
@@ -488,7 +488,7 @@ function savedScoring(raw, league) {
 /** No season is anywhere near this long. */
 const MOST_EVENTS = 40;
 
-/** A season begun before there were open races (v0.95): they go into what is left of it. started: the event at `at` is under way. */
+/** A season begun before there were open races (v0.96): they go into what is left of it. started: the event at `at` is under way. */
 function withOpens(calendar, at, started, opens, rand) {
   const from = at + (started ? 1 : 0), left = calendar.slice(from);
   return left.length ? [...calendar.slice(0, from), ...mixIn(left, opens.slice(0, 2 * left.length), rand)] : calendar;

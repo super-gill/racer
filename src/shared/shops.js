@@ -16,7 +16,7 @@ export const SHOPS = {
   stock: { name: 'Stock Parts Depot', address: 'stock-parts-depot', slogan: 'The part it came with. The part it will always take.',
     about: 'Plain, dependable, in a brown box. If a race official has ever measured it, we sell it.', sells: 'Plain and dependable, and the cheapest new parts' },
   garrison: { name: 'Garrison Works', address: 'garrison-works', slogan: 'Built for the last war. Good for the next one.',
-    about: 'Genuine Old Empire surplus, unpacked and stamped. Every item has survived worse than you.', sells: 'Tough and forgiving, but heavy' },
+    about: 'Genuine Old Dominion surplus, unpacked and stamped. Every item has survived worse than you.', sells: 'Tough and forgiving, but heavy' },
   deepcut: { name: 'Deepcut Mining Co.', address: 'deepcut-mining', slogan: 'If it works two miles down, it works.',
     about: 'Trade counter. Hard hats must be worn while reading this page.', sells: 'Runs cool, shrugs off hits, slow on top' },
   shipyard: { name: 'The Shipyard', address: 'the-shipyard', slogan: 'The sea went. We did not.',
@@ -78,7 +78,7 @@ const SELLERS = ['Big Odo', 'Widow Tansy', 'Scrapper Lune', 'Honest Marl', 'Two-
   'Sump', 'Dealer, plot 9', 'A gentleman', 'Rusty Bex', 'Nobody you know'];
 /** What sellers write. The honest ones go by the part's condition, the others by what they hope to get for it. */
 const HONEST = {
-  good: ['Came off a pod that lost its other half. This half is fine.', 'Cleaned, checked, wrapped in a blanket.', 'Bought the wrong one. My loss.', 'Barely run in. Selling up to pay a fine.'],
+  good: ['Came off a frame that lost its other half. This half is fine.', 'Cleaned, checked, wrapped in a blanket.', 'Bought the wrong one. My loss.', 'Barely run in. Selling up to pay a fine.'],
   fair: ['Some wear. It has raced, that is what it is for.', 'Works. Has dents. So do I.', 'One season old, two seasons tired.', 'Rattles a bit when cold. Fine when hot.'],
   poor: ['It is not good. It is cheap.', 'Needs work. Bring a hammer and some hope.', 'Pulled from the canyon wall. Mostly.', 'Sold as seen. I would look twice.'],
 };

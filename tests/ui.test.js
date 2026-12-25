@@ -20,7 +20,7 @@ const PORT = Number(process.env.UI_TEST_PORT) || 8197;
 const SITE = process.argv.includes('--site');       // the built website, instead of the host
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
-const LONGEST = ['pods', 'road', 'career', 'lesson'];        // the last of these starts first
+const LONGEST = ['pods', 'career', 'lesson'];        // the last of these starts first
 const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 let failed = 0;
@@ -1036,7 +1036,7 @@ const parts = {
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    check('a season starts with an open race', (await text('#hangar-panel')).includes('Open race'));
+    check('a season starts with an open race', /Open (race|sprint)/.test(await text('#hangar-panel')));
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await finish();
@@ -1165,24 +1165,21 @@ const parts = {
     await shot('road');
 
     // Wrecked, with no money: the crew mend it on the tab, or the spare takes over.
-    const wear = async (wrecked) => {
-      await page.evaluate(async (gone) => {
-        const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
-        for (const id of Object.values(c.fitted)) { const it = c.items.find((x) => x.id === id); if (it) it.cond = Math.min(it.cond, 0.5); }
-        if (gone) c.season.run.wrecked = true;
-        store.saveCareer(c);
-      }, wrecked);
-      await go('?menu=hangar&autodrive');
-      await shown('#hangar');
-    };
-    await wear(true);
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+      for (const it of c.items) it.cond = Math.min(it.cond, 0.5);      // the spare pod's parts too
+      c.season.run.wrecked = true;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
     await place('season');
     await shot('wrecked');
     const own = (await career()).pod.name;
     await click('#hangar-panel [data-do="usespare"]');
     const swapped = await career();
     check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
-    await wear(false);
+    await click('#hangar-panel [data-do="close"]');
     await click('#hangar-bar [data-do="fix"]');
     const mended = await career();
     check('repairs go on the crew\'s tab', mended.tab > 0 && mended.credits === 0, `${mended.tab} cr`);
@@ -1281,7 +1278,7 @@ const parts = {
     });
     check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
     const wrong = [];
-    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Pods'], ['leave', 'Main menu']]) {
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
       await stand(kind);
       await offers(name).catch(() => wrong.push(kind));
     }

@@ -194,7 +194,7 @@ function setView(next) {
   document.getElementById('btn-turntable').classList.toggle('on', view === 'turntable');
   document.getElementById('btn-race').classList.toggle('on', view === 'race');
   document.getElementById('hint-view').textContent = view === 'turntable'
-    ? 'Drag to orbit, scroll to zoom.' : 'Race camera height (70 units), as in the game. Pods behind you are the other presets.';
+    ? 'Drag to orbit, scroll to zoom.' : 'Race camera height (70 units), as in the game. Frames behind you are the other presets.';
   controls.enabled = view === 'turntable';
   if (view === 'turntable') {
     camera.position.set(14, 8, 14);
@@ -414,17 +414,17 @@ presetSelect.addEventListener('change', () => { if (presetSelect.value) loadSpec
 document.getElementById('btn-random').onclick = () => { presetSelect.value = ''; loadSpec(randomSpec()); };
 document.getElementById('btn-copy').onclick = async () => {
   const json = JSON.stringify(spec, null, 2);
-  try { await navigator.clipboard.writeText(json); toast('Pod spec copied'); }
+  try { await navigator.clipboard.writeText(json); toast('Frame spec copied'); }
   catch { console.log(json); toast('Clipboard blocked, spec logged to console'); }
 };
 document.getElementById('btn-paste').onclick = async () => {
   try {
     const parsed = JSON.parse(await navigator.clipboard.readText());
-    if (!(parsed?.parts || parsed?.engine) || !parsed?.livery) throw new Error('not a pod spec');
+    if (!(parsed?.parts || parsed?.engine) || !parsed?.livery) throw new Error('not a frame spec');
     presetSelect.value = '';
     loadSpec(sanitizeSpec(parsed));             // missing or out-of-range fields fall back to safe values
-    toast('Pod spec loaded');
-  } catch { toast('Clipboard does not hold a valid pod spec'); }
+    toast('Frame spec loaded');
+  } catch { toast('Clipboard does not hold a valid frame spec'); }
 };
 /** The pod currently saved for the game, or the default. */
 function readMyPod() {

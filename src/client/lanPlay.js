@@ -67,7 +67,7 @@ export function startLan() {
       // Destroyed in a cup: the next race is in the loaner, unless you pick your own pod again.
       if (client.wrecked && net.lobby?.tournament && careerPod() === 'garage') {
         choosePod(LOANER_CHOICE);
-        toast('Your pod was destroyed: you have the loaner for the next race');
+        toast('Your frame was destroyed: you have the loaner for the next race');
       }
       refreshLobbyPods();                          // the race's damage goes to the host with the pod
       send({ type: 'setup', ...lobbyChoice() });

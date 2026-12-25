@@ -18,7 +18,7 @@ import { onFoot } from './hangar.js';
 import { adjust } from './panelNav.js';
 
 export const CONTROL_MODE_NOTES = {
-  point: 'The easier mouse. Move it to where you want the nose to go: the pod turns there and straightens up by itself. Left hand runs the engines.',
+  point: 'The easier mouse. Move it to where you want the nose to go: the frame turns there and straightens up by itself. Left hand runs the engines.',
   mouse: 'The mouse is a steering wheel that stays where you leave it, so you bring it back yourself. Left hand runs the engines.',
   steady: 'The easier keyboard. W S move both levers, A D turn: a tap for a little, hold for more. Let go and the nose stays where it is pointing.',
   linked: 'Keyboard only: W S move both levers, A D pull the inside lever back. You catch the spin yourself.',
@@ -92,7 +92,7 @@ export function updateSteerRate() {
   const steps = takeScroll();
   if (steps && !client.replay) {
     stepSteerRate(kind, steps);
-    toast(`Steering: ${steerRateName(steerRate(kind))} (${kind === 'sprint' ? 'sprints' : 'circuits'})`);
+    toast(`Steering: ${steerRateName(steerRate(kind))} (${kind === 'sprint' ? 'sprints' : 'grounds'})`);
   }
   mouse.rate = steerRate(kind);
 }

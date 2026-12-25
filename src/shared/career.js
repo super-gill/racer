@@ -452,9 +452,9 @@ export function packPart(c, id) {
 /** Why one of your other pods can't come along as the spare to the next championship, or null if it can. */
 export function spareTrouble(c, id) {
   const pod = c.parked.find((p) => p.id === id);
-  if (!pod) return 'You don\'t have that pod';
-  if (leagueOf(c.season) < SPARE_FROM) return `Spare pods are allowed from the ${LEAGUES[SPARE_FROM].name} up.`;
-  if (c.deal && c.deal.kind !== 'cash') return 'While you fly a maker\'s parts or its pod, you race no other.';
+  if (!pod) return 'You don\'t have that frame';
+  if (leagueOf(c.season) < SPARE_FROM) return `Spare frames are allowed from the ${LEAGUES[SPARE_FROM].name} up.`;
+  if (c.deal && c.deal.kind !== 'cash') return 'While you fly a maker\'s parts or its frame, you race no other.';
   const view = viewOf(c, id);
   if (missingSlots(view).length) return 'It has empty slots.';
   return entryProblems(garageSpec(view), eventEntry(c.season)).join(' ') || null;
@@ -465,7 +465,7 @@ export function packPod(c, id) {
   const why = onRoad(c.season) ? 'You can only pack at home' : id && spareTrouble(c, id);
   if (why) return { ok: false, text: why };
   c.season.pack.spare = id;
-  return { ok: true, text: id ? `${c.parked.find((p) => p.id === id).name} comes along as your spare` : 'No spare pod' };
+  return { ok: true, text: id ? `${c.parked.find((p) => p.id === id).name} comes along as your spare` : 'No spare frame' };
 }
 
 /** The spare pod you brought, if it could still race for you: { id, name, ... }, or null. Not once you have changed to it. */
@@ -476,7 +476,7 @@ export const spareReady = (c) => onRoad(c.season) && (c.season.run.wrecked || !c
 
 /** Your spare pod races the rest of the championship. The other waits, as it is, until you are home. { ok, text }. */
 export function switchToSpare(c) {
-  if (!spareReady(c)) return { ok: false, text: 'The spare is for when your own pod is destroyed' };
+  if (!spareReady(c)) return { ok: false, text: 'The spare is for when your own frame is destroyed' };
   const { run } = c.season, { id, name } = sparePod(c);
   run.spared = c.pod.id;
   run.wrecked = false;
@@ -514,7 +514,7 @@ export function fitPart(c, slot, id) {
 export function tradeHull(c, id) {
   const offer = findOffer(c, id), old = fittedItem(c, 'hull');
   if (offer?.slot !== 'hull') return { ok: false, text: 'That hull has gone' };
-  if (!old || old.loan || onRoad(c.season) || !canFit(c, 'hull', offer)) return { ok: false, text: 'This pod has to keep its hull for now' };
+  if (!old || old.loan || onRoad(c.season) || !canFit(c, 'hull', offer)) return { ok: false, text: 'This frame has to keep its hull for now' };
   const price = tradePrice(c, offer);
   if (price > c.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr with yours traded in` };
   c.credits -= price;
@@ -538,7 +538,7 @@ export const openChallenges = (c) => Object.keys(LEGENDS).filter((id) => LEGENDS
  */
 export function enterChallenge(c, id) {
   if (!openChallenges(c).includes(id)) return { ok: false, text: 'It has nobody to race' };
-  if (!canRace(c)) return { ok: false, text: 'Your pod can\'t race until its empty slots are filled' };
+  if (!canRace(c)) return { ok: false, text: 'Your frame can\'t race until its empty slots are filled' };
   const { fee } = LEGENDS[id].challenge;
   if (fee > c.credits) return { ok: false, text: `Not enough credits: a try costs ${fee} cr` };
   c.credits -= fee;
