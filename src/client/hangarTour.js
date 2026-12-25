@@ -5,6 +5,7 @@
 import { SLOT_KEYS } from '../shared/parts.js';
 import { ranking, standingOf } from '../shared/season.js';
 import { $, ordinal } from './dom.js';
+import { padInHand } from './gamepad.js';
 import { hadLesson, markLesson, isNewPilot } from './lessons.js';
 
 /**
@@ -14,11 +15,11 @@ import { hadLesson, markLesson, isNewPilot } from './lessons.js';
  *   tags            the name tags to light, or el: something else on the page
  */
 const STOPS = [
-  { title: 'Your hangar', says: (c) => `Career races start and end here. The pod is old and worn, but it is yours, and you have ${c.credits} cr to make it better.`, el: '#hangar-bar .purse' },
-  { title: 'Parts', says: () => 'Your pod is a hull with eight parts in it. Each label shows one and the condition it is in. Pick one to repair it, or to swap it for a spare. Worn parts make a pod slower, and easier to destroy.', tags: SLOT_KEYS },
+  { title: 'Your hangar', says: (c) => `Career races start and end here. The pod is old and worn, but it is yours, and you have ${c.credits} cr to make it better. ${padInHand() ? 'The left stick walks, the right stick looks round, and Cross uses what is in front of you. Triangle lists every place.' : 'W A S D walk, hold a mouse button and move to look round, and click a thing to use it. Tab lists every place.'}`, el: '#hangar-bar .purse' },
+  { title: 'Parts', says: () => 'Your pod is a hull with eight parts in it. Each label shows one and the condition it is in. Go up to one to repair it, or to swap it for a spare. Worn parts make a pod slower, and easier to destroy.', tags: SLOT_KEYS },
   { title: 'Pod rating', says: () => 'These bars compare your pod with one on new stock parts, and the rating sums them up. Each league has a limit on it, so there is such a thing as too good a pod.', el: '#hangar-stats' },
-  { title: 'Shops', says: () => 'Mail order sells new parts from the makers. The junk yard sells used ones: cheaper, worn, and now and then a bargain.', view: 'shop', tags: ['shop', 'mail'] },
-  { title: 'Race for money', says: () => 'The race board has every track, as often as you like. Every race pays something, even last place. To practise for nothing, take a test run at your home track.', view: 'board', tags: ['board', 'home'] },
+  { title: 'Shops', says: () => 'Mail order sells new parts from the makers. The junk yard sells used ones: cheaper, worn, and now and then a bargain.', view: 'shops', tags: ['shop', 'mail'] },
+  { title: 'Race for money', says: () => 'The race board has every track, as often as you like. Every race pays something, even last place. To practise for nothing, take a test run at your home track.', view: 'races', tags: ['board', 'home'] },
   { title: 'Race for the ranking', says: (c) => `The season board is how you move up. There are ${ranking(c.season).length} pilots, and you are ${ordinal(standingOf(c.season).rank)}. Finish a season in the top three of your league and you go up to the next one.`, view: 'season', tags: ['season'] },
   { title: 'Your first event', says: () => 'Damage stays on your pod after a race, so come back here to mend it. That is all there is to it. Good luck.', open: 'season', last: true },
 ];
