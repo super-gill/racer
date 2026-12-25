@@ -117,6 +117,11 @@ export const TUNING_DEFAULTS = {
   // Jumps
   jumpLaunch: 0.3,         // climb speed off a ramp per unit of forward speed (the ramp's slope)
   gravity: 50,             // how fast a pod in the air falls back
+  // Pods in a tangle (podGive.js, tangle.js)
+  podGive: 1,              // how far the engines and cockpit swing on their cables when another pod shoves them (0 = a pod is one block)
+  kickSpeed: 24,           // how fast a tap on slide catch parts two tangled pods (0 = no kick)
+  kickHeat: 0.12,          // engine heat it costs
+  kickRest: 3,             // seconds before it can kick again
   airGrip: 0.12,           // sideways grip in the air, as a fraction of grip on the ground
   // Open courses (tracks.js course): rough ground off the marked course, checkpoint gates, pit stops (pits.js)
   roughDrag: 0.6,          // extra drag on the rough (0.6 = 60% more), so top speed drops by about a sixth
@@ -280,6 +285,10 @@ export const TUNING_META = [
   ['Hazards', 'gardenWear', 'Rock garden: wear x rough ground', 0, 8, 0.25],
   ['Hazards', 'rockfallHit', 'Falling rock: hit strength', 0, 100, 5],
   ['Hazards', 'ventHeat', 'Furnace vent: heat per second', 0, 1, 0.05],
+  ['Tangles', 'podGive', 'Pods give when shoved', 0, 1.5, 0.05],
+  ['Tangles', 'kickSpeed', 'Kick free', 0, 40, 1],
+  ['Tangles', 'kickHeat', 'Kick heat', 0, 0.5, 0.01],
+  ['Tangles', 'kickRest', 'Kick ready again (s)', 0, 10, 0.5],
   ['Jumps', 'jumpLaunch', 'Ramp launch', 0, 0.6, 0.01],
   ['Jumps', 'gravity', 'Gravity', 10, 150, 1],
   ['Jumps', 'airGrip', 'Grip in the air', 0, 1, 0.01],

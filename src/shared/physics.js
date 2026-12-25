@@ -6,7 +6,10 @@
  * Includes the jet engine model (spool, reverser, afterburner, heat, fuel) and all collisions.
  */
 import { podContact } from './podShape.js';
-import { COLLISION_CIRCLES, FIXED_DT, DRY_CRUISE_POWER, FUEL_CAPACITY, IDLE_SPOOL } from './config.js';
+import { podMass } from './podMass.js';
+import { caughtTooLong, noteCaught } from './tangle.js';
+import { gives, shareOf, shift } from './podGive.js';
+import { COLLISION_CIRCLES, FIXED_DT, DRY_CRUISE_POWER, IDLE_SPOOL } from './config.js';
 import { routes, locate, nearestOnRoute, insideRoute, routesNear, onCrossingRoad, obstacles, ramps, trackInfo, heatAt, raceLaps, raceFraction, wallAt, roughness, pitLane, faultUnder, rockfalls } from './track.js';
 import { tuning } from './tuning.js';
 import { clamp, damp, randRange, wrapAngle } from './utils.js';
@@ -14,7 +17,7 @@ import { emit } from './events.js';
 import { hitPod, overstressEngine, fullWreckSpeed, damagePart } from './damage.js';
 import { buildOf, ramPush, roughFelt, tanksOn } from './podBuild.js';
 import { updateFlaps, flapCooling, flapDrag, heatPush, reheatWear } from './flaps.js';
-import { updateWater, waterPush, waterCooling, waterWeight } from './water.js';
+import { updateWater, waterPush, waterCooling } from './water.js';
 import { burnFuel, crossfeed } from './fuelTanks.js';
 import { fuelMapEffect } from './fuelMap.js';
 import { washHeat, stallThrust, draftDrag, airBrakeDrag, updateAirBrakes, slideCatchTurn } from './aero.js';
@@ -144,12 +147,6 @@ export function updateEngine(pod, engine, lever, dt) {
   engine.thrust = engine.dryThrust + afterburner * stall * ram;
   return engine.thrust * T.engineThrust * build.thrust;   // bigger engines push harder (podBuild.js)
 }
-
-/**
- * Fuel is weight: a full tank makes the pod accelerate and turn more slowly. So is a heavy build (podBuild.js).
- * Water for the injection counts until it is spent (water.js). The weight is per unit of fuel, so a long-range tank filled up weighs more than a standard one.
- */
-export const podMass = (pod) => buildOf(pod).mass + tuning.fuelWeight * (pod.fuel / FUEL_CAPACITY) + waterWeight(pod);
 
 /**
  * Roughly how much fuel the pod needs to finish the race without the afterburner.
@@ -457,6 +454,7 @@ export function collidePods(a, b, canDamage = true, dt = FIXED_DT) {
     noteTouch(held, hit, askew(a, b));
     if (held.time > LET_GO) break;
     touch(a, b, hit, canDamage, met);
+    noteCaught(a); noteCaught(b);
     if (a.state !== 'racing' || b.state !== 'racing') return;
   }
   workFree(a, b, held, clear, dt);
@@ -506,6 +504,7 @@ function workFree(a, b, held, clear, dt) {
   else if (held.squeezed > 0 || held.time > LET_GO) held.time += dt;
   else if (held.hooked > 0) held.time = Math.max(held.time, Math.min(held.time + dt, CAUGHT));
   else held.time = Math.max(0, held.time - 2 * dt);
+  if (caughtTooLong(a, b) && held.time < LET_GO) held.time = Math.max(held.time, CAUGHT);
   if (held.time < CAUGHT) return;
   const fx = Math.cos(a.heading) + Math.cos(b.heading), fy = Math.sin(a.heading) + Math.sin(b.heading), len = Math.hypot(fx, fy) || 1;
   const dx = a.x - b.x, dy = a.y - b.y, side = Math.sign(dy * fx - dx * fy) || 1;       // which side of b a is on
@@ -529,8 +528,35 @@ function workFree(a, b, held, clear, dt) {
 /** A touch never sets a pod spinning or spins it faster: the part of this change in spin that slows it, down to a stop. */
 const slowed = (spin, change) => (spin * change >= 0 ? spin : Math.abs(change) >= Math.abs(spin) ? 0 : spin + change);
 
+/** How much of a push (nx, ny) on this part goes to the pod's right, if the part can still give that way. null: it can't, and the pod is pushed. */
+function givingSide(pod, part, nx, ny) {
+  const side = ny * Math.cos(pod.heading) - nx * Math.sin(pod.heading);
+  return Math.abs(side) > 0.01 && gives(pod, part, Math.sign(side)) ? side : null;
+}
+/** How fast a part is going along (nx, ny) on top of its pod's own speed. */
+const partSpeed = (pod, part, nx, ny) => (pod.give[part]?.v ?? 0) * (ny * Math.cos(pod.heading) - nx * Math.sin(pod.heading));
+/** How easily a push moves what it lands on: 1 for a whole pod, more for a part that gives. */
+const lightness = (part, side) => (side == null ? 1 : 1 + side * side * (1 / shareOf(part) - 1));
+/** Moves a pod by (dx, dy), the sideways part of it by the part's give first. */
+function moveBy(pod, part, side, dx, dy) {
+  if (side != null) {
+    const rx = -Math.sin(pod.heading), ry = Math.cos(pod.heading), across = dx * rx + dy * ry, over = shift(pod, part, across) - across;
+    dx += rx * over; dy += ry * over;
+  }
+  pod.x += dx; pod.y += dy;
+}
+/** Changes a pod's speed by (dvx, dvy): the sideways part of it goes to the part, which passes it on through its cable. */
+function shove(pod, part, side, dvx, dvy) {
+  if (side != null) {
+    const rx = -Math.sin(pod.heading), ry = Math.cos(pod.heading), across = dvx * rx + dvy * ry;
+    pod.give[part].v += across / shareOf(part);
+    dvx -= rx * across; dvy -= ry * across;
+  }
+  pod.vx += dvx; pod.vy += dvy;
+}
+
 /** One touch: apart, bounce, damage. n points from b to a, up as well if one is in the air. met: they weren't touching just before. */
-function touch(a, b, { depth, nx, ny, nz, x, y }, canDamage, met) {
+function touch(a, b, { depth, nx, ny, nz, x, y, partA, partB }, canDamage, met) {
   const above = nz > 0 ? a : b, onTop = Math.abs(nz) > 0.5;
   if (onTop) {
     const flat = Math.hypot(nx, ny);
@@ -549,26 +575,30 @@ function touch(a, b, { depth, nx, ny, nz, x, y }, canDamage, met) {
   // apart over a few steps, so neither is seen to jump. Moved, never turned: turned as well, a pod with its engines
   // in between another's was swung further round by every step it was held there.
   const push = Math.min(depth, PART_STEP) / 2;
-  a.x += nx * push; a.y += ny * push;
-  b.x -= nx * push; b.y -= ny * push;
+  // Sideways, the part that was touched goes first, and the pod only once that is at the end of its cable (podGive.js).
+  const sideA = onTop ? null : givingSide(a, partA, nx, ny), sideB = onTop ? null : givingSide(b, partB, -nx, -ny);
+  moveBy(a, partA, sideA, nx * push, ny * push);
+  moveBy(b, partB, sideB, -nx * push, -ny * push);
   if (above.z > 0) above.z += Math.abs(nz) * push * 2;     // the one below is held up by the ground
 
-  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz;
+  const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz - partSpeed(a, partA, nx, ny) - partSpeed(b, partB, -nx, -ny);
+  // A part that gives is lighter than the whole pod, so it takes less of a hit to turn it round.
+  const lightA = lightness(partA, sideA), lightB = lightness(partB, sideB);
   // An engine swinging into the other pod is stopped by it. Without this a pod turned by a stalled engine keeps
   // turning with its engines between the other's, and is pushed out harder and harder.
   const armA = (x - a.x) * ny - (y - a.y) * nx, armB = (x - b.x) * ny - (y - b.y) * nx;
   const swing = armB * b.angVel - armA * a.angVel + Math.min(0, closing);
   if (swing > 0) {
     const inA = shareA / 2, inB = shareB / 2, turnA = armA / (SWING_ARM * SWING_ARM), turnB = armB / (SWING_ARM * SWING_ARM);
-    const stop = swing / (1 + inA * armA * turnA + inB * armB * turnB);
-    a.vx += nx * stop * inA; a.vy += ny * stop * inA; a.angVel = slowed(a.angVel, turnA * stop * inA);
-    b.vx -= nx * stop * inB; b.vy -= ny * stop * inB; b.angVel = slowed(b.angVel, -turnB * stop * inB);
+    const stop = swing / (inA * (lightA + armA * turnA) + inB * (lightB + armB * turnB));
+    shove(a, partA, sideA, nx * stop * inA, ny * stop * inA); a.angVel = slowed(a.angVel, turnA * stop * inA);
+    shove(b, partB, sideB, -nx * stop * inB, -ny * stop * inB); b.angVel = slowed(b.angVel, -turnB * stop * inB);
   }
   if (closing <= 0) return;
-  const impulse = closing * (1 + (met ? POD_BOUNCE : 0)) / 2;            // per pod when the masses are equal
+  const impulse = closing * (1 + (met ? POD_BOUNCE : 0)) / (shareA * lightA + shareB * lightB);            // per pod when the masses are equal
   const ia = impulse * shareA, ib = impulse * shareB;
-  a.vx += nx * ia; a.vy += ny * ia;
-  b.vx -= nx * ib; b.vy -= ny * ib;
+  shove(a, partA, sideA, nx * ia, ny * ia);
+  shove(b, partB, sideB, -nx * ib, -ny * ib);
   if (above.z > 0) above.vz += Math.abs(nz) * impulse * 2;
   if (met) {
     const spin = Math.hypot(nx, ny) * closing * 0.05;

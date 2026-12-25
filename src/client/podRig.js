@@ -1,7 +1,7 @@
 /**
  * Pod rig: makes a pod look like two barely tethered jet engines hauling a cockpit behind them.
  *
- * Visual only. It reads the pod's simulation state (speed, turn, thrust per engine) and never writes
+ * Visual only. It reads the pod's simulation state (speed, turn, thrust per engine, parts shoved out of place) and never writes
  * to it, so handling, races and LAN play are unaffected.
  *
  * Each engine and the cockpit hangs on a soft spring around its rest place in the pod, and feels the
@@ -16,6 +16,9 @@
  *   - in a hard turn the engine pair rolls round the line down the pod's middle, outside engine on top, which
  *     twists the cables and rolls the cockpit after it, less and later. The engines still point along their thrust
  *
+ * On top of the springs, a part another pod has shoved out of its place is drawn where the simulation has it
+ * (podGive.js), and the springs start from there.
+ *
  * Close beside another pod the parts swing less, so they don't swing into it (makeRoom).
  *
  * Strength is set by tuning values: Visual > Pod sway, Engine shake and Turn roll.
@@ -23,6 +26,7 @@
 import * as THREE from 'three';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
+import { offsetOf } from '../shared/podGive.js';
 import { podBars, barGap } from '../shared/podShape.js';
 
 const STEP = 1 / 120;            // fixed substep, so the springs behave the same at any frame rate
@@ -72,6 +76,9 @@ export function makeRoom(views) {
   }
 }
 
+/** The simulation's names for the engines and the cockpit, in the rig's order. */
+const PARTS = ['engineL', 'engineR', 'cockpit'];
+
 /** Both engines getting all the fuel they want (see splutter.js). */
 const FED = [{ cut: 0, surge: 0 }, { cut: 0, surge: 0 }];
 
@@ -85,6 +92,7 @@ export class PodRig {
     this.model = model;
     this.engineBase = model.engines.map((e) => e.base.clone());
     this.cockpitBase = model.cockpitBase.clone();
+    this.atRest = [...this.engineBase, this.cockpitBase].map((base) => base.z);
     // Rest gaps between part centres, for the cable limits.
     const drop = tuning.hoverHeight * 0.2;     // the cockpit hangs a little lower than the engines
     const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, b === this.cockpitBase ? drop : 0);
@@ -115,6 +123,7 @@ export class PodRig {
    * starved: what running out of fuel does to each engine's pull (splutter.js); left out, nothing.
    */
   update(pod, dt, baseY, starved = FED) {
+    [...this.engineBase, this.cockpitBase].forEach((base, i) => { base.z = this.atRest[i] + offsetOf(pod, PARTS[i]); });
     if (dt <= 0) return this.apply(baseY);
     const sway = tuning.podSway, shake = tuning.engineShake;
 
