@@ -14,12 +14,13 @@ import { startHost } from '../server/host.js';
 import { diskFiles } from '../server/diskFiles.js';
 import { openSaves } from './saves.js';
 import { createTransfer } from './transfer.js';
+import { GAME_TITLE } from '../src/shared/config.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIRST_PORT = Number(process.env.PORT) || 8080;
 const PORTS_TO_TRY = 10;
 
-// A fixed folder, so saves survive a change of the game's name. PODRACER_DATA: another one, for tests.
+// A fixed folder, so saves survive a change of the game's name: never rename it. PODRACER_DATA: another one, for tests.
 app.setPath('userData', process.env.PODRACER_DATA || path.join(app.getPath('appData'), 'PodRacer'));
 const windowFile = path.join(app.getPath('userData'), 'window.json');
 
@@ -60,7 +61,7 @@ function openWindow() {
   const origin = `http://localhost:${port}`, state = windowState();
   window = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, show: false, backgroundColor: '#14100c',
-    title: 'Pod Racer', icon: path.join(HERE, 'icon.png'), fullscreen: state.full,
+    title: GAME_TITLE, icon: path.join(HERE, 'icon.png'), fullscreen: state.full,
     webPreferences: { preload: path.join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   if (state.max && !state.full) window.maximize();
@@ -114,5 +115,5 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus(); });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(main).catch((err) => { dialog.showErrorBox('Pod Racer could not start', err.message); app.quit(); });
+  app.whenReady().then(main).catch((err) => { dialog.showErrorBox(`${GAME_TITLE} could not start`, err.message); app.quit(); });
 }

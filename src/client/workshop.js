@@ -5,14 +5,18 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRESETS, clone, SPEC_SCHEMA, sanitizeSpec, sanitizeSavedPod, MY_POD_STORAGE_KEY, POD_CHOICE_KEY, WORKSHOP_CHOICE } from '../shared/podPresets.js';
+import { FRAMES } from '../shared/tryOuts.js';
+import { frameOptions } from './lobby.js';
 import { PodFactory } from './podFactory.js';
 import { VERSION, SPEED_DISPLAY } from '../shared/config.js';
 import { podStats, STAT_GROUPS, STAT_RANGE } from '../shared/podBuild.js';
 import { SLOTS, PARTS, MAKERS, partIn, partStats, describeStats, rollQuality, newRollSeed, applyParts, TRIMS, TRIM_RANGE } from '../shared/parts.js';
+import { withShape } from '../shared/shapes.js';
 import { GARAGE_CHOICE, LOANER_CHOICE, GARAGE_POD_NAME, LOANER_NAME } from './careerStore.js';
 import { TUNING_DEFAULTS } from '../shared/tuning.js';
 import { music } from './music.js';
-import { $, escapeHtml } from './dom.js';
+import { $, escapeHtml, focused } from './dom.js';
+import { workshopPad } from './workshopPad.js';
 import { storage } from './storage.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
@@ -142,10 +146,11 @@ function showPartTradeOffs(host) {
   host.appendChild(h);
   for (const [slot, label] of SLOTS) {
     const part = partIn(spec, slot), seed = spec.rolls?.[slot];
-    const { gains, costs } = describeStats(partStats(slot, part, seed), TUNING_DEFAULTS.overstressHeat, TUNING_DEFAULTS.flapTopHeat);
+    const { gains, costs } = describeStats(withShape(slot, spec.parts[slot], partStats(slot, part, seed)), TUNING_DEFAULTS.overstressHeat, TUNING_DEFAULTS.flapTopHeat);
     const roll = rollQuality(part, seed);
     const row = document.createElement('div');
     row.className = 'part-stat';
+    row.dataset.slot = slot;
     row.innerHTML = `<div><span class="slot">${label}</span> ${escapeHtml(part.name)} <span class="maker">${MAKERS[part.maker].short}</span></div>`
       + (roll ? `<div class="roll">Rolled ${roll.word} (#${seed})</div>` : '')
       + (gains.length ? `<div class="gain">Gains: ${gains.join(', ')}</div>` : '')
@@ -161,10 +166,12 @@ function showPartTradeOffs(host) {
     host.appendChild(t);
   }
 }
+const showSlot = (slot) => $('stats').querySelector(`[data-slot="${slot}"]`)?.scrollIntoView({ block: 'nearest' });
 const fmtTrim = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
 function rebuild() {
   showStats();
+  if (SLOTS.some(([slot]) => slot === focused()?.dataset?.key)) showSlot(focused().dataset.key);
   if (mainPod) { scene.remove(mainPod.root); mainPod.dispose(); }
   mainPod = PodFactory.buildPod(spec);
   scene.add(mainPod.root);
@@ -189,8 +196,8 @@ function setView(next) {
   view = next;
   document.getElementById('btn-turntable').classList.toggle('on', view === 'turntable');
   document.getElementById('btn-race').classList.toggle('on', view === 'race');
-  document.getElementById('hint').textContent = view === 'turntable'
-    ? 'Drag to orbit, scroll to zoom' : 'Race camera height (70 units), as in the game. Pods behind you are the other presets.';
+  document.getElementById('hint-view').textContent = view === 'turntable'
+    ? 'Drag to orbit, scroll to zoom.' : 'Race camera height (70 units), as in the game. Frames behind you are the other presets.';
   controls.enabled = view === 'turntable';
   if (view === 'turntable') {
     camera.position.set(14, 8, 14);
@@ -224,12 +231,16 @@ function frame() {
   airBrakes += ((airBrakesWanted ? 1 : 0) - airBrakes) * (1 - Math.exp(-8 * dt));
   vents += ((ventsWanted ? 1 : 0) - vents) * (1 - Math.exp(-7 * dt));
   coreHeat += ((ventsWanted ? 0.3 : 0.95) - coreHeat) * (1 - Math.exp(-(ventsWanted ? 0.3 : 1.2) * dt));
+  // The pod holds still under the turntable's own spin while you turn it yourself.
+  const turning = workshopPad(dt, camera, controls.target, view === 'turntable', controls), spin = controls.autoRotate;
   const t = clock.elapsedTime;
   if (view === 'turntable') {
     mainPod.root.position.set(0, 0, 0);
     mainPod.root.rotation.y = 0;
     animatePod(mainPod, t, 0, 0);
+    controls.autoRotate = spin && !turning;
     controls.update();
+    controls.autoRotate = spin;
   } else {
     // Pods race "up" the screen; the ground scrolls underneath to fake speed.
     const sway = Math.sin(t * 0.7) * 0.25;
@@ -279,6 +290,7 @@ function queueRebuild() {
 /** Fits any part in a slot. A Backyard part rolls its stats once, now. */
 function fitPart(slot, id) {
   spec.parts[slot] = id;
+  if (slot === 'hull') delete spec.kit;            // another cockpit, so no longer drawn as the machine it was
   if (PARTS[slot][id].roll) spec.rolls[slot] = newRollSeed();
   else delete spec.rolls[slot];
   spec = sanitizeSpec(spec);
@@ -289,6 +301,7 @@ function fitPart(slot, id) {
 
 function buildControls() {
   const host = document.getElementById('controls');
+  const at = host.contains(focused()) ? focused().dataset.key : null;       // stays on the same setting, made anew
   host.innerHTML = '';
   const heading = (text) => {
     const h = document.createElement('h3');
@@ -302,7 +315,9 @@ function buildControls() {
     const row = document.createElement('div');
     row.className = 'part';
     const select = document.createElement('select');
-    select.dataset.slot = slot;
+    select.dataset.key = slot;
+    // The gains and costs of the part you are on, in view over in the stats.
+    select.addEventListener('focus', () => showSlot(slot));
     for (const [id, part] of Object.entries(PARTS[slot])) {
       if (id === 'legend') continue;                  // a legendary pod's own, and nothing without one
       select.add(new Option(`${part.name} · ${MAKERS[part.maker].short}${part.roll ? ' (rolled)' : ''}`, id));
@@ -337,6 +352,7 @@ function buildControls() {
     } else {
       input = Object.assign(document.createElement('input'), { type: 'number', min: opts[0], max: opts[1], value });
     }
+    input.dataset.key = path;
     const val = document.createElement('span');
     val.className = 'val';
     const show = (v) => { val.textContent = isTrim ? fmtTrim(v) : Number(v).toFixed(2); };
@@ -356,6 +372,7 @@ function buildControls() {
     });
     host.appendChild(row);
   }
+  if (at) /** @type {any} */ (host.querySelector(`[data-key="${at}"]`))?.focus();
 }
 const clampInt = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo);
 
@@ -394,24 +411,24 @@ function loadSpec(next) {
 
 const presetSelect = $('preset');
 presetSelect.add(new Option('(custom)', ''));
-for (const name of Object.keys(PRESETS)) presetSelect.add(new Option(name, name));
+presetSelect.insertAdjacentHTML('beforeend', frameOptions());
 presetSelect.value = 'Redline Special';
-presetSelect.addEventListener('change', () => { if (presetSelect.value) loadSpec(PRESETS[presetSelect.value]); });
+presetSelect.addEventListener('change', () => { if (presetSelect.value) loadSpec(FRAMES[presetSelect.value]); });
 
 document.getElementById('btn-random').onclick = () => { presetSelect.value = ''; loadSpec(randomSpec()); };
 document.getElementById('btn-copy').onclick = async () => {
   const json = JSON.stringify(spec, null, 2);
-  try { await navigator.clipboard.writeText(json); toast('Pod spec copied'); }
+  try { await navigator.clipboard.writeText(json); toast('Frame spec copied'); }
   catch { console.log(json); toast('Clipboard blocked, spec logged to console'); }
 };
 document.getElementById('btn-paste').onclick = async () => {
   try {
     const parsed = JSON.parse(await navigator.clipboard.readText());
-    if (!(parsed?.parts || parsed?.engine) || !parsed?.livery) throw new Error('not a pod spec');
+    if (!(parsed?.parts || parsed?.engine) || !parsed?.livery) throw new Error('not a frame spec');
     presetSelect.value = '';
     loadSpec(sanitizeSpec(parsed));             // missing or out-of-range fields fall back to safe values
-    toast('Pod spec loaded');
-  } catch { toast('Clipboard does not hold a valid pod spec'); }
+    toast('Frame spec loaded');
+  } catch { toast('Clipboard does not hold a valid frame spec'); }
 };
 /** The pod currently saved for the game, or the default. */
 function readMyPod() {
@@ -423,7 +440,7 @@ function showMyPod() {
   let choice = WORKSHOP_CHOICE;
   try { choice = storage.getItem(POD_CHOICE_KEY) ?? WORKSHOP_CHOICE; } catch { /* storage blocked */ }
   document.getElementById('my-pod').textContent = choice === GARAGE_CHOICE ? GARAGE_POD_NAME : choice === LOANER_CHOICE ? LOANER_NAME
-    : PRESETS[choice] ? choice : `Free build (${readMyPod().name})`;
+    : FRAMES[choice] ? choice : `Free build (${readMyPod().name})`;
 }
 showMyPod();
 
@@ -438,7 +455,7 @@ document.getElementById('btn-mine').onclick = () => {
 };
 document.getElementById('btn-load-mine').onclick = () => {
   const mine = readMyPod();
-  presetSelect.value = PRESETS[mine.name] ? mine.name : '';
+  presetSelect.value = FRAMES[mine.name] ? mine.name : '';
   loadSpec(mine.spec);
   toast(`Loaded ${mine.name}`);
 };
@@ -456,5 +473,5 @@ setView('turntable');
 frame();
 
 // Developer hook, e.g. __workshop.load('Bluebird') or __workshop.view('race').
-/** @type {any} */ (window).__workshop = { load: (name) => loadSpec(PRESETS[name]), view: setView, spec: () => spec,
+/** @type {any} */ (window).__workshop = { load: (name) => loadSpec(FRAMES[name]), view: setView, spec: () => spec, eye: () => camera.position.toArray(),
   afterburner: (on) => { afterburner = on; }, airBrakes: (on) => { airBrakesWanted = on; }, vents: (on) => { ventsWanted = on; } };

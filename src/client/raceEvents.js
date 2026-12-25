@@ -24,6 +24,8 @@ function lapGap(time) {
   return best ? ` (${time < best ? '-' : '+'}${Math.abs(time - best).toFixed(2)})` : '';
 }
 
+/** How many sparks a kick throws, as an impact this strong (units/s). */
+const KICK_SPARKS = 30;
 const WRECK_BITS_REACH = 45;     // units
 
 /** Which side of a pod a point is on: -1 its left to 1 its right. */
@@ -75,6 +77,21 @@ export function handleEvents() {
           const scale = e.kind === 'pod' ? 60 : tuning.crashSpeed;
           audio.bang(clamp(e.strength / scale, 0.1, e.kind === 'pod' ? 0.5 : 0.6));
         }
+        break;
+      case 'kick':
+        // Kicked free of another pod: a crack, sparks between the two and dust from under both.
+        grit.impact({ pod: e.pod, other: e.other, x: e.x, y: e.y, strength: KICK_SPARKS, kind: 'pod' });
+        effects.dustBurst(e.x, e.y, 24);
+        for (const p of [e.pod, e.other]) client.views.get(p.id)?.rig.press(-0.6);        // both hop on their cables
+        if (heard || e.other === (client.replay ? seat : client.localPod)) audio.bang(0.45, 0.4, 1400);
+        if (aboard || e.other === seat) thump(0.6, 0);
+        break;
+      case 'hop':
+        // Over a pod lying there: scraps and dust off it, and a bump.
+        grit.impact({ pod: e.pod, other: e.over, x: e.x, y: e.y, strength: clamp(e.speed / 4, 6, 24), kind: 'pod' });
+        effects.dustBurst(e.x, e.y, 10);
+        if (heard) audio.bang(clamp(e.speed / 300, 0.1, 0.35));
+        if (aboard) thump(0.35, 0);
         break;
       case 'lap':
         if (mine && e.lap < raceLaps) toast(`Lap ${e.lap}: ${formatTime(e.time)}${lapGap(e.time)}`);
