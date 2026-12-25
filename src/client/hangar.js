@@ -58,9 +58,9 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Pods', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
+const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
 /** The list of places says what each is for. */
-const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'The whole season, and how far you are through it', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New parts from every shop', crew: 'Who mends your pod', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other pods, and more to buy or win', build: 'Build an engine of your own' };
+const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'The whole season, and how far you are through it', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New parts from every shop', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and more to buy or win', build: 'Build an engine of your own' };
 /** What there is at the road garage. */
 const ROAD_PLACES = ['season', 'board', 'bench', 'leave'];
 /** Is a place there now? At home all but the engine bench while it is shut. */
@@ -280,7 +280,7 @@ const pageRow = (html) => PAGE_ROWS.some((name) => html.includes(`setting-row"><
 function listPanel() {
   const cost = fixCost(career), go = (act, id, label, note) => `<button data-do="${act}" data-id="${id}">${escapeHtml(label)}<span>${note}</span></button>`;
   return ['Go to', `<div class="menu-buttons">${Object.entries(PLACE_NOTES).filter(([kind]) => isThere(kind)).map(([kind, note]) => go('open', kind, PLACES[kind][0], escapeHtml(note))).join('')}</div>
-    <h2>Your pod</h2>${cost ? `<button class="small" data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(cost)}</button>` : ''}
+    <h2>Your frame</h2>${cost ? `<button class="small" data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(cost)}</button>` : ''}
     <div class="menu-buttons">${SLOTS.map(([slot, label]) => go('slot', slot, label, slotNote(slot))).join('')}</div>
     <div class="menu-buttons"><button data-do="leave" class="back">Main menu</button></div>`];
 }
@@ -291,7 +291,7 @@ function slotNote(slot) {
   return item ? `${escapeHtml(itemTitle(item))} <b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : career.fitted[slot] === 'none' ? 'None' : '<b class="bad">Empty</b>';
 }
 
-const ON_ROAD = 'On the road you have what you packed. The pod has to meet the entry rules with it. What you take off comes along.';
+const ON_ROAD = 'On the road you have what you packed. The frame has to meet the entry rules with it. What you take off comes along.';
 
 /** One slot: what is on the pod, its repair, and every spare that could go there. */
 function slotPanel() {
@@ -309,22 +309,22 @@ function slotPanel() {
     on = `<div class="card-part fitted"><div class="part-name">None</div>${changeLines(asRows(describeStats(partStats(slot, PARTS[slot].none))))}</div>`;
   } else {
     const price = replacementPrice(slot);
-    on = `<div class="card-part fitted"><div class="part-name">Empty</div><div class="cond bad">Scrapped in the crash. The pod can't race without one.</div>
+    on = `<div class="card-part fitted"><div class="part-name">Empty</div><div class="cond bad">Scrapped in the crash. The frame can't race without one.</div>
       <button data-do="replace" data-id="${slot}"${price > budget(career) ? ' disabled' : ''}>Reconditioned stock part · ${credits(price)}</button></div>`;
   }
   const cards = spares.map((it) => `<div class="card-part${it.id === state.item ? ' picked' : ''}" data-preview="item:${it.id}">${partHead(it)}
-    <div class="against">On your pod:</div>${changeLines(changeFrom(career, it))}
+    <div class="against">On your frame:</div>${changeLines(changeFrom(career, it))}
     <button data-do="fit" data-id="${it.id}"${off(it)}>Fit</button></div>`);
   if (isFreePart(slot, 'none') && career.fitted[slot] !== 'none') {
-    cards.push(`<div class="card-part" data-preview="none"><div class="part-name">None</div><div class="against">On your pod:</div>${changeLines(changeFrom(career, 'none', slot))}
+    cards.push(`<div class="card-part" data-preview="none"><div class="part-name">None</div><div class="against">On your frame:</div>${changeLines(changeFrom(career, 'none', slot))}
       <button data-do="fit" data-id="none"${off('none')}>Take it off</button></div>`);
   }
   const stuck = isBodySlot(career.pod.body, slot) ? `<div class="sub">This is part of ${escapeHtml(career.pod.name)}, and stays on it.</div>` : isSealed(career, slot) ? `<div class="sub">This is ${escapeHtml(BRANDS[career.deal.maker].name)}'s own ${career.pod.works ? 'pod' : 'engine'}. It is sealed, and stays as it is while you fly for them.</div>` : road ? `<div class="sub">${ON_ROAD}</div>` : '';
   // A hull is the pod: there is never a spare one, only another to trade this one for.
-  if (slot === 'hull') return ['Hull', `<h2>Your pod is built on</h2>${on}${stuck}` + (stuck ? '' : `<h2>Trade it in</h2>
-    <div class="sub">Its parts, paint and name move to the new hull. The old one takes ${credits(sellPrice(item))} off the price. To keep both, you need another pod and a bay for it.</div>
+  if (slot === 'hull') return ['Hull', `<h2>Your frame is built on</h2>${on}${stuck}` + (stuck ? '' : `<h2>Trade it in</h2>
+    <div class="sub">Its parts, paint and name move to the new hull. The old one takes ${credits(sellPrice(item))} off the price. To keep both, you need another frame and a bay for it.</div>
     <button class="small" data-do="shopfor" data-id="hull">See every hull for sale</button>`)];
-  return [slotName(slot), `<h2>On the pod</h2>${on}<h2>${road ? 'Packed' : 'On the rack'}</h2>${stuck}${cards.join('') || `<div class="sub">${road ? 'Nothing for this slot.' : 'No spares for this slot.'}</div>`}`
+  return [slotName(slot), `<h2>On the frame</h2>${on}<h2>${road ? 'Packed' : 'On the rack'}</h2>${stuck}${cards.join('') || `<div class="sub">${road ? 'Nothing for this slot.' : 'No spares for this slot.'}</div>`}`
     + (slot === 'engines' && item && !item.loan && isThere('build') ? `<h2>Build your own</h2><button class="small" data-do="openup" data-id="${item.id}">Work on it at the engine bench</button>` : '')
     + (road ? '' : `<h2>For sale</h2><button class="small" data-do="shopfor" data-id="${slot}">See every shop's parts for this slot</button>`)];
 }
@@ -352,7 +352,7 @@ const enginePanel = () => ['Engine bench', benchPage(career), benchHead(career)]
 const sponsorPanel = () => ['Sponsors', sponsorPage(career)];
 
 /** Your pods, and the ones to buy or win (podPage.js). */
-const podPanel = () => ['Pods', podPage(career)];
+const podPanel = () => ['Frames', podPage(career)];
 
 /** The parts shops: the page open there (shopPages.js). */
 const shopPanel = () => ['Parts shops', shopPage(career)];
@@ -396,12 +396,12 @@ function roadCard(s) {
     <div>Winnings so far: <b>${credits(purse)}</b>, paid at the end.</div>
     <div>Crew's tab: <b>${credits(career.tab)}</b> of ${credits(tabLimit(career))}. It pays for repairs once your own money has run out, and comes off your winnings.</div>
     ${packed.length ? `<div class="against">Packed:</div>${packed.map((it) => `<button data-do="slot" data-id="${it.slot}">${escapeHtml(itemTitle(it))}</button>`).join('')}` : ''}
-    ${sparePod(career) ? `<div class="against">Spare pod: ${escapeHtml(sparePod(career).name)}, for when this one is destroyed.</div>` : spared ? '<div class="against">You are in your spare pod. The other one waits until you are home.</div>' : ''}</div>`;
+    ${sparePod(career) ? `<div class="against">Spare frame: ${escapeHtml(sparePod(career).name)}, for when this one is destroyed.</div>` : spared ? '<div class="against">You are in your spare frame. The other one waits until you are home.</div>' : ''}</div>`;
 }
 
 /** Before a championship: what you are taking, and the way to change it. */
 function packCard(s) {
-  const packed = packedItems(career), pod = career.parked.find((p) => p.id === s.pack.spare), going = [...packed.map(itemTitle), ...(pod ? [`${pod.name} as your spare pod`] : [])];
+  const packed = packedItems(career), pod = career.parked.find((p) => p.id === s.pack.spare), going = [...packed.map(itemTitle), ...(pod ? [`${pod.name} as your spare frame`] : [])];
   return `<div class="card-part"><div class="part-name">On the road</div><div class="sub">Between its races you can repair, but there are no shops. The prize money comes at the end.</div>
     <div>${going.length ? `Packed: ${escapeHtml(going.join(', '))}.` : 'Nothing packed yet.'}</div><button data-do="page" data-id="pack">Pack for it</button></div>`;
 }
@@ -409,7 +409,7 @@ function packCard(s) {
 /** What to take to the championship that is next: a few spare parts, and from the Territory Series up a spare pod. */
 function packPage() {
   const s = career.season, packed = packedItems(career), spares = spareItems(career), full = packed.length >= PACK_MAX;
-  const parts = spares.map((it) => { const on = packed.includes(it); return `<div class="card-part${on ? ' picked' : ''}" data-preview="item:${it.id}">${partHead(it)}<div class="against">${escapeHtml(slotName(it.slot))}, on your pod:</div>${changeLines(changeFrom(career, it))}
+  const parts = spares.map((it) => { const on = packed.includes(it); return `<div class="card-part${on ? ' picked' : ''}" data-preview="item:${it.id}">${partHead(it)}<div class="against">${escapeHtml(slotName(it.slot))}, on your frame:</div>${changeLines(changeFrom(career, it))}
     <button data-do="pack" data-id="${it.id}"${!on && full ? ' disabled' : ''}>${on ? 'Leave it at home' : 'Pack it'}</button></div>`; }).join('');
   const allowed = leagueOf(s) >= SPARE_FROM;
   const pods = career.parked.map((p) => { const why = spareTrouble(career, p.id), on = !why && s.pack.spare === p.id, view = viewOf(career, p.id); return `<div class="card-part${on ? ' picked' : ''}"${why ? '' : ` data-preview="pod:yours:${p.id}"`}>
@@ -417,8 +417,8 @@ function packPage() {
     <button data-do="packpod" data-id="${on ? '' : p.id}"${why ? ' disabled' : ''}>${on ? 'Leave it at home' : 'Bring it as the spare'}</button></div>`; }).join('');
   return `<div class="event-name">Pack for the ${escapeHtml(eventInfo(s.calendar[s.at]).name)}</div>
     <h2>Spare parts: ${packed.length} of ${PACK_MAX}</h2>${parts || '<div class="sub">There is nothing on your rack. The junk yard and mail order sell parts.</div>'}
-    <h2>Spare pod</h2>${!allowed ? `<div class="sub">From the ${escapeHtml(LEAGUES[SPARE_FROM].name)} up you can bring a second pod of your own.</div>`
-    : `<div class="sub">If yours is destroyed, this one can race the rest of the championship. It has to meet the same entry rules.</div>${pods || '<div class="sub">You have no other pod. The pods page sells them.</div>'}`}
+    <h2>Spare frame</h2>${!allowed ? `<div class="sub">From the ${escapeHtml(LEAGUES[SPARE_FROM].name)} up you can bring a second frame of your own.</div>`
+    : `<div class="sub">If yours is destroyed, this one can race the rest of the championship. It has to meet the same entry rules.</div>${pods || '<div class="sub">You have no other frame. The frames page sells them.</div>'}`}
     <button class="small" data-do="page" data-id="next">Back to the race</button>`;
 }
 
@@ -439,7 +439,7 @@ function eventPage() {
     ${tracks.map((id) => `<div class="track-row"><b>${escapeHtml(trackDef(id).name)}</b> <span class="tags">${escapeHtml(trackTags(trackDef(id)))}</span></div>`).join('')}
     <h2>What it is worth, 1st to 6th</h2><div class="sub">${points.length ? `Ranking points: ${points.join(', ')}.` : 'No ranking points.'} Winning ${tracks.length > 1 ? 'a' : 'the'} race pays ${credits(win)}.${cup ? ` The championship pays its top three ${cup.prize.join(', ')} cr on top.` : ''}</div>
     ${cup ? `<div class="sub">The winner is the <b>${escapeHtml(title)}</b>, now ${escapeHtml(racerName(s.holders[cup.id]))}.${career.prizes.given.includes(cup.id) ? '' : ` Your first win also brings <b>${escapeHtml(cup.first.text)}</b>.`}</div>` : ''}
-    <h2>On your grid, with their pod ratings</h2><table class="league">${grid.map((r) => `<tr><td>${ordinal(r.rank)}</td><td>${nameCell(r.id)}</td><td>${podRating(r.spec)}</td></tr>`).join('')}</table>
+    <h2>On your grid, with their frame ratings</h2><table class="league">${grid.map((r) => `<tr><td>${ordinal(r.rank)}</td><td>${nameCell(r.id)}</td><td>${podRating(r.spec)}</td></tr>`).join('')}</table>
     <div class="sub">${escapeHtml(says)}</div>
     <button class="small" data-do="page" data-id="next">Back to the race</button>`;
 }
@@ -487,7 +487,7 @@ function showCalendarSign() {
 function leaguePage() {
   const s = career.season, { league, place, rank } = standingOf(s);
   return `<div class="part-name">${escapeHtml(LEAGUES[league].name)}</div>
-    <div class="sub">${ordinal(place)} of ${LEAGUE_SIZE} in the league, <b>ranked ${ordinal(rank)} of ${ranking(s).length}</b>. Championships and ranked events score ranking points. Open races don't.</div>
+    <div class="sub">${ordinal(place)} of ${LEAGUE_SIZE} in the league, <b>ranked ${ordinal(rank)} of ${ranking(s).length}</b>. Championships and trials score ranking points. Open races don't.</div>
     <h2>League table</h2>${leagueRows(league)}`;
 }
 
@@ -496,7 +496,7 @@ function prizePage() {
   const cup = cupDef(career.prizes.owed[0]);
   return `<div class="part-name">${escapeHtml(cup.name)} prize</div><div class="sub">Pick one. It is new, and goes on the rack.</div>
     ${prizeChoices(cup.id).map(({ slot, part }) => { const item = { slot, part, cond: 1 };
-    return `<div class="card-part" data-preview="prize:${slot}:${part}">${partHead(item)}<div class="against">${escapeHtml(slotName(slot))}, on your pod:</div>${changeLines(changeFrom(career, item))}
+    return `<div class="card-part" data-preview="prize:${slot}:${part}">${partHead(item)}<div class="against">${escapeHtml(slotName(slot))}, on your frame:</div>${changeLines(changeFrom(career, item))}
       <button data-do="prize" data-id="${slot}:${part}">Take this one</button></div>`; }).join('')}`;
 }
 
@@ -514,10 +514,10 @@ function lastSeason({ n, league, place, to, bonus }) {
 function entryCard(entry, wrecked = false) {
   const missing = missingSlots(career), can = !podTrouble(entry, wrecked);
   const checks = entryChecks(garageSpec(career), entry).map(({ ok, rule, yours }) => [ok, rule, yours]);
-  if (!checks.length) checks.push([true, 'Any pod', 'no rating limit']);
+  if (!checks.length) checks.push([true, 'Any frame', 'no rating limit']);
   if (missing.length) checks.push([false, 'A part in every slot', `yours has no ${missing.map((slot) => slotName(slot).toLowerCase()).join(', ')}`]);
   else if (wrecked && fixCost(career)) checks.push([false, 'Fully fixed', 'yours was destroyed in this championship']);
-  return `<div class="entry ${can ? 'yes' : 'no'}"><div class="verdict">${can ? 'Your pod can enter' : 'Your pod can\'t enter yet'}</div>${checks.map(([ok, rule, yours]) =>
+  return `<div class="entry ${can ? 'yes' : 'no'}"><div class="verdict">${can ? 'Your frame can enter' : 'Your frame can\'t enter yet'}</div>${checks.map(([ok, rule, yours]) =>
     `<div class="check ${ok ? 'gain' : 'cost'}"><b>${ok ? '&#10003;' : '&#10007;'}</b><span>${escapeHtml(rule)}<i>${escapeHtml(yours)}</i></span></div>`).join('')}</div>`;
 }
 
@@ -538,8 +538,8 @@ function podTrouble(entry, wrecked = false) {
 function fixesFor({ slots, part }) {
   const road = onRoad(career.season);
   // A legendary or a works pod can't be changed to suit: the way in is another pod.
-  if (career.pod.works || slots.some((slot) => isBodySlot(career.pod.body, slot)) || (!slots.length && career.parked.length)) return road ? [] : [['open', 'pods', 'Race another of your pods']];
-  if (!slots.length) return [['close', '', 'Change parts on your pod']];
+  if (career.pod.works || slots.some((slot) => isBodySlot(career.pod.body, slot)) || (!slots.length && career.parked.length)) return road ? [] : [['open', 'pods', 'Race another of your frames']];
+  if (!slots.length) return [['close', '', 'Change parts on your frame']];
   if (!part) return slots.map((slot) => ['slot', slot, `Change: ${slotName(slot)}`]);
   const [slot] = slots;
   if (part === 'none') return [['meet', `${slot}:none`, `Take the ${slotName(slot).toLowerCase()} off`]];
@@ -571,7 +571,7 @@ function rankingPage() {
     const head = r.league !== league ? `<tr class="head"><td colspan="3">${escapeHtml(LEAGUES[league = r.league].name)}</td></tr>` : '';
     return `${head}<tr class="${r.id === YOU ? 'me' : ''}"><td>${i + 1}</td><td>${nameCell(r.id)}</td><td>${r.points}</td></tr>`;
   }).join('');
-  return `<div class="sub">Every pod racer there is, league on league. Points start again each season: a championship is worth ${CUP_POINTS[0]} for the win, a ranked event ${EVENT_POINTS[0]}, an open race nothing.</div>
+  return `<div class="sub">Every pilot there is, league on league. Points start again each season: a championship is worth ${CUP_POINTS[0]} for the win, a trial ${EVENT_POINTS[0]}, an open race nothing.</div>
     <table class="league">${rows}</table>`;
 }
 
@@ -596,8 +596,8 @@ function showSeasonSign() {
 /** Your pod or the loaner, with your pod's state and the repairs it needs. kind: 'season' or 'test'. */
 function podRow(pod, ready, kind) {
   const cost = fixCost(career);
-  return row('pod', [['garage', 'Your pod', !ready], ['loaner', 'Loaner']], pod)
-    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's pod, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(career.season.calendar[career.season.at]) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
+  return row('pod', [['garage', 'Your frame', !ready], ['loaner', 'Loaner']], pod)
+    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's frame, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(career.season.calendar[career.season.at]) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
     + (cost ? `<button class="small" data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '');
 }
 const fixLabel = (cost) => (budget(career) >= cost ? `Fix everything · ${credits(cost)}${fixedRating()}` : `Fix what you can · ${credits(cost)} for all`);
@@ -611,9 +611,9 @@ function fixedRating() {
 /** One line on the garage pod: its condition on the grid, or what is missing. */
 export function podSummary(c) {
   const missing = missingSlots(c);
-  if (missing.length) return `Your pod can't race: no ${missing.map((slot) => slotName(slot).toLowerCase()).join(', ')}.`;
+  if (missing.length) return `Your frame can't race: no ${missing.map((slot) => slotName(slot).toLowerCase()).join(', ')}.`;
   const { engine, cockpit } = startCondition(garageSpec(c));
-  return `Your pod: rating ${podRating(garageSpec(c))}, engines ${percent(engine)}, cockpit ${percent(cockpit)}.`;
+  return `Your frame: rating ${podRating(garageSpec(c))}, engines ${percent(engine)}, cockpit ${percent(cockpit)}.`;
 }
 
 /** Your home track, or another one to visit: test on it, or move there. */
@@ -631,7 +631,7 @@ function homePanel() {
     <div class="sub">${isHome ? `Test runs are free. ${rent ? `Being based here costs <b>${credits(rent)}</b> after each career race${billsPaid(career, 0, rent).home ? `, and ${escapeHtml(BRANDS[career.deal.maker].name)} pays it` : ''}.` : 'So is being based here.'}` : visit ? `A visit costs <b>${credits(visit)}</b>, for as many test runs as you like until you leave.` : 'Test runs here are free.'}</div>
     <table class="times"><tr><td>Your best ${isSprint(t) ? 'run' : 'lap'}</td><td>${times ? formatTime(times.best) : 'Not set yet'}</td></tr>
     <tr><td>Latest test</td><td>${times ? `${formatTime(times.last)}${times.last > times.best ? ` (+${(times.last - times.best).toFixed(2)} s)` : ' (your best)'}` : '--'}</td></tr></table>
-    <h2>Pod</h2>${podRow(ready ? pick.pod : 'loaner', ready, 'test')}
+    <h2>Frame</h2>${podRow(ready ? pick.pod : 'loaner', ready, 'test')}
     <div class="menu-buttons"><button data-do="test" data-id="${t.id}" class="primary"${visit > career.credits ? ' disabled' : ''}>${visit ? `Test run, ${credits(visit)}` : 'Test run'}</button>
     ${isHome ? '' : `<button data-do="sethome" data-id="${t.id}">Move here, ${rent ? `${credits(rent)} a race` : 'free'}</button>`}<button data-do="tracks" class="back">Go to another track</button></div>`];
 }
@@ -639,7 +639,7 @@ function homePanel() {
 /** Who works on your pod: the crew you have, and the others to hire. */
 function crewPanel() {
   const mine = crewDef(career.crew);
-  return ['Pit crew', `<div class="sub">The crew mends some of each race's wear and damage for nothing, and works on your pod in the pit lane. You pay them after each career race. Change them whenever you like.${billsPaid(career, 1, 0).crew ? ` ${escapeHtml(BRANDS[career.deal.maker].name)} pays up to ${credits(billsPaid(career, 1e6, 0).crew)} of it.` : ''}</div>
+  return ['Pit crew', `<div class="sub">The crew mends some of each race's wear and damage for nothing, and works on your frame in the pit lane. You pay them after each career race. Change them whenever you like.${billsPaid(career, 1, 0).crew ? ` ${escapeHtml(BRANDS[career.deal.maker].name)} pays up to ${credits(billsPaid(career, 1e6, 0).crew)} of it.` : ''}</div>
     ${CREWS.map((crew) => `<div class="card-part${crew === mine ? ' fitted' : ''}"><div class="part-name">${escapeHtml(crew.name)}</div><div class="sub">${escapeHtml(crew.says)}</div>
       <div>${crew.wage ? `${credits(crew.wage)} a race` : 'Free'}. ${crew.mends ? `Mends ${percent(crew.mends)} of the damage.` : 'Mends nothing.'} ${crew.pace > 1 ? `Pit stops ${percent(1 - 1 / crew.pace)} shorter.` : ''}</div>
       ${crew === mine ? '<div class="gain">Working for you</div>' : `<button data-do="hire" data-id="${crew.id}">${crew.wage > mine.wage ? 'Hire them' : 'Go back to them'}</button>`}</div>`).join('')}`];
@@ -790,7 +790,7 @@ function renderTags() {
 /** The next season event, and whether your pod is let in. */
 function nextNote() {
   const s = career.season, { name } = eventInfo(s.calendar[s.at]), faults = missingSlots(career).length ? [] : entryFaults(garageSpec(career), eventEntry(s));
-  return `Next event: ${escapeHtml(name)}.${faults.length ? ` <span class="cost">Your pod can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
+  return `Next event: ${escapeHtml(name)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
 }
 
 function renderBar() {
@@ -846,8 +846,8 @@ function preview(what) {
   const offer = kind === 'offer' ? findOffer(career, what.slice('offer:'.length)) : null;
   if (kind === 'basket') { after = basketSpec(career); name = 'with everything in the basket'; }
   else if (kind === 'deal') { after = dealSpec(career, id); name = `with ${BRANDS[id].name}'s parts`; }
-  else if (kind === 'works') { after = worksPodSpec(career, id); name = `in ${BRANDS[id].name}'s works pod`; }
-  else if (kind === 'pod') { after = podSpec(career, what.slice('pod:'.length)); name = 'this pod'; }
+  else if (kind === 'works') { after = worksPodSpec(career, id); name = `in ${BRANDS[id].name}'s works frame`; }
+  else if (kind === 'pod') { after = podSpec(career, what.slice('pod:'.length)); name = 'this frame'; }
   else if (['item', 'offer', 'prize'].includes(kind)) {
     const item = kind === 'prize' ? { slot: id, part, cond: 1 } : offer ?? career.items.find((it) => it.id === id);
     if (item) { after = specWith(career, item.slot, item); name = `with the ${itemTitle(item)}`; }
@@ -872,8 +872,8 @@ function renderStats(after, name) {
   const at = (v) => Math.max(0, Math.min(100, 50 + ((v - 1) / STAT_RANGE) * 50));
   const rates = podRating(spec), gained = after ? podRating(after) - rates : 0;
   const speeds = then ? topSpeedKmh(then) - topSpeedKmh(now) : 0;
-  let html = `<h1>${escapeHtml(loaner ? 'The loaner' : career.pod.name)}</h1><div class="sub">${then ? `Now, and ${escapeHtml(name)}` : 'Against a pod on new stock parts (the middle line)'}</div>
-    <div class="top-speed"><b>${rates + gained}</b> pod rating${gained ? ` <span class="${gained > 0 ? 'gain' : 'cost'}">${gained > 0 ? '+' : ''}${gained}</span>` : ''}</div>${loaner ? '' : `<div class="sub">${asNewLine(after ?? spec)}</div>`}
+  let html = `<h1>${escapeHtml(loaner ? 'The loaner' : career.pod.name)}</h1><div class="sub">${then ? `Now, and ${escapeHtml(name)}` : 'Against a frame on new stock parts (the middle line)'}</div>
+    <div class="top-speed"><b>${rates + gained}</b> frame rating${gained ? ` <span class="${gained > 0 ? 'gain' : 'cost'}">${gained > 0 ? '+' : ''}${gained}</span>` : ''}</div>${loaner ? '' : `<div class="sub">${asNewLine(after ?? spec)}</div>`}
     <div class="top-speed"><b>${topSpeedKmh(then ?? now)}</b> km/h flat out${speeds ? ` <span class="${speeds > 0 ? 'gain' : 'cost'}">${speeds > 0 ? '+' : ''}${speeds}</span>` : ''}</div>`;
   for (const [title, bars] of STAT_GROUPS) {
     html += `<h2>${title}</h2>`;

@@ -37,7 +37,7 @@ export const FACTORY = [
   { id: 'copperhead', pod: 'Copperhead', maker: 'vellani', says: 'No fins and no brakes, to save you from second thoughts.' },
   { id: 'bluebird', pod: 'Bluebird', maker: 'vellani', says: 'All engine. Look after the red line and it will look after you.' },
   { id: 'ghost', pod: 'Grey Ghost', maker: 'vellani', says: 'You will hear it after it has gone.' },
-  { id: 'cone', pod: 'Cone Ranger', maker: 'vellani', says: 'Our finest pod with a price on it.' },
+  { id: 'cone', pod: 'Cone Ranger', maker: 'vellani', says: 'Our finest frame with a price on it.' },
 ];
 
 const round10 = (v) => Math.round(v / 10) * 10;
@@ -104,15 +104,15 @@ export function makeActive(g, id) {
 
 /** Why you can't change pods now, or null if you can. */
 export function canSwitch(c) {
-  if (onRoad(c.season)) return 'Your other pods are at home until the championship is over.';
-  if (c.deal && c.deal.kind !== 'cash') return `You race for ${BRANDS[c.deal.maker].name} until the deal ends, in the pod it looks after.`;
+  if (onRoad(c.season)) return 'Your other frames are at home until the championship is over.';
+  if (c.deal && c.deal.kind !== 'cash') return `You race for ${BRANDS[c.deal.maker].name} until the deal ends, in the frame it looks after.`;
   return null;
 }
 
 /** Another of your pods becomes the one you race. { ok, text }. */
 export function switchPod(c, id) {
   const why = canSwitch(c), pod = c.parked.find((p) => p.id === id);
-  if (!pod || why) return { ok: false, text: why ?? 'You don\'t have that pod' };
+  if (!pod || why) return { ok: false, text: why ?? 'You don\'t have that frame' };
   makeActive(c, id);
   return { ok: true, text: `${pod.name} is on the stands` };
 }
@@ -127,7 +127,7 @@ export const podSellPrice = (g, id) => partsOn(g, yours(g, id) ?? { fitted: {} }
 /** Sells a parked pod with everything on it. { ok, text }. */
 export function sellPod(g, id) {
   const pod = yours(g, id);
-  if (!pod) return { ok: false, text: 'That pod is not for sale' };
+  if (!pod) return { ok: false, text: 'That frame is not for sale' };
   const price = podSellPrice(g, id);
   removePod(g, id);
   g.credits += price;
@@ -137,7 +137,7 @@ export function sellPod(g, id) {
 /** Takes a parked pod apart: its parts go on the rack, its hull is sold, and the bay is free. { ok, text }. */
 export function stripPod(g, id) {
   const pod = yours(g, id);
-  if (!pod) return { ok: false, text: 'That pod stays in one piece' };
+  if (!pod) return { ok: false, text: 'That frame stays in one piece' };
   const hull = g.items.find((it) => it.id === pod.fitted.hull), price = hull ? sellPrice(hull) : 0, n = partsOn(g, pod).length - (hull ? 1 : 0);
   g.parked = g.parked.filter((p) => p !== pod);
   g.items = g.items.filter((it) => it !== hull);

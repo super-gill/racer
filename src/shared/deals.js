@@ -51,7 +51,7 @@ const PODIUM = 3;
  */
 export const MAKER_DEALS = {
   garrison: { from: 1, cash: 'bills', win: 0, parts: { engines: 'guards', compressor: 'depot' },
-    says: 'We like a pilot who turns up, holds the line and brings the pod home. Wear the green with pride. Do not ask what the stains are.' },
+    says: 'We like a pilot who turns up, holds the line and brings the frame home. Wear the green with pride. Do not ask what the stains are.' },
   deepcut: { from: 1, cash: 'fees', win: 0, parts: { engines: 'foreman', nozzle: 'cryo' },
     says: 'You dig fast, we pay the gate. Standard company terms apply. Report all fires to your supervisor.' },
   vellani: { from: 2, cash: 'fees', win: 0.15, parts: { engines: 'corsa', intakes: 'aria' },
@@ -86,7 +86,7 @@ export const SPONSOR_PAY = {
   podium: { share: 0.1, when: 'each podium', due: ({ place, out }) => !out && place <= PODIUM },
   win: { share: 0.2, when: 'each win', due: ({ place, out }) => !out && place === 1 },
   back: { share: 0.08, when: 'each race you finish 4th or lower', due: ({ place, out }) => !out && place > PODIUM },
-  wreck: { share: 0.35, when: 'each time your pod is destroyed', due: ({ wrecked }) => !!wrecked },
+  wreck: { share: 0.35, when: 'each time your frame is destroyed', due: ({ wrecked }) => !!wrecked },
   fee: { share: 0, when: 'your next championship\'s entry fee', due: () => false },
 };
 
@@ -112,14 +112,14 @@ export function sponsorLetters(c) {
 /** Puts a small sponsor's sticker on. { ok, text }. */
 export function signSponsor(c, id) {
   if (!sponsorLetters(c).includes(id)) return { ok: false, text: 'That offer has gone' };
-  if (!freeSpots(c)) return { ok: false, text: 'There is no room left on the pod' };
+  if (!freeSpots(c)) return { ok: false, text: 'There is no room left on the frame' };
   c.sponsors.push({ id, races: SPONSOR_RACES });
   return { ok: true, text: `${sponsorDef(id).name}: stuck on` };
 }
 
 /** Peels one off before its time: nothing more is paid. { ok, text }. */
 export function dropSponsor(c, id) {
-  if (!c.sponsors.some((s) => s.id === id)) return { ok: false, text: 'That one isn\'t on your pod' };
+  if (!c.sponsors.some((s) => s.id === id)) return { ok: false, text: 'That one isn\'t on your frame' };
   c.sponsors = c.sponsors.filter((s) => s.id !== id);
   return { ok: true, text: `${sponsorDef(id).name}: peeled off` };
 }
@@ -204,7 +204,7 @@ export function signDeal(c, maker, kind) {
   if (c.deal) return { ok: false, text: 'You already fly for a maker. One at a time' };
   if (!offer || offer.closed || (kind === 'buy' ? false : !offer[kind])) return { ok: false, text: 'That isn\'t on offer' };
   if (kind !== 'cash' && locked(c)) return { ok: false, text: 'Not until this championship is over' };
-  if (['parts', 'buy'].includes(kind) && c.pod.body) return { ok: false, text: 'Its parts don\'t go on a legendary pod. Race another of your pods first' };
+  if (['parts', 'buy'].includes(kind) && c.pod.body) return { ok: false, text: 'Its parts don\'t go on a legendary frame. Race another of your frames first' };
   if (kind === 'buy') {
     if (offer.price > c.credits) return { ok: false, text: `Not enough credits: it costs ${offer.price} cr` };
     c.credits -= offer.price;
@@ -214,13 +214,13 @@ export function signDeal(c, maker, kind) {
   if (kind === 'works') {
     c.deal.home = c.pod.id;
     makeActive(c, addPod(c, { name: WORKS_DRIVES[maker].name, works: maker, spec: worksSpec(maker, eventEntry(c.season).rule), loan: true }));
-    return { ok: true, text: `You fly for ${name}, in its own pod` };
+    return { ok: true, text: `You fly for ${name}, in its own frame` };
   }
   for (const [slot, part] of Object.entries(MAKER_DEALS[maker].parts)) {
     c.deal.had[slot] = c.fitted[slot];
     c.fitted[slot] = addItem(c, { slot, part, cond: 1, loan: true }).id;
   }
-  return { ok: true, text: `You fly for ${name}. Its parts are on your pod` };
+  return { ok: true, text: `You fly for ${name}. Its parts are on your frame` };
 }
 
 /** The parts a deal would lend, as items to compare with yours. */
@@ -267,7 +267,7 @@ function endDeal(c, ok) {
 }
 
 /** What goes back when a deal ends. */
-const BACK = { cash: '', parts: ' Its parts have gone back.', works: ' Its pod has gone back.' };
+const BACK = { cash: '', parts: ' Its parts have gone back.', works: ' Its frame has gone back.' };
 
 /** Walks out on a maker before the season is over. { ok, text }. */
 export function leaveDeal(c) {

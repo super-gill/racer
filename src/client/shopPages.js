@@ -97,8 +97,8 @@ function basketPage(career) {
   const after = basketSpec(career), off = short > 0 ? ' disabled' : '';
   return `${head}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
       <tr class="total"><td colspan="2">Total</td><td>${credits(total)}</td><td></td></tr></table>
-    <div class="card-part" data-preview="basket"><div class="against">All of it on your pod:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
-    ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the pod, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
+    <div class="card-part" data-preview="basket"><div class="against">All of it on your frame:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
+    ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the frame, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
     <button class="buy" data-do="orderfit"${off || (offers.some((o) => canFit(career, o.slot, o)) ? '' : ' disabled')}>Order and fit</button> <button data-do="order"${off}>Order for the rack</button>`;
 }
 
@@ -115,11 +115,11 @@ function goods(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
   const hull = o.slot === 'hull', net = hull ? tradePrice(career, o) : o.price;                        // a hull is traded in, never put on the rack
   const short = net > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
-  const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your pod, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
+  const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your frame, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
   const ad = used ? adText(o) : null, wreck = o.wreck ? `<div class="have">Its ${o.wreck} is good, the rest is scrap. For the engine bench</div>` : '';
   return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
     <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
-    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
+    <div class="against">${escapeHtml(slotName(o.slot))}, on your frame:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
     <div class="buttons">${hull ? `<button class="buy" data-do="trade" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}</button>`
       : `<button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
     <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>`}${short ? `<span class="sub"> ${credits(net - career.credits)} short</span>` : ''}</div></div>`;
@@ -134,7 +134,7 @@ function order(career, ids, fit) {
   shop.basket = shop.basket.filter((id) => !ids.includes(id));
   if (fit) for (const it of result.items) fitPart(career, it.slot, it.id);
   const on = result.items.filter((it) => career.fitted[it.slot] === it.id).length;
-  return { ...result, text: `${result.text}. ${on === result.items.length ? 'On the pod' : on ? `${on} on the pod, the rest on the rack` : 'On the rack'}` };
+  return { ...result, text: `${result.text}. ${on === result.items.length ? 'On the frame' : on ? `${on} on the frame, the rest on the rack` : 'On the rack'}` };
 }
 
 /**

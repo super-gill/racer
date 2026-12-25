@@ -238,7 +238,7 @@ export const TRACKS = [
     kinds: ['all-rounder'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Desert Canyon',
+    name: 'Desert Grounds',
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
     halfWidth: 24,
     dryLapSeconds: 45,
@@ -269,7 +269,7 @@ export const TRACKS = [
     kinds: ['technical', 'heat'],
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
-    name: 'Foundry Canyon',
+    name: 'Foundry Grounds',
     blurb: 'Mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
     halfWidth: 18,
     // Opened out where six pods bunch up: the start and first bend, both jumps and the bends after the first of
@@ -312,7 +312,7 @@ export const TRACKS = [
     kinds: ['speed', 'long-haul'],
     style: 'berms',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Salt Flats',
+    name: 'Salt Flats Grounds',
     blurb: 'Wide open lake bed: long straights and fast sweepers. Speed is cheap, fuel is not.',
     halfWidth: 26,
     dryLapSeconds: 64,
@@ -356,7 +356,7 @@ export const TRACKS = [
     kinds: ['technical'],
     style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
-    name: 'Crossroads Stadium',
+    name: 'Crossroads Grounds',
     blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
     halfWidth: 24,
     dryLapSeconds: 43,
@@ -378,8 +378,8 @@ export const TRACKS = [
     kinds: ['all-rounder', 'hazard'],
     style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
-    name: 'Leapfrog Stadium',
-    blurb: 'The circuit crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
+    name: 'Leapfrog Grounds',
+    blurb: 'The course crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
     halfWidth: 18,
     dryLapSeconds: 56,
     controlPoints: layout([80, -75.1], 0, [
@@ -407,7 +407,7 @@ export const TRACKS = [
     kinds: ['endurance', 'hazard'],
     style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Wreckers Basin',
+    name: 'Wreckers Grounds',
     blurb: 'Open course across a wide basin: follow the road, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
     halfWidth: 24,
     laps: 4,
@@ -483,7 +483,7 @@ export const TRACKS = [
     kinds: ['speed'],
     style: 'berms',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Mirror Lake Oval',
+    name: 'Mirror Lake Grounds',
     blurb: 'Five laps round a still lake, flat out all the way. Nobody gets away alone: tuck into a slipstream and time your pass.',
     halfWidth: 34,
     laps: 5,
@@ -507,7 +507,7 @@ export const TRACKS = [
     kinds: ['long-haul'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Mesa Loop',
+    name: 'Mesa Grounds',
     blurb: 'Three long laps through mesa country on one load of fuel, with no pits. Flat out will not get you home.',
     halfWidth: 30,
     laps: 3,
@@ -540,7 +540,7 @@ export const TRACKS = [
     kinds: ['heat'],
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
-    name: 'Smelter Ring',
+    name: 'Smelter Grounds',
     blurb: 'Round the old smelters, where furnace vents blast across the road. Watch the grates, and let the engines cool while you can.',
     halfWidth: 28,
     laps: 4,
@@ -571,7 +571,7 @@ export const TRACKS = [
     kinds: ['hazard'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Rockfall Pass',
+    name: 'Rockfall Grounds',
     blurb: 'Loose cliffs, rock gardens on the racing line and rubble behind every jump. There is a clean way past each one, if you can spare the time.',
     halfWidth: 27,
     dryLapSeconds: 61,
@@ -605,8 +605,8 @@ export const TRACKS = [
     kinds: ['long-haul', 'hazard'],
     style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Badlands Marathon',
-    blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the pod down, so what you save is what gets you home.',
+    name: 'Badlands Grounds',
+    blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the frame down, so what you save is what gets you home.',
     halfWidth: 28,
     laps: 4,
     fuelLoad: 2.5,
@@ -657,7 +657,7 @@ export const TRACKS = [
     kinds: ['sprint'],
     style: 'point-to-point',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Salt Flat Sprint',
+    name: 'Salt Flat Bolt',
     blurb: 'Point to point down the lake bed, six abreast. A few gentle kinks, a speed trap at the finish.',
     open: true,
     laps: 1,
@@ -782,9 +782,9 @@ const moved = (ramp, at) => ({ ...ramp, at, back: 0 });
 /**
  * Tracks run the other way round (reverse.js), each a track in its own right with its own name, times and records.
  * reverseOf is the track it was made from. Only those that are a different race that way are here:
- *   Crossroads and Leapfrog Stadium are symmetrical, so backwards they are the same laps in a mirror
- *   Mirror Lake Oval is flat out either way round
- *   Salt Dash is a straight line, and Salt Flat Sprint and the Slag Run have the same few gentle bends from either end
+ *   Crossroads and Leapfrog Grounds are symmetrical, so backwards they are the same laps in a mirror
+ *   Mirror Lake is flat out either way round
+ *   Salt Dash is a straight line, and Salt Flat Bolt and the Slag Run have the same few gentle bends from either end
  *
  * What had to change on the ground is given with each: a jump that would now land in a bend, a rock on the new way out of one.
  */
@@ -806,11 +806,11 @@ TRACKS.push(...[
     obstacles: without(t.obstacles, 0.215),
   })),
   reversed(trackDef('flats'), {
-    id: 'crustbreak', name: 'Crustbreak Flats', dryLapSeconds: 64,
+    id: 'crustbreak', name: 'Crustbreak Grounds', dryLapSeconds: 64,
     blurb: 'Round the lake bed against the wind. The pressure ridge comes at full speed, and the Crust Cut is right after it.',
   }),
   reversed(trackDef('basin'), {
-    id: 'rattler', name: 'Rattler Basin', dryLapSeconds: 62,
+    id: 'rattler', name: 'Rattler Grounds', dryLapSeconds: 62,
     blurb: 'Open course, ravine first: go for the Rattler while the field is still bunched up, then find a ramp over the fault. Pit lane at the end of the lap.',
   }, (t) => ({
     // The weave between the spires crossed the mouth of the ravine, so it is a plain run here, without the three spires in it.
@@ -826,19 +826,19 @@ TRACKS.push(...[
     faults: t.faults.map((f) => (f.route ? { ...f, at: 0.5585, back: 0 } : f)),
   })),
   reversed(trackDef('mesa'), {
-    id: 'smugglers', name: "Smuggler's Return", dryLapSeconds: 104,
+    id: 'smugglers', name: "Smuggler's Grounds", dryLapSeconds: 104,
     blurb: "Three long laps home through mesa country on one load of fuel. The Smuggler's Cut is at the end of the lap now, when you know if you need it.",
   }),
   reversed(trackDef('smelter'), {
-    id: 'backdraft', name: 'Backdraft Ring', dryLapSeconds: 44,
+    id: 'backdraft', name: 'Backdraft Grounds', dryLapSeconds: 44,
     blurb: 'The old smelters from the far side. The hot stretches come in a new order, and the furnace vents wait past bends you have to learn again.',
   }),
   reversed(trackDef('rockfall'), {
-    id: 'landslide', name: 'Landslide Pass', dryLapSeconds: 60,
+    id: 'landslide', name: 'Landslide Grounds', dryLapSeconds: 60,
     blurb: 'Back down the pass: falling rock first, a jump straight after it, and rock gardens where you want to run wide out of the bends.',
   }),
   reversed(trackDef('badlands'), {
-    id: 'dry-river', name: 'Dry River Marathon', dryLapSeconds: 119,
+    id: 'dry-river', name: 'Dry River Grounds', dryLapSeconds: 119,
     blurb: 'Four huge laps of the badlands from the other side, on one load of fuel. The last jump over the river bed is close to the line, when you have the least left to give.',
   }),
   reversed(trackDef('canyon-dash'), {
@@ -862,7 +862,7 @@ export const SCHOOL_TRACK = {
   style: 'berms',
   music: 'desert',      // playlist in public/music/playlist.json
   name: 'Flying School',
-  blurb: 'A wide, easy circuit to learn on.',
+  blurb: 'A wide, easy course to learn on.',
   halfWidth: 32,
   laps: 2,
   dryLapSeconds: 40,
@@ -884,4 +884,6 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 /** A track's tags in words, e.g. 'Technical + Heat · Canyon', and the track it is the reverse of. */
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
+/** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. */
+export const trialName = (def) => `${def.name.replace(/ Grounds$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

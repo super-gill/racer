@@ -78,7 +78,7 @@ export function benchHead(career) {
   const shelfButton = n ? `<button data-do="shelf" class="small${shelfOpen ? ' on' : ''}" aria-expanded="${shelfOpen}">Loose pieces (${n})</button>` : '';
   if (!draft) return shelfButton;
   const canMake = PIECE_KINDS.every((kind) => pieceSources(career, kind).length);
-  const stand = [...career.items.filter((it) => it.slot === 'engines' && !it.loan).map((it) => [it.id, `${itemTitle(it)} (${it.id === career.fitted.engines ? 'on your pod' : `spare, ${percent(it.cond)}`})`]),
+  const stand = [...career.items.filter((it) => it.slot === 'engines' && !it.loan).map((it) => [it.id, `${itemTitle(it)} (${it.id === career.fitted.engines ? 'on your frame' : `spare, ${percent(it.cond)}`})`]),
     ...(canMake ? [[NEW, 'A new engine from spares']] : [])];
   return `<label for="engine-stand">On the stand</label><select id="engine-stand" data-bench="stand">${stand.map(([id, label]) =>
     `<option value="${escapeHtml(id)}"${id === (plan.into ?? NEW) ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>
@@ -144,7 +144,7 @@ function verdict(career, spec, air) {
   const engines = career.items.filter((it) => it.slot === 'engines' && !it.loan);
   const alone = engines.length === 1 && !career.pieces.length
     ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap. <button class="small" data-do="open" data-id="shop">Look in the junk yard</button></div>' : '';
-  const locked = isSealed(career, 'engines') ? '<div class="cost">Your pod has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
+  const locked = isSealed(career, 'engines') ? '<div class="cost">Your frame has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
   return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines'])}</div>`;
 }
 
@@ -164,10 +164,10 @@ function results(career, spec, spare) {
   const figure = (label, change, text) => `<div class="figure"><label>${label}</label><b class="${change > 0 ? 'gain' : change < 0 ? 'cost' : ''}">${change ? `${change > 0 ? '+' : ''}${text}` : 'same'}</b></div>`;
   const points = (key) => (key === 'redLine' ? Math.round(then.redLineHeat * 100) - Math.round(now.redLineHeat * 100) : Math.round((then[key] / now[key] - 1) * 100));
   const { better, worse } = compareBuilds(before, spec), rest = [...better, ...worse].filter((r) => r.key !== 'speed' && !(r.key in HEADLINES)).map((r) => r.text);
-  return `<div class="bench-results"><div class="figures"><div class="figure"><label>Pod rating, as new</label><b>${rating}</b>${limit && left >= 0
+  return `<div class="bench-results"><div class="figures"><div class="figure"><label>Frame rating, as new</label><b>${rating}</b>${limit && left >= 0
     ? ` <span class="sub" title="${escapeHtml(LEAGUES[leagueOf(career.season)].name)}">${left === 0 ? 'right on' : `${left} under`} the limit of ${limit}</span>` : ''}</div>
     ${figure('Top speed', speed, `${speed} km/h`)}${Object.entries(HEADLINES).map(([key, label]) => figure(label, points(key), `${points(key)}%`)).join('')}</div>
-    <div class="sub" title="${escapeHtml(rest.join(', '))}">${spare ? 'On your pod, against the engine it has.' : 'Against your pod now.'}${rest.length ? ` Also ${escapeHtml(rest.join(', '))}.` : ''}</div></div>`;
+    <div class="sub" title="${escapeHtml(rest.join(', '))}">${spare ? 'On your frame, against the engine it has.' : 'Against your frame now.'}${rest.length ? ` Also ${escapeHtml(rest.join(', '))}.` : ''}</div></div>`;
 }
 
 /** Loose burners and turbines, while the list is open: repair them or sell them. */
@@ -193,7 +193,7 @@ function build(career, fit) {
   if (!result.ok) return result;
   const on = fit && fitPart(career, 'engines', result.item.id);
   openBench(career, result.item.id);
-  return { ...result, text: on ? `${itemTitle(result.item)}: on the pod` : result.text };
+  return { ...result, text: on ? `${itemTitle(result.item)}: on the frame` : result.text };
 }
 
 /**

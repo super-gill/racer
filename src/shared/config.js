@@ -4,8 +4,11 @@
  * Shared by the browser client and the Node host, so no browser-only code here.
  */
 
-export const GAME_TITLE = 'WORKING TITLE';     // placeholder name, change in one place
-export const VERSION = '0.96.0';
+// The game's name: a placeholder. Change it here and nowhere else. The menu, the window, the app, its installer and the .exe
+// all take it from here. The save folder (desktop/main.js) and the app id (desktop/builder.mjs) stay as they are, whatever it is.
+export const GAME_TITLE = 'Working Title';
+export const GAME_FILE = GAME_TITLE.replace(/[^A-Za-z0-9]+/g, '');  // the same, for file names
+export const VERSION = '0.97.0';
 // LAN races are mothballed for v1: no Multiplayer button, and the host only answers this computer. true brings them back.
 // They still work with the host started with --lan and ?lan in the address, which is how the tests keep them working.
 export const MULTIPLAYER = false;

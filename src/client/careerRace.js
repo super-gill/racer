@@ -55,10 +55,10 @@ export function payRace(out) {
   saveCareer(c);
   const lines = [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when the championship is over' : ''}. `
     + `${held ? `That makes ${c.season.run.purse} cr so far.` : `You have ${c.credits} cr.`} ${held ? '' : restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
-  if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the pods page.`);
+  if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the frames page.`);
   if (sponsors) lines.push(...sponsorLines(sponsors));
   lines.push(...costLines(costs, fee, tab));
-  if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your pod was towed home.');
+  if (client.wrecked) lines.push(outcome.loaner ? 'The scrap dealer tows the loaner away. He has others.' : 'Your frame was towed home.');
   if (damage) {
     lines.push(...damageLines(damage));
     if (fixCost(c)) lines.push(`Fixing everything costs ${fixCost(c)} cr${canRace(c) ? '' : '. It can\'t race until the empty slots are filled'}.`);
@@ -73,7 +73,7 @@ function challengeLines(out) {
   const { damage, won } = settleChallenge(c, client.challenge, { won: !out && standings()[0] === client.localPod, end, wrecked });
   saveCareer(c);
   toast(won ? `${name} is yours!` : `${name} stays where it is`);
-  return [won ? `You beat it. ${name} is yours, and waits for you with your other pods.` : `${name} wins, and leaves. It will race you again for another fee.`, wrecked ? 'Your pod was towed home.' : '', ...damageLines(damage),
+  return [won ? `You beat it. ${name} is yours, and waits for you with your other frames.` : `${name} wins, and leaves. It will race you again for another fee.`, wrecked ? 'Your frame was towed home.' : '', ...damageLines(damage),
     fixCost(c) ? `Fixing everything costs ${fixCost(c)} cr.` : ''].filter(Boolean);
 }
 
@@ -91,7 +91,7 @@ function costLines({ crew, home, lost }, fee, tab) {
 
 /** A test run is over: the best lap against your times on this track, which it joins. */
 function testLines(out) {
-  const free = 'A test run: no prize, and the crew puts the pod back as it was.';
+  const free = 'A test run: no prize, and the crew puts the frame back as it was.';
   const lap = client.localPod.bestLap;
   if (lap == null) return [out ? 'No lap finished.' : 'No time set.', free];
   const c = loadCareer(), before = recordTest(c, trackInfo.id, lap);
@@ -110,7 +110,7 @@ export function settleAbandoned() {
   const c = loadCareer();
   settleRace(c, { ...raceOutcome(), abandoned: true });
   saveCareer(c);
-  toast('Race abandoned: the damage stays on your pod');
+  toast('Race abandoned: the damage stays on your frame');
 }
 
 // A replay stands in for the race while it is watched, so it is put away first: the race itself is what counts.
@@ -159,7 +159,7 @@ export function eventLines({ cup, place, points, prize, purse, loaner, fee, tab,
   if (title) lines.push(`You are the ${named(title)}!`);
   const first = title && isCupId(title) ? cupDef(title).first : null;
   const whole = first && c.parked.some((p) => (first.legend ? p.body === first.legend : p.name === first.pod?.name));
-  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : whole ? 'It waits with your other pods.' : 'It is on the rack.'}`);
+  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : whole ? 'It waits with your other frames.' : 'It is on the rack.'}`);
   lines.push(...deal);
   if (!season) {
     lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);

@@ -1,5 +1,5 @@
 /**
- * Builds dist/PodRacer.exe: one Windows program that runs the host and opens the game, with no
+ * Builds the .exe in dist/, named after the game (GAME_TITLE in src/shared/config.js): one Windows program that runs the host and opens the game, with no
  * Node.js install needed. Run with npm run build:exe, on Windows, macOS or Linux.
  *
  * It uses Node's single executable applications feature: the host (server/launcher.js and what
@@ -14,12 +14,13 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import path from 'node:path';
 import { build } from 'esbuild';
 import { inject } from 'postject';
+import { GAME_FILE } from '../src/shared/config.js';
 import { gameFiles, ROOT, toKey } from './gameFiles.mjs';
 
 const DIST = path.join(ROOT, 'dist');
 const WORK = path.join(DIST, 'build');
 const CACHE = path.join(DIST, 'cache');
-const EXE = path.join(DIST, 'PodRacer.exe');
+const EXE = path.join(DIST, `${GAME_FILE}.exe`);
 const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
 
 async function sha256(file) {

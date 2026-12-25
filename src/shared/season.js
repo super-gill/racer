@@ -1,5 +1,5 @@
 /**
- * The career's racing seasons: one ranking of 60 pod racers (you and racers.js), in five leagues of twelve.
+ * The career's racing seasons: one ranking of 60 pilots (you and racers.js), in five leagues of twelve.
  *
  * A season is a calendar of events (SHAPE): three ranked events and two championships at your own league's level, which
  * score ranking points, and open races between them, which only pay. The calendar waits for you: it moves on when
@@ -28,7 +28,7 @@
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
  *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
  */
-import { TRACKS, isTrackId, trackDef, isSprint } from './tracks.js';
+import { TRACKS, isTrackId, trackDef, isSprint, trialName } from './tracks.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
@@ -53,23 +53,23 @@ export const EVENT_POINTS = [25, 20, 15, 12, 10, 8];
  * of its tracks as your home costs after each career race, and visit what one practice visit to one costs (career.js).
  */
 export const LEAGUES = [
-  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn pods, but the front runners are flat out in pods close to the limit.',
+  { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn frames, but the front runners are flat out in frames close to the limit.',
     makers: ['garrison', 'backyard'], cups: ['scrap-derby', 'surplus-series'],
     fees: [0, 0], base: 10, visit: 10,
     tracks: ['desert', 'salt-mile', 'crossroads'] },
-  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy drivers in working pods. The front runners are flat out in quicker ones.',
+  { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy pilots in working frames. The front runners are flat out in quicker ones.',
     makers: ['garrison', 'deepcut'], cups: ['canyon-cup', 'dash-trophy'],
     fees: [50, 175], base: 20, visit: 20,
     tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash'] },
-  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp drivers in good pods, the best of them flat out.',
+  { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp pilots in good frames, the best of them flat out.',
     makers: ['deepcut', 'vellani'], cups: ['salt-week', 'stadium-series'],
     fees: [70, 270], base: 30, visit: 30,
     tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror'] },
-  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker pods.',
+  { id: 'sector', name: 'Sector Tour', title: 'Sector Champion', bonus: 3500, win: 650, limit: 580, says: 'Flat out, in the quicker frames.',
     makers: ['deepcut', 'vellani'], cups: ['iron-cup', 'basin-endurance'],
     fees: [100, 400], base: 45, visit: 40,
     tracks: ['basin', 'rockfall', 'mesa', 'badlands'] },
-  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works pods built for nothing but speed.',
+  { id: 'grand', name: 'Grand Circuit', title: 'Champion of the World', bonus: 6000, win: 900, limit: null, says: 'Flat out, in works frames built for nothing but speed.',
     makers: ['vellani'], cups: ['long-road', 'grand-championship'],
     fees: [140, 540], base: 0, visit: 0,
     tracks: [] },
@@ -217,7 +217,7 @@ export function eventInfo(event) {
     return { name: `Open ${isSprint(trackDef(event.open)) ? 'sprint' : 'race'}: ${trackDef(event.open).name}`, blurb: 'It pays like any other race, but scores no ranking points. Skip it and all you lose is the chance.',
       cup: null, tracks: [event.open], points: [], title: null };
   }
-  return { name: `Ranked event: ${trackDef(event.track).name}`, blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
+  return { name: trialName(trackDef(event.track)), blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
 }
 
 /** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
