@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { renderer, scene, camera } from './scene.js';
 import { randRange } from '../shared/utils.js';
+import { clearScars } from './scars.js';
 
 export class ParticleSystem {
   constructor(max) {
@@ -228,7 +229,8 @@ export const effects = {
   },
 };
 
-/** Clears scorch marks, e.g. on a restart. */
-export function clearScorchMarks() {
+/** Clears scorch marks and scars, e.g. on a restart. */
+export function clearGroundMarks() {
+  clearScars();
   for (const m of scorchMarks) m.visible = false;
 }

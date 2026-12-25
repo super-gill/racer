@@ -518,6 +518,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
+- **Scraping the ground:** in a hard turn the lower engine can touch the ground, as can the nose of one after a jump. It rides along the surface with sparks, dirt and dust, and leaves a scar that stays for the race, in replays too. Looks only (`src/client/scrape.js`, `groundTouch.js`): it costs no speed and no wear.
 - **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after a quarter of a second, and if something is hooked behind something, let through each other after one. Touching never turns a pod or makes it spin faster: a pod swung round by a stall is stopped by the one it swings into.
 - **Landing on a pod:** it bounces off and slides away to the side, and the one below is pushed down. If it comes to rest on top it hops off. A hard landing wears both. Clear it by about an engine's height and nothing happens. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
@@ -1029,6 +1030,9 @@ pod-racer/
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Canyon)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
+    scrape.js             something dragging along the ground: sparks, dirt, dust and a scar. For anything, not only pods
+    scars.js              the scars: one draw call, kept for the whole race, and put back when a replay skips
+    groundTouch.js        where a pod's engines and cockpit touch the ground, and keeping them out of it
     grit.js               grit, sparks and scraps up close: two draw calls, with a fixed limit on how many
     splutter.js           engines cutting out and catching on the last of the fuel: looks and sound only
     crashLanding.js       how a pod with dead engines comes down, skips and skids

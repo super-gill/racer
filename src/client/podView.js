@@ -1,12 +1,13 @@
 /**
  * Draws one pod from its simulation state, using the Pod Factory model built from the pod's
  * Workshop spec. Handles bob, bank, the loose swinging and bucking of the parts (podRig.js), exhaust, afterburner plume, reverser buckets,
- * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, engines spluttering on the last of the fuel, the crash landing when it is gone, and the debris when it wrecks. Nothing here changes the simulation.
+ * air brakes, cooling vents, heat glow, trail effects, slipstream streaks, compressor stall bangs, smoke from damaged parts, the scrapes of an engine touching the ground, engines spluttering on the last of the fuel, the crash landing when it is gone, and the debris when it wrecks. Nothing here changes the simulation.
  */
 import * as THREE from 'three';
 import { scene, camera } from './scene.js';
 import { particles, COLORS, effects } from './effects.js';
 import { grit } from './grit.js';
+import { Scrape } from './scrape.js';
 import { PodFactory } from './podFactory.js';
 import { PodRig } from './podRig.js';
 import { Splutter } from './splutter.js';
@@ -37,6 +38,8 @@ const VENT_SPRING = { k: 160, c: 14 };       // quick, with a small bounce at th
 const GLOW_FROM = 0.25, GLOW_FULL = 0.85;     // engine heat where the inside starts to glow, and where it is nearly white
 const FINE_FROM = 70;                // units from the camera past which the small detail on the engines is not drawn
 const LENS = Math.tan(THREE.MathUtils.degToRad(25));   // half the view of the usual cameras' narrowest lens
+const SCRAPE_FROM = 1.5;             // units/s: slower than this nothing is thrown up
+const SCRAPE_FULL = 0.45;            // units an engine is pushed into the ground for the hardest scrape
 const RACE_TEXTURE_SIZE = 512;      // livery detail in a race; numbers can't be read at race distance anyway
 
 export class PodView {
@@ -65,6 +68,8 @@ export class PodView {
     this.rig = new PodRig(this.model);
     this.splutter = new Splutter();
     this.fuelSmokeCarry = [0, 0];
+    this.scrapes = this.pieces.map(() => new Scrape());
+    this.scrapeSide = [0, 0, 0];     // how far to the right of the middle of each part its scar runs
     const lying = this.model.engineRadius;
     this.landing = new CrashLanding([lying, lying, lying]);
     scene.add(this.root);
@@ -85,6 +90,7 @@ export class PodView {
     }
     this.model.links.visible = true;
     this.rig.reset();
+    this.scrapes.forEach((s) => s.end(Infinity));
     this.splutter.reset();
     this.landing.reset();
     this.debris = null;
@@ -112,6 +118,7 @@ export class PodView {
       landed: false,
     }));
     this.model.links.visible = false;
+    this.scrapes.forEach((s) => s.end(Infinity));
     for (const e of this.model.engines) { e.flame.visible = false; e.exhaust.visible = false; }
     this.body.rotation.set(0, 0, 0);
     this.root.position.set(pod.x, 0, pod.y);
@@ -164,6 +171,7 @@ export class PodView {
     const pitchTarget = pod.z > 0 ? clamp(pod.vz * 0.012, -0.25, 0.25) : this.onRamp ? 0.25 : !alive ? 0 : clamp(pod.forwardAccel * 0.004, -0.12, 0);
     this.pitch = damp(this.pitch, pitchTarget, pod.z > 0 ? 6 : 4, dt);
     this.body.rotation.set(this.bank, 0, this.pitch);
+    this.rig.overGround = !this.onRamp;
     this.rig.update(pod, dt, baseY, starved);
 
     // Nozzle glow follows revs, afterburner plume follows how lit it is,
@@ -233,6 +241,7 @@ export class PodView {
         const buffet = open > 0.05 ? 0.06 * open * clamp(speed / 80, 0, 1) * Math.sin(time * 37 + k * 1.7) : 0;
         hinge.rotation.z = -(open * PodFactory.AIR_BRAKE_SWING + buffet);
       });
+      if (this.rig.overGround) this.rig.ground.foldBrakes(i);
     });
   }
 
@@ -370,7 +379,7 @@ export class PodView {
     this.spawnWaterSmoke(dt, speed);
     this.spawnDamageSmoke(dt);
     this.spawnFuelSmoke(dt);
-    this.spawnSkid(dt, speed);
+    this.spawnScrapes(dt, speed);
   }
 
   /** A starved engine catches for a moment (splutter.js): a bang, a spit of flame and a ball of smoke. */
@@ -414,17 +423,25 @@ export class PodView {
     });
   }
 
-  /** Sparks, dirt and dust from whatever is dragging along the ground after a crash landing. */
-  spawnSkid(dt, speed) {
-    if (this.pod.state !== 'dead' || speed < 1.5) return;
-    this.pieces.forEach(({ object }, i) => {
-      if (!this.landing.dragging(i)) return;
-      object.getWorldPosition(_world);
-      grit.scrape(_world.x, _world.z, this.pod.vx, this.pod.vy, dt * 90 * clamp(speed / 25, 0.15, 1.3));
-      if (Math.random() < dt * 30 * clamp(speed / 25, 0.2, 1)) {
-        particles.spawn(_world.x, 0.5, _world.z, this.pod.vx * 0.3 + randRange(-3, 3), randRange(0.5, 3), this.pod.vy * 0.3 + randRange(-3, 3),
-          { size: randRange(1, 2), grow: 5, life: randRange(0.9, 1.8), color: COLORS.dust, alpha: 0.45 });
-      }
+  /**
+   * Sparks, dirt and a scar in the ground from whatever is dragging along it: an engine that dips too low in a turn or as a
+   * jump lands (groundTouch.js), or any of it after a crash landing.
+   */
+  spawnScrapes(dt, speed) {
+    if (dt <= 0) return;
+    const pod = this.pod, down = pod.state === 'dead';
+    const slip = speed > 1 ? Math.abs(-pod.vx * Math.sin(pod.heading) + pod.vy * Math.cos(pod.heading)) / speed : 0;
+    this.rig.ground.touch.forEach(({ depth, at }, i) => {
+      const skid = down && this.landing.dragging(i);
+      if (speed < SCRAPE_FROM || !(depth > 0 || skid)) { this.scrapes[i].end(dt); return; }
+      // The sparks fly from the lowest point, which can jump from the nose to the tail. The scar runs level with the middle
+      // of the part and only as far to the side as that point is, so it doesn't jump about.
+      const middle = this.pieces[i].object.getWorldPosition(_world);
+      const rx = -Math.sin(pod.heading), rz = Math.cos(pod.heading), scrape = this.scrapes[i];
+      const side = depth ? (at.x - middle.x) * rx + (at.z - middle.z) * rz : 0;
+      this.scrapeSide[i] = scrape.on ? damp(this.scrapeSide[i], side, 10, dt) : side;
+      const hard = down ? 0.45 : clamp(depth / SCRAPE_FULL, 0.2, 1);      // three parts drag at once after a crash landing
+      scrape.drag(dt, { x: middle.x + rx * this.scrapeSide[i], z: middle.z + rz * this.scrapeSide[i], atX: depth ? at.x : middle.x, atZ: depth ? at.z : middle.z, vx: pod.vx, vz: pod.vy, hard, width: 1.2 + 0.9 * hard + slip });
     });
   }
 
