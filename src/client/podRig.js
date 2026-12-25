@@ -18,12 +18,15 @@
  *
  * Close beside another pod the parts swing less, so they don't swing into it (makeRoom).
  *
+ * Whatever still reaches the ground is held up at it (groundTouch.js), and jolts.
+ *
  * Strength is set by tuning values: Visual > Pod sway, Engine shake and Turn roll.
  */
 import * as THREE from 'three';
 import { tuning } from '../shared/tuning.js';
-import { clamp } from '../shared/utils.js';
+import { clamp, randRange } from '../shared/utils.js';
 import { podBars, barGap } from '../shared/podShape.js';
+import { GroundTouch } from './groundTouch.js';
 
 const STEP = 1 / 120;            // fixed substep, so the springs behave the same at any frame rate
 const MAX_STEPS = 10;
@@ -42,7 +45,8 @@ const NOSE_UP = 0.12, NOSE_UP_MAX = 0.045;   // radians the nose lifts for each 
 const HARD_TURN = 75;            // sideways pull (turn rate x speed, units/s²) that gets the whole roll
 const PAIR_ROLL = { k: 38, c: 8.5 }, COCKPIT_TWIST = { k: 24, c: 6 };
 const COCKPIT_TWIST_SHARE = 0.5; // how much of the pair's roll the twisted cables pass on to the cockpit
-const GROUND_GAP = 0.45;         // air kept under the lower engine: the pod rises as it rolls if it has to
+const GROUND_GAP = 0.2;          // air kept under the lower engine: the pod rises as it rolls if it has to
+const HOPS = 7;                  // jolts a second for a part scraping along the ground at 60 units/s
 
 // Constraint stiffness: what share of a cable correction the cockpit takes (the rest goes to the engine).
 const COCKPIT_SHARE = 0.68;
@@ -95,6 +99,9 @@ export class PodRig {
     this.coupling = coupling ? (coupling.flexible ? 'cable' : 'bar') : 'none';
     /** How far each engine and the cockpit may swing sideways and along (makeRoom). */
     this.room = [Infinity, Infinity, Infinity];
+    this.ground = new GroundTouch(model);
+    /** The pod is over plain ground, not on a ramp, which its model follows. Set before each update. */
+    this.overGround = true;
     this.reset();
   }
 
@@ -146,6 +153,7 @@ export class PodRig {
       this.applyLimits(baseY);
     }
     this.stepCables(pod, dt, sway);
+    if (running) this.scrapeJolts(pod, dt);
     this.apply(baseY);
   }
 
@@ -210,6 +218,17 @@ export class PodRig {
     p.pitchV += (Math.random() - 0.3) * 3 * k;
   }
 
+  /** Parts dragging along the ground catch on it: they skip and twist, so a long scrape comes and goes. */
+  scrapeJolts(pod, dt) {
+    this.ground.touch.forEach(({ depth }, i) => {
+      if (!depth || Math.random() > HOPS * dt * Math.min(1.5, pod.speed / 60)) return;
+      const p = i < 2 ? this.engines[i] : this.cockpit, k = tuning.podSway * (0.5 + Math.min(0.5, depth));
+      p.vy += randRange(1, 3.5) * k;
+      p.rollV += randRange(-1.5, 1.5) * k;
+      p.pitchV += randRange(-0.6, 0.6) * k;
+    });
+  }
+
   /** Another pod came down on this one: everything is pushed down, and springs back. */
   press(strength) {
     for (const p of [...this.engines, this.cockpit]) p.vy -= 9 * Math.min(1.5, strength) * tuning.podSway;
@@ -250,7 +269,7 @@ export class PodRig {
   /** How far the pod must rise to keep the lower engine off the ground when the pair is rolled this far. */
   riseFor(roll, height) {
     const drop = this.engineBase[1].z * Math.abs(Math.sin(roll));
-    return Math.max(0, drop - Math.max(0, height - this.model.engineRadius - GROUND_GAP));
+    return Math.max(0, drop - Math.max(0, height - this.ground.engineReach - GROUND_GAP));
   }
 
   /** Keeps parts within reach: soft bounds on each spring, then the cables and struts. */
@@ -312,6 +331,7 @@ export class PodRig {
     const c = this.cockpit, cb = this.cockpitBase;
     place(m.cockpit, cb.x + c.x, baseY[2] + c.y, cb.z + c.z, twist);
     m.cockpit.rotation.set(c.roll + twist, -c.yaw, c.pitch);
+    if (this.overGround) this.ground.settle(); else this.ground.none();
     m.updateLinks();
   }
 }

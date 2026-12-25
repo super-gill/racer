@@ -3,11 +3,21 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+
 ## [0.94.0] - 2026-12-25
 
 ### Added
 - **Change the lens while you watch a replay.** L1 and R1, or [ and ], go from a 12 mm wide lens to a 400 mm long one, and R3 or L gives the camera its own lens back. The chase views move in or out with it, so the pod stays the same size while the world behind it changes
 - **Ground**, a new replay camera: a small one lying beside the road, right where the pod is about to pass. From there the pods look like the big machines they are
+
+## [0.93.0] - 2026-12-25
+
+### Added
+- **Engines that touch the ground scrape it.** In a hard turn the lower engine can catch the ground: it throws up sparks, dirt, clods and a tail of dust, jolts, and leaves a scar. Scars stay on the track for the rest of the race. The same goes for a nose that dips as a jump lands, and for a pod skidding to a stop with its engines dead. Looks only: it costs no speed and does no damage
+- **Replays show the scars too**, and when you skip to another moment the track has the ones made by then
+
+### Fixed
+- Engines no longer sink into the ground in turns. They were in it about 6% of the time on Desert Canyon, up to half an engine deep. They now touch it a little over half as often and ride along the surface, and open air brakes fold back instead of going through it
 
 ## [0.91.0] - 2026-12-25
 
