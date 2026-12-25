@@ -39,6 +39,16 @@ async function launch() {
   return null;
 }
 
+/** From the season board: lets the open races before the next event that scores go by. How many there are is drawn with the season. */
+async function skipOpens({ career, click }) {
+  for (let i = 0; i < 9; i++) {
+    const { season } = await career();
+    if (!season.calendar[season.at].open) return;
+    await click('#hangar-panel [data-do="skip"]');
+    await click('#hangar-panel [data-do="skipyes"]');
+  }
+}
+
 /**
  * Lets everything else go before the browser's drawing process. Without a graphics card it takes every core it
  * can get, and on Windows it runs above normal priority, which held up the game host and the pages for a minute at a time.
@@ -1049,6 +1059,7 @@ const parts = {
     check('and goes back to the hangar, scoring nothing and moving the calendar on', opened.season.at === 1 && !opened.season.points.you, JSON.stringify(opened.season.results));
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    await skipOpens({ career, click });
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await page.evaluate(() => __dev.fastForward(8));
@@ -1431,13 +1442,7 @@ const parts = {
     const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    // The open races the season starts with score nothing.
-    for (let i = 0; i < 9; i++) {
-      const { season } = await career();
-      if (!season.calendar[season.at].open) break;
-      await click('#hangar-panel [data-do="skip"]');
-      await click('#hangar-panel [data-do="skipyes"]');
-    }
+    await skipOpens({ career, click });
     const before = await career();
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
