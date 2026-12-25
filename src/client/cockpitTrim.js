@@ -10,6 +10,7 @@
  * out of the middle, and the frame hugs the sides and top, so that nothing is between you and the road.
  */
 import * as THREE from 'three';
+import { makerOfBody } from '../shared/kitbash.js';
 import { looksOf } from './makerLooks.js';
 import { placeBits } from './kitBits.js';
 import { Kit, DRESS_MATERIALS, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, rivet, tube } from './podKit.js';
@@ -382,16 +383,9 @@ const TRIMS = {
   },
 };
 
-/** Whose cockpit a kitbashed body or a legendary pod's is. The makers' own go by their own names. */
-const FAMILY = Object.fromEntries(Object.entries({
-  garrison: ['scout', 'lorry', 'casemate', 'citadel'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron'], deepcut: ['skip', 'dumper', 'roller', 'mole'],
-  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian'],
-  shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub'], boneyard: ['chopper', 'airliner', 'trainer', 'dart'],
-}).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])));
-
 /** Whose trim a spec's cockpit has: a maker, or 'stock'. */
 export function trimOf(spec) {
-  const body = spec.body ?? looksOf(spec)?.body, maker = FAMILY[body] ?? body;
+  const body = spec.body ?? looksOf(spec)?.body, maker = makerOfBody(body);
   return Object.hasOwn(TRIMS, maker ?? '') ? maker : 'stock';
 }
 export const TRIM_NAMES = ['stock', ...Object.keys(TRIMS)];

@@ -1,6 +1,8 @@
 /**
  * Kitbashed pods: how a rival's pod is bolted together from the workshops' pieces. Looks only and data only: what a
  * pod does comes from its parts, as always. A spec with kit: 'id' is drawn as that pod (client/makerLooks.js).
+ * One thing to know: a rival's hull is the one sold by whoever makes their kit's cockpit (makerOfBody, racers.js), so
+ * another body can mean another hull.
  *
  *   body     the cockpit: a maker's own (client/makerBodies.js) or a kit one (client/kitBodies.js)
  *   paint    the cockpit's colour, if not the livery's base
@@ -420,3 +422,14 @@ export const PROTOTYPES = {
 export const KITS = { ...KITBASHES, ...PROTOTYPES };
 /** The prototype a maker lends, or undefined. */
 export const prototypeOf = (/** @type {string | null | undefined} */ maker) => Object.keys(PROTOTYPES).find((id) => PROTOTYPES[id].maker === maker);
+
+/** Whose a cockpit is, for the ones that aren't called after their maker. */
+const FAMILY = Object.fromEntries(Object.entries({
+  garrison: ['scout', 'lorry', 'casemate', 'citadel'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron'], deepcut: ['skip', 'dumper', 'roller', 'mole'],
+  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian'],
+  shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub'], boneyard: ['chopper', 'airliner', 'trainer', 'dart'],
+}).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])));
+/** The maker a cockpit (a kit's body) is one of. */
+export const makerOfBody = (/** @type {string} */ body) => FAMILY[body] ?? body;
+/** The hull each maker sells, so the one a cockpit of theirs stands for. */
+export const MAKER_HULLS = { garrison: 'turret', vellani: 'teardrop', deepcut: 'digger', backyard: 'tractor', lab: 'bubble', coach: 'tourer', shipyard: 'tug', boneyard: 'chopper' };

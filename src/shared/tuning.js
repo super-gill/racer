@@ -37,9 +37,11 @@ export const TUNING_DEFAULTS = {
   washWidth: 0.9,          // jet core half width at the nozzle
   washSpread: 0.1,         // how much wider the jet core gets per unit further back
   stallRange: 18,          // compressor stalls only happen with your intakes this close behind a nozzle
+  stallNearest: 6,         // and get no likelier closer than this
   stallThreshold: 0.2,     // how much hot wash an intake swallows before it can stall
   stallRate: 3,            // how often an engine over the threshold stalls (per second, per unit over)
   stallTime: 0.25,         // seconds an engine coughs when it stalls
+  stallRest: 0.5,          // seconds after that before the same engine can stall again
   stallLoss: 0.7,          // thrust lost while stalling (0.7 = 70%)
   smokeStall: 1.5,         // smoke from a damaged pod ahead stalls engines this many times more readily than clean wash
   smokeReach: 1.6,         // and from this many times further back
@@ -191,9 +193,11 @@ export const TUNING_META = [
   ['Aero', 'washWidth', 'Jet wash: core width', 0.2, 4, 0.05],
   ['Aero', 'washSpread', 'Jet wash: core spread', 0, 0.4, 0.005],
   ['Aero', 'stallRange', 'Stall: range', 0, 40, 0.5],
+  ['Aero', 'stallNearest', 'Stall: no worse closer than', 0, 20, 0.5],
   ['Aero', 'stallThreshold', 'Stall: wash threshold', 0, 1.5, 0.01],
   ['Aero', 'stallRate', 'Stall: how often', 0, 20, 0.1],
   ['Aero', 'stallTime', 'Stall: seconds', 0.05, 1, 0.01],
+  ['Aero', 'stallRest', 'Stall: seconds clean after', 0, 5, 0.1],
   ['Aero', 'stallLoss', 'Stall: thrust lost', 0, 1, 0.05],
   ['Aero', 'smokeStall', 'Smoke: stall multiple', 0, 8, 0.1],
   ['Aero', 'smokeReach', 'Smoke: reach multiple', 1, 3, 0.05],

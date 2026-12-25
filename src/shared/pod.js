@@ -28,6 +28,7 @@ export function newEngineState() {
     wash: 0,             // hot jet wash going into the intake from a pod just ahead, 0 to 1 (aero.js)
     smoke: 0,            // smoke from a damaged pod ahead going into the intake, 0 to 1
     stallRisk: 0,        // how much of that is close enough to stall the engine (over tuning.stallThreshold it can)
+    stallRest: 0,        // seconds before it can stall again
     stall: 0,            // seconds left of a compressor stall (the engine coughs and loses most of its push)
     dryThrust: 0,        // dry part of thrust, before the heat bonus (flaps.js)
     thrust: 0,           // output this step as a fraction of dry full thrust, negative when reversing

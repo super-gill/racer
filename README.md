@@ -518,7 +518,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the pod. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect pod is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
 - **Scrapes:** lighter impacts bounce you off with sparks, chips of wall and a little speed loss, and wear the part that hit.
-- **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after half a second, and if something is hooked behind something, let through each other after two.
+- **Pod contact** (podShape.js): each engine and the cockpit has a shape of its own, a rounded bar where it is drawn, and the gaps between them are open. You can tuck your engines in behind another pod's, beside its cockpit, or run with one either side of it, and lean on it. Engines pass through the tethers to the cockpit, but not between another pod's two engines. Two pods squeezed into each other are eased apart after a quarter of a second, and if something is hooked behind something, let through each other after one. Touching never turns a pod or makes it spin faster: a pod swung round by a stall is stopped by the one it swings into.
 - **Landing on a pod:** it bounces off and slides away to the side, and the one below is pushed down. If it comes to rest on top it hops off. A hard landing wears both. Clear it by about an engine's height and nothing happens. Each pod feels the speed change it takes. Contact never destroys a perfect pod, but it can finish off a worn one.
 - **Recover (Backspace):** puts you back on the centreline at your current position, stationary, with engine heat and revs kept. 3 s cooldown.
 
@@ -666,14 +666,15 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 
 | League | Two front runners | Middle of the field | Three back markers | A race win pays |
 |---|---|---|---|---|
-| Yard League | Hard, pods near the limit, 90 to 95% condition | Normal, scrapyard pods, 77 to 86% | Halfway from Easy to Normal, the poorest pods, 72 to 84% | 180 cr |
-| Territory Series | Hard, pods near the limit, 95 to 99% | Halfway from Normal to Hard, good pods, 92 to 97% | Normal, working pods, 88 to 95% | 300 cr |
-| Homeworld Championship | Hard, pods near the limit, as new | Hard, good pods, 95 to 100% | Halfway from Normal to Hard, as new | 450 cr |
-| Sector Tour | Hard, the quicker pods, as new | The same | Hard, good pods, as new | 650 cr |
-| Grand Circuit | Hard, works pods, the quickest builds there are | The same | The same | 900 cr |
+| Yard League | Hard, 507, 90 to 95% condition | Normal, 497, 77 to 86% | Halfway from Easy to Normal, 472, 66 to 78% | 180 cr |
+| Territory Series | Hard, 530, 95 to 99% | Halfway from Normal to Hard, 507, 92 to 97% | Normal, 507, 88 to 95% | 300 cr |
+| Homeworld Championship | Hard, 550, as new | Hard, 524, 95 to 100% | Halfway from Normal to Hard, 507, as new | 450 cr |
+| Sector Tour | Hard, 570, as new | Hard, 550, as new | Hard, 530, as new | 650 cr |
+| Grand Circuit | Hard, 608, as new | Hard, 597, as new | Hard, 585, as new | 900 cr |
 
-  A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
-- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. The Grey Ghost also changes its engines to stay under the league's limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
+  The number is what their pods rate with new parts, give or take 3. In the Grand Circuit, 608 is about the best pod its prize money builds; with no limit on what you spend one can rate 636, though it often burns out before the finish. A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
+- **Rivals race on the hull they look like.** A racer's cockpit is one maker's, so they fly that maker's hull and fit its parts first (`KITS` in `src/shared/racers.js`, `makerOfBody` in `src/shared/kitbash.js`). Each maker has a ladder of ten pods from 472 to 608, in `src/shared/rivalPods.js`, and a racer who changes league moves along their own. To change how quick a league is, change its rungs in `LEAGUE_FIELDS`. After changing a part's numbers, or to add a rung, run `node tools/rival-pods.mjs`, which works the ladders out again (under a minute).
+- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. In the Homeworld Championship it goes on the pod one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
 - **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole pod. The season board shows it. Later wins pay the money only. One ranked event win in three brings a used part.
 - **The loaner** earns full ranking points, but still half the prize money.
@@ -766,7 +767,7 @@ Light aero, no downforce. Air drag sets top speed (5.8), and the air other pods 
 
 - **Slipstream (tow):** a pod going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a pod at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the vents jammed open, heat 0.46 dead behind against 0.29 alone; the cooler opens its vents and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
-- **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
+- **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the pod, and it gets half a second to recover before it can stall again. Tucked right in beside their cockpit it is no likelier than nose to tail. Smoke from a damaged pod ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
 - **Air brakes:** plates on each engine, always a mirror image of the other engine's, fan out whenever a lever is in reverse, or while you hold the right mouse button or both triggers on a controller, and add up to 20% drag on top of the reversers (from 80 in 1.5 s of full reverse: about 26 with them, 29 without). Same on both engines, so that never turns the pod. A controller's triggers can open one engine's alone (section 4.2.3): half the drag, and a turn towards that side that grows with speed up to 350 km/h, harder with bigger brakes. In a hard turn at speed the inside engine's brakes flick open too, for show only. Each maker lays them out differently: six short petals all round (Vellani), one big plate on the outside (Garrison), a pair of chunky doors on the outside (Deepcut) or four odd panels fanned round the outside (Backyard). The Pod Workshop has an **Air brakes** button to see them open.
 - **HUD:** the **Tow** tag under the fuel bar fills blue with the slipstream and says how much drag it saves; **Hot wash** (orange) or **Smoke in intakes** (dark) shows when your intakes are taking it in, and the heat bar of each engine taking it gets an orange outline; a stall shows "Left / Right engine stall" in red, flashes that heat bar red, and warns "Compressor stall"; **Air brakes** (red) shows while they are open, or which side. Pods in a tow trail faint streaks of air past their nose.
 - **AI:** Normal and Hard drivers tuck into the slipstream of a pod ahead on a straight, a little to one side (Hard closer in, wider when their engines are hot or the leader is smoking), then pull out to pass. Easy drivers don't go looking for a tow.
@@ -825,6 +826,8 @@ Press **T**. Every slider applies immediately to **all pods**, including the AI.
 | Aero | Jet wash: afterburner extra | 1 | How much hotter the core is with the afterburner lit |
 | Aero | Jet wash: hot length / core width / core spread | 16 / 0.9 / 0.1 | How far back the core stays hot, its half width at the nozzle, its spread |
 | Aero | Stall: range / wash threshold / how often | 18 / 0.2 / 3 | Stalls only within this of the nozzles ahead, once the intake swallows this much wash, this often |
+| Aero | Stall: no worse closer than | 6 | Closer to the nozzles than this, a stall gets no likelier |
+| Aero | Stall: seconds clean after | 0.5 | After a stall, that engine can't stall again for this long |
 | Aero | Stall: seconds / thrust lost | 0.25 / 0.7 | How long an engine coughs, and how much push it loses |
 | Aero | Smoke: stall multiple / reach multiple | 1.5 / 1.6 | Smoke from a damaged pod stalls engines this much more readily, from this much further back |
 | Aero | Air brakes: drag / open speed / close speed | 0.2 / 5 / 2.5 | Extra drag fully open, and how fast they fan out and fold away |
@@ -951,6 +954,7 @@ pod-racer/
   tools/build-site.mjs    npm run build:site: builds the website in dist/site
   tools/gameFiles.mjs     lists the files those two builds carry
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
+  tools/rival-pods.mjs    works out the rivals' pods again (section 5.8.3)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
   .github/workflows/      builds and checks the app, the .exe and the website for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
@@ -998,6 +1002,7 @@ pod-racer/
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
     kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
+    rivalPods.js          the pods they fly: ten a maker, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every pod's state 30 times a second, and what happened
     trackCameras.js       where the trackside cameras stand, worked out from the track's shape
     netState.js           LAN messages: snapshot packing, input and name checks
@@ -1170,7 +1175,8 @@ GitHub runs all of them on every pull request.
 | 0.7 | Career and sponsorships (single player). Sponsorships done in 0.67.0, whole pods and legendary pods in 0.68.0 |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
 | 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0 |
-| 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0. Next: rivals on the hulls they look like |
+| 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0 |
+| 0.89 | Rivals on the hulls they look like, with parts to suit their maker and league. Done in 0.89.0. Next: racing it, then the tuning pass |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |

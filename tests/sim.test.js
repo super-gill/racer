@@ -27,6 +27,7 @@ import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
+import { KITS, makerOfBody } from '../src/shared/kitbash.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -643,10 +644,31 @@ function aeroChecks() {
   if (clean20.stalls > 0 || offsetClose.stalls > 0) errors.push(`stalls too far out (${clean20.stalls} at 20 back, ${offsetClose.stalls} close but out of the jet core)`);
   if (!(smoky20.stalls > 0) || smokyFar.stalls > 0) errors.push(`smoke stalls: ${smoky20.stalls} at 20 back (want some), ${smokyFar.stalls} at 34 (want none)`);
   // Stalls are random, and a run can have none in its last 10 s, so this is the average of several runs.
+  // Both for 30 s: a pod is still gaining speed after 20.
+  const behind30 = tow({ gap: 22, seconds: 30 }).avgSpeed;
   const runs = 12;
   let closeSpeed = touching.avgSpeed / runs;
   for (let i = 1; i < runs; i++) closeSpeed += tow({ gap: 12, seconds: 30 }).avgSpeed / runs;
-  if (!(closeSpeed < behind.avgSpeed)) errors.push(`stalling right up close doesn't cost speed (${closeSpeed.toFixed(1)} vs ${behind.avgSpeed.toFixed(1)} further back, last 10 s)`);
+  if (!(closeSpeed < behind30)) errors.push(`stalling right up close doesn't cost speed (${closeSpeed.toFixed(1)} vs ${behind30.toFixed(1)} further back, last 10 s)`);
+
+  // Tucked in closer than nose to tail, a stall is no likelier. And after one, that engine runs clean for a while.
+  const risk = (gap) => {
+    const [lead, pod] = [0, 1].map((id) => new Pod({ id, name: 'risk', spec: PRESETS['Redline Special'], color: 0, ai: {} }));
+    for (const p of [lead, pod]) Object.assign(p, { x: p === lead ? gap : 0, y: 0, heading: 0, vx: 80, vy: 0 });
+    lead.components.engineL.power = lead.components.engineR.power = 1;
+    const last = {};
+    let soonest = Infinity;
+    updateAero([lead, pod], FIXED_DT, false);
+    const { stallRisk } = pod.components.engineL;
+    for (let t = 0; t < 60; t += FIXED_DT) {
+      updateAero([lead, pod], FIXED_DT, true);
+      for (const e of drainEvents()) if (e.type === 'stall') { soonest = Math.min(soonest, t - (last[e.engine] ?? -Infinity)); last[e.engine] = t; }
+    }
+    return { stallRisk, soonest };
+  };
+  const tucked = risk(5.8), noseToTail = risk(11);
+  if (!(tucked.stallRisk > tuning.stallThreshold && tucked.stallRisk < noseToTail.stallRisk * 1.05)) errors.push(`stall risk tucked in ${tucked.stallRisk.toFixed(2)}, nose to tail ${noseToTail.stallRisk.toFixed(2)}`);
+  if (tucked.soonest < tuning.stallTime + tuning.stallRest - 0.02) errors.push(`an engine stalled again after ${tucked.soonest.toFixed(2)} s`);
 
   // No stalls on the grid.
   const a = new Pod({ id: 0, name: 'a', spec: PRESETS['Redline Special'], color: 0, ai: {} });
@@ -1034,7 +1056,7 @@ function seasonChecks() {
 
   // Data: 59 different racers, and leagues whose championships are real, with fees that add up to the plan's.
   check(RACERS.length === 59 && new Set(RACERS.map((r) => r.id)).size === 59 && new Set(RACERS.map((r) => r.number)).size === 59, 'the racers are not 59 different ones');
-  check(RACERS.every((r) => PRESETS[r.pod] && LEAGUES.every((_, l) => PARTS_OF_FIELD.every((part) => { const { spec } = racerPod(r, l, part); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; }))), 'a racer has an invalid pod');
+  check(RACERS.every((r) => LEAGUES.every((_, l) => PARTS_OF_FIELD.every((part) => { const { spec } = racerPod(r, l, part); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; }))), 'a racer has an invalid pod');
   const ratings = (part) => LEAGUES.map((_, l) => RACERS.reduce((n, r) => n + podRating(racerPod(r, l, part).spec), 0) / RACERS.length);
   const fields = PARTS_OF_FIELD.map(ratings), climbs = (list, by) => list.every((v, l) => !l || v > list[l - 1] + by);
   check(fields.every((list) => climbs(list, 10)) && fields[0].slice(0, 3).every((v, l) => v > fields[1][l] + 5 && fields[1][l] > fields[2][l]),
@@ -1051,6 +1073,12 @@ function seasonChecks() {
     check(wet === (part === FRONT && (l === 2 || l === 4)), `${r.name} has ${wet ? 'a' : 'no'} water kit for sprints in the ${league.name}`);
     check(!league.limit || ratingAsNew(pod) <= league.limit, `${r.name}'s sprint pod is over the ${league.name}'s limit`);
     check(JSON.stringify(sanitizeSpec(pod)) === JSON.stringify(pod), `${r.name} has an invalid sprint pod`);
+  }
+  // Everyone races on the hull their cockpit is, on much the same rating as the rest of their part of the field.
+  for (const [l] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) {
+    const all = RACERS.map((r) => racerPod(r, l, part).spec), rated = all.map(ratingAsNew);
+    check(all.every((spec, i) => PARTS.hull[spec.parts.hull].maker === makerOfBody(KITS[RACERS[i].kit].body)), `a racer of the ${LEAGUES[l].name} is on someone else's hull`);
+    check(Math.max(...rated) - Math.min(...rated) <= 8, `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${Math.max(...rated)}, too far apart for one part of the field`);
   }
   const kits = (l, event) => {
     const s = Season.newSeason(() => 0.5);
@@ -2440,6 +2468,40 @@ function contactChecks() {
     }
     drainEvents();
   }
+  // Touching never adds spin or speed: two pods already in contact, moving and turning any way at all.
+  for (let i = 0; i < 400; i++) {
+    const any = (most) => (Math.random() * 2 - 1) * most;
+    const [a, b] = straight({ ahead: any(9), side: any(6), heading: any(0.8) });
+    collidePods(a, b);                                       // they meet: this one may bounce and twist them
+    for (const pod of [a, b]) { pod.vx += any(15); pod.vy += any(15); pod.angVel = any(2); }
+    const energy = () => [a, b].reduce((sum, pod) => sum + podMass(pod) * (pod.vx ** 2 + pod.vy ** 2), 0);
+    const before = energy() + 16 * (podMass(a) * a.angVel ** 2 + podMass(b) * b.angVel ** 2), spins = [Math.abs(a.angVel), Math.abs(b.angVel)];
+    collidePods(a, b);
+    if (energy() > before * 1.0001) errors.push(`touching added speed (${before.toFixed(0)} to ${energy().toFixed(0)})`);
+    if (Math.abs(a.angVel) > spins[0] + 1e-9 || Math.abs(b.angVel) > spins[1] + 1e-9) errors.push('touching made a pod spin faster');
+  }
+  drainEvents();
+  // Tucked in behind a pod at race speed with the throttles held and nobody steering, its engines stalling as they will:
+  // it may twitch, but isn't swung right round with its engines in the other's (over a third were).
+  let swung = 0;
+  const TUCKED = 60;
+  for (let i = 0; i < TUCKED; i++) {
+    const [a, b] = straight({ ahead: -6.5, side: [-3.6, 0, 3.6][i % 3] + (Math.random() - 0.5) * 0.8 });
+    const line = track.pts[40].angle;
+    for (const pod of [a, b]) {
+      pod.vx *= 110 / 70; pod.vy *= 110 / 70;
+      pod.levers.base = pod.levers.left = pod.levers.right = pod === a ? 0.9 : 1;
+      for (const e of [pod.components.engineL, pod.components.engineR]) e.spool = e.power = 0.9;
+    }
+    let most = 0;
+    for (let t = 0; t < 4; t += FIXED_DT) {
+      simStep(FIXED_DT, new Map([[a.id, { ...IDLE_INPUT, mode: 'assisted' }], [b.id, { ...IDLE_INPUT, mode: 'sticksRaw', leverL: 1, leverR: 1 }]]));
+      most = Math.max(most, Math.abs(wrapAngle(b.heading - line)));
+    }
+    if (most > Math.PI / 4) swung++;
+  }
+  drainEvents();
+  if (swung > TUCKED * 0.12) errors.push(`${swung} of ${TUCKED} pods stalling behind another were swung past 45 degrees`);
   if (deepest > 0.3) errors.push(`pods leaning on each other went ${deepest.toFixed(2)} into each other`);
   // Room to tuck in: engines behind the other's, beside its cockpit, and one either side of it.
   for (const [ahead, side] of [[-6.8, 5.2], [-6.8, 0]]) {

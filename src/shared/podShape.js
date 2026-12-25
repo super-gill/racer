@@ -84,7 +84,7 @@ const passes = (p, q) => p.part === 'coupling' && !q.part.startsWith('engine');
 
 /**
  * Where two pods touch, at the deepest place: null if they don't, otherwise how deep, which way a has to go to
- * get clear (nx, ny along the ground, nz up), and where (x, y). A pod in the air is as far above as it has jumped.
+ * get clear (nx, ny along the ground, nz up), where (x, y), and which part on which (parts). A pod in the air is as far above as it has jumped.
  */
 export function podContact(a, b) {
   const up = a.z - b.z;
@@ -99,7 +99,7 @@ export function podContact(a, b) {
     if (depth <= (hit?.depth ?? 0)) continue;
     if (Math.hypot(dx, dy, up) < 1e-6) { dx = a.x - b.x || 1e-6; dy = a.y - b.y; }   // middle line on middle line: apart the way the pods' middles are
     const dist = Math.hypot(dx, dy, up);
-    hit = { depth, nx: dx / dist, ny: dy / dist, nz: up / dist, x: qx + dx / dist * q.r, y: qy + dy / dist * q.r };
+    hit = { depth, nx: dx / dist, ny: dy / dist, nz: up / dist, x: qx + dx / dist * q.r, y: qy + dy / dist * q.r, parts: `${p.part} ${q.part}` };
   }
   return hit;
 }
