@@ -317,7 +317,7 @@ export function sellItem(g, itemId) {
   if (!item) return { ok: false, text: 'You don\'t own that part' };
   if (item.loan) return { ok: false, text: 'That part is on loan. It isn\'t yours to sell' };
   if (g.fitted[item.slot] === item.id) return { ok: false, text: 'Fit something else in that slot first' };
-  if (onParked(g, item)) return { ok: false, text: 'That part is on another of your pods' };
+  if (onParked(g, item)) return { ok: false, text: 'That part is on another of your frames' };
   const price = sellPrice(item);
   g.credits += price;
   g.items = g.items.filter((it) => it !== item);
@@ -407,7 +407,7 @@ export function buildEngine(g, plan) {
     for (const key of ['build', 'roll', 'name']) delete own[key];
     Object.assign(own, clone(made));
   } else item = addItem(g, made);
-  return { ok: true, item, text: `${itemTitle(item)}: ${own && g.fitted.engines === own.id ? 'on the pod' : 'on the rack'}${left.length ? `. ${left.map(itemTitle).join(' and ')} on the shelf` : ''}` };
+  return { ok: true, item, text: `${itemTitle(item)}: ${own && g.fitted.engines === own.id ? 'on the frame' : 'on the rack'}${left.length ? `. ${left.map(itemTitle).join(' and ')} on the shelf` : ''}` };
 }
 const PIECE_ID = 'q';
 
@@ -556,7 +556,7 @@ function validLook(raw) {
 function validPod(p) {
   if (!p || typeof p.id !== 'string' || !/^k\d{1,12}$/.test(p.id)) return null;
   const body = legendDef(p.body) ? p.body : null;
-  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Pod', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null };
+  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Frame', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null };
 }
 
 /** What is in each slot of a saved pod. other(slot): what goes in one whose part isn't there. A legendary pod always gets its own parts back. */

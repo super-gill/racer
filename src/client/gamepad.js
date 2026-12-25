@@ -100,7 +100,7 @@ export function padSwitches(pressed, hasWater) {
   if (pressed.has('square')) { setVents(handVents ? 'auto' : 'hand'); return handVents ? 'Vents by hand: hold L1 / R1 to open' : 'Vents automatic'; }
   if (pressed.has('cross')) {
     waterOn = hasWater && !waterOn;
-    return !hasWater ? 'No water injection on this pod' : waterOn ? 'Water on: flows with both afterburners lit' : 'Water off';
+    return !hasWater ? 'No water injection on this frame' : waterOn ? 'Water on: flows with both afterburners lit' : 'Water off';
   }
   return null;
 }
