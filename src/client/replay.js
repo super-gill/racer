@@ -16,8 +16,9 @@ import { isSprint } from '../shared/tracks.js';
 import { trackInfo, raceLaps } from '../shared/track.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { camera } from './scene.js';
-import { particles, clearScorchMarks, COLORS } from './effects.js';
+import { particles, clearGroundMarks, COLORS } from './effects.js';
 import { grit } from './grit.js';
+import { keepScars, scarsAt } from './scars.js';
 import { updateHazardView } from './hazardView.js';
 import { audio } from './audio.js';
 import { newWindow } from './windowCracks.js';
@@ -70,6 +71,7 @@ export function startReplay() {
   on = {
     time: 0, row: 0, speed: SPEEDS.indexOf(1), playing: true, camera: 0, cut: true, jump: 0,
     byId: new Map(cast.map((pod) => [pod.id, pod])),
+    scars: keepScars(),                 // the race's own, to fill in what comes before a moment jumped to
     live: { pods: [...pods], race: { ...race }, view: { ...view } },
   };
   putOnTrack(cast);
@@ -82,7 +84,7 @@ export function startReplay() {
 
 /** Back to the results, with the race as it was. */
 function leaveReplay() {
-  const { live } = on;
+  const { live, scars } = on;
   useCamera(null);
   Object.assign(view, live.view);
   on = null;
@@ -90,6 +92,7 @@ function leaveReplay() {
   Object.assign(race, live.race);
   putOnTrack(live.pods);
   clearAir();
+  scarsAt(scars, Infinity);
   lieWrecks(tape.rows);
   setFollowed(client.localPod);
   document.body.classList.remove('replaying', 'replay-clean');
@@ -105,7 +108,7 @@ function putOnTrack(cast) {
 function clearAir() {
   particles.clear();
   grit.clear();
-  clearScorchMarks();
+  clearGroundMarks();
   newWindow();
   for (const v of client.views.values()) v.resetPieces();
 }
@@ -140,6 +143,7 @@ function jumpTo(time) {
   on.row = tape.rowAt(on.time);
   tape.show(on.time, race, pods);
   clearAir();
+  scarsAt(on.scars, race.time);
   lieWrecks(on.row);
   const { muted } = audio;
   audio.muted = true;
