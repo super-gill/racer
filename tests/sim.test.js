@@ -3160,7 +3160,11 @@ function schoolChecks() {
   }
   const rivals = pods.filter((p) => p !== me).map((p) => p.finishTime);
   check(pods.every((p) => p.finished && !p.crashCount), 'the whole field finishes without a crash');
-  check(!lit && Math.min(...rivals) > me.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${me.finishTime?.toFixed(0)})`);
+  // Against the same pod with the track to itself: in the race it can lose ten seconds getting past them.
+  const [solo] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
+  solo.autodrive = true;
+  while (solo.active && race.time < 200) simStep(FIXED_DT);
+  check(!lit && Math.min(...rivals) > solo.finishTime * 1.2, `the rivals stay off the afterburner and well off the pace (${rivals.map((t) => t?.toFixed(0)).join(', ')} s, against ${solo.finishTime?.toFixed(0)})`);
   const [pupil] = setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], SCHOOL_TRACK.id, 'easy', { alone: true });
   pupil.training = true;
   while (race.phase === 'countdown') simStep(FIXED_DT);
