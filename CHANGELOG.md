@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
-## [0.95.0] - 2026-12-25
+## [0.96.0] - 2026-12-25
 
 ### Added
 - **A road garage between a championship's races.** A tent at the track where you repair, repaint and change parts. There are no shops: you have what you packed, up to 3 spare parts
@@ -19,6 +19,12 @@ Versions stay below 1.0 until the first full release.
 ### Removed
 - The race board, with its endless races for money. Its place in the hangar is now the calendar
 - The locked championship build
+
+## [0.95.0] - 2026-12-25
+
+### Added
+- **Change the lens while you watch a replay.** L1 and R1, or [ and ], go from a 12 mm wide lens to a 400 mm long one, and R3 or L gives the camera its own lens back. The chase views move in or out with it, so the pod stays the same size while the world behind it changes
+- **Ground**, a new replay camera: a small one lying beside the road, right where the pod is about to pass. From there the pods look like the big machines they are
 
 ## [0.94.0] - 2026-12-25
 

@@ -64,7 +64,7 @@ import { rockfallAt, ventAt, updateHazards, inVent, FALL_TIME } from '../src/sha
 import { startCondition, COND_MIN, ZONES } from '../src/shared/parts.js';
 import { sanitizeSavedPod } from '../src/shared/podPresets.js';
 import { ReplayTape, ROW_DT } from '../src/shared/replayTape.js';
-import { placeCameras } from '../src/shared/trackCameras.js';
+import { placeCameras, placeBeside, stillSees } from '../src/shared/trackCameras.js';
 
 const PARTS_OF_FIELD = [FRONT, MIDDLE, BACK];
 
@@ -3360,6 +3360,25 @@ function replayChecks() {
     const whole = cams.every((list, r) => list[0].from === 0 && list[list.length - 1].to === routes[r].count && list.every((c, i) => c.to > c.from && (!i || c.from === list[i - 1].to)));
     const clear = cams.every((list, r) => list.every((c) => insideRoute(routes[r], nearestOnRoute(routes[r], c.x, c.y, c.index === routes[r].count ? (routes[r].closed ? 0 : c.index - 1) : c.index), 1)));
     check(whole && clear, `${id}: ${cams.flat().length} trackside cameras cover all of it, none in a wall`);
+    // A camera on the ground, put down for a pod on its way down the middle of the road, from all along it.
+    let placed = 0, missed = 0;
+    const bad = [];
+    for (const route of routes) {
+      const at = (i) => {
+        const k = route.closed ? i % route.count : Math.min(i, route.count - 1), p = route.pts[k];
+        return { x: p.x, y: p.y, vx: p.tx * 90, vy: p.ty * 90, heading: Math.atan2(p.ty, p.tx), route: route.id, routeIndex: k, trackIndex: k };
+      };
+      for (let i = 0; i < route.count - 60; i += 40) {
+        const pod = at(i);
+        if (obstacles.some((r) => Math.hypot(r.x - pod.x, r.y - pod.y) < r.radius + 2)) continue;      // no pod is ever in a rock
+        const cam = placeBeside(pod, (s) => at(i + Math.round(s * 90 / SAMPLE_SPACING)), 10, 130, 1);
+        const k = route.closed ? cam.index % route.count : cam.index;
+        placed++;
+        if (!insideRoute(route, nearestOnRoute(route, cam.x, cam.y, k), 1) || !stillSees(cam, pod)) bad.push(`${route.id}:${i}`);
+        if (Math.hypot(cam.x - pod.x, cam.y - pod.y) < 20) missed++;
+      }
+    }
+    check(!bad.length && missed < placed * 0.1, `and a camera on the ground sees the pod coming from ${placed - missed} of ${placed} places (${bad.join(' ')})`);
   }
   return fails;
 }
