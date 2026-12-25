@@ -1,13 +1,14 @@
 /**
- * The hangar: the career's home. Everything a career does starts here, by clicking on things in the room
+ * The hangar: the career's home. You walk about in it (hangarWalk.js), with a controller, the keys or the mouse, and
+ * everything a career does starts by using, or clicking, a thing in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
  * season board for the season's ranked races, the race board for any other race, the workbench for trims and paint, your home track's map, the
  * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the mail order terminal and the door to the junk yard, which open the parts
  * shops (shopPages.js). Results come back here.
  *
  * One panel at a time opens on the left (the engine bench takes the whole screen); your pod's stats stay on the right, and show before and after
- * whenever you point at a part you could fit, buy or repair. Name tags on the pod and the places are
- * buttons, so the keyboard reaches everything the mouse does.
+ * whenever you point at a part you could fit, buy or repair. Close it and you are back on your feet. For anyone who would
+ * rather not walk, Triangle or Tab lists every place and part, and the places have keys of their own.
  *
  * The career itself is in shared/career.js and garage.js. soloRace.js runs the races: this calls
  * handlers.seasonRace(pod), handlers.race(pick), handlers.testRun(trackId, pod), handlers.challenge(legend) and handlers.leave().
@@ -43,26 +44,33 @@ import { takePictures } from './partPictures.js';
 import { beginTour, nextStop, endTour, onTour, tourLooksAway, light } from './hangarTour.js';
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
+import { stepWalk } from './hangarWalk.js';
+import { nextStop as nextButton, adjust } from './panelNav.js';
+import { padSticks, padInHand } from './gamepad.js';
+import { isDown } from './input.js';
 import { renderer } from './scene.js';
 import { $, escapeHtml, ordinal, focused } from './dom.js';
 import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', 'S'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Pods', '6'], build: ['Engine bench', '7'] };
+const PLACES = { season: ['Season', '7'], board: ['Race board', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Pods', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
+/** The list of places says what each is for. */
+const PLACE_NOTES = { season: 'Your next ranked race, the league and the titles', board: 'Any race you like, for prize money', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New parts from every shop', crew: 'Who mends your pod', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other pods, and more to buy or win', build: 'Build an engine of your own' };
 /** Is a place in the hangar? All but the engine bench while it is shut. */
 const isThere = (place) => place !== 'build' || ENGINE_BENCH.open;
-const PLACE_KEYS = { KeyS: 'season', KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Digit5: 'sponsors', Digit6: 'pods', Digit7: 'build', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew', Numpad5: 'sponsors', Numpad6: 'pods', Numpad7: 'build' };
+const PLACE_KEYS = { KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench', Digit3: 'mail', Digit4: 'crew', Digit5: 'sponsors', Digit6: 'pods', Digit7: 'season', Digit8: 'build', Numpad1: 'shop', Numpad2: 'bench', Numpad3: 'mail', Numpad4: 'crew', Numpad5: 'sponsors', Numpad6: 'pods', Numpad7: 'season', Numpad8: 'build' };
 
 const state = {
   open: false,
-  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | 'build' (the engine bench) | 'sponsors' | 'pods' | null
+  panel: null,            // 'slot' | 'season' | 'board' | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | 'build' (the engine bench) | 'sponsors' | 'pods' | 'list' (every place and part) | null (on foot)
   slot: null,             // the slot the slot panel is about
   item: null,             // the spare picked on the rack, lit in that panel
   choosing: false,        // the home panel: picking a track
   track: null,            // the home panel: the track it shows, or null for your home track
   page: 'next',           // the season panel: 'next' | 'event' (more on the next event) | 'league' | 'ranking' | 'titles' | 'prize' (choosing one you are owed)
   skipping: false,        // the season panel: asked to skip, not yet sure
+  aiming: true,           // on foot: is it what you face that counts, or what the mouse is on?
   shownCredits: null,     // what the sign says: counts up to what you have
 };
 let career = null;
@@ -113,10 +121,25 @@ export function initHangar(h) {
     if (e.code === 'Escape' && e.target.matches('input')) { e.target.blur(); closePanel(); }
   });
   const view = renderer.domElement;
-  view.addEventListener('pointermove', (e) => { if (state.open) mouseAt = { x: e.clientX, y: e.clientY }; });
+  view.addEventListener('pointerdown', (e) => {
+    if (!onFoot() || e.button > 2) return;
+    drag = { x: e.clientX, y: e.clientY, far: 0 };
+    view.setPointerCapture(e.pointerId);
+  });
+  // Hold any button and move to look round. A press that hardly moves is a click.
+  view.addEventListener('pointermove', (e) => {
+    if (!state.open) return;
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      Object.assign(drag, { x: e.clientX, y: e.clientY, far: drag.far + Math.abs(dx) + Math.abs(dy) });
+      if (drag.far > 6) { dragged.x += dx * DRAG_TURN; dragged.y += dy * DRAG_TURN; }
+    } else mouseAt = { x: e.clientX, y: e.clientY };
+  });
+  for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, () => { wasDrag = !!drag && drag.far > 6; drag = null; });
+  view.addEventListener('contextmenu', (e) => { if (state.open) e.preventDefault(); });
   view.addEventListener('pointerleave', () => { mouseAt = null; });
   view.addEventListener('click', (e) => {
-    if (!state.open) return;
+    if (!state.open || wasDrag) return;
     const found = room.spotAt(e.clientX, e.clientY);
     if (found) openSpot(found.spot);
     else closePanel();
@@ -132,10 +155,28 @@ export function enterHangar(panel = null) {
   openBench(career);
   $('hangar').classList.add('show');
   refresh(true);
+  room.stand();
   openPanel(panel);
-  room.snap();
   // Someone new gets shown round (hangarTour.js).
   beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } });
+  feet();
+  room.snap();
+}
+
+/** Walking about, with no panel or tour in the way? */
+export const onFoot = () => state.open && !state.panel && !onTour();
+
+/** Everything that goes with being on foot or not: the camera, the prompt and what the page shows. */
+function feet() {
+  const on = onFoot(), page = $('hangar');
+  room.walk(on);
+  if (page.classList.contains('on-foot') === on) return;
+  page.classList.toggle('on-foot', on);
+  aimed = null; aimWait = 0; drag = null; dragged.x = dragged.y = 0;
+  room.hover(null);
+  showAim();
+  // Enter is for what is in front of you, not for the last button pressed.
+  if (on) focused()?.blur?.();
 }
 
 export function leaveHangar() {
@@ -182,6 +223,8 @@ function openSpot(spot) {
 }
 
 function openPanel(panel, slot = null, item = null) {
+  if (panel === 'leave') { handlers.leave(); return; }
+  if (panel && !['slot', 'list'].includes(panel) && isThere(panel)) room.stand(panel, 6);      // closing it leaves you in front of it
   if (panel === 'shop') openSite('yard');
   if (panel === 'build') openBench(career, item);
   if (panel === 'sponsors') openSponsors();
@@ -192,7 +235,7 @@ function openPanel(panel, slot = null, item = null) {
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
   $('hangar').dataset.panel = panel ?? '';
-  room.lookAt(panel && panel !== 'slot' ? panel : 'pod', panel === 'slot' ? slot : null);
+  if (panel !== 'list') room.lookAt(panel && panel !== 'slot' ? panel : 'pod', panel === 'slot' ? slot : null);
   room.lightBay(panel === 'slot' ? slot : null);
   renderPanel();
   preview(null);
@@ -201,14 +244,11 @@ function openPanel(panel, slot = null, item = null) {
   if (['season', 'shop', 'mail', 'build', 'sponsors', 'pods'].includes(panel)) $('hangar-panel').scrollTop = 0;   // the calendar first: its Race button stays in view at the bottom
 }
 
-/** Closes the open panel, with the keyboard back on what opened it. Returns false if none was open. */
+/** Closes the open panel and puts you back on your feet. Returns false if none was open. */
 function closePanel() {
   if (!state.panel) return false;
-  const from = state.panel === 'slot' ? state.slot : state.panel;
   openPanel(null);
-  const tag = $('hangar-tags').querySelector(`[data-tag="${from}"]`);
-  tag?.classList.remove('hide');
-  tag?.focus();
+  feet();
   return true;
 }
 
@@ -222,10 +262,29 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel, sponsors: sponsorPanel, pods: podPanel }[state.panel]();
-  panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1>${head}<button data-do="close">Close</button></div>${body}`;
+  const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: boardPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel, sponsors: sponsorPanel, pods: podPanel, list: listPanel }[state.panel]();
+  panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1>${head}<button data-do="close">Close</button></div><div class="pad-only sub">Circle closes. The right stick scrolls${state.panel === 'slot' ? ', L1 and R1 go to the next part' : pageRow(body) ? ', L1 and R1 turn the pages' : ''}.</div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
+}
+
+/** The panels with pages, by the action of the row of buttons that turns them. */
+const PAGE_ROWS = ['page', 'site', 'podtab', 'mode'];
+const pageRow = (html) => PAGE_ROWS.some((name) => html.includes(`setting-row"><button data-do="${name}"`));
+
+/** Every place and part, for getting there without the walk. */
+function listPanel() {
+  const cost = fixCost(career), go = (act, id, label, note) => `<button data-do="${act}" data-id="${id}">${escapeHtml(label)}<span>${note}</span></button>`;
+  return ['Go to', `<div class="menu-buttons">${Object.entries(PLACE_NOTES).filter(([kind]) => isThere(kind)).map(([kind, note]) => go('open', kind, PLACES[kind][0], escapeHtml(note))).join('')}</div>
+    <h2>Your pod</h2>${cost ? `<button class="small" data-do="fix"${career.credits ? '' : ' disabled'}>${fixLabel(cost)}</button>` : ''}
+    <div class="menu-buttons">${SLOTS.map(([slot, label]) => go('slot', slot, label, slotNote(slot))).join('')}</div>
+    <div class="menu-buttons"><button data-do="leave" class="back">Main menu</button></div>`];
+}
+
+/** What is in a slot and the condition it is in. */
+function slotNote(slot) {
+  const item = fittedItem(career, slot);
+  return item ? `${escapeHtml(itemTitle(item))} <b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : career.fitted[slot] === 'none' ? 'None' : '<b class="bad">Empty</b>';
 }
 
 const LOCKED = 'Your build is locked until this championship ends. Repairs are fine, and so is a change that gets your pod back within the entry rules.';
@@ -477,7 +536,7 @@ function boardPanel() {
   const entry = leagueEntry(career.season), ready = boardPod('garage') === 'garage', pod = boardPod(), on = pickedTrack();
   const tracks = TRACKS.filter((t) => isSprint(t) === (pick.mode === 'sprint')).map((t) =>
     `<button data-do="track" data-id="${t.id}"${t.id === on ? ' class="on"' : ''}>${escapeHtml(t.name)}<span class="tags">${escapeHtml(trackTags(t))}</span></button>`).join('');
-  return ['Race board', `<div class="sub">Races for prize money, as many as you like. Ranked events and championships are on the season board (S).</div>
+  return ['Race board', `<div class="sub">Races for prize money, as many as you like. Ranked events and championships are on the season board.</div>
     ${row('mode', [['race', 'Race'], ['sprint', 'Sprint']], pick.mode)}<div class="menu-buttons track-list">${tracks}</div>
     ${entryCard(entry)}
     ${podRow(pod, ready)}
@@ -598,7 +657,8 @@ const actions = {
   close: () => closePanel(),
   leave: () => handlers.leave(),
   tournext: () => { if (!nextStop(career)) focusFirst(); },
-  tourskip: () => { endTour(); openPanel(null); },
+  tourskip: () => { endTour(); openPanel(null); feet(); },
+  list: () => openPanel('list'),
   open: (id) => openPanel(id),
   slot: (id) => openPanel('slot', id),
   fit: (id) => {
@@ -681,7 +741,7 @@ function renderTags() {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
     return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T'))} ${cond}</button>`;
-  }).join('') + Object.entries(PLACES).filter(([kind]) => isThere(kind)).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b>${key}</b></button>`).join('');
+  }).join('') + Object.entries(PLACES).filter(([kind]) => isThere(kind)).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b class="key-only">${key}</b></button>`).join('');
   if (at) $('hangar-tags').querySelector(`[data-tag="${at}"]`)?.focus();
 }
 
@@ -695,7 +755,7 @@ function renderBar() {
   const cost = fixCost(career), n = career.shop.racesLeft, had = $('hangar-bar').contains(focused());
   $('hangar-bar').innerHTML = `<span class="purse">${credits(career.credits)}</span><span class="sub">${escapeHtml(podSummary(career))} ${nextNote()} New junk yard ads in ${n} race${n === 1 ? '' : 's'}.</span>`
     + (cost ? `<button data-do="fix"${career.credits ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '')
-    + '<button data-do="leave">Main menu [Esc]</button>';
+    + '<button data-do="list">Go to <b class="key-only">[Tab]</b><b class="pad-only">[Triangle]</b></button><button data-do="leave">Main menu <b class="key-only">[Esc]</b><b class="pad-only">[Options]</b></button>';
   if (had) $('hangar-bar').querySelector('button:not(:disabled)')?.focus();
 }
 
@@ -709,7 +769,7 @@ function placeTags() {
   const right = innerWidth - $('hangar-stats').offsetWidth - 24;
   const tags = [...$('hangar-tags').children].map((el) => ({ el, id: el.dataset.tag, p: points[el.dataset.tag], w: el.offsetWidth }));
   const lines = [];
-  const show = state.panel === 'slot' || (!state.panel && !tourLooksAway());
+  const walking = onFoot(), show = state.panel === 'slot' || (onTour() && !state.panel && !tourLooksAway());
   for (const above of [true, false]) {
     const placed = [], step = above ? -28 : 28;
     for (const t of tags.filter((x) => !PLACES[x.id] && ABOVE.has(x.id) === above).sort((a, b) => a.p.x - b.p.x)) {
@@ -727,7 +787,9 @@ function placeTags() {
   for (const t of tags.filter((x) => PLACES[x.id])) {
     const x = Math.max(left, Math.min(right - t.w, t.p.x - t.w / 2));
     t.el.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(8, t.p.y - 12).toFixed(1)}px)`;
-    t.el.classList.toggle('hide', !!state.panel || !t.p.front);
+    // On foot a tag is only there while its place is in view, and gives way to the prompt once you are at it.
+    const off = walking && (t.p.x < 0 || t.p.x > innerWidth || (aimed?.spot.kind === t.id && state.aiming));
+    t.el.classList.toggle('hide', !!state.panel || !t.p.front || off);
   }
   $('hangar-lines').firstElementChild.setAttribute('d', lines.join(''));
 }
@@ -789,12 +851,22 @@ function renderStats(after, name) {
 /** The hangar's keys. Returns nothing: it uses them all. */
 export function hangarKeys(pressed) {
   if (!state.open) return;
-  if (pressed.has('Escape') || pressed.has('Backspace')) { if (onTour()) endTour(); else if (!closePanel()) handlers.leave(); return; }
+  if (pressed.has('Escape') || pressed.has('Backspace')) {
+    if (onTour()) { endTour(); feet(); } else if (!closePanel() && pressed.has('Escape')) handlers.leave();     // Backspace and Circle only close
+    return;
+  }
+  const walking = onFoot();
+  if (pressed.has('KeyG') || (walking && pressed.has('Tab'))) { if (state.panel === 'list') closePanel(); else if (!onTour()) openPanel('list'); return; }
+  if (walking && (pressed.has('KeyE') || pressed.has('Enter')) && aimed) { openSpot(aimed.spot); return; }
   for (const [code, place] of Object.entries(PLACE_KEYS)) if (pressed.has(code) && isThere(place)) { openPanel(place); return; }
+  if (walking) return;                                      // the arrows look round: walkFrame
+  const turn = pressed.has('PageDown') ? 1 : pressed.has('PageUp') ? -1 : 0;
+  if (turn && state.panel) { turnPage(turn); return; }
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
   if (!along) return;
   const at = focused(), inRow = at?.closest?.('.setting-row');
+  if (across && $('hangar-panel').contains(at) && adjust(at, across)) { at.focus(); return; }
   if (across && inRow) {
     /** @type {any[]} */
     const buttons = [...inRow.querySelectorAll('button:not(:disabled)')];
@@ -805,15 +877,75 @@ export function hangarKeys(pressed) {
     $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
     return;
   }
-  // With a panel open the arrows stay in it. Otherwise they go round the room, left to right.
+  // With a panel open the arrows stay in it. On the tour they go round the name tags, left to right.
   const stops = state.panel
     ? [...$('hangar-panel').querySelectorAll('button:not(:disabled), input, select')].filter((b) => !b.closest('.setting-row') || b.classList.contains('on') || b === at)
     : [...$('hangar-tags').querySelectorAll('.tag:not(.hide)')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
       .concat([...$('hangar-bar').querySelectorAll('button:not(:disabled)')]);
   if (onTour()) stops.unshift(...$('hangar-tour').querySelectorAll('button'));
+  else if (!pressed.has('Tab')) { nextButton(stops, at, across, across ? 0 : along)?.focus(); return; }
   const k = stops.indexOf(at);
   stops[k < 0 ? (along > 0 ? 0 : stops.length - 1) : (k + along + stops.length) % stops.length]?.focus();
 }
+
+/** L1 and R1: the next page of a panel that has them, or the next part. */
+function turnPage(step) {
+  if (state.panel === 'slot') {
+    const slots = SLOTS.map(([slot]) => slot);
+    openPanel('slot', slots[(slots.indexOf(state.slot) + step + slots.length) % slots.length]);
+    return;
+  }
+  const buttons = [...$('hangar-panel').querySelectorAll(PAGE_ROWS.map((name) => `.setting-row [data-do="${name}"]:not(:disabled)`).join())];
+  const next = buttons[(buttons.findIndex((b) => b.classList.contains('on')) + step + buttons.length) % buttons.length];
+  if (!next) return;
+  const { do: action, id } = next.dataset;
+  next.click();
+  $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
+}
+
+/* ---------- On foot ---------- */
+
+const DRAG_TURN = 0.0045;                // radians a pixel
+let drag = null, wasDrag = false;        // the mouse button held to look round, and whether the last press was one
+const dragged = { x: 0, y: 0 };          // how far it has turned you since the last frame
+let aimed = null, aimWait = 0;           // what you would use now ({ spot, object }), and the time to look again
+
+/** One frame of walking, from whatever is asking for it, and what is in front of you. */
+function walkFrame(dt) {
+  const { left, right } = padSticks(), key = (more, less) => (isDown(...more) ? 1 : 0) - (isDown(...less) ? 1 : 0);
+  const move = { ahead: left.y + key(['KeyW'], ['KeyS']), right: left.x + key(['KeyD'], ['KeyA']) };
+  const look = { right: right.x + key(['ArrowRight'], ['ArrowLeft']), up: right.y + key(['ArrowUp'], ['ArrowDown']) };
+  // Moving yourself, what counts is what you face. Moving only the mouse, it is what the mouse is on.
+  if (move.ahead || move.right || look.right || look.up || dragged.x || dragged.y || padInHand()) state.aiming = true;
+  else if (mouseAt) state.aiming = false;
+  stepWalk(dt, move, look, dragged, room.solids());
+  dragged.x = dragged.y = 0;
+  aimWait -= dt;
+  if (!state.aiming || aimWait > 0) return;
+  aimWait = 0.08;
+  setAim(room.aim());
+}
+
+function setAim(found) {
+  aimed = found;
+  room.hover(found);
+  showAim();
+}
+
+/** The prompt: what the thing in front of you is, and the button for it. */
+function showAim() {
+  const spot = onFoot() ? aimed?.spot : null;
+  let what = '';
+  if (spot?.kind === 'slot') {
+    const spare = career.items.find((it) => it.id === spot.item);
+    const spares = spareItems(career, spot.slot).length;
+    what = spare ? `${escapeHtml(itemTitle(spare))} <span>on the rack</span>` : spot.rack ? `${escapeHtml(slotName(spot.slot))} rack <span>${spares || 'No'} spare${spares === 1 ? '' : 's'}</span>` : `${escapeHtml(slotName(spot.slot))} <span>${slotNote(spot.slot)}</span>`;
+  } else if (spot) what = `${PLACES[spot.kind][0]} <span>${escapeHtml(PLACE_NOTES[spot.kind] ?? '')}</span>`;
+  const html = what && `<b>${padInHand() ? 'Cross' : state.aiming ? 'E' : 'Click'}</b>${what}`;
+  if (html !== shownAim) $('hangar-use').innerHTML = shownAim = html;
+  $('hangar-use').classList.toggle('show', !!what);
+}
+let shownAim = '';
 
 let mouseAt = null;
 export function drawHangarFrame(dt) {
@@ -824,10 +956,16 @@ export function drawHangarFrame(dt) {
     room.showSign(`${state.shownCredits.toLocaleString('en-GB')} CR`);
     signShown = true;
   }
+  const page = $('hangar').classList;
+  page.toggle('on-pad', padInHand());
+  feet();
+  if (onFoot()) walkFrame(dt);
+  page.toggle('aiming', state.aiming);
   if (podStale > 0) { podStale -= dt; if (podStale <= 0) room.showPod(garageSpec(career)); }
   if (mouseAt) {
     const found = room.spotAt(mouseAt.x, mouseAt.y);
-    room.hover(found);
+    if (!onFoot()) room.hover(found);
+    else if (!state.aiming) setAim(found);
     renderer.domElement.style.cursor = found ? 'pointer' : '';
     mouseAt = null;
   }

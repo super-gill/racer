@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey, resetSteering } from './input.js';
-import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -14,6 +14,8 @@ import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.
 import { $, focused } from './dom.js';
 import { CONTROL_MODE_KEY, CONTROL_MODE_NAMES, client, usesMouse } from './state.js';
 import { storage } from './storage.js';
+import { onFoot } from './hangar.js';
+import { adjust } from './panelNav.js';
 
 export const CONTROL_MODE_NOTES = {
   point: 'The easier mouse. Move it to where you want the nose to go: the pod turns there and straightens up by itself. Left hand runs the engines.',
@@ -109,7 +111,7 @@ let hadPad = false;
  * The menus and results work with a controller whatever the control scheme is; driving needs the Controller scheme,
  * which the touchpad (or Options) switches to.
  */
-export function padButtons() {
+export function padButtons(dt) {
   const pressed = pollPad();
   if (padConnected() !== hadPad) {
     hadPad = padConnected();
@@ -122,12 +124,18 @@ export function padButtons() {
   // An afterburner doesn't come back by itself after a flameout or a wreck.
   const me = client.localPod;
   if (me && (me.state !== 'racing' || me.components.engineL.flameout > 0 || me.components.engineR.flameout > 0)) dropBurners();
+  // Menus move with the d-pad or the left stick, and the right stick scrolls them.
+  const hangar = client.screen === 'hangar', menu = !client.replay && (client.screen === 'title' || (hangar && !onFoot()));
+  const step = menuStep(menu, performance.now() / 1000);
+  if (step) pressKey(step);
+  if (menu) scrollMenu(hangar ? $('hangar-panel') : document.querySelector('#title-screen .menu-card'), padSticks().right.y, dt);
+  if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);
   if (!pressed.size) return;
   if (client.replay) { for (const key of replayKeysOf(pressed)) pressKey(key); return; }
   const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
   if (!driving) {
-    for (const key of menuKeysOf(pressed)) {
-      if (key === 'Enter' && ['title', 'hangar'].includes(client.screen)) pickFocused();
+    for (const key of hangar ? hangarKeysOf(pressed) : menuKeysOf(pressed)) {
+      if (key === 'Enter' && menu) pickFocused();
       else pressKey(key);
     }
   } else if (client.paused) for (const key of pauseKeysOf(pressed)) pressKey(key);
@@ -145,8 +153,15 @@ export function padButtons() {
 /** Cross on a menu: what Enter does there. A list goes to its next choice, as the browser won't open one for a pad. */
 function pickFocused() {
   const at = focused();
-  if (at?.matches('select')) {
-    at.selectedIndex = (at.selectedIndex + 1) % at.options.length;
-    at.dispatchEvent(new Event('change', { bubbles: true }));
-  } else if (at?.matches('button, a')) at.click();
+  if (at?.matches('select')) { adjust(at, 1); at.focus(); }
+  else if (at?.matches('button, a')) at.click();
+}
+
+const SCROLL_SPEED = 1100;     // pixels a second with the stick at its end
+let scrollLeft = 0;            // the part of a pixel not scrolled yet
+function scrollMenu(el, up, dt) {
+  if (!up || !el) { scrollLeft = 0; return; }
+  const by = -up * SCROLL_SPEED * dt + scrollLeft, whole = Math.trunc(by);
+  scrollLeft = by - whole;
+  el.scrollTop += whole;
 }
