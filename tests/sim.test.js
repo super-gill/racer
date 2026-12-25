@@ -27,6 +27,7 @@ import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
+import { KITS, makerOfBody } from '../src/shared/kitbash.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -1034,7 +1035,7 @@ function seasonChecks() {
 
   // Data: 59 different racers, and leagues whose championships are real, with fees that add up to the plan's.
   check(RACERS.length === 59 && new Set(RACERS.map((r) => r.id)).size === 59 && new Set(RACERS.map((r) => r.number)).size === 59, 'the racers are not 59 different ones');
-  check(RACERS.every((r) => PRESETS[r.pod] && LEAGUES.every((_, l) => PARTS_OF_FIELD.every((part) => { const { spec } = racerPod(r, l, part); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; }))), 'a racer has an invalid pod');
+  check(RACERS.every((r) => LEAGUES.every((_, l) => PARTS_OF_FIELD.every((part) => { const { spec } = racerPod(r, l, part); return JSON.stringify(sanitizeSpec(spec)) === JSON.stringify(spec) && spec.livery.number === r.number; }))), 'a racer has an invalid pod');
   const ratings = (part) => LEAGUES.map((_, l) => RACERS.reduce((n, r) => n + podRating(racerPod(r, l, part).spec), 0) / RACERS.length);
   const fields = PARTS_OF_FIELD.map(ratings), climbs = (list, by) => list.every((v, l) => !l || v > list[l - 1] + by);
   check(fields.every((list) => climbs(list, 10)) && fields[0].slice(0, 3).every((v, l) => v > fields[1][l] + 5 && fields[1][l] > fields[2][l]),
@@ -1051,6 +1052,12 @@ function seasonChecks() {
     check(wet === (part === FRONT && (l === 2 || l === 4)), `${r.name} has ${wet ? 'a' : 'no'} water kit for sprints in the ${league.name}`);
     check(!league.limit || ratingAsNew(pod) <= league.limit, `${r.name}'s sprint pod is over the ${league.name}'s limit`);
     check(JSON.stringify(sanitizeSpec(pod)) === JSON.stringify(pod), `${r.name} has an invalid sprint pod`);
+  }
+  // Everyone races on the hull their cockpit is, on much the same rating as the rest of their part of the field.
+  for (const [l] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) {
+    const all = RACERS.map((r) => racerPod(r, l, part).spec), rated = all.map(ratingAsNew);
+    check(all.every((spec, i) => PARTS.hull[spec.parts.hull].maker === makerOfBody(KITS[RACERS[i].kit].body)), `a racer of the ${LEAGUES[l].name} is on someone else's hull`);
+    check(Math.max(...rated) - Math.min(...rated) <= 8, `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${Math.max(...rated)}, too far apart for one part of the field`);
   }
   const kits = (l, event) => {
     const s = Season.newSeason(() => 0.5);

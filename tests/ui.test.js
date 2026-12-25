@@ -1243,7 +1243,7 @@ const parts = {
       }
       if (new Set(RACERS.map((r) => r.kit)).size !== RACERS.length) wrong.push('two racers share a pod');
       for (const racer of RACERS) for (let league = 0; league < 5; league++) for (const part of [0, 1, 2]) {
-        const { spec, name } = racerPod(racer, league, part), which = `${racer.name} in ${name}`;
+        const { spec } = racerPod(racer, league, part), which = `${racer.name} on ${Object.values(spec.parts).join(' ')}`;
         if (seen.has(which)) continue;
         seen.add(which);
         const pod = PodFactory.buildPod(spec, { textureSize: 16, race: true }), far = reach(pod.root);

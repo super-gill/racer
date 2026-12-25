@@ -253,7 +253,7 @@ export const PARTS = {
     trimmed: { name: 'Trimmed reheat', maker: 'stock', price: 320, blurb: 'Filed, balanced and signed for. A touch more of everything.',
       look: { nozzle: 'trimmed', nozzleLength: 1.05 }, stats: { reheat: 0.04, thrust: 0.006 } },
     funnel: { name: 'Funnel', maker: 'shipyard', price: 480, blurb: 'Off a steamer, laid on its side. More push without the reheat, and a weak, thrifty one with it.',
-      look: { nozzle: 'funnel', nozzleLength: 1.0 }, stats: { thrust: 0.006, reheat: -0.12, reheatFuel: -0.25 } },
+      look: { nozzle: 'funnel', nozzleLength: 1.0 }, stats: { thrust: 0.02, reheat: -0.12, reheatFuel: -0.15 } },
     eyelid: { name: 'Eyelid nozzle', maker: 'boneyard', price: 850, blurb: 'Two lids that close to suit. Tidy at any speed, and the reheat lights quickly.',
       look: { nozzle: 'eyelid', nozzleLength: 1.0 }, stats: { thrust: 0.022, light: 1, drag: -0.004 } },
     twin: { name: 'Twin tailpipes', maker: 'coach', price: 1450, blurb: 'Two pipes where one would do. Good push, and a rough wash for whoever follows.',

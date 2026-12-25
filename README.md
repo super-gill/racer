@@ -666,14 +666,15 @@ There is one ranking of 60 pod racers: you and 59 named rivals, in five leagues 
 
 | League | Two front runners | Middle of the field | Three back markers | A race win pays |
 |---|---|---|---|---|
-| Yard League | Hard, pods near the limit, 90 to 95% condition | Normal, scrapyard pods, 77 to 86% | Halfway from Easy to Normal, the poorest pods, 72 to 84% | 180 cr |
-| Territory Series | Hard, pods near the limit, 95 to 99% | Halfway from Normal to Hard, good pods, 92 to 97% | Normal, working pods, 88 to 95% | 300 cr |
-| Homeworld Championship | Hard, pods near the limit, as new | Hard, good pods, 95 to 100% | Halfway from Normal to Hard, as new | 450 cr |
-| Sector Tour | Hard, the quicker pods, as new | The same | Hard, good pods, as new | 650 cr |
-| Grand Circuit | Hard, works pods, the quickest builds there are | The same | The same | 900 cr |
+| Yard League | Hard, 507, 90 to 95% condition | Normal, 497, 77 to 86% | Halfway from Easy to Normal, 472, 66 to 78% | 180 cr |
+| Territory Series | Hard, 530, 95 to 99% | Halfway from Normal to Hard, 507, 92 to 97% | Normal, 507, 88 to 95% | 300 cr |
+| Homeworld Championship | Hard, 550, as new | Hard, 524, 95 to 100% | Halfway from Normal to Hard, 507, as new | 450 cr |
+| Sector Tour | Hard, 570, as new | Hard, 550, as new | Hard, 530, as new | 650 cr |
+| Grand Circuit | Hard, 608, as new | Hard, 597, as new | Hard, 585, as new | 900 cr |
 
-  A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
-- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. The Grey Ghost also changes its engines to stay under the league's limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
+  The number is what their pods rate with new parts, give or take 3. In the Grand Circuit, 608 is about the best pod its prize money builds; with no limit on what you spend one can rate 636, though it often burns out before the finish. A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
+- **Rivals race on the hull they look like.** A racer's cockpit is one maker's, so they fly that maker's hull and fit its parts first (`KITS` in `src/shared/racers.js`, `makerOfBody` in `src/shared/kitbash.js`). Each maker has a ladder of ten pods from 472 to 608, in `src/shared/rivalPods.js`, and a racer who changes league moves along their own. To change how quick a league is, change its rungs in `LEAGUE_FIELDS`. After changing a part's numbers, or to add a rung, run `node tools/rival-pods.mjs`, which works the ladders out again (under a minute).
+- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. In the Homeworld Championship it goes on the pod one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
 - **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole pod. The season board shows it. Later wins pay the money only. One ranked event win in three brings a used part.
 - **The loaner** earns full ranking points, but still half the prize money.
@@ -951,6 +952,7 @@ pod-racer/
   tools/build-site.mjs    npm run build:site: builds the website in dist/site
   tools/gameFiles.mjs     lists the files those two builds carry
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
+  tools/rival-pods.mjs    works out the rivals' pods again (section 5.8.3)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
   .github/workflows/      builds and checks the app, the .exe and the website for each push
   server/lanRace.js       LAN race room: lobby, ready-up, runs the race, sends snapshots
@@ -998,6 +1000,7 @@ pod-racer/
     season.js             the career's seasons: leagues, ranking, calendar, going up and down, titles
     kitbash.js            pods bolted together from the workshops' pieces: which pieces, where
     racers.js             the 59 racers you share the ranking with, and what each league flies
+    rivalPods.js          the pods they fly: ten a maker, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every pod's state 30 times a second, and what happened
     trackCameras.js       where the trackside cameras stand, worked out from the track's shape
     netState.js           LAN messages: snapshot packing, input and name checks
@@ -1170,7 +1173,8 @@ GitHub runs all of them on every pull request.
 | 0.7 | Career and sponsorships (single player). Sponsorships done in 0.67.0, whole pods and legendary pods in 0.68.0 |
 | 0.17 | Aero: slipstream, hot jet wash and compressor stalls, air brakes, AI drafting. Done in 0.17.0 |
 | 0.87 | Hulls: eight makers' hulls in place of the cockpit, plating and rigging slots, trade-ins, saves converted. Done in 0.87.0 |
-| 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0. Next: rivals on the hulls they look like |
+| 0.88 | More parts in smaller steps: 39 new ones, five more in nearly every slot, from all eight makers. Done in 0.88.0 |
+| 0.89 | Rivals on the hulls they look like, with parts to suit their maker and league. Done in 0.89.0. Next: racing it, then the tuning pass |
 | 0.46 | Twenty more parts and eleven new effects. Done in 0.46.0 |
 | 0.18 | Parts catalogue: 11 slots, four makers, heat / red line / wear, trims, all unlocked. Done in 0.18.0. Next: credits and the junk shop, then career |
 | 1.0 | First full release |
