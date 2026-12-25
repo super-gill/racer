@@ -263,11 +263,12 @@
           <tr><td>Twin triggers</td><td>L2 and R2 are the engines, L1 and R1 put that engine in reverse. Cross afterburner, Square air brakes, Circle slide catch, Triangle water</td></tr>
           <tr><td>Twin sticks, all by hand</td><td>Twin sticks with more to do. Press a stick in to light that engine's afterburner: it stays lit until you press again or ease the stick back, and one alone turns the pod. Hold L1 or R1 to open that engine's cooling vents: shut, it only gets hotter (Square switches to automatic). Circle slide catch, Cross water on or off</td></tr>
           <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Touchpad: next layout. Create: recover. Options: pause. Triangle (L3 on Twin triggers): camera view</td></tr>
+          <tr><td>In the hangar</td><td>Left stick: walk. Right stick: look round. Cross: use what is in front of you. Triangle: list of every place. Circle: close. L1 / R1: turn a panel's pages. Options: main menu</td></tr>
         </table>
         <h2>Every scheme</h2>
         <table>
           <tr><td>1 / 2 / 3, Q / E</td><td>Fuel map and heat target, as above</td></tr>
-          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding pod straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted</td></tr>
+          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding pod straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted. Caught in another pod, a tap kicks you free, for some engine heat</td></tr>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
@@ -300,7 +301,7 @@
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
-    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back. Controller: Cross and Circle.</div>
   </div>
 </div>
 
@@ -308,6 +309,9 @@
 <div id="hangar">
   <svg id="hangar-lines"><path d=""/></svg>
   <div id="hangar-tags"></div>
+  <div id="hangar-dot"></div>
+  <div id="hangar-use"></div>
+  <div id="hangar-help" class="sub"><span class="key-only">W A S D: walk &nbsp; Hold the mouse or use the arrow keys: look round &nbsp; Click or E: use &nbsp; Tab: every place</span><span class="pad-only">Left stick: walk &nbsp; Right stick: look round &nbsp; Cross: use &nbsp; Triangle: every place</span></div>
   <div id="hangar-panel"></div>
   <div id="hangar-stats"></div>
   <div id="hangar-bar"></div>
@@ -371,7 +375,7 @@
       <tr><td>Keys, manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
 
-      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
+      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust. Caught in another pod, a tap kicks you free</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>F (hold)</td><td>Water injection, if fitted: more push and cooler engines on the afterburner, until the tank is empty</td></tr>

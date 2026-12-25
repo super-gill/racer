@@ -3,6 +3,15 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.94.0] - 2026-12-25
+
+### Added
+- **Pods on the ground hit each other.** Two pods that have run dry or crash landed knock into each other and slew round, where they used to slide straight through
+- **Fly over a pod that's down and you hop.** A little one, at any speed. In a turn your engines roll level just before it, so the low one clears the pod below instead of digging through it, and roll back into the turn after. You lose a moment's grip, and nobody is damaged
+
+### Changed
+- Within two units of the ground a pod in the air keeps some of its grip, less the higher it is, and a soft, crooked landing (from a small hop or a slow jump) does less damage or none
+
 ## [0.93.0] - 2026-12-25
 
 ### Added
@@ -11,6 +20,30 @@ Versions stay below 1.0 until the first full release.
 
 ### Fixed
 - Engines no longer sink into the ground in turns. They were in it about 6% of the time on Desert Canyon, up to half an engine deep. They now touch it a little over half as often and ride along the surface, and open air brakes fold back instead of going through it
+
+## [0.92.0] - 2026-12-25
+
+### Added
+- **Kick yourself free of another pod.** Caught with their cockpit between your engines, yours between theirs, or an engine jammed in beside a cockpit? Tap slide catch (G, L1 or Circle) and the two of you are kicked apart, whichever way is clear. The display tells you when. It costs a burst of engine heat and takes 3 seconds to be ready again. Rivals do it too, quicker on Hard
+- **Pods bend when they're shoved.** Engines and cockpit swing on their cables when another pod pushes them, and pull the rest of the pod after them, instead of the whole pod going over like one solid block
+- Four sliders under Tangles in the tuning panel: how much pods give, and the kick's strength, heat and wait
+
+## [0.91.0] - 2026-12-25
+
+### Added
+- **The Free build workshop works on a controller.** The left stick or d-pad moves down the settings and changes them, the right stick turns the pod, L2 and R2 zoom, R1 goes to the view buttons and Circle goes back. The stats keep the part you are on in view
+
+## [0.90.0] - 2026-12-25
+
+### Added
+- **You walk about your hangar.** Go up to the race board, the workbench, a part on your pod or a spare on the rack, and use it: the left stick walks, the right stick looks round and Cross uses what is in front of you. With the keys it is W A S D and E, and you hold a mouse button to look round. You can still click anything you can see
+- **Everything in the hangar works on a controller.** The left stick moves round panels as well as the d-pad, and keeps going while held. The right stick scrolls, L1 and R1 turn pages, and Left and Right change the workbench's sliders, colours and lists, which a controller couldn't do before
+- Triangle or Tab lists every place in the hangar and every part on your pod, for when you don't feel like the walk
+
+### Changed
+- The season's table, your home track's map, the sponsors' board and the door to your other pods have come down off the back wall to eye height on the side walls. There is a door back to the main menu
+- The season board's key is 7, as S now walks backwards
+- The main menu looks the same, but the left stick moves round it too, and the right stick scrolls long pages
 
 ## [0.89.1] - 2026-12-25
 
