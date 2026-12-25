@@ -356,7 +356,7 @@ export const TRACKS = [
     kinds: ['technical'],
     style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
-    name: 'Crossroads Grounds',
+    name: 'Crossroads Stadium',
     blurb: 'Purpose-built figure of eight. The straights cross in the middle, and nobody has right of way.',
     halfWidth: 24,
     dryLapSeconds: 43,
@@ -378,7 +378,7 @@ export const TRACKS = [
     kinds: ['all-rounder', 'hazard'],
     style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
-    name: 'Leapfrog Grounds',
+    name: 'Leapfrog Stadium',
     blurb: 'The course crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
     halfWidth: 18,
     dryLapSeconds: 56,
@@ -483,7 +483,7 @@ export const TRACKS = [
     kinds: ['speed'],
     style: 'berms',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Mirror Lake Grounds',
+    name: 'Mirror Lake Oval',
     blurb: 'Five laps round a still lake, flat out all the way. Nobody gets away alone: tuck into a slipstream and time your pass.',
     halfWidth: 34,
     laps: 5,
@@ -507,7 +507,7 @@ export const TRACKS = [
     kinds: ['long-haul'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Mesa Grounds',
+    name: 'Mesa Loop',
     blurb: 'Three long laps through mesa country on one load of fuel, with no pits. Flat out will not get you home.',
     halfWidth: 30,
     laps: 3,
@@ -540,7 +540,7 @@ export const TRACKS = [
     kinds: ['heat'],
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
-    name: 'Smelter Grounds',
+    name: 'Smelter Ring',
     blurb: 'Round the old smelters, where furnace vents blast across the road. Watch the grates, and let the engines cool while you can.',
     halfWidth: 28,
     laps: 4,
@@ -571,7 +571,7 @@ export const TRACKS = [
     kinds: ['hazard'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Rockfall Grounds',
+    name: 'Rockfall Pass',
     blurb: 'Loose cliffs, rock gardens on the racing line and rubble behind every jump. There is a clean way past each one, if you can spare the time.',
     halfWidth: 27,
     dryLapSeconds: 61,
@@ -605,7 +605,7 @@ export const TRACKS = [
     kinds: ['long-haul', 'hazard'],
     style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Badlands Grounds',
+    name: 'Badlands Marathon',
     blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the frame down, so what you save is what gets you home.',
     halfWidth: 28,
     laps: 4,
@@ -782,7 +782,7 @@ const moved = (ramp, at) => ({ ...ramp, at, back: 0 });
 /**
  * Tracks run the other way round (reverse.js), each a track in its own right with its own name, times and records.
  * reverseOf is the track it was made from. Only those that are a different race that way are here:
- *   Crossroads and Leapfrog Grounds are symmetrical, so backwards they are the same laps in a mirror
+ *   The two stadiums are symmetrical, so backwards they are the same laps in a mirror
  *   Mirror Lake is flat out either way round
  *   Salt Dash is a straight line, and Salt Flat Bolt and the Slag Run have the same few gentle bends from either end
  *
@@ -884,6 +884,6 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 /** A track's tags in words, e.g. 'Technical + Heat · Canyon', and the track it is the reverse of. */
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
-/** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. */
-export const trialName = (def) => `${def.name.replace(/ Grounds$/, '')} Trial`;
+/** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
+export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

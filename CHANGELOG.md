@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.99.1] - 2026-12-25
+
+### Changed
+- Seven tracks have their old names back: **Crossroads Stadium**, **Leapfrog Stadium**, **Mirror Lake Oval**, **Mesa Loop**, **Smelter Ring**, **Rockfall Pass** and **Badlands Marathon**. The others stay Grounds, and ranked events are still Trials, such as the Crossroads Trial
+
 ## [0.99.0] - 2026-12-25
 
 ### Added

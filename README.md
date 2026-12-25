@@ -306,14 +306,14 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Desert Grounds** | The original: sandstone canyon, half width 24 (18 before 0.25.0), rock pillars, two jumps on the main track and the Gully shortcut with its own jump. Dry lap about 40 s. |
 | **Foundry Grounds** | An old mining gorge. The narrowest walled circuit (half width 20 to 25, wider at the start and jumps and closest in the S-bends; 18 before 0.82.0) with tight bends, two jumps, overhead rail bridges and the **Mine Tunnel** shortcut (timber-framed, half width 12, about 2 to 3 s quicker clean). It is dark, so it is marked: a lamplit line along the wall feet, lit arrow boards round the tight bends, and yellow paint and red lamps on the rock pillars (painted rubble too). Two **slag heat** stretches, marked by glowing gutters at the wall foot, orange on the minimap and a "Slag heat" tag on the HUD: engines heat up 1.4x faster there, so afterburner there flames out sooner. Dry lap about 40 s. |
 | **Salt Flats Grounds** | A wide (half width 26) white lake bed edged by low salt banks with red and white posts. Long straights and fast sweepers, so it is the fastest track (over 800 km/h on afterburner) and the longest lap: a dry race needs about 65% of the tank, leaving about 23 s of afterburner, the least of the three. One jump over a pressure ridge, and the **Crust Cut** shortcut straight across the crust outside the east kink (half width 12, its own jump, about 3 s quicker clean). Cracked crust patches throw up big sprays of salt (visual only). Dry lap about 64 s. |
-| **Crossroads Grounds** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 24 (18 before 0.25.0): two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 35 s. |
-| **Leapfrog Grounds** | The same arena, laid out as a trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls. Each straight has a **big ramp** 40 units before its first crossroads that throws you clean over it from about 350 km/h on full throttle (about 15 units high and 140 long at 600 km/h, 23 high at 770), then runs flat across its second crossroads underneath the next straight's jumpers. Come off the ramp slow and you land in the junction, in the cross traffic. Frames in the air pass over frames on the ground. Dry lap about 56 s. |
+| **Crossroads Stadium** | A purpose-built arena: concrete barriers with red and white kerbs, grandstands and floodlights. A figure of eight, half width 24 (18 before 0.25.0): two fast 252 degree bowls joined by straights that cross in the middle at 72 degrees, at a yellow box junction. There are no lights and no right of way, so on every lap you cross the path of whoever is on the other half of the eight. The junction is open road: you can run wide into it, but the other branch is walled off just past it. No jumps or shortcuts. Dry lap about 35 s. |
+| **Leapfrog Stadium** | The same arena, laid out as a trefoil knot: three straights through a triangle of crossroads, joined by 240 degree bowls. Each straight has a **big ramp** 40 units before its first crossroads that throws you clean over it from about 350 km/h on full throttle (about 15 units high and 140 long at 600 km/h, 23 high at 770), then runs flat across its second crossroads underneath the next straight's jumpers. Come off the ramp slow and you land in the junction, in the cross traffic. Frames in the air pass over frames on the ground. Dry lap about 56 s. |
 | **Wreckers Grounds** | The first **open course**: a wide walled basin (up to 90 either side of the line) with a marked course 44 units wide through it: raceway kerbs along the pit straight, plain desert road everywhere else. Past the red and white kerbs is rough ground: slower, less grip, and above about 245 km/h it shakes the frame apart (clatter wear on engines and cockpit). Nine checkpoint gates (beacon towers): miss one and you lose about half your power for 3 s. Fast sweepers, two **fault lines** (cracks right across the basin, 20 units wide) with five ramps the organisers have laid over each and gaps between, so you have to pick a ramp and line up on it (miss and you drop in: no damage, but the crew has to lift you out), a slalom between spires on the west plains, **the Narrows** (a short walled S, half width 14), the **Boneyard** hairpin among old frame wrecks, and the **Rattler Ravine** shortcut across the inside of the west loop (half width 14, its own single ramp over the fault, about 3 s quicker clean). 4 laps, with a **pit lane** beside the start straight: drive in, keep to the 280 km/h limiter, stop in the box and the crew refuels, repairs and cools the frame on their own. Dry lap about 64 s. |
-| **Mirror Lake Grounds** | A big oval round a still lake on the salt, the widest circuit (half width 34), edged by low salt banks. Three gentle bends and two long straights, none of them slow: the whole lap is flat out, so a slipstream, cool engines and fuel saved for the afterburner are the only ways past. 5 laps, everyone with 30% extra fuel. It has a pit lane, though the race needs no stop: rivals only come in badly damaged. The free test track of a career. Dry lap about 46 s. |
-| **Mesa Grounds** | The long haul: a wide canyon (half width 30) winding between mesas, about twice as long as any other circuit. Two hairpins into a spur, esses, long straights with a jump on two of them, and two buttes standing in the middle of the road (pick a side). **Smuggler's Cut** (half width 14, its own jump) runs straight on across the mouth of the first spur and saves about 5 s and the fuel that goes with it. 3 laps with no pits and 50% extra fuel: a dry race needs about 84% of it, so there are only about 10 s of afterburner to spend, or a little more on the lean map. Dry lap about 104 s. |
-| **Smelter Grounds** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with cool engines. 4 laps, dry lap about 44 s. |
-| **Rockfall Grounds** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
-| **Badlands Grounds** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
+| **Mirror Lake Oval** | A big oval round a still lake on the salt, the widest circuit (half width 34), edged by low salt banks. Three gentle bends and two long straights, none of them slow: the whole lap is flat out, so a slipstream, cool engines and fuel saved for the afterburner are the only ways past. 5 laps, everyone with 30% extra fuel. It has a pit lane, though the race needs no stop: rivals only come in badly damaged. The free test track of a career. Dry lap about 46 s. |
+| **Mesa Loop** | The long haul: a wide canyon (half width 30) winding between mesas, about twice as long as any other circuit. Two hairpins into a spur, esses, long straights with a jump on two of them, and two buttes standing in the middle of the road (pick a side). **Smuggler's Cut** (half width 14, its own jump) runs straight on across the mouth of the first spur and saves about 5 s and the fuel that goes with it. 3 laps with no pits and 50% extra fuel: a dry race needs about 84% of it, so there are only about 10 s of afterburner to spend, or a little more on the lean map. Dry lap about 104 s. |
+| **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with cool engines. 4 laps, dry lap about 44 s. |
+| **Rockfall Pass** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
+| **Badlands Marathon** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
 
 **Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
 
@@ -323,10 +323,10 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Tailings Grounds** | Foundry Grounds | Both jumps moved up their straights, one pillar gone |
 | **Crustbreak Grounds** | Salt Flats Grounds | Nothing |
 | **Rattler Grounds** | Wreckers Grounds | The ravine has a new, gentler mouth, and the weave between the spires that crossed it is a plain run. Four spires and an old wreck are cleared or moved back |
-| **Smuggler's Grounds** | Mesa Grounds | Nothing |
-| **Backdraft Grounds** | Smelter Grounds | Nothing |
-| **Landslide Grounds** | Rockfall Grounds | Nothing |
-| **Dry River Grounds** | Badlands Grounds | Nothing |
+| **Smuggler's Grounds** | Mesa Loop | Nothing |
+| **Backdraft Grounds** | Smelter Ring | Nothing |
+| **Landslide Grounds** | Rockfall Pass | Nothing |
+| **Dry River Grounds** | Badlands Marathon | Nothing |
 | **Switchback Dash** | Canyon Dash | Wide at the new start, and a longer run past the last bend to the finish |
 
 The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end.
@@ -409,8 +409,8 @@ Measured alone on Redline Special, 3 laps (version 0.14.0; Desert, Foundry and C
 | Desert Grounds | 2:39 | 2:20 | 1:52 | 1:45 |
 | Foundry Grounds | 2:43 | 2:26 | 1:53 | 1:47 |
 | Salt Flats Grounds | 3:04 | 2:56 | 2:24 | 2:18 |
-| Crossroads Grounds | 2:12 | 1:52 | 1:41 | 1:38 |
-| Leapfrog Grounds | 2:49 | 2:22 | 2:09 | 2:05 |
+| Crossroads Stadium | 2:12 | 1:52 | 1:41 | 1:38 |
+| Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
 
 The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
 
@@ -640,7 +640,7 @@ The keys in brackets go straight to a place:
 
 **Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500, the best build about 600, the frame you start with 426 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`) and gets a frame's average over all the tracks right to about 1%, but a frame can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
 
-**Test runs:** you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap on each track, so you can try a part and see what it did. They are free at **Mirror Lake Grounds**, where every career starts, and at your **home track**. Anywhere else charges for each visit (section 5.8.3). On a track with a pit lane you pull out of your pit box, and the first lap counts from the line.
+**Test runs:** you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap on each track, so you can try a part and see what it did. They are free at **Mirror Lake Oval**, where every career starts, and at your **home track**. Anywhere else charges for each visit (section 5.8.3). On a track with a pit lane you pull out of your pit box, and the first lap counts from the line.
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
@@ -668,17 +668,17 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Grounds, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
 | Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Grounds, Slag Run, Smelter Grounds, Backdraft Grounds, Mirror Lake Grounds | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
-| Sector Tour (24 to 13) | Wreckers, Rattler, Rockfall, Landslide, Mesa, Smuggler's, Badlands and Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
 - **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
 
   | League | Trials | Championships | Open races (of them sprints) | Events in all | It ends with |
   |---|---|---|---|---|---|
-  | Yard League | 5 or 6, also at Mirror Lake Grounds and Salt Flats Grounds | 1 or 2 | 6 or 7 (2) | 12 to 15 | Any of them |
+  | Yard League | 5 or 6, also at Mirror Lake Oval and Salt Flats Grounds | 1 or 2 | 6 or 7 (2) | 12 to 15 | Any of them |
   | Territory Series | 1 or 2 | 3 | 5 or 6 (1 to 3) | 9 to 11 | The Canyon Cup |
   | Homeworld Championship | 4 | 2 | 6 (1) | 12 | The Furnace Cup or the Stadium Series |
   | Sector Tour | 1 or 2 | 2 or 3 | 6 or 7 (0 or 1) | 9 to 12 | Any of them |
@@ -716,7 +716,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
   | Top crew | 120 cr | 65% | 47% shorter |
 
   You pay the crew and the home track after each career race you finish or drop out of, not one you quit. Any crew can be hired in any league. Rivals have the crew of their league.
-- **You can always race:** the basic bots, Mirror Lake Grounds and the loaner are free. If you can't pay the crew or the home track, you are back to those. An entry fee you can't pay comes out of what the event earns you, and whatever is still owed at the end is let go.
+- **You can always race:** the basic bots, Mirror Lake Oval and the loaner are free. If you can't pay the crew or the home track, you are back to those. An entry fee you can't pay comes out of what the event earns you, and whatever is still owed at the end is let go.
 - **Titles:** each championship and each league has one, 19 in all, held by whoever won it last. A championship that doesn't run this season keeps its holder, and the Titles page says so. The ones you win stay in your record with the season, and you can go by any of them.
 - **Your league sets the opposition and the pay:**
 
@@ -808,10 +808,10 @@ You race one frame at a time, the one on the stands. The others wait behind the 
 
 | Frame | | Races you at | Fee |
 |---|---|---|---|
-| The Kettle | A steam engine: tough, hard to push about, heavy | Leapfrog Grounds | 300 cr |
+| The Kettle | A steam engine: tough, hard to push about, heavy | Leapfrog Stadium | 300 cr |
 | Bath Night | A bath: turns on a coin, no top speed | Foundry Grounds | 400 cr |
 | The Long Candle | A rocket: the quickest thing in a straight line, hardly turns, and drinks a tank in about a minute | Canyon Dash | 800 cr |
-| White Heron | A racer with long white wings | Mirror Lake Grounds | 1,500 cr |
+| White Heron | A racer with long white wings | Mirror Lake Oval | 1,500 cr |
 | Nightglass | Four engines and no lights | Desert Grounds | 2,000 cr |
 | The Meridian | The Old Dominion's last great frame | Nowhere: it is the Grand Championship's prize | |
 
