@@ -68,7 +68,7 @@ export function clearAero(pod) {
   pod.airBrake = 0;
   for (const key of ENGINES) {
     const e = pod.components[key];
-    e.wash = 0; e.smoke = 0; e.stall = 0;
+    e.wash = 0; e.smoke = 0; e.stall = 0; e.stallRest = 0;
   }
 }
 
@@ -120,24 +120,28 @@ export function updateAero(field, dt, canStall = true) {
           const sooty = smoke * core * Math.exp(-back / (T.washLength * T.smokeReach));
           engine.wash = Math.min(1, engine.wash + hot * Math.min(1, moving + 0.3));
           engine.smoke = Math.min(1, engine.smoke + sooty);
-          // Stall risk: only right up close (further back for smoke).
-          const close = clamp(1 - back / T.stallRange, 0, 1);
-          const closeSmoke = clamp(1 - back / (T.stallRange * T.smokeReach), 0, 1);
-          engine.stallRisk += hot * close + T.smokeStall * sooty * closeSmoke;
+          // Stall risk: only right up close (further back for smoke). Closer than stallNearest it is what it is there,
+          // so tucked in with your engines beside somebody's cockpit is a gamble, but no worse a one.
+          const near = Math.max(back, T.stallNearest), coreThere = across(ex * -ly + ey * lx, T.washWidth + T.washSpread * near);
+          const reach = (range) => coreThere * Math.exp(-near / (T.washLength * range)) * clamp(1 - near / (T.stallRange * range), 0, 1);
+          engine.stallRisk += power * reach(1) + T.smokeStall * smoke * reach(T.smokeReach);
         }
       }
     }
   }
-  // Stalls: each engine rolls its own dice, so they cough one at a time.
+  // Stalls: each engine rolls its own dice, so they cough one at a time. One that has just coughed runs clean for a
+  // moment: a stall twitches the pod, but several on the same side in a row would swing it right round.
   for (const pod of field) {
     const build = buildOf(pod);
     ENGINES.forEach((key) => {
       const engine = pod.components[key];
       engine.stall = Math.max(0, (engine.stall ?? 0) - dt);
+      engine.stallRest = Math.max(0, (engine.stallRest ?? 0) - dt);
       const risk = engine.stallRisk - T.stallThreshold;
-      if (!canStall || pod.state !== 'racing' || engine.stall > 0 || risk <= 0 || engine.flameout > 0) return;
+      if (!canStall || pod.state !== 'racing' || engine.stallRest > 0 || risk <= 0 || engine.flameout > 0) return;
       if (Math.random() < T.stallRate * risk * build.stall * dt) {
         engine.stall = T.stallTime;
+        engine.stallRest = T.stallTime + T.stallRest;
         emit('stall', { pod, engine: key, smoke: engine.smoke > engine.wash });
       }
     });

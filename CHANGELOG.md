@@ -3,6 +3,16 @@
 All notable changes to this project are recorded here.
 Versions stay below 1.0 until the first full release.
 
+## [0.89.1] - 2026-12-25
+
+### Fixed
+- **A stall while you're tucked in no longer throws you.** An engine that stalled behind another pod could swing you round past 45 degrees with your engines still between theirs, and the contact then kept turning you and knocked you about. The other pod now stops the swing, touching never makes a pod spin faster, and pods that are already touching push apart instead of bouncing off each other again and again
+- Pods caught in each other start coming apart after a quarter of a second, not half, gently and whatever their engines are doing. One hooked in at an angle counts as caught too
+
+### Changed
+- **Compressor stalls level off up close.** Right in behind someone's engines, an engine is as likely to stall as it is with your nose at their tail, and no more. It was up to three times as likely
+- An engine that has just stalled gets half a second to recover before it can stall again, so stalls can't run straight into each other and spin you
+
 ## [0.89.0] - 2026-12-25
 
 ### Changed
