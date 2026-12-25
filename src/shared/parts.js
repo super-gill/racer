@@ -41,6 +41,8 @@
  * Shared by the browser and the Node host, so a pod is the same for everyone in a LAN race.
  */
 
+import { SPEED_DISPLAY } from './config.js';
+import { TUNING_DEFAULTS } from './tuning.js';
 import { legendDef } from './legends.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
@@ -77,47 +79,48 @@ export const SLOT_KEYS = SLOTS.map(([k]) => k);
  */
 export const PARTS = {
   // The hull is the pod: who built it, how tough and heavy it is, how it is tied to its engines, and one thing it does that
-  // no other does. bulk: how big a hole it makes in the air next to the Redline, which only counts at speed (bulkDrag in podBuild.js). price, on any part: what it costs new, in place of its maker's going rate (garage.js). made: one of a kind, so only ever on the pod it came with.
+  // no other does. wall: how much sooner or later than the Redline it meets the wall of air (wallDrag in podBuild.js), which is what league it is good for: Yard about
+  // -0.12, Territory -0.08, Homeworld 0, Sector 0.06 to 0.09, Grand Circuit about 0.18. price, on any part: what it costs new, in place of its maker's going rate (garage.js). made: one of a kind, so only ever on the pod it came with.
   hull: {
     redline: { name: 'Redline', maker: 'stock', price: 770, blurb: 'The all-round baseline.',
       look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
     tractor: { name: 'Tractor seat', maker: 'backyard', price: 440, blurb: 'A seat, a roll cage and somebody\'s best intentions. No two are alike.',
-      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none', shape: 'tub', length: 2.8, width: 1.1 }, stats: { bulk: 0.4 },
+      look: { spacing: 2.0, distance: 7.4, tether: 'cables', coupling: 'none', shape: 'tub', length: 2.8, width: 1.1 }, stats: { wall: -0.12 },
       roll: { mass: [-0.07, 0.02], drag: [-0.03, 0.03], turn: [-0.03, 0.08], damping: [-0.18, 0], toughness: [-0.08, 0.05], cockpitDamage: [0.75, 1.3] } },
     turret: { name: 'Gun turret', maker: 'garrison', price: 1700, blurb: 'The guns are gone, the attitude stayed. You shove rivals; they do not shove you. Heavy.',
       look: { spacing: 1.9, distance: 7.4, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.6, width: 1.15 },
-      stats: { shove: 0.8, mass: 0.05, drag: 0.01, damping: 0.05, toughness: 0.06, cockpitDamage: 0.75, bulk: 0.35 } },
+      stats: { shove: 0.8, mass: 0.05, drag: 0.01, damping: 0.05, toughness: 0.06, cockpitDamage: 0.75, wall: -0.08 } },
     tug: { name: 'Tug wheelhouse', maker: 'shipyard', price: 1500, blurb: 'Built for weather. Rides over rough ground and stones that would stop another frame. As sleek as a shed, which tells once you are going fast.',
       look: { spacing: 2.2, distance: 7.6, tether: 'struts', coupling: 'cable', shape: 'tub', length: 3.6, width: 1.0 },
-      stats: { rough: -0.6, mass: 0.01, drag: 0.01, damping: 0.05, cockpitDamage: 0.9, bulk: 0.45 } },
+      stats: { rough: -0.6, mass: 0.01, drag: 0.01, damping: 0.05, cockpitDamage: 0.9, wall: -0.08 } },
     digger: { name: 'Digger cab', maker: 'deepcut', price: 1900, blurb: 'Rated for falling rock. Shrugs off hits that would finish anything else, and shelters the engines too. Slow, and slower still next to the quick ones.',
       look: { spacing: 2.3, distance: 7.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.3, width: 1.05 },
-      stats: { cockpitDamage: 0.55, engineDamage: 0.7, toughness: 0.12, mass: 0.05, drag: 0.02, damping: 0.05, bulk: 0.5 } },
+      stats: { cockpitDamage: 0.55, engineDamage: 0.7, toughness: 0.12, mass: 0.05, drag: 0.02, damping: 0.05, wall: -0.075 } },
     chopper: { name: 'Helicopter cabin', maker: 'boneyard', price: 2500, blurb: 'Still thinks it can fly. Steers in the air and sets you down straight. Mostly window.',
       look: { spacing: 2.0, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 0.9 },
-      stats: { air: 3, mass: -0.01, drag: -0.005, toughness: -0.02, cockpitDamage: 1.05, bulk: 0.1 } },
+      stats: { air: 3, mass: -0.01, drag: -0.005, toughness: -0.02, cockpitDamage: 1.05, wall: -0.015 } },
     tourer: { name: 'Grand tourer', maker: 'coach', price: 4500, blurb: 'Beaten out by hand over a wooden buck. Sits in another frame\'s slipstream like a guest at dinner.',
       look: { spacing: 1.9, distance: 7.2, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
-      stats: { draft: 0.8, drag: -0.02, mass: 0.01, toughness: -0.02, cockpitDamage: 1.1, bulk: -0.2 } },
+      stats: { draft: 0.8, drag: -0.02, mass: 0.01, toughness: -0.02, cockpitDamage: 1.1, wall: 0.06 } },
     bubble: { name: 'Glass bubble', maker: 'lab', price: 6000, blurb: 'Turns on a coin, because there is nothing to it. Do not hit anything. Do not let anything hit you.',
       look: { spacing: 2.1, distance: 6.2, tether: 'cables', coupling: 'none', shape: 'teardrop', length: 3.5, width: 0.9 },
-      stats: { turn: 0.12, mass: -0.07, drag: -0.01, damping: -0.06, toughness: -0.12, cockpitDamage: 1.7, bulk: -0.1 } },
+      stats: { turn: 0.12, mass: -0.07, drag: -0.01, damping: -0.06, toughness: -0.12, cockpitDamage: 1.7, wall: 0.055 } },
     teardrop: { name: 'Teardrop', maker: 'vellani', price: 6650, blurb: 'Sculpted, polished and not to be leaned on. Slips through the air like nothing else, and the faster you go the more it pays.',
       look: { spacing: 2.0, distance: 6.6, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.88 },
-      stats: { drag: -0.035, mass: -0.05, toughness: -0.08, cockpitDamage: 1.35, bulk: -0.3 } },
+      stats: { drag: -0.035, mass: -0.05, toughness: -0.08, cockpitDamage: 1.35, wall: 0.08 } },
     faithful: { name: 'Old Faithful', maker: 'stock', price: 900, made: true, blurb: 'It came with the hangar. Heavy, steady, and it forgives a great deal.',
       look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.2, width: 1.25 },
-      stats: { turn: -0.05, damping: 0.1, toughness: 0.08, mass: 0.05, drag: 0.02, cockpitDamage: 0.85, bulk: 0.45 } },
+      stats: { turn: -0.05, damping: 0.1, toughness: 0.08, mass: 0.05, drag: 0.02, cockpitDamage: 0.85, wall: -0.11 } },
     // The prototypes the makers lend (deals.js): their quirk, on something as light as a Teardrop.
     citadel: { name: 'Citadel', maker: 'garrison', price: 6000, made: true, blurb: 'What Garrison builds when nobody is asking for a receipt. All of the shove, none of the weight.',
       look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
-      stats: { shove: 0.8, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, bulk: -0.2 } },
+      stats: { shove: 0.8, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, wall: 0.09 } },
     mole: { name: 'Mole', maker: 'deepcut', price: 6000, made: true, blurb: 'It digs its own tunnels. A wall is only a suggestion.',
       look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
-      stats: { engineDamage: 0.7, cockpitDamage: 0.65, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, bulk: -0.15 } },
+      stats: { engineDamage: 0.7, cockpitDamage: 0.65, drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, wall: 0.07 } },
     manta: { name: 'Manta', maker: 'vellani', price: 7000, made: true, blurb: 'A flying wing you sit in. Not for sale at any price, and they do like being asked.',
       look: { spacing: 2.1, distance: 6.0, tether: 'cables', coupling: 'none', shape: 'needle', length: 4.0, width: 0.85 },
-      stats: { drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, bulk: -0.15 } },
+      stats: { drag: -0.03, mass: -0.05, turn: 0.08, damping: -0.1, toughness: -0.04, cockpitDamage: 1.15, wall: 0.075 } },
     // A legendary pod's own: all it does is in legends.js.
     legend: { name: 'The frame itself', maker: 'stock', price: 3000, made: true, blurb: 'There is only the one.',
       look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'teardrop', length: 3.4, width: 1.0 }, stats: {} },
@@ -476,7 +479,7 @@ export const engineAir = (spec) => (!spec?.build || asSold(spec.build) ? null
  * Multiplying stats (the *Damage ones) are stored as a factor; the rest as an amount added to 1.
  */
 export const STAT_WORDS = {
-  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], bulk: ['bulk (drag at high speed)', -1],
+  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], wall: ['wall of air', 1],
   draft: ['tow', 1], washHeat: ['heat from wash', -1], stall: ['stall risk', -1],
   airBrake: ['air brake drag', 1], airBrakeRate: ['air brake speed', 1],
   grip: ['grip', 1], turn: ['turning', 1], damping: ['stability', 1], toughness: ['crash toughness', 1],
@@ -494,6 +497,9 @@ export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
 
 /** A stat's change as a signed fraction (0.1 = 10% more), whichever way it is stored. */
 const change = (key, v) => (MULTIPLY_STATS.has(key) ? v - 1 : v);
+
+/** Where a hull meets the wall of air (podBuild.js wallDrag) as the HUD shows speed, from its build stat. */
+export const wallKmh = (wall) => Math.round(TUNING_DEFAULTS.wallSpeed * wall * SPEED_DISPLAY);
 
 /** Ram works both ways, so it takes two phrases: what it does at top speed, and from a standstill. */
 export function ramWords(d) {
@@ -514,6 +520,7 @@ export function describeStats(stats, redLineAt = 0.85, coolerAt = 0.6) {
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
     else if (key === 'flapTop') text = `runs at ${Math.round((coolerAt + d) * 100)}% heat`;
+    else if (key === 'wall') text = `${STAT_WORDS.wall[0]} at ${wallKmh(1 + d)} km/h`;
     else if (key === 'water') text = `${Math.round(d * 10) / 10} ${words[0]}`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
     else if (key === 'ram') {

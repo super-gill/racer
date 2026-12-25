@@ -24,11 +24,11 @@ import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
 import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
 import { podCondition, hitPod, wreckSpeed } from '../src/shared/damage.js';
-import { tuning } from '../src/shared/tuning.js';
+import { tuning, TUNING_DEFAULTS } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
-import { podBuild, podStats, podRating, ratingAsNew, bulkDrag, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
+import { podBuild, podStats, podRating, ratingAsNew, wallDrag, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
 import { KITS, KITBASHES, makerOfBody } from '../src/shared/kitbash.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
@@ -49,7 +49,7 @@ import * as Garage from '../src/shared/garage.js';
 import * as Deals from '../src/shared/deals.js';
 import * as Bays from '../src/shared/podBays.js';
 import * as Lot from '../src/shared/usedLot.js';
-import { mash } from '../src/shared/kitMash.js';
+import { mash, sensibleRating } from '../src/shared/kitMash.js';
 import { cleanRecipe } from '../src/shared/kitPieces.js';
 import { LEGENDS, LEGEND_SLOTS } from '../src/shared/legends.js';
 import { BRANDS, SPONSORS, sponsorDef } from '../src/shared/brands.js';
@@ -1099,8 +1099,9 @@ function seasonChecks() {
   for (const [l] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) {
     const all = RACERS.map((r) => racerPod(r, l, part).spec), rated = all.map(ratingAsNew);
     check(all.every((spec, i) => PARTS.hull[spec.parts.hull].maker === makerOfBody(KITS[RACERS[i].kit].body)), `a racer of the ${LEAGUES[l].name} is on someone else's hull`);
-    // The bulkiest hulls run out of rating before the top league's front runners do: no parts take a digger cab there.
-    check(Math.max(...rated) - Math.min(...rated) <= (l === LEAGUES.length - 1 && part === FRONT ? 22 : 8), `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${Math.max(...rated)}, too far apart for one part of the field`);
+    // Much the same but for the hulls that are out of date there: those have the best their maker's ladder can do for them.
+    const most = Math.max(...rated), best = (r) => Math.max(...RACERS.filter((o) => o.maker === r.maker).map((o) => ratingAsNew(racerPod(o, LEAGUES.length - 1, FRONT).spec)));
+    check(rated.every((v, i) => most - v <= 8 || best(RACERS[i]) - v <= 4), `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${most}, too far apart for one part of the field`);
   }
   const kits = (l, event) => {
     const s = Season.newSeason(() => 0.5);
@@ -1438,7 +1439,7 @@ function roadChecks() {
   const parkOne = (k) => { k.bays = 2; return Bays.addPod(k, { name: 'Old Reliable', spec: Garage.garageSpec(k) }); };
   const yard = atCup(0), y = atCup(1), id = parkOne(y);
   check(!Career.packPod(yard, parkOne(yard)).ok && Career.packPod(y, id).ok && y.season.pack.spare === id, 'a spare pod goes to the wrong league');
-  const fast = Bays.addPod(y, { name: 'Too quick', spec: legendDriver('heron').spec });
+  const fast = Bays.addPod(y, { name: 'Too quick', spec: WORKS_PODS['Works Strada'] });
   check(!Career.packPod(y, fast).ok, 'a spare pod over the limit was let in');
   const first = y.pod.id;
   race(y, 2);
@@ -1627,14 +1628,16 @@ function buildChecks() {
   });
   const cookedSprint = cook(sprint), cookedStock = cook(ref), cookedGarrison = cook(fit({ engines: 'warden' }));
   if (!(cookedSprint > cookedStock * 1.5 && cookedStock > cookedGarrison)) errors.push(`engine wear past the red line doesn't follow the parts (sprint ${cookedSprint.toFixed(3)}, stock ${cookedStock.toFixed(3)}, Garrison ${cookedGarrison.toFixed(3)})`);
-  // Bulk: nothing at the speeds a modest pod does, then the sleeker the hull the quicker, by more the better the engines. The rating follows.
-  const modest = { engines: 'pitpony', compressor: 'low', nozzle: 'plain' }, strong = { engines: 'straight8', compressor: 'high', intakes: 'ram' };
-  const hullGap = (parts) => top(fit({ ...parts, hull: 'teardrop' })) / top(fit({ ...parts, hull: 'digger' })) - 1;
-  const ratingGap = (parts) => podRating(fit({ ...parts, hull: 'teardrop' })) - podRating(fit({ ...parts, hull: 'digger' }));
-  if (!(hullGap(strong) > hullGap({}) + 0.01 && hullGap({}) > hullGap(modest))) errors.push(`a sleek hull doesn't pull further away with better engines (${[modest, {}, strong].map((p) => hullGap(p).toFixed(3)).join(' / ')})`);
-  if (!(ratingGap(strong) > ratingGap(modest) + 15)) errors.push(`bulk isn't in the rating (${ratingGap(modest)} / ${ratingGap(strong)})`);
-  if (bulkDrag(podBuild(fit({ hull: 'digger' })), 80) !== 0 || bulkDrag(podBuild(ref), 130) !== 0) errors.push('bulk costs a slow pod, or the stock one');
-  for (const [id, part] of Object.entries(PARTS.hull)) if ((part.stats.bulk ?? 0) < -0.5) errors.push(`${id} is sleeker than the rule goes (bulkDrag in podBuild.js)`);
+  // The wall of air: nothing under it, and past it the good engines go to waste. So the hulls are close on modest parts,
+  // and on the best ones each league's are a clear step above the last's: that is what makes a machine go out of date.
+  const modest = { engines: 'pitpony', compressor: 'low', nozzle: 'plain' }, strong = { engines: 'straight8', compressor: 'high', intakes: 'ram', nozzle: 'vortex', fins: 'none' };
+  const steps = [['faithful', 'tractor'], ['turret', 'tug', 'digger'], ['redline', 'chopper'], ['tourer', 'bubble', 'teardrop']];
+  const ratesOn = (parts) => steps.map((hulls) => hulls.map((hull) => podRating(fit({ ...parts, hull }))));
+  const spread = (parts) => { const all = ratesOn(parts).flat(); return Math.max(...all) - Math.min(...all); };
+  if (!ratesOn(strong).every((step, i, all) => !i || Math.min(...step) > Math.max(...all[i - 1]) + 5)) errors.push(`on the best parts the hulls aren't a step apart by league (${ratesOn(strong).map((step) => step.join(' ')).join(' / ')})`);
+  if (!(spread(strong) > 2 * spread(modest))) errors.push(`the hulls are ${spread(modest)} points apart on modest parts and ${spread(strong)} on the best`);
+  const past = 5, wallOf = (spec) => TUNING_DEFAULTS.wallSpeed * podBuild(spec).wall;
+  if (wallDrag(podBuild(ref), wallOf(ref) - 1) !== 0 || !(wallDrag(podBuild(ref), wallOf(ref) + past) > 0)) errors.push('the wall of air is not where the hull says');
   // Intakes, nozzles, hulls and fuel tanks each trade one thing for another.
   const statOf = (parts) => podStats(fit(parts));
   const cone = statOf({ intakes: 'cone' }), screen = statOf({ intakes: 'screen' }), scoop = statOf({ intakes: 'scoop' });
@@ -2658,7 +2661,8 @@ function lotChecks() {
   for (let seed = 1; seed <= 60; seed++) {
     const league = seed % 5, target = limits[league] - seed % 40, racer = seed % 3 ? null : RACERS[seed % RACERS.length];
     const from = racer && { kit: KITBASHES[racer.kit], paint: racer.paint }, { name, spec, makers } = mash(seed, { target, league, from }), { kit, parts } = spec;
-    check(Math.abs(ratingAsNew(spec) - target) <= 4, `machine ${seed} rates ${ratingAsNew(spec)}, not ${target}`);
+    const reach = Math.min(target, sensibleRating(PARTS.hull[parts.hull].maker));      // a hull that is out of date in its league only goes so high
+    check(Math.abs(ratingAsNew(spec) - reach) <= 4, `machine ${seed} rates ${ratingAsNew(spec)}, not ${reach}`);
     check(new Set(makers).size === 3 && PARTS.hull[parts.hull].maker === makerOfBody(kit.body) && kit.engines[0].intake !== kit.engines[1].intake, `machine ${seed} is not a mix, or has a cockpit that isn't its hull`);
     check(SLOT_KEYS.every((slot) => parts[slot] === 'none' || isSold(slot, parts[slot])) && text(sanitizeSpec(json(spec))) === text(spec), `machine ${seed} is not safe to race`);
     check(name.length <= 24 && (!racer || (kit.body === from.kit.body && spec.livery.number === racer.number)), `machine ${seed} has too long a name, or isn't the racer's`);

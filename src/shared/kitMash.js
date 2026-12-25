@@ -15,6 +15,8 @@ import { sanitizeSpec } from './podPresets.js';
 import { MAKER_HULLS, makerOfBody } from './kitbash.js';
 import { PIECES_BY, ROOFS } from './kitPieces.js';
 import { improve, misfit } from './partPicker.js';
+import { rivalParts, RIVAL_SEED, TOP_RUNG } from './rivalPods.js';
+import { ratingAsNew } from './podBuild.js';
 import { newPrice, rng } from './garage.js';
 
 /** The makers from the cheapest and roughest to the finest: which end a machine is from goes by the league. */
@@ -23,6 +25,19 @@ const ROUGH_TO_FINE = ['backyard', 'garrison', 'shipyard', 'deepcut', 'boneyard'
 const SLACK = 3;
 /** What a part costs in the search: one of the machine's own three makers, or anybody else's, a whim, and its price: this many credits for 1 point, by league. */
 const OURS = -1.5, OTHERS = 1, WHIM = 2.5, CREDITS = [350, 700, 1100, 1500, 2000];
+
+/** How far under the best its hull can do a machine stops: the last few points cost more than anybody would put into it. */
+const SHORT_OF_BEST = 10;
+/** @type {Map<string, number>} */
+const reach = new Map();
+/** The most it makes sense for a machine on a maker's hull to rate, whatever the league: every hull goes out of date (podBuild.js wallDrag). */
+export function sensibleRating(/** @type {string} */ maker) {
+  if (!reach.has(maker)) {
+    const rolls = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED]));
+    reach.set(maker, ratingAsNew(sanitizeSpec({ parts: rivalParts(maker, TOP_RUNG), rolls })) - SHORT_OF_BEST);
+  }
+  return /** @type {number} */ (reach.get(maker));
+}
 
 /** Paint that looks well together, however it came about: [cockpit, left engine, right engine, accent, trim]. */
 const PAINTS = [
@@ -67,7 +82,7 @@ export function mashName(seed, { league = 0, from = null }) {
 /**
  * A machine. Returns { name, spec, makers }: spec is safe to race, with its parts as new, and has its recipe (kitPieces.js)
  * in spec.kit. makers: whose cockpit, left engine and right engine.
- *   target  what it should rate with new parts. It ends up within a few points
+ *   target  what it should rate with new parts. It ends up within a few points, or as near as its hull sensibly goes
  *   league  0 to 4: how fine its makers are
  *   from    { kit, paint }: what it was before, if it was somebody's. It keeps their cockpit, colours and number, and one engine
  * @param {number} seed
@@ -84,13 +99,14 @@ export function mash(seed, { target, league = 0, from = null }) {
   const specOf = (/** @type {any} */ parts, /** @type {any} */ more = {}) => sanitizeSpec({ parts, rolls, ...more });
   const whims = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, Object.fromEntries(Object.keys(PARTS[slot]).map((id) => [id, r() * WHIM]))]));
   const theirs = Object.keys(PARTS.engines).filter((id) => PARTS.engines[id].maker === second && isSold('engines', id));
+  const goal = Math.min(target, sensibleRating(first));
   const parts = improve({ ...BASE_PARTS, hull: MAKER_HULLS[first], engines: pick(theirs) }, (tried) => SLOT_KEYS.reduce((sum, slot) => {
     const id = tried[slot], { maker } = PARTS[slot][id];
     if (slot === 'hull' || id === 'none') return sum;
     // The engines are the second maker's if at all possible: they are most of what there is to see.
     const whose = slot === 'engines' ? (maker === second ? -4 : 2) : makers.includes(maker) ? OURS : OTHERS;
     return sum + whose + newPrice(slot, id) / CREDITS[league] + whims[slot][id];
-  }, misfit(specOf(tried), target, SLACK)));
+  }, misfit(specOf(tried), goal, SLACK)));
 
   const [cockpit, left, right, accent, trim] = pick(PAINTS), base = from?.paint.base ?? cockpit;
   // A standard part takes after its engine, as on any machine (client/makerLooks.js). A stock engine has no look, so there it is the second maker's.

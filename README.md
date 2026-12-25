@@ -567,19 +567,19 @@ A frame is a **hull** with **one part in each of eight slots**: engines, compres
 
 The hull is the cockpit and everything that ties it to its engines (engine spacing, tethers, coupling, distance). It sets how heavy, tough and slippery the frame is, and each does one thing no other does:
 
-| Hull | Maker | What it is for | The catch | Price | Pace, stock parts | Pace, best parts |
-|---|---|---|---|---|---|---|
-| Redline | Stock | The baseline | | 770 cr | 0 | 0 |
-| Tractor seat | Backyard | Every one is different, some are gems | You get what you get | 440 cr | 0.5% slower | 1.7% slower |
-| Gun turret | Garrison | Shoves rivals, and isn't shoved | Heavy | 1,700 cr | 1.5% slower | 2.5% slower |
-| Tug wheelhouse | Shipyard | Rough ground slows and batters it 60% less | Blunt | 1,500 cr | 1.3% slower | 2.6% slower |
-| Digger cab | Deepcut | Takes far less damage, engines too | Slowest | 1,900 cr | 2.0% slower | 3.4% slower |
-| Helicopter cabin | Airfield | Steers in the air, lands straight | A bit fragile | 2,500 cr | 0.2% quicker | 0.1% slower |
-| Grand tourer | Coachbuilder | A far stronger tow in a slipstream | A bit fragile | 4,500 cr | 1.3% quicker | 2.0% quicker |
-| Glass bubble | Lab | Turns on a coin | Shatters | 6,000 cr | 2.0% quicker | 2.3% quicker |
-| Teardrop | Vellani | Least drag | Fragile | 6,650 cr | 3.3% quicker | 4.8% quicker |
+| Hull | Maker | What it is for | The catch | Wall of air | Price | Pace, stock parts | Pace, best parts |
+|---|---|---|---|---|---|---|---|
+| Redline | Stock | The baseline | | 728 km/h | 770 cr | 0 | 0 |
+| Tractor seat | Backyard | Every one is different, some are gems | You get what you get | 641 km/h | 440 cr | 2.1% slower | 5.6% slower |
+| Gun turret | Garrison | Shoves rivals, and isn't shoved | Heavy | 670 km/h | 1,700 cr | 2.0% slower | 4.0% slower |
+| Tug wheelhouse | Shipyard | Rough ground slows and batters it 60% less | Blunt | 670 km/h | 1,500 cr | 1.7% slower | 3.8% slower |
+| Digger cab | Deepcut | Takes far less damage, engines too | Heavy | 673 km/h | 1,900 cr | 2.2% slower | 3.9% slower |
+| Helicopter cabin | Airfield | Steers in the air, lands straight | A bit fragile | 717 km/h | 2,500 cr | 0.2% quicker | 0.3% slower |
+| Grand tourer | Coachbuilder | A far stronger tow in a slipstream | A bit fragile | 772 km/h | 4,500 cr | 1.0% quicker | 2.1% quicker |
+| Glass bubble | Lab | Turns on a coin | Shatters | 768 km/h | 6,000 cr | 2.1% quicker | 2.6% quicker |
+| Teardrop | Vellani | Least drag | Fragile | 786 km/h | 6,650 cr | 2.6% quicker | 3.5% quicker |
 
-Pace is the average over 16 tracks for a Hard AI alone, against a Redline on the same parts. The gap grows with the engines because bulk only counts at speed (section 5.9); on Yard League parts it is 1.6% slower for the Digger cab and 2.3% quicker for the Teardrop. The Tractor seat is a middling one. Some hulls are never sold: Old Faithful (the frame you start with), the Citadel, Mole and Manta (the frames makers lend) and each legendary frame's own.
+Pace is the average over 11 tracks for a Hard AI alone, against a Redline on the same parts. The wall of air is the speed where drag starts to climb steeply (section 5.9), so the gap grows with the engines: on Yard League parts the Digger cab is 1.6% slower and the Teardrop 2.1% quicker. That is what makes a hull go out of date. On the sort of money each league pays, a kitbash hull is at home in the Yard League, a stretch in the Territory Series and off the pace above that, while a Tourer, Bubble or Teardrop carries on into the Grand Circuit. The Tractor seat is a middling one. Some hulls are never sold: Old Faithful (the frame you start with), the Citadel, Mole and Manta (the frames makers lend) and each legendary frame's own.
 
 Parts come from eight makers (working names): **Garrison Works** (Old Dominion surplus: tough, forgiving red line, heavy), **Vellani Corsa** (racing house: fast and light, but hot and fragile), **Deepcut Mining Co.** (industrial: runs cool, shrugs off hits, slow to spool and slow on top) **Backyard** (scrap), **the Shipyard** (cheap, strong and heavy), **the Airfield** (retired aircraft: slippery and thrifty), **the Coachbuilder** (made by hand: smooth and quick to answer) and **the Lab** (the most of everything, and fragile). A Backyard part's stats are **rolled once when you fit it**, within a wide range, so one is a gem and the next a dud; there are no random faults in a race. The stock parts are the baseline, with a slightly better one in every slot to start on.
 
@@ -638,7 +638,7 @@ The keys in brackets go straight to a place:
 
 **What a part would do** is spelled out before you fit or buy it: for your frame as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your frame show the before and after. Fitting it says the same again.
 
-**Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500, the best build on a Digger cab about 590 and on a Teardrop about 650, the frame you start with 423 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), counts bulk by how fast the frame is (5.9), and gets a frame's average over all the tracks right to about 1%, but a frame can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
+**Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500, the best build on a Digger cab about 555 and on a Teardrop about 620, the frame you start with 421 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), counts the wall of air by how fast the frame is (5.9), and gets a frame's average over all the tracks right to about 1%, but a frame can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
 
 **Test runs:** you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap on each track, so you can try a part and see what it did. They are free at **Mirror Lake Oval**, where every career starts, and at your **home track**. Anywhere else charges for each visit (section 5.8.3). On a track with a pit lane you pull out of your pit box, and the first lap counts from the line.
 
@@ -822,7 +822,7 @@ The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the used lo
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
 
-- **Bulk:** every hull is so big in the air next to the Redline, from the Digger cab (+50%) to the Teardrop (-30%). It does nothing up to 665 km/h. Above that a bulky frame meets more and more drag and a sleek one less and less than it would have, so with the same big engines the sleek one keeps pulling and the big rig hits a wall of air, with its fuel burnt for nothing. On Yard League parts it hardly counts.
+- **Wall of air:** every hull has a speed where the air turns into a wall, from 641 km/h for the Tractor seat to 728 for the Redline and 786 for the Teardrop. Under it nothing happens. Past it drag climbs steeply, with the square of the speed over it, so more engine buys less and less and the fuel is burnt for nothing. With modest engines a big rig and a sleek one are close; with race engines the sleek one keeps pulling and the big rig doesn't.
 - **Slipstream (tow):** a frame going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a frame at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the vents jammed open, heat 0.46 dead behind against 0.29 alone; the cooler opens its vents and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the frame, and it gets half a second to recover before it can stall again. Tucked right in beside their cockpit it is no likelier than nose to tail. Smoke from a damaged frame ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
@@ -877,7 +877,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 | Handling | Drag (speed) | 0.004 | High-speed drag. Mostly sets top speed |
 | Handling | Turn drag | 0.06 | Extra drag per unit of rotation speed. How much a corner costs |
 | Handling | Frame build effect | 1 | How much a frame's shape changes its handling (section 5.8). 0 = every frame the same |
-| Aero | Bulky frames: drag at speed / from speed | 0.007 / 95 | Drag a frame twice as bulky as the Redline gains for each unit/s above the speed it starts at (5.9). A sleek frame saves it |
+| Aero | Wall of air: drag past it / from speed | 0.0025 / 104 | Extra drag for each unit/s past the wall, squared, and the speed where the Redline meets it (5.9). Other hulls meet it sooner or later |
 | Aero | Slipstream: drag saved | 0.2 | Drag taken off right in the slipstream of a fast frame |
 | Aero | Slipstream: length / width behind / spread | 60 / 3.5 / 0.08 | How far back it reaches, its half width just behind, how much wider per unit back |
 | Aero | Slipstream: from speed / full after | 20 / 50 | A frame slower than 20 leaves none; full strength 50 faster than that |
@@ -956,7 +956,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
 
-Top speed at defaults is about 95 sim units per second (shown as about 665 km/h), or about 119 (830 km/h) on afterburner.
+Top speed at defaults is about 95 sim units per second (shown as about 665 km/h), or about 110 (770 km/h) on afterburner.
 
 **Suggested test order:** spool up and spool down speed first (they decide how heavy the frame feels and how quickly steering bites), then sideways grip and spin damping, then turn gain and split depth, then turn drag, afterburner and heat. Leave fuel until last.
 

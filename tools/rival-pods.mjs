@@ -72,6 +72,9 @@ import { MAKER_HULLS } from './kitbash.js';
 /** The roll of a rival's Backyard parts. */
 export const RIVAL_SEED = ${SEED};
 
+/** The top of every ladder. A hull that is out of date before then has the best it can do there. */
+export const TOP_RUNG = ${RUNGS.at(-1)};
+
 /** @type {Record<string, Record<number, string>>} */
 const LADDERS = {
 ${lines.join('')}};

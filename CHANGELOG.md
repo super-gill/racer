@@ -8,15 +8,16 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 ## [0.100.0] - 2026-12-25
 
 ### Added
-- **Bulk.** Every hull is so big in the air, and above 665 km/h that starts to count: a bulky frame hits a wall of air and a sleek one keeps pulling, more so the faster they go. On Yard League parts it hardly matters. With the best engines a Digger cab and a Teardrop are now about 8% apart, where they were 3%
-- Hull cards and part comparisons show a hull's bulk
+- **The wall of air.** Every hull has a speed where the air turns into a wall, and past it more engine buys less and less. A tractor seat meets it at 641 km/h, the Redline at 728 and a Teardrop at 786. Modest engines hardly notice; race engines on a big rig are mostly wasted
+- **Frames go out of date a league at a time.** A kitbash is at home in the Yard League, a stretch in the Territory Series and falls further back in each league after that, so you move to a purpose-built machine bit by bit. Nothing is banned
+- Hull cards and part comparisons show the speed where a hull meets its wall of air
 
 ### Changed
-- Frame ratings count bulk, by how fast the frame is. Bulky frames rate up to about 20 points lower than before and sleek ones up to about 15 higher, so a sleek one built right up to its league's limit may need a milder part before its next race
-- Rivals have new parts, so that each league is as quick as it was
-- The best frame you can build is quicker, and no parts will take a bulky one to the front of the Grand Circuit
-- The legendary frames have bulk too: the Kettle and Bath Night are big, the others sleek
-- Machines on the used lot come with other parts than before. Ones you own stay as they are
+- Top speed on the afterburner is lower: about 770 km/h for a stock frame, where it was 830. Without the afterburner a stock frame is as quick as it was
+- Frame ratings count the wall of air, by how fast the frame is. The best a Digger cab can rate is about 555, down from 610, and a Teardrop about 620, down from 635
+- Rivals have new parts to suit, and a rival on an out-of-date hull stops at the best that hull can do
+- The legendary frames have walls of their own: the Kettle's and Bath Night's come early, the others' late
+- Machines on the used lot come with other parts than before, and are not built past what their hull can use. Ones you own stay as they are
 
 ## [0.99.1] - 2026-12-25
 
