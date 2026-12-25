@@ -10,7 +10,7 @@ import { SLOTS, PARTS } from '../shared/parts.js';
 import { SHOPS, catalogue, findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
 import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
-import { buildLocked, canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
+import { canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
@@ -55,11 +55,10 @@ export function shopPage(career) {
 }
 
 const slotRow = () => row('shopslot', [['all', 'Everything'], ...SLOTS], shop.slot);
-const lockedNote = (career) => (buildLocked(career) ? '<div class="notice">Your build is locked until this championship ends. You can buy parts for the rack, and fit one that gets your pod back within the entry rules.</div>' : '');
 
 /** The front page: the shops, or everything there is for one slot. */
 function indexPage(career) {
-  const head = `<div class="masthead"><div class="name">The Parts Index</div><div class="slogan">Every shop on the plain, on one page</div></div>${lockedNote(career)}<h2>What do you need?</h2>${slotRow()}`;
+  const head = `<div class="masthead"><div class="name">The Parts Index</div><div class="slogan">Every shop on the plain, on one page</div></div><h2>What do you need?</h2>${slotRow()}`;
   if (shop.slot !== 'all') {
     const offers = offersFor(career, shop.slot);
     return `${head}<h2>${escapeHtml(slotName(shop.slot))}: ${offers.length} for sale, cheapest first</h2><div class="goods">${offers.map((o) => goods(career, o)).join('')}</div>`;
@@ -73,7 +72,7 @@ function indexPage(career) {
 function makerPage(career, maker) {
   const { name, slogan, about } = SHOPS[maker], offers = inSlot(catalogue(maker));
   return `<div class="masthead"><div class="name">${escapeHtml(name)}</div><div class="slogan">${escapeHtml(slogan)}</div></div>
-    <p class="about">${escapeHtml(about)} ${catalogue(maker).every((o) => o.slot === 'hull') ? '' : 'All parts new. '}Delivered while you wait.</p>${lockedNote(career)}${slotRow()}
+    <p class="about">${escapeHtml(about)} ${catalogue(maker).every((o) => o.slot === 'hull') ? '' : 'All parts new. '}Delivered while you wait.</p>${slotRow()}
     <div class="goods">${offers.map((o) => goods(career, o)).join('') || '<p class="about">Nothing in our range for that. Try the parts index.</p>'}</div>`;
 }
 
@@ -82,7 +81,7 @@ function yardPage(career) {
   // Left over from the engine bench. While that is shut, this is the only place to get anything for them.
   const pieces = ENGINE_BENCH.open || !['all', 'engines'].includes(shop.slot) ? [] : career.pieces;
   return `<div class="masthead"><div class="name">The Junk Yard</div><div class="slogan">Small ads. New ones every ${SHOP_RESTOCK_RACES} career races, next in ${n}</div></div>
-    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${lockedNote(career)}${slotRow()}
+    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${slotRow()}
     <div class="goods">${ads.map((o) => goods(career, o)).join('') || '<p class="about">No ads for that. Race to bring in new ones, or try the parts index.</p>'}</div>
     <h2>Sell your spares</h2><div class="goods">${spares.map((it) => `<div class="card-part slim">${partHead(it)}<button data-do="sell" data-id="${it.id}">Sell · ${credits(sellPrice(it))}</button></div>`).join('')
       + pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${Math.round(p.cond * 100)}%</div><button data-do="piecesell" data-id="${p.id}">Sell · ${credits(sellPrice(p))}</button></div>`).join('')
@@ -96,10 +95,10 @@ function basketPage(career) {
   if (!offers.length) return `${head}<p class="about">Empty. Add parts from any shop to see what they would do together.</p>`;
   const twice = new Set(offers.map((o) => o.slot)).size < offers.length;
   const after = basketSpec(career), off = short > 0 ? ' disabled' : '';
-  return `${head}${lockedNote(career)}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
+  return `${head}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
       <tr class="total"><td colspan="2">Total</td><td>${credits(total)}</td><td></td></tr></table>
-    <div class="card-part" data-preview="basket"><div class="against">All of it on your pod:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
-    ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the pod, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
+    <div class="card-part" data-preview="basket"><div class="against">All of it on your frame:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
+    ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the frame, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
     <button class="buy" data-do="orderfit"${off || (offers.some((o) => canFit(career, o.slot, o)) ? '' : ' disabled')}>Order and fit</button> <button data-do="order"${off}>Order for the rack</button>`;
 }
 
@@ -116,11 +115,11 @@ function goods(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
   const hull = o.slot === 'hull', net = hull ? tradePrice(career, o) : o.price;                        // a hull is traded in, never put on the rack
   const short = net > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
-  const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your pod, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
+  const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your frame, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
   const ad = used ? adText(o) : null, wreck = o.wreck ? `<div class="have">Its ${o.wreck} is good, the rest is scrap. For the engine bench</div>` : '';
   return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
     <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
-    <div class="against">${escapeHtml(slotName(o.slot))}, on your pod:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
+    <div class="against">${escapeHtml(slotName(o.slot))}, on your frame:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
     <div class="buttons">${hull ? `<button class="buy" data-do="trade" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}</button>`
       : `<button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
     <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>`}${short ? `<span class="sub"> ${credits(net - career.credits)} short</span>` : ''}</div></div>`;
@@ -135,7 +134,7 @@ function order(career, ids, fit) {
   shop.basket = shop.basket.filter((id) => !ids.includes(id));
   if (fit) for (const it of result.items) fitPart(career, it.slot, it.id);
   const on = result.items.filter((it) => career.fitted[it.slot] === it.id).length;
-  return { ...result, text: `${result.text}. ${on === result.items.length ? 'On the pod' : on ? `${on} on the pod, the rest on the rack` : 'On the rack'}` };
+  return { ...result, text: `${result.text}. ${on === result.items.length ? 'On the frame' : on ? `${on} on the frame, the rest on the rack` : 'On the rack'}` };
 }
 
 /**

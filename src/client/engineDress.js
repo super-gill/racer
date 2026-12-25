@@ -438,7 +438,9 @@ export function dressEngine(spec, side, looks, { radius, back, front, finFront, 
   }
   if (only.includes('tank')) TANKS[looks.tank]?.(tank, place);
   if (only.includes('detail')) DETAIL[looks.detail]?.(small, place);
-  if (looks.bits) placeBits(big, looks.bits, { base, accent: livery?.accent ?? 0xe8e2d2 });
+  // Clear of the fins, the vents and the intake, and of the air brakes if there is room ahead of them.
+  const ahead = front - hiddenBy(looks.intake, spec) * e.length, behind = ahead - brakeFront > 0.7 ? brakeFront : finFront;
+  if (looks.bits) placeBits(big, looks.bits, { base, accent: livery?.accent ?? 0xe8e2d2 }, [Math.min(behind, ahead), ahead]);
   const group = new THREE.Group(), fine = small.build();
   const add = (kit, slot) => { const g = kit.build(); if (!merged) g.userData.slot = slot; group.add(g); };
   add(big, 'intakes');

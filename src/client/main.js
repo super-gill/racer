@@ -47,7 +47,7 @@ import { $ } from './dom.js';
 import { client, usesMouse } from './state.js';
 import { makeRoom } from './podRig.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
-import { startRace, startSeasonEvent, goHangar, raceFromHangar, startChallenge, backToMenu } from './soloRace.js';
+import { startRace, startSeasonEvent, goHangar, startTestRun, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
 import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
@@ -73,13 +73,12 @@ setFollowed(client.localPod);
 addEventListener('resize', onResize);
 onResize();
 
-$('title-name').textContent = GAME_TITLE;
+$('title-name').textContent = GAME_TITLE.toUpperCase();
 $('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
 initMainMenu();
 initHangar({
-  race: (pick) => raceFromHangar(pick),
-  testRun: (id, pod) => raceFromHangar({ track: id, pod }, true),
+  testRun: (id, pod) => startTestRun(id, pod),
   seasonRace: (pod) => startSeasonEvent(pod),
   challenge: (id) => startChallenge(id),
   leave: () => backToMenu(),
@@ -123,7 +122,7 @@ function frame(now) {
   // Never below 0: the first frame's time can be from before the page finished loading.
   const dt = clamp((now - lastTime) / 1000, 0, 0.1);
   lastTime = now;
-  padButtons();
+  padButtons(dt);
   handleCommands();
   updateMouse(dt, mouseWanted(), client.controlMode === 'mouse' ? tuning.mouseSelfCentre : 0);
   updateSteerRate();

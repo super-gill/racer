@@ -41,6 +41,7 @@
 /* A part: fitted, on the rack or for sale. */
 .card-part { border: 1px solid var(--hud-line); padding: 9px 11px 10px; margin-bottom: 8px; line-height: 1.45; background: rgba(0, 0, 0, 0.22); }
 .card-part:hover, .card-part.picked, .card-part:focus-within { border-color: var(--hud-fg); }
+#hangar button.small + .card-part { margin-top: 10px; }
 .card-part.fitted { background: rgba(255, 207, 138, 0.07); }
 #hangar .part-name { color: #fff2dc; font-size: 14px; }
 #hangar .maker { color: var(--hud-dim); font-size: 10px; border: 1px solid var(--hud-line); padding: 0 4px; vertical-align: 1px; }
@@ -57,6 +58,16 @@
 #hangar .card-part.slim button { margin: 0; }
 #hangar .track-row { margin-top: 6px; }
 #hangar .tags { color: var(--hud-fg); opacity: 0.8; }
+/* The season's calendar: a bar with a step for each event, then the list. */
+.season-bar { display: flex; gap: 3px; margin: 10px 0 8px; }
+.season-bar i { flex: 1; height: 8px; align-self: flex-end; background: rgba(255, 207, 138, 0.18); }
+.season-bar i.ranked { height: 14px; }
+.season-bar i.cup { flex: 2; height: 20px; }
+.season-bar i.done { background: var(--hud-dim); }
+.season-bar i.now { background: var(--hud-fg); }
+#hangar .calendar td.open { color: var(--hud-dim); }
+#hangar .calendar tr:not(.done) td:is(.cup, .ranked) { color: #fff2dc; }
+#hangar .calendar td:last-child { white-space: nowrap; }
 #hangar .times { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
 #hangar .times td { padding: 3px 0; color: var(--hud-dim); }
 #hangar .times td:last-child { text-align: right; color: #fff2dc; }
@@ -270,3 +281,17 @@
 #hangar:has(#hangar-panel.show) #hangar-tour { left: 386px; right: 320px; width: auto; max-width: 460px; }
 #hangar #hangar-tour h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: 0; color: var(--hud-fg); }
 #hangar #hangar-tour button { margin: 2px 8px 0 0; padding: 8px 18px; font-size: 14px; }
+
+/* On foot: what is in front of you and the button for it, a dot to aim with, and the controls. The keys or the
+   controller's buttons are named, whichever you last touched. */
+#hangar .pad-only, #hangar.on-pad .key-only { display: none; }
+#hangar.on-pad .pad-only { display: inline; }
+#hangar.on-pad div.pad-only { display: block; margin-bottom: 8px; }
+#hangar-bar button b { font-weight: normal; color: var(--hud-dim); }
+#hangar.on-foot #hangar-stats { display: none; }
+#hangar-dot, #hangar-use, #hangar-help { display: none; position: absolute; left: 50%; }
+#hangar.on-foot.aiming #hangar-dot { display: block; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(255, 242, 220, 0.75); box-shadow: 0 0 3px #000; }
+#hangar.on-foot #hangar-use.show { display: block; bottom: 104px; transform: translateX(-50%); padding: 10px 18px; font-size: 18px; color: #fff2dc; white-space: nowrap; background: rgba(24, 16, 10, 0.92); border: 1px solid var(--hud-fg); }
+#hangar-use > b { margin-right: 12px; padding: 2px 9px; font-size: 14px; font-weight: normal; color: #20140a; background: var(--hud-fg); }
+#hangar-use span { margin-left: 8px; font-size: 13px; color: var(--hud-dim); }
+#hangar.on-foot #hangar-help { display: block; bottom: 66px; transform: translateX(-50%); padding: 3px 10px; color: #e8d9c0; white-space: nowrap; background: rgba(24, 16, 10, 0.6); }

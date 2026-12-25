@@ -15,6 +15,8 @@ import { Pod } from './pod.js';
 import { applyHumanInput } from './levers.js';
 import { aiDrive, checkAiStuck, DEFAULT_DIFFICULTY, sanitizeDifficulty } from './ai.js';
 import { stepPodPhysics, stepDeadPod, collideWithTrack, collideWithObstacles, collidePods } from './physics.js';
+import { stepGive } from './podGive.js';
+import { updateTangles } from './tangle.js';
 import { emit } from './events.js';
 import { FUEL_MAPS } from './fuelMap.js';
 import { sanitizeHeatTarget } from './flaps.js';
@@ -204,8 +206,11 @@ export function simStep(dt, inputs = new Map()) {
     else if (pod.fuel <= 0 && pod.finished && pod.state === 'racing') pod.settleAfterFinish();
   }
 
+  if (raceStarted()) updateTangles(pods, dt);
+
   for (const pod of pods) {
     if (pod.state === 'crashed') continue;
+    stepGive(pod, dt);
     updateProgress(pod, collideWithTrack(pod, raceStarted()));
     if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted(), race.time);
     // Out of fuel and rolled to a stop short of the finish.
