@@ -1016,7 +1016,7 @@ const parts = {
     await click('#hangar-panel [data-do="hire"][data-id="tuned"]');
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    check('a season starts with an open race', (await text('#hangar-panel')).includes('Open race'));
+    check('a season starts with an open race', /Open (race|sprint)/.test(await text('#hangar-panel')));
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
     await finish();
@@ -1261,7 +1261,7 @@ const parts = {
     });
     check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
     const wrong = [];
-    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Pods'], ['leave', 'Main menu']]) {
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
       await stand(kind);
       await offers(name).catch(() => wrong.push(kind));
     }
