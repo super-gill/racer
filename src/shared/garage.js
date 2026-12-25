@@ -50,7 +50,10 @@ export const SHOP_WRECKS = 2;
 /** What a new part costs, before its maker: the engines are the big buy. Hulls have prices of their own (parts.js). */
 const SLOT_PRICE = { engines: 900, compressor: 500, intakes: 350, nozzle: 450, flaps: 300, airBrakes: 250,
   fins: 250, tank: 200 };
-/** Makers: Vellani's racing parts are the ones to save up for, Backyard scrap is cheap. */
+/**
+ * Makers: Vellani's racing parts are the ones to save up for, Backyard scrap is cheap. A part with a price of its own
+ * (parts.js) goes by that, so that every slot has steps up from cheap to dear. The makers not listed price everything.
+ */
 const MAKER_PRICE = { stock: 0.6, garrison: 1.8, deepcut: 2, vellani: 7, backyard: 0.45 };
 /** The other makers' parts that every stock pod comes with (BASE_PARTS): made by the thousand, so cheap. */
 const STANDARD_PRICE = 0.9;
@@ -149,7 +152,7 @@ export function rng(seed) {
 }
 
 /** How often each maker turns up in the junk yard: mostly scrap and surplus, a racing part now and then. */
-const YARD_MIX = { backyard: 4, stock: 2.5, garrison: 2.5, deepcut: 2.5, vellani: 1, shipyard: 1.5, boneyard: 1, coach: 0.6, lab: 0.6 };
+const YARD_MIX = { backyard: 5, stock: 2.5, garrison: 2.5, deepcut: 2.5, vellani: 1, shipyard: 1.5, boneyard: 1, coach: 0.6, lab: 0.6 };
 
 /**
  * A fresh page of ads for the junk yard: SHOP_SIZE used parts, at least one for every slot, from any maker, at

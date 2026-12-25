@@ -26,7 +26,7 @@ import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POIN
 import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
-import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats } from '../src/shared/parts.js';
+import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -1255,7 +1255,15 @@ function entryRuleChecks() {
   // Prices: racing parts are dear, what a stock pod comes with is not, and a gem costs more than a dud.
   const price = Garage.newPrice, byRating = (roll) => podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, engines: 'frankenjet' }, rolls: { engines: roll } })),
     rolls = Array.from({ length: 200 }, (_, i) => i * 40 + 1).sort((a, b) => byRating(a) - byRating(b));
-  check(price('engines', 'strada') === 6300 && price('airBrakes', 'petals') < 300 && price('engines', 'warden') < price('engines', 'strada') / 3, 'the makers are not priced as planned');
+  // In every slot but the air brakes, where it is a matter of feel, there are steps up from a stock pod's part: the first of them
+  // cheap, and none more than about three times the price of the one before it.
+  for (const slot of SLOT_KEYS.filter((k) => !['hull', 'airBrakes'].includes(k))) {
+    const better = Object.keys(PARTS[slot]).filter((id) => isSold(slot, id) && !PARTS[slot][id].roll
+      && podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, [slot]: id } })) > podRating(PRESETS['Redline Special'])).map((id) => price(slot, id)).sort((a, b) => a - b);
+    check(better[0] <= 700 && better.length >= 5, `${slot}: the first step up costs ${better[0]} cr, of ${better.length}`);
+    check(better.every((p, i) => !i || p <= better[i - 1] * 3.2), `${slot}: a gap in the prices (${better})`);
+  }
+  check(price('engines', 'strada') === 5600 && price('airBrakes', 'petals') < 300 && price('engines', 'warden') < price('engines', 'strada') / 3, 'the makers are not priced as planned');
   check(price('engines', 'frankenjet', rolls.at(-1)) > 4 * price('engines', 'frankenjet', rolls[0]) && price('engines', 'frankenjet', rolls[0]) === price('engines', 'frankenjet'), 'a lucky roll is not priced');
   return errors.map((e) => `entry: ${e}`);
 }
@@ -1281,7 +1289,7 @@ function buildChecks() {
   // Every part names a known maker and stat, and every slot has a stock (neutral) part on the reference pod.
   for (const [slot, table] of Object.entries(PARTS)) {
     const sold = Object.values(table).filter((part) => !part.special && !part.made).length;
-    if (sold < 3 || sold > 9) errors.push(`${slot} has ${sold} parts, not 3 to 9`);
+    if (sold < 8 || sold > 14) errors.push(`${slot} has ${sold} parts, not 8 to 14`);
     for (const [id, part] of Object.entries(table)) {
       if (!MAKERS[part.maker]) errors.push(`${slot} ${id}: unknown maker ${part.maker}`);
       for (const key of [...Object.keys(part.stats), ...Object.keys(part.roll ?? {})]) if (!STAT_WORDS[key]) errors.push(`${slot} ${id}: unknown stat ${key}`);

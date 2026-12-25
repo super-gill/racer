@@ -10,6 +10,11 @@
  *   spray     blow-in doors, pulled inwards by the engine's own suction, under a fuel spray bar
  *   bleed     bleed doors: small hatches that snap right open
  *   rattle    three odd hatches that never shut quite the same way
+ *   twostage  two small NACA ducts in a row, the second opening after the first
+ *   seawater  short banks of thick slats, with a water pipe down the side
+ *   cowlflaps a few big petals off a transport plane
+ *   radiator  a long bank of narrow bright slats
+ *   coldplate rows of small slits, their covers sliding off one after another
  *
  * They sit over the hot end of the engine, between the nozzle and the front of the fins, where there is room on
  * every build. Looks only: what the vents do is in shared/flaps.js. Engine space: +X forward, +Y up, +Z right.
@@ -47,6 +52,12 @@ const DESIGNS = {
   shutters: (room, r) => ({ swing: 0.6, metal: 'paint', openings: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: room - 0.6, angle: i * 45 - 157.5, l: 0.5, w: r * 0.66 })) }),
   spray: (room, r) => ({ swing: -0.62, hingeBack: true, metal: 'cone', bar: true, openings: SIDES.flatMap((angle) => [0, 1].map((i) => ({ x: i * 0.6, angle, l: 0.44, w: r * 0.66 }))) }),
   bleed: (room, r) => ({ swing: 1.15, metal: 'cone', pipe: true, openings: SIDES.flatMap((angle) => [0, 1, 2].map((i) => ({ x: i * 0.43, angle, l: 0.28, w: r * 0.5 }))) }),
+  twostage: (room, r) => ({ part: true, metal: 'cone', openings: SIDES.flatMap((angle) => [0, 0.75].map((x) => ({ x, angle, l: 0.62, w: r * 0.56, shape: 'naca' }))) }),
+  seawater: (room, r) => ({ swing: 0.6, metal: 'cone', slats: 2, pipe: true, openings: SIDES.flatMap((angle) => [0, 0.72].map((x) => ({ x, angle, l: 0.56, w: r * 0.62 }))) }),
+  // Four, clear of the fins like the shutters.
+  cowlflaps: (room, r) => ({ swing: 0.42, metal: 'paint', openings: [-133, -LEAN, LEAN, 133].map((angle) => ({ x: 0, angle, l: Math.min(0.95, room), w: r * 1.05 })) }),
+  radiator: (room, r) => ({ swing: 0.95, metal: 'chrome', slats: 10, openings: SIDES.map((angle) => ({ x: 0, angle, l: Math.min(1.4, room), w: r * 0.6 })) }),
+  coldplate: (room, r) => ({ slide: 1.05, metal: 'chrome', openings: SIDES.flatMap((angle) => [-13, 13].flatMap((off) => [0, 1, 2, 3].map((i) => ({ x: i * 0.32, angle: angle + off, l: 0.15, w: r * 0.36 })))) }),
   rattle: (room, r) => ({ swing: 0.8, metal: 'rust', loose: true, openings: SIDES.flatMap((angle) => [[0, 0.34, 0.72, 0], [0.42, 0.22, 0.5, 4], [0.72, 0.4, 0.62, -5]]
     .map(([x, l, w, off]) => ({ x, angle: angle + off, l, w: r * w }))) }),
 };
