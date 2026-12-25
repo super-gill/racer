@@ -11,6 +11,7 @@
  *              screen                 true for a debris screen over the intake
  *              paint, accent, pattern in place of the livery's: this engine came off something else
  *              fat                    how fat it is next to what its part says (0.8 to 1.2)
+ *              slim                   true for a straight, narrow body, for a formula frame's cowl to go over
  *              bits                   what is bolted on, see client/kitBits.js
  *   bits     the same, on the cockpit
  */
@@ -418,16 +419,48 @@ export const PROTOTYPES = {
   comet: { name: 'Comet', maker: 'coach', body: 'comet', engines: { intake: 'comet', tank: 'coach', detail: 'coach' },
     livery: { base: '#4a1a40', accent: '#f0e4c4', trim: '#c9963a', pattern: 'plain', number: 1, font: 'race', metal: 0.4, wear: 0 } },
 };
+/** Formula frames: racers built for the top league and nothing else, one a maker and four from teams of their own (client/formulaBodies.js). Drawn, and on nobody yet. */
+/** @type {Record<string, any>} */
+export const FORMULA = {
+  stiletto: { name: 'Stiletto', maker: 'vellani', body: 'stiletto', engines: { intake: 'stiletto', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#a8101c', accent: '#f4f1ea', trim: '#152238', pattern: 'plain', number: 1, font: 'race', metal: 0.5, wear: 0 } },
+  halberd: { name: 'Halberd', maker: 'garrison', body: 'halberd', engines: { intake: 'halberd', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#4a5340', accent: '#ff5a2a', trim: '#14160f', pattern: 'plain', number: 6, font: 'stencil', metal: 0.3, wear: 0 } },
+  trapeze: { name: 'Trapeze', maker: 'lab', body: 'trapeze', engines: { intake: 'trapeze', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#f0f1ee', accent: '#f0c020', trim: '#1d1f22', pattern: 'plain', number: 12, font: 'stencil', metal: 0.2, wear: 0 } },
+  swallow: { name: 'Swallow', maker: 'coach', body: 'swallow', engines: { intake: 'swallow', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true, paint: '#d3d8db' },
+    livery: { base: '#1f5a3c', accent: '#f0e4c4', trim: '#c9963a', pattern: 'plain', number: 3, font: 'race', metal: 0.6, wear: 0 } },
+  swordfish: { name: 'Swordfish', maker: 'boneyard', body: 'swordfish', engines: { intake: 'swordfish', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#8cc4c0', accent: '#14283c', trim: '#1c1e22', pattern: 'plain', number: 8, font: 'stencil', metal: 0.4, wear: 0 } },
+  skimmer: { name: 'Skimmer', maker: 'shipyard', body: 'skimmer', engines: { intake: 'skimmer', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#1c3f78', accent: '#f0e6cc', trim: '#f0e6cc', pattern: 'plain', number: 5, font: 'race', metal: 0.35, wear: 0 } },
+  corebit: { name: 'Corebit', maker: 'deepcut', body: 'corebit', engines: { intake: 'corebit', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#f0b21a', accent: '#1b1916', trim: '#1a1814', pattern: 'plain', number: 4, font: 'stencil', metal: 0.3, wear: 0 } },
+  dragonfly: { name: 'Dragonfly', maker: 'backyard', body: 'dragonfly', engines: { intake: 'dragonfly', tank: 'coach', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#2c6e4a', accent: '#d8482a', trim: '#f0e6cc', pattern: 'plain', number: 10, font: 'race', metal: 0.2, wear: 0 } },
+  // Teams that build their own.
+  sidecar: { name: 'Sidecar', team: 'Crooked Mile Racing', body: 'sidecar', engines: { intake: 'sidecar', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#5a2a7a', accent: '#f0a030', trim: '#1a1410', pattern: 'plain', number: 21, font: 'race', metal: 0.4, wear: 0 } },
+  boxkite: { name: 'Box Kite', team: 'The Kite Club', body: 'boxkite', engines: { intake: 'boxkite', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#d8432c', accent: '#8fd0e0', trim: '#152238', pattern: 'plain', number: 30, font: 'race', metal: 0.2, wear: 0 } },
+  lantern: { name: 'Lantern', team: 'Lamplighters', body: 'lantern', engines: { intake: 'lantern', tank: 'coach', detail: 'formula', fat: 0.88, slim: true },
+    livery: { base: '#17181f', accent: '#e0a83a', trim: '#c9963a', pattern: 'plain', number: 15, font: 'race', metal: 0.5, wear: 0 } },
+  // Last year's Stiletto, with an engine off last year's Swallow.
+  hearsay: { name: 'Hearsay', team: 'Second Hand Racing', body: 'stiletto', paint: '#1a8a8a',
+    engines: [{ intake: 'stiletto', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true, paint: '#1a8a8a', accent: '#f04a8a' }, { intake: 'swallow', tank: 'coach', detail: 'formula', fat: 0.9, slim: true, paint: '#c8ccd0', accent: '#1a8a8a' }],
+    bits: [['blade', [-1.0, 0.62, 0], { size: 0.6, color: '#f04a8a' }]],
+    livery: { base: '#1a8a8a', accent: '#f04a8a', trim: '#101418', pattern: 'plain', number: 77, font: 'race', metal: 0.4, wear: 0.25 } },
+};
 /** Every pod drawn from its own list of pieces, by spec.kit. */
-export const KITS = { ...KITBASHES, ...PROTOTYPES };
+export const KITS = { ...KITBASHES, ...PROTOTYPES, ...FORMULA };
 /** The prototype a maker lends, or undefined. */
 export const prototypeOf = (/** @type {string | null | undefined} */ maker) => Object.keys(PROTOTYPES).find((id) => PROTOTYPES[id].maker === maker);
 
 /** Whose a cockpit is, for the ones that aren't called after their maker. */
 const FAMILY = Object.fromEntries(Object.entries({
-  garrison: ['scout', 'lorry', 'casemate', 'citadel'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron'], deepcut: ['skip', 'dumper', 'roller', 'mole'],
-  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian'],
-  shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub'], boneyard: ['chopper', 'airliner', 'trainer', 'dart'],
+  garrison: ['scout', 'lorry', 'casemate', 'citadel', 'halberd'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron', 'stiletto'], deepcut: ['skip', 'dumper', 'roller', 'mole', 'corebit'],
+  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle', 'dragonfly'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass', 'trapeze'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian', 'swallow'],
+  shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub', 'skimmer'], boneyard: ['chopper', 'airliner', 'trainer', 'dart', 'swordfish'],
 }).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])));
 /** The maker a cockpit (a kit's body) is one of. */
 export const makerOfBody = (/** @type {string} */ body) => FAMILY[body] ?? body;
