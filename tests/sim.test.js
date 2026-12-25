@@ -14,13 +14,16 @@ import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { formatTime, seededRandom } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
-import { fuelToFinish, podMass, stepPodPhysics, collideWithTrack, collideWithObstacles, collidePods } from '../src/shared/physics.js';
-import { podBars, barGap } from '../src/shared/podShape.js';
+import { podMass } from '../src/shared/podMass.js';
+import { fuelToFinish, stepPodPhysics, collideWithTrack, collideWithObstacles, collidePods } from '../src/shared/physics.js';
+import { podBars, barGap, tangled } from '../src/shared/podShape.js';
+import { aiKicks, updateTangles } from '../src/shared/tangle.js';
+import { mostGive, shareOf, stepGive } from '../src/shared/podGive.js';
 import { routes, shortcuts, ramps, obstacles, crossings, mainIndexFor, indexDelta, loadTrack, trackInfo, heatAt, N, track, raceLaps, roadAt, wallAt, insideRoute, nearestOnRoute, gates, pitLane, pitBox, pitLimiter, courseLo, courseHi, openCourse, wrapIndex, startIndex, lapSamples, gardens, vents, rockfalls, faults } from '../src/shared/track.js';
 import { TRACKS, SCHOOL_TRACK } from '../src/shared/tracks.js';
 import { AI_DRIVERS } from '../src/shared/config.js';
 import { ENGINE_BENCH } from '../src/shared/engineBuild.js';
-import { hitPod, wreckSpeed } from '../src/shared/damage.js';
+import { podCondition, hitPod, wreckSpeed } from '../src/shared/damage.js';
 import { tuning } from '../src/shared/tuning.js';
 import { newTournament, nextTrack, scoreRace, table, standingsView, isOver, POINTS, FINISH_FIELD_LIMIT } from '../src/shared/tournament.js';
 import { finishField } from '../src/shared/race.js';
@@ -1610,10 +1613,11 @@ function partEffectChecks() {
     const a = make(parts), b = make({});
     b.id = 1; a.x = 0; a.y = 0; b.x = 0; b.y = 2.5; a.heading = b.heading = 0; a.vx = b.vx = 50; a.vy = 8; b.vy = -8;
     collidePods(a, b);
+    for (let t = 0; t < 2; t += FIXED_DT) { stepGive(a, FIXED_DT); stepGive(b, FIXED_DT); }      // the engine that was hit has pulled the pod along
     return { mine: Math.abs(a.vy - 8), theirs: Math.abs(b.vy + 8) };
   };
   const bars = bump({ hull: 'turret' }), even = bump({});
-  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-6 && bars.theirs > bars.mine * 1.5, 'a gun turret does not shove the other pod harder');
+  check(even.theirs > 0 && Math.abs(even.mine - even.theirs) < 1e-2 && bars.theirs > bars.mine * 1.5, 'a gun turret does not shove the other pod harder');
   // The wash: a dirty flare leaves more of it, a snorkel swallows less heat from it, a grand tourer gets a bigger tow.
   const follow = (lead, mine, rolls) => {
     const a = atSpeed(lead, 80, rolls), b = atSpeed(mine, 80);
@@ -2633,13 +2637,64 @@ function contactChecks() {
     const [a, b] = straight({ ahead: any(9), side: any(6), heading: any(0.8) });
     collidePods(a, b);                                       // they meet: this one may bounce and twist them
     for (const pod of [a, b]) { pod.vx += any(15); pod.vy += any(15); pod.angVel = any(2); }
-    const energy = () => [a, b].reduce((sum, pod) => sum + podMass(pod) * (pod.vx ** 2 + pod.vy ** 2), 0);
+    // The speed of the parts shoved out of place counts too (podGive.js).
+    const energy = () => [a, b].reduce((sum, pod) => {
+      const across = pod.vy * Math.cos(pod.heading) - pod.vx * Math.sin(pod.heading);
+      const parts = ['engineL', 'engineR', 'cockpit'].reduce((s, part) => s + shareOf(part) * pod.give[part].v * (pod.give[part].v + 2 * across), 0);
+      return sum + podMass(pod) * (pod.vx ** 2 + pod.vy ** 2 + parts);
+    }, 0);
     const before = energy() + 16 * (podMass(a) * a.angVel ** 2 + podMass(b) * b.angVel ** 2), spins = [Math.abs(a.angVel), Math.abs(b.angVel)];
     collidePods(a, b);
     if (energy() > before * 1.0001) errors.push(`touching added speed (${before.toFixed(0)} to ${energy().toFixed(0)})`);
     if (Math.abs(a.angVel) > spins[0] + 1e-9 || Math.abs(b.angVel) > spins[1] + 1e-9) errors.push('touching made a pod spin faster');
   }
   drainEvents();
+  // Shoved sideways, the part that was hit goes first and the pod after it, no further than its cable lets it, and then it comes back.
+  {
+    const [a, b] = straight({ side: 6.2 });
+    a.vy += track.pts[40].ny * 12; a.vx += track.pts[40].nx * 12;
+    let most = 0;
+    for (let t = 0; t < 4; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      most = Math.max(most, Math.abs(b.give.engineL.y));
+    }
+    if (most < 0.1 || most > mostGive()) errors.push(`an engine shoved by another pod went ${most.toFixed(2)} out of its place`);
+    for (let t = 0; t < 2; t += FIXED_DT) stepGive(b, FIXED_DT);      // on its own now
+    if (Math.abs(b.give.engineL.y) > 0.02) errors.push('a shoved engine never came back into place');
+  }
+  // The three tangles: their cockpit between your engines, yours between theirs, an engine beside a cockpit. One tap on slide
+  // catch and you are out, for some heat, and not again straight away. Rivals work it out for themselves. If nobody does anything they still come apart.
+  for (const [ahead, side] of [[-6.4, 0], [6.4, 0], [-4.6, 2.4]]) for (const who of ['tap', 'rival', 'nobody']) {
+    let slow = 0, tries = 10;
+    for (let i = 0; i < tries; i++) {
+      const [a, b] = straight({ ahead, side: side + (Math.random() - 0.5) * 0.4 });
+      b.ai.difficulty = 'normal';
+      b.human = who !== 'rival';
+      let kicks = 0, free = 0, heat = 0, tapped = false;
+      for (let t = 0; t < 5; t += FIXED_DT) {
+        // Both flat out and shoving against each other, as two people wanting the same bit of road do.
+        const shove = Math.sign(side || 1) * 0.3, held = who === 'tap' && t > 0.4 && t < 0.5;
+        const drive = (balance, slideCatch = false) => ({ ...IDLE_INPUT, mode: 'sticks', leverL: 1, leverR: 1, balance, slideCatch });
+        if (held && !tapped) { tapped = true; heat = b.components.engineL.heat; }
+        simStep(FIXED_DT, new Map([[a.id, drive(shove * (t < 1 ? 1 : 0))], [b.id, drive(-shove * (t < 1 ? 1 : 0), held)]]));
+        for (const e of drainEvents()) if (e.type === 'kick') {
+          kicks++;
+          if (who === 'tap' && !(b.components.engineL.heat > heat + tuning.kickHeat * 0.8 && b.kick.rest > tuning.kickRest * 0.9)) errors.push('kicking free cost nothing');
+        }
+        if (tangled(a, b)) free = t;
+      }
+      if (who === 'tap' && kicks !== 1) errors.push(`one tap in a tangle kicked ${kicks} times`);
+      if (free > (who === 'tap' ? 1.6 : 4)) slow++;
+    }
+    if (slow > tries * 0.2) errors.push(`tangled ${ahead}, ${side} (${who}): ${slow} of ${tries} took too long to come apart`);
+  }
+  // Tucked in close but touching nothing, a rival keeps its place there.
+  {
+    const [, b] = straight({ ahead: -6.8 });
+    b.human = false;
+    updateTangles(pods, 1); updateTangles(pods, 1);
+    if (aiKicks(b, 0.4)) errors.push('a rival tucked in behind, touching nobody, wants to kick');
+  }
   // Tucked in behind a pod at race speed with the throttles held and nobody steering, its engines stalling as they will:
   // it may twitch, but isn't swung right round with its engines in the other's (over a third were).
   let swung = 0;
@@ -2681,6 +2736,38 @@ function contactChecks() {
     if (jumped > 0.6) errors.push(`landing on a pod at ${ahead}, ${side} moved it ${jumped.toFixed(1)} in one step`);
     if (hit < 6 && ahead === 0) errors.push(`landing on a pod at ${ahead}, ${side} was not felt`);
     if (a.z !== 0 || b.z !== 0) errors.push(`landing on a pod at ${ahead}, ${side} left one up in the air`);
+  }
+  // With their engines off they knock into each other wherever they lie, are never left in one another, and never move faster for it.
+  for (const [ahead, side, speed] of [[-30, 1, 70], [-14, 3, 60], [-20, -2, 40]]) {
+    const [a, b] = straight({ ahead, side });
+    a.vx = a.vy = 0;
+    b.vx *= speed / 70; b.vy *= speed / 70;
+    a.shutDown(); b.shutDown();
+    let knocks = 0, deep = 0;
+    for (let t = 0; t < 5; t += FIXED_DT) {
+      simStep(FIXED_DT);
+      for (const e of drainEvents()) if (e.type === 'impact' && e.kind === 'pod') knocks++;
+      deep = Math.max(deep, -gapOf(a, b));
+      if (Math.max(a.speed, b.speed) > speed + 1) errors.push('two sliding pods knocked each other faster');
+    }
+    if (!knocks || deep > 0.8) errors.push(`a pod sliding into one on the ground at ${speed}: ${knocks} knocks, ${deep.toFixed(2)} into it`);
+    if (Number.isFinite(b.touchSpeed)) errors.push('a pod stopped by another never came down');
+  }
+  // Flying over one: one hop, clear of it, a soft landing, whatever the speed, turning or not. The one below stays put.
+  for (const [speed, turn] of [[110, 0], [110, 1.2], [40, 0], [8, 0]]) {
+    const [a, b] = straight({ ahead: -20 });
+    a.vx = a.vy = 0; a.shutDown();
+    b.vx *= speed / 70; b.vy *= speed / 70; b.angVel = turn;
+    const whole = podCondition(b);
+    let hops = 0, high = 0, down = false;
+    for (let t = 0; t < 4 && !down; t += FIXED_DT) {
+      b.vx += Math.cos(b.heading) * Math.max(0, speed - b.speed); b.vy += Math.sin(b.heading) * Math.max(0, speed - b.speed);
+      simStep(FIXED_DT);
+      high = Math.max(high, b.z);
+      for (const e of drainEvents()) { if (e.type === 'hop') hops++; if (e.type === 'land') down = true; }
+    }
+    if (hops !== 1 || !down || high < 0.5 || high > 2) errors.push(`over a downed pod at ${speed}: ${hops} hops, ${high.toFixed(1)} high, ${down ? 'came down' : 'never came down'}`);
+    if (podCondition(b) < whole || a.speed > 0.1) errors.push(`hopping over a downed pod at ${speed} hurt or moved somebody`);
   }
   // Clear over it: nothing.
   const [under, over] = straight({ z: 2.5 });
