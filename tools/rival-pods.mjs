@@ -18,7 +18,7 @@ import { newPrice } from '../src/shared/garage.js';
 import { MAKER_HULLS, PROTOTYPES, FORMULA } from '../src/shared/kitbash.js';
 
 /** The ratings a ladder has a pod for, new. How far off one may be, so that a league's pods aren't all alike. */
-const RUNGS = [472, 497, 507, 524, 530, 550, 570, 585, 597, 608], SLACK = 3;
+const RUNGS = [472, 497, 507, 530, 540, 550, 570, 585, 597, 608], SLACK = 3;
 /** The hulls that need a ladder, and the lowest rung of each: nobody flies a prototype in the Yard League, or a formula frame below the Sector Tour (machines.js). */
 const HULLS = /** @type {[string, number][]} */ ([...Object.values(MAKER_HULLS).map((hull) => [hull, 0]), ...Object.keys(PROTOTYPES).map((hull) => [hull, 507]), ...Object.keys(FORMULA).map((hull) => [hull, 530])]);
 const rungsFrom = (least) => RUNGS.filter((rung) => rung >= least);

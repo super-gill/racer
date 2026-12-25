@@ -9,11 +9,12 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 
 ### Added
 - **Formula frames.** Twelve frames built for the Grand Circuit and nothing else, eight from the makers and four from teams that build their own: Stiletto, Halberd, Trapeze, Swallow, Swordfish, Skimmer, Corebit, Dragonfly, Sidecar, Box Kite, Lantern and Hearsay. They are the sleekest hulls there are, and the easiest to break
-- **Buy one yourself.** From the Sector Tour up they are for sale with the other new frames, whole and ready to race there
+- **Buy one yourself.** From the Sector Tour up they are for sale with the other new frames, whole and ready to race there, for 17,240 to 27,630 cr. On the best parts a Stiletto laps about 2% quicker than a Teardrop
 
 ### Changed
 - **Machines go out of date up the leagues.** The Yard League is all kitbashes but one, the middle leagues are more and more workshop and factory machines, and the Grand Circuit is nearly all formula frames
 - Pilots who go up get a machine to match, in their own colours and with their own number. Wendel Stagg keeps the caravan
+- The middle of the Homeworld Championship's field is quicker, so that it is a step up from the Territory Series
 - The makers' prototypes race: rivals fly them in the middle leagues, and all eight have a hull of their own
 
 ## [0.100.0] - 2026-12-25

@@ -124,7 +124,7 @@ export const WORKS_PODS = {
 const LEAGUE_FIELDS = /** @type {{ level: string, rung: number, cond: number[], water?: number }[][]} */ ([
   [{ level: 'hard', rung: 507, cond: [0.9, 0.95] }, { level: 'normal', rung: 497, cond: [0.77, 0.86] }, { level: 'club', rung: 472, cond: [0.66, 0.78] }],
   [{ level: 'hard', rung: 530, cond: [0.95, 0.99] }, { level: 'pro', rung: 507, cond: [0.92, 0.97] }, { level: 'normal', rung: 507, cond: [0.88, 0.95] }],
-  [{ level: 'hard', rung: 550, cond: [1, 1], water: 530 }, { level: 'hard', rung: 524, cond: [0.95, 1] }, { level: 'pro', rung: 507, cond: [1, 1] }],
+  [{ level: 'hard', rung: 550, cond: [1, 1], water: 530 }, { level: 'hard', rung: 540, cond: [0.95, 1] }, { level: 'pro', rung: 507, cond: [1, 1] }],
   [{ level: 'hard', rung: 570, cond: [1, 1] }, { level: 'hard', rung: 550, cond: [1, 1] }, { level: 'hard', rung: 530, cond: [1, 1] }],
   [{ level: 'hard', rung: 608, cond: [1, 1], water: 608 }, { level: 'hard', rung: 597, cond: [1, 1] }, { level: 'hard', rung: 585, cond: [1, 1] }],
 ]);
