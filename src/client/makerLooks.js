@@ -12,7 +12,7 @@
  * on, so that a pod with only its engines changed already looks like that maker's. The stock engine leaves them plain.
  */
 import { PARTS } from '../shared/parts.js';
-import { KITS } from '../shared/kitbash.js';
+import { KITS, FORMULA } from '../shared/kitbash.js';
 import { ROOFS } from '../shared/kitPieces.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
@@ -20,7 +20,7 @@ const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram:
   polished: OWN, ventilator: 'cowls', nacelle: 'turbofan', grille: 'coach', comb: 'comb' };
 /** By hull. The Redline and a legendary pod's own are plain, whatever their engines. */
 const BODIES = { tractor: 'backyard', turret: 'garrison', tug: 'wheelhouse', digger: 'deepcut', chopper: 'chopper', tourer: 'coach', bubble: 'lab', teardrop: 'vellani',
-  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta' };
+  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta', champion: 'champion', launch: 'launch', dart: 'dart', gyro: 'gyro', comet: 'comet' };
 const TANKS = { jerry: 'backyard', bunker: 'boiler', wing: 'droptank', pressed: 'coach', foam: 'lab' };
 /** What an engine from these makers brings, where it isn't a look of the maker's own name: from the kit (kitEngines.js). */
 const INTAKE_BY = { shipyard: 'prop', boneyard: 'turbofan', coach: 'grille' };
@@ -30,11 +30,13 @@ const TANK_BY = { shipyard: 'boiler', boneyard: 'droptank' };
  * The looks of a spec's pieces. maker: one maker's look for all of it, whatever the parts (for showing a look off).
  * A kitbashed pod (spec.kit) has its own pieces, and may have different ones on each engine: see engineLooks.
  * A one-off (a recipe in spec.kit, see kitPieces.js) has its own pieces too, each as long as the part it came with is on.
+ * A formula frame is built as one, cowls and all, so its hull says what the engines look like as well.
  * A legendary pod is dressed by legendBodies.js instead: null.
  */
 export function looksOf(spec, maker = null) {
   if (spec.body) return null;
   if (!maker && spec.kit) return typeof spec.kit === 'string' ? KITS[spec.kit] : oneOff(spec);
+  if (!maker && Object.hasOwn(FORMULA, spec.parts.hull)) return FORMULA[spec.parts.hull];
   const parts = spec.parts, screen = parts.intakes === 'screen';
   if (maker) return { body: maker, intake: maker, tank: maker, detail: maker, screen };
   const engine = PARTS.engines[parts.engines].maker;

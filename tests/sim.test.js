@@ -30,7 +30,8 @@ import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, bulkDrag, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
-import { KITS, KITBASHES, makerOfBody } from '../src/shared/kitbash.js';
+import { KITS, KITBASHES, PROTOTYPES, FORMULA, hullOf, makerOfBody } from '../src/shared/kitbash.js';
+import { MIX, kindOf, machinesIn } from '../src/shared/machines.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -1102,6 +1103,22 @@ function seasonChecks() {
     // The bulkiest hulls run out of rating before the top league's front runners do: no parts take a digger cab there.
     check(Math.max(...rated) - Math.min(...rated) <= (l === LEAGUES.length - 1 && part === FRONT ? 22 : 8), `the pods of the ${LEAGUES[l].name} are ${Math.min(...rated)} to ${Math.max(...rated)}, too far apart for one part of the field`);
   }
+  // Machines go out of date up the leagues: each has the mix it should, no two alike in it, and nobody loses their colours over it.
+  const start = Season.newSeason(() => 0.5), rivalsIn = (l) => start.leagues[l].filter((id) => id !== YOU), idOf = (number) => RACERS.find((r) => r.number === number).id;
+  const count = (kits, kind) => Object.values(kits).filter((kit) => kindOf(kit) === kind).length;
+  for (const [l] of LEAGUES.entries()) {
+    const kits = machinesIn(l, rivalsIn(l)), all = Object.values(kits), text = `${LEAGUES[l].name}: ${all.join(' ')}`;
+    check(all.length === rivalsIn(l).length && new Set(all).size === all.length && all.every((kit) => KITS[kit] && PARTS.hull[hullOf(kit)]), `two machines alike, or an unknown one, in the ${text}`);
+    check(count(kits, 'formula') === MIX[l].formula && count(kits, 'kitbash') <= MIX[l].kitbash && all.length - count(kits, 'kitbash') >= LEAGUE_SIZE - MIX[l].kitbash - (l ? 0 : 1), `the wrong mix of machines in the ${text}`);
+    for (const id of rivalsIn(l)) {
+      const { spec, paint } = Season.lineUp(start, id);
+      check(spec.kit === kits[id] && spec.parts.hull === hullOf(kits[id]) && spec.livery.base === paint.base && spec.livery.number === paint.number, `${id} is not in their own colours, or on another hull than their machine's`);
+    }
+  }
+  // Someone who goes up gets a machine for that league, whoever drops out of the top has their own back further down, and the caravan is Wendel Stagg's for good.
+  const stagg = idOf(99), up = machinesIn(4, [...rivalsIn(4).slice(0, 9), idOf(3), idOf(37), stagg]), down = machinesIn(2, [idOf(1), stagg, ...rivalsIn(2).slice(2)]);
+  check(kindOf(up[idOf(3)]) === 'formula' || kindOf(up[idOf(37)]) === 'formula', 'nobody who reached the Grand Circuit has a formula frame');
+  check(up[stagg] === 'homestead' && down[stagg] === 'homestead' && down[idOf(1)] === racerDef(idOf(1)).kit, 'the caravan was swapped, or a racer who fell did not get their own machine back');
   const kits = (l, event) => {
     const s = Season.newSeason(() => 0.5);
     [s.leagues[0], s.leagues[l]] = [s.leagues[l], s.leagues[0]];
@@ -2514,6 +2531,23 @@ function podChecks() {
     const view = Bays.viewOf(g, g.parked[0].id);
     check(ratingAsNew(Garage.garageSpec(view)) === ratingAsNew(PRESETS[offer.pod]) && Career.canRace(view), `${offer.pod} is not the pod in the brochure`);
     check(Bays.podSellPrice(g, g.parked[0].id) < price, `${offer.pod} sells for more than it cost`);
+  }
+
+  // Formula frames: only from the Sector Tour up, whole, inside its limit, and their hull is never sold without the rest.
+  check(Bays.FORMULA_FRAMES.length === Object.keys(FORMULA).length && [...Object.keys(FORMULA), ...Object.keys(PROTOTYPES)].every((id) => PARTS.hull[id] && !isSold('hull', id) && Shops.findOffer(c, `new:hull:${id}`) === null), 'a formula frame or a prototype has no hull, or its hull is for sale');
+  for (const offer of Bays.FORMULA_FRAMES) {
+    const g = rich(), price = Bays.factoryPrice(offer), { stats } = PARTS.hull[offer.id];
+    g.bays = 2;
+    check(!Bays.buyFactory(g, offer.id).ok && g.credits === 100000, `the ${offer.pod} was sold in the Yard League`);
+    const { leagues } = g.season, at = leagues[0].indexOf(Season.YOU);
+    const move = () => { [leagues[0][at], leagues[3][0]] = [leagues[3][0], leagues[0][at]]; };
+    move();
+    check(Bays.buyFactory(g, offer.id).ok && g.credits === 100000 - price, `the ${offer.pod} is not for sale in the Sector Tour, or not at its price`);
+    const view = Bays.viewOf(g, g.parked[0].id), spec = Garage.garageSpec(view);
+    check(spec.parts.hull === offer.id && Career.canRace(view) && ratingAsNew(spec) <= Season.LEAGUES[3].limit && ratingAsNew(spec) > Season.LEAGUES[3].limit - 20 && Bays.podSellPrice(g, g.parked[0].id) < price, `the ${offer.pod} can't race in the Sector Tour, or sells for more than it cost`);
+    check(stats.bulk <= PARTS.hull.teardrop.stats.bulk && stats.cockpitDamage >= 1.3 && stats.toughness < 0, `the ${offer.pod} is bulky, or tough`);
+    move();                                          // back home: its season is the Yard League's
+    same(g, `a career with the ${offer.pod}`);
   }
 
   // Swapping: each pod keeps its parts and paint, and the rack is shared.

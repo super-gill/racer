@@ -9,7 +9,7 @@ import { PRESETS, sanitizeSpec } from './podPresets.js';
 import { SLOT_KEYS, PARTS } from './parts.js';
 import { BRANDS, adsFor } from './brands.js';
 import { LEGENDS } from './legends.js';
-import { KITBASHES, makerOfBody } from './kitbash.js';
+import { KITBASHES, KITS as DRAWN, FORMULA, hullOf, makerOfBody } from './kitbash.js';
 import { rivalParts, RIVAL_SEED } from './rivalPods.js';
 
 // name, number, base colour, accent colour, pattern, lane, pace, rough
@@ -83,8 +83,9 @@ const ROWS = [
 
 /**
  * Every racer's own pod, by number: one of a kind, bolted together from the kit (kitbash.js). Factory machines at the
- * top of the ranking, whatever was in the yard at the bottom. They keep it whatever league they are in: its cockpit
- * says whose hull they race on, and so what parts they go for first (rivalPods.js). The rest of the kit is looks only.
+ * top of the ranking, whatever was in the yard at the bottom. It is what they fly at home; in a league it is
+ * too old for they fly another (machines.js). Its cockpit says which hull they race on, and so what parts they go for
+ * first (rivalPods.js). The rest of the kit is looks only.
  */
 /** @type {Record<number, string>} */
 const KITS = {
@@ -113,7 +114,7 @@ export const WORKS_PODS = {
 
 /**
  * Who races in each league, bottom first: its front runners, the middle of the field and the back markers. level: how
- * well they drive (ai.js). rung: what their pods rate with new parts, a rung of the makers' ladders (rivalPods.js).
+ * well they drive (ai.js). rung: what their pods rate with new parts, a rung of their hull's ladder (rivalPods.js).
  * cond: the condition its parts are in (worst, best). water: for an event that is nothing but sprints they fit a
  * water injection kit (water.js), to the pod at this rung so that it stays under the league's limit.
  * The front runners are there to give a good driver in a pod at the league's rating limit a race; the back markers
@@ -131,7 +132,7 @@ const LEAGUE_FIELDS = /** @type {{ level: string, rung: number, cond: number[], 
  * The names on a racer's pod: more adverts the higher the league, and from the Homeworld Championship on some fly
  * for whoever makes their pod. In the top league everyone that can does, in full colours. Looks only.
  */
-function rivalBranding({ number, maker }, league) {
+function rivalBranding({ number }, maker, league) {
   const signed = Object.hasOwn(BRANDS, maker) && (league === 4 || (league >= 2 && number % 3 === 0));
   return { ads: adsFor(number, league + 1), ...(signed ? { brand: maker, banner: league === 4 } : {}) };
 }
@@ -144,21 +145,29 @@ const FINISH = {
   shipyard: { trim: '#e8dfc8', font: 'stencil', metal: 0.3, wear: 0.7 }, boneyard: { trim: '#c9c2b0', font: 'stencil', metal: 0.6, wear: 0.6 },
 };
 
+/** The same for one machine: a formula frame has a finish of its own (kitbash.js). */
+function finishOf(kit, maker) {
+  if (!Object.hasOwn(FORMULA, kit)) return FINISH[maker];
+  const { trim, font, metal, wear } = DRAWN[kit].livery;
+  return { trim, font, metal, wear };
+}
+
 /** The three parts of a league's field, as racerPod counts them. */
 export const FRONT = 0, MIDDLE = 1, BACK = 2;
 
 /**
- * A racer's pod in a league (0 to 4) and part of its field, on their own hull and in their own paint.
+ * A racer's pod in a league (0 to 4) and part of its field, in their own paint. kit: the machine they fly there
+ * (machines.js), and with it the hull; their own if left out.
  * sprints: the event is all sprints, so a front runner's pod may be set up for them.
  * Returns { name, spec, level }: the hull's name, and how well they drive there.
  */
-export function racerPod(racer, league, part, sprints = false) {
+export function racerPod(racer, league, part, sprints = false, kit = racer.kit) {
   const { level, rung, water, cond: [worst, best] } = LEAGUE_FIELDS[league][part];
-  const wet = sprints && water, parts = rivalParts(racer.maker, wet || rung);
+  const wet = sprints && water, hull = hullOf(kit), parts = rivalParts(hull, wet || rung), { maker } = PARTS.hull[hull];
   if (wet) parts.compressor = 'methanol';
-  const livery = { ...FINISH[racer.maker], ...racer.paint, ...rivalBranding(racer, league) };
+  const livery = { ...finishOf(kit, maker), ...racer.paint, ...rivalBranding(racer, maker, league) };
   const cond = worst + (best - worst) * ((racer.number * 61) % 100) / 100, each = (value) => Object.fromEntries(SLOT_KEYS.map((slot) => [slot, value]));
-  return { name: PARTS.hull[parts.hull].name, level, spec: sanitizeSpec({ parts, livery, kit: racer.kit, rolls: each(RIVAL_SEED), cond: each(cond) }) };
+  return { name: PARTS.hull[parts.hull].name, level, spec: sanitizeSpec({ parts, livery, kit, rolls: each(RIVAL_SEED), cond: each(cond) }) };
 }
 
 /** A legendary pod (legends.js) on a grid, flat out. Goes by the pod's name, with its pilot's under it. guest: not one of the league. */

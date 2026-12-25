@@ -8,7 +8,7 @@
 // all take it from here. The save folder (desktop/main.js) and the app id (desktop/builder.mjs) stay as they are, whatever it is.
 export const GAME_TITLE = 'Working Title';
 export const GAME_FILE = GAME_TITLE.replace(/[^A-Za-z0-9]+/g, '');  // the same, for file names
-export const VERSION = '0.100.0';
+export const VERSION = '0.101.0';
 // LAN races are mothballed for v1: no Multiplayer button, and the host only answers this computer. true brings them back.
 // They still work with the host started with --lan and ?lan in the address, which is how the tests keep them working.
 export const MULTIPLAYER = false;

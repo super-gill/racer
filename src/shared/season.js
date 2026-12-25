@@ -36,6 +36,7 @@ import { TRACKS, isTrackId, trackDef, isSprint, trialName } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
+import { machinesIn } from './machines.js';
 import { CREWS } from './crew.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
@@ -281,7 +282,8 @@ export function eventInfo(event) {
 
 /** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
 export function lineUp(s, id, rule = null, sprints = false) {
-  const league = leagueOf(s, id), { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id), sprints);
+  const league = leagueOf(s, id), kit = machinesIn(league, s.leagues[league])[id];
+  const { name: pod, spec, level } = racerPod(racerDef(id), league, fieldPart(s, id), sprints, kit);
   return { ...racerDef(id), pod, level, spec: meetRule(spec, rule), crew: CREWS[league].id };
 }
 

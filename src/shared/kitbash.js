@@ -397,8 +397,8 @@ export const KITBASHES = {
 
 /**
  * Prototypes: factory built, one a maker, drawn the same way (client/protoBodies.js). name, maker, livery: what it is
- * shown in. A maker that lends works pods (deals.js) lends its prototype, in its own works colours. The rest are
- * waiting for their makers.
+ * shown in. A maker that lends works pods (deals.js) lends its prototype, in its own works colours, and rivals who have
+ * outgrown what they bolted together at home fly them (machines.js). Each is a hull of the same id (parts.js).
  */
 /** @type {Record<string, any>} */
 export const PROTOTYPES = {
@@ -419,7 +419,7 @@ export const PROTOTYPES = {
   comet: { name: 'Comet', maker: 'coach', body: 'comet', engines: { intake: 'comet', tank: 'coach', detail: 'coach' },
     livery: { base: '#4a1a40', accent: '#f0e4c4', trim: '#c9963a', pattern: 'plain', number: 1, font: 'race', metal: 0.4, wear: 0 } },
 };
-/** Formula frames: racers built for the top league and nothing else, one a maker and four from teams of their own (client/formulaBodies.js). Drawn, and on nobody yet. */
+/** Formula frames: racers built for the top league and nothing else, one a maker and four from teams of their own (client/formulaBodies.js). Each is a hull of the same id (parts.js), and a pod on that hull looks like this whatever else is on it. */
 /** @type {Record<string, any>} */
 export const FORMULA = {
   stiletto: { name: 'Stiletto', maker: 'vellani', body: 'stiletto', engines: { intake: 'stiletto', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true },
@@ -446,9 +446,9 @@ export const FORMULA = {
   lantern: { name: 'Lantern', team: 'Lamplighters', body: 'lantern', engines: { intake: 'lantern', tank: 'coach', detail: 'formula', fat: 0.88, slim: true },
     livery: { base: '#17181f', accent: '#e0a83a', trim: '#c9963a', pattern: 'plain', number: 15, font: 'race', metal: 0.5, wear: 0 } },
   // Last year's Stiletto, with an engine off last year's Swallow.
-  hearsay: { name: 'Hearsay', team: 'Second Hand Racing', body: 'stiletto', paint: '#1a8a8a',
-    engines: [{ intake: 'stiletto', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true, paint: '#1a8a8a', accent: '#f04a8a' }, { intake: 'swallow', tank: 'coach', detail: 'formula', fat: 0.9, slim: true, paint: '#c8ccd0', accent: '#1a8a8a' }],
-    bits: [['blade', [-1.0, 0.62, 0], { size: 0.6, color: '#f04a8a' }]],
+  hearsay: { name: 'Hearsay', team: 'Second Hand Racing', body: 'stiletto',
+    engines: [{ intake: 'stiletto', tank: 'vellani', detail: 'formula', fat: 0.88, slim: true }, { intake: 'swallow', tank: 'coach', detail: 'formula', fat: 0.9, slim: true, paint: '#c8ccd0' }],
+    bits: [['blade', [-1.0, 0.62, 0], { size: 0.6 }]],
     livery: { base: '#1a8a8a', accent: '#f04a8a', trim: '#101418', pattern: 'plain', number: 77, font: 'race', metal: 0.4, wear: 0.25 } },
 };
 /** Every pod drawn from its own list of pieces, by spec.kit. */
@@ -466,3 +466,5 @@ const FAMILY = Object.fromEntries(Object.entries({
 export const makerOfBody = (/** @type {string} */ body) => FAMILY[body] ?? body;
 /** The hull each maker sells, so the one a cockpit of theirs stands for. */
 export const MAKER_HULLS = { garrison: 'turret', vellani: 'teardrop', deepcut: 'digger', backyard: 'tractor', lab: 'bubble', coach: 'tourer', shipyard: 'tug', boneyard: 'chopper' };
+/** The hull a pod drawn from the list (a kit's id) stands for: a prototype's or a formula frame's own, or the one its cockpit's maker sells. */
+export const hullOf = (/** @type {string} */ kit) => (Object.hasOwn(PROTOTYPES, kit) || Object.hasOwn(FORMULA, kit) ? kit : MAKER_HULLS[makerOfBody(KITS[kit].body)]);

@@ -1,22 +1,27 @@
 /**
- * Works out the rivals' pods and writes src/shared/rivalPods.js: for each maker a ladder of builds on its own hull, one
+ * Works out the rivals' pods and writes src/shared/rivalPods.js: for each hull they fly a ladder of builds, one
  * for each rating in RUNGS. Run it again after changing a rung, or a part's stats or price:
  *   node tools/rival-pods.mjs            write the file
  *   node tools/rival-pods.mjs --check    only say how each pod rates
  *
- * A build takes its own maker's parts first, then stock ones, then others', the cheaper the better, and must keep
+ * A build takes its hull's maker's parts first (a team that only builds its own hull has none), then stock ones, then others', the cheaper the better, and must keep
  * cool and get home. Each rung starts from the one below, so a pod climbs by a few parts at a time.
  */
 import { writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { PARTS, SLOT_KEYS, BASE_PARTS } from '../src/shared/parts.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { ratingAsNew } from '../src/shared/podBuild.js';
 import { misfit, partsToTry } from '../src/shared/partPicker.js';
 import { newPrice } from '../src/shared/garage.js';
-import { MAKER_HULLS } from '../src/shared/kitbash.js';
+import { MAKER_HULLS, PROTOTYPES, FORMULA } from '../src/shared/kitbash.js';
 
 /** The ratings a ladder has a pod for, new. How far off one may be, so that a league's pods aren't all alike. */
 const RUNGS = [472, 497, 507, 524, 530, 550, 570, 585, 597, 608], SLACK = 3;
+/** The hulls that need a ladder, and the lowest rung of each: nobody flies a prototype in the Yard League, or a formula frame below the Sector Tour (machines.js). */
+const HULLS = /** @type {[string, number][]} */ ([...Object.values(MAKER_HULLS).map((hull) => [hull, 0]), ...Object.keys(PROTOTYPES).map((hull) => [hull, 507]), ...Object.keys(FORMULA).map((hull) => [hull, 530])]);
+const rungsFrom = (least) => RUNGS.filter((rung) => rung >= least);
 /** The seed of a rival's Backyard parts: a fair example of each. */
 const SEED = 43;
 /** What a part costs a build in the search: whose it is, its price (credits for 1 point), and changing it at all. */
@@ -35,10 +40,11 @@ function cost(parts, maker, target, before) {
 }
 
 /** The best build found by swapping one or two parts at a time until nothing helps. */
-function build(maker, target, before) {
+function build(hull, target, before) {
+  const { maker } = PARTS.hull[hull];
   // Only the Backyard's own flies on parts nobody else would trust.
   const options = partsToTry(maker === 'backyard');
-  let best = before ?? { ...BASE_PARTS, hull: MAKER_HULLS[maker] }, least = cost(best, maker, target, before);
+  let best = before ?? { ...BASE_PARTS, hull }, least = cost(best, maker, target, before);
   for (let better = true; better;) {
     better = false;
     const from = best, tryOut = (parts) => { const c = cost(parts, maker, target, before); if (c < least - 1e-9) { best = parts; least = c; better = true; } };
@@ -50,24 +56,33 @@ function build(maker, target, before) {
   return best;
 }
 
-if (process.argv.includes('--check')) {
+/** A hull's ladder, as it is written in the file. */
+function ladder([hull, least]) {
+  let before;
+  return `  ${hull}: {\n${rungsFrom(least).map((rung) => {
+    before = build(hull, rung, before);
+    return `    ${rung}: '${SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot) => before[slot]).join(' ')}',\n`;
+  }).join('')}  },\n`;
+}
+
+if (!isMainThread) parentPort.postMessage(ladder(workerData));
+else if (process.argv.includes('--check')) {
   const { rivalParts } = await import('../src/shared/rivalPods.js');
-  for (const maker of Object.keys(MAKER_HULLS)) console.log(maker.padEnd(10), RUNGS.map((rung) => ratingAsNew(specOf(rivalParts(maker, rung)))).join(' '));
+  for (const [hull, least] of HULLS) console.log(hull.padEnd(10), rungsFrom(least).map((rung) => `${rung}:${ratingAsNew(specOf(rivalParts(hull, rung)))}`).join(' '));
 } else {
-  const lines = Object.keys(MAKER_HULLS).map((maker) => {
-    let before;
-    return `  ${maker}: {\n${RUNGS.map((rung) => {
-      before = build(maker, rung, before);
-      return `    ${rung}: '${SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot) => before[slot]).join(' ')}',\n`;
-    }).join('')}  },\n`;
-  });
+  // A hull's ladder has nothing to do with the next one's, so every processor works on its own.
+  const lines = [], queue = HULLS.map((_, i) => i);
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
+      lines[i] = await new Promise((done, fail) => new Worker(new URL(import.meta.url), { workerData: HULLS[i] }).on('message', done).on('error', fail));
+    }
+  }));
   writeFileSync(new URL('../src/shared/rivalPods.js', import.meta.url), `/**
- * What the rivals race: for each maker, a ladder of pods on its own hull, by what they rate with new parts. A league's
+ * What the rivals race: for each hull, a ladder of pods by what they rate with new parts. A league's
  * field is a rung of it (racers.js). Data only, written by tools/rival-pods.mjs: change that and run it, not this.
  * A pod is its parts in the order of SLOT_KEYS, after the hull.
  */
 import { SLOT_KEYS } from './parts.js';
-import { MAKER_HULLS } from './kitbash.js';
 
 /** The roll of a rival's Backyard parts. */
 export const RIVAL_SEED = ${SEED};
@@ -76,10 +91,10 @@ export const RIVAL_SEED = ${SEED};
 const LADDERS = {
 ${lines.join('')}};
 
-/** The parts of a maker's pod at a rung. */
-export function rivalParts(maker, rung) {
-  const ids = LADDERS[maker][rung].split(' ');
-  return Object.fromEntries([['hull', MAKER_HULLS[maker]], ...SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot, i) => [slot, ids[i]])]);
+/** The parts of a pod on a hull, at a rung. */
+export function rivalParts(hull, rung) {
+  const ids = LADDERS[hull][rung].split(' ');
+  return Object.fromEntries([['hull', hull], ...SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot, i) => [slot, ids[i]])]);
 }
 `);
 }

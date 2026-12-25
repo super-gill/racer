@@ -1,17 +1,16 @@
 /**
- * What the rivals race: for each maker, a ladder of pods on its own hull, by what they rate with new parts. A league's
+ * What the rivals race: for each hull, a ladder of pods by what they rate with new parts. A league's
  * field is a rung of it (racers.js). Data only, written by tools/rival-pods.mjs: change that and run it, not this.
  * A pod is its parts in the order of SLOT_KEYS, after the hull.
  */
 import { SLOT_KEYS } from './parts.js';
-import { MAKER_HULLS } from './kitbash.js';
 
 /** The roll of a rival's Backyard parts. */
 export const RIVAL_SEED = 43;
 
 /** @type {Record<string, Record<number, string>>} */
 const LADDERS = {
-  garrison: {
+  turret: {
     472: 'veteran cartridge bellmouth buckets gills slab quad standard',
     497: 'warden cartridge bellmouth buckets gills slab quad standard',
     507: 'warden cartridge bellmouth buckets gills slab quad drop',
@@ -23,7 +22,7 @@ const LADDERS = {
     597: 'straight8 high ram vortex radiator slab none drop',
     608: 'straight8 high ram vortex shutters none none drop',
   },
-  vellani: {
+  teardrop: {
     472: 'pitpony stock screen standard thermostat petals quad small',
     497: 'circuito stock screen standard thermostat petals swept small',
     507: 'circuito stock screen standard bleed petals swept small',
@@ -35,7 +34,7 @@ const LADDERS = {
     597: 'kestrels high ram trimmed bleed petals blades small',
     608: 'kestrels high ram trimmed bleed petals none small',
   },
-  deepcut: {
+  digger: {
     472: 'pitpony bleed scoop cooled spray clamshell none long',
     497: 'kestrels bleed snorkel cooled spray clamshell none long',
     507: 'kestrels matched snorkel cooled spray clamshell none long',
@@ -47,7 +46,7 @@ const LADDERS = {
     597: 'straight8 high ram vortex bleed none none drop',
     608: 'straight8 high ram vortex bleed none none drop',
   },
-  backyard: {
+  tractor: {
     472: 'frankenjet stock trumpets flare rattle doors scrap jerry',
     497: 'kestrel overboost trumpets flare rattle doors scrap jerry',
     507: 'frankenjet overboost trumpets flare rattle doors scrap jerry',
@@ -59,7 +58,7 @@ const LADDERS = {
     597: 'straight8 overboost ram vortex rattle doors none jerry',
     608: 'straight8 overboost ram funnel bleed doors none drop',
   },
-  lab: {
+  bubble: {
     472: 'pitpony stock screen standard thermostat vanes quad slim',
     497: 'kestrel stock screen standard thermostat vanes quad foam',
     507: 'kestrel stock screen standard coldplate vanes quad foam',
@@ -71,7 +70,7 @@ const LADDERS = {
     597: 'kestrel plasma comb vortex coldplate vanes clipped foam',
     608: 'kestrel plasma comb vortex coldplate vanes none foam',
   },
-  coach: {
+  tourer: {
     472: 'pitpony stock screen standard thermostat fanbrake quad slim',
     497: 'pitpony stock screen standard thermostat fanbrake faired pressed',
     507: 'pitpony stock screen standard radiator fanbrake faired pressed',
@@ -83,7 +82,7 @@ const LADDERS = {
     597: 'kestrels roots grille twin radiator fanbrake faired pressed',
     608: 'straight8 roots grille twin radiator fanbrake faired pressed',
   },
-  shipyard: {
+  tug: {
     472: 'pitpony stock screen funnel seawater seaanchor rudder slim',
     497: 'pitpony bilge ventilator funnel seawater seaanchor rudder slim',
     507: 'veteran bilge ventilator funnel seawater seaanchor rudder slim',
@@ -95,7 +94,7 @@ const LADDERS = {
     597: 'straight8 high ram vortex shutters none none bunker',
     608: 'straight8 high ram vortex shutters none none drop',
   },
-  boneyard: {
+  chopper: {
     472: 'pitpony stock screen standard thermostat speedbrake quad wing',
     497: 'kestrel stock screen standard thermostat speedbrake tailplane wing',
     507: 'kestrel stock screen standard cowlflaps speedbrake tailplane wing',
@@ -107,10 +106,186 @@ const LADDERS = {
     597: 'airliner high nacelle eyelid cowlflaps speedbrake none drop',
     608: 'airliner high ram eyelid cowlflaps none none drop',
   },
+  citadel: {
+    507: 'veteran cartridge bellmouth buckets gills slab quad standard',
+    524: 'veteran cartridge bellmouth plain gills slab quad drop',
+    530: 'kestrel cartridge bellmouth plain gills slab quad drop',
+    550: 'warden cartridge bellmouth plain gills slab quad drop',
+    570: 'warden low bellmouth plain gills slab none drop',
+    585: 'warden bilge bellmouth plain gills slab none drop',
+    597: 'warden roots bellmouth plain gills slab none drop',
+    608: 'warden matched ram plain gills slab none drop',
+  },
+  manta: {
+    507: 'circuito stock screen standard bleed petals swept small',
+    524: 'circuito stock cone standard thermostat petals swept small',
+    530: 'circuito stock cone standard bleed petals swept small',
+    550: 'circuito high cone standard twostage petals swept small',
+    570: 'kestrels high cone standard bleed petals swept small',
+    585: 'kestrels high ram standard bleed petals swept small',
+    597: 'kestrels high ram standard bleed petals none small',
+    608: 'kestrels high ram trimmed bleed petals none small',
+  },
+  mole: {
+    507: 'kestrels bleed scoop cooled spray clamshell delta long',
+    524: 'kestrels matched scoop cooled spray clamshell delta long',
+    530: 'kestrels bleed scoop cooled spray clamshell none long',
+    550: 'kestrels matched snorkel cooled spray clamshell none long',
+    570: 'kestrels high snorkel cooled spray clamshell none long',
+    585: 'kestrels high snorkel eyelid spray clamshell none long',
+    597: 'kestrels high ram cooled spray clamshell none long',
+    608: 'kestrels high ram trimmed spray clamshell none long',
+  },
+  champion: {
+    507: 'frankenjet matched trumpets stovepipe rattle doors scrap jerry',
+    524: 'kestrel overboost trumpets stovepipe rattle doors scrap jerry',
+    530: 'frankenjet overboost trumpets stovepipe rattle doors scrap jerry',
+    550: 'frankenjet overboost trumpets stovepipe rattle doors clipped jerry',
+    570: 'frankenjet overboost polished stovepipe rattle doors clipped jerry',
+    585: 'frankenjet overboost polished stovepipe rattle doors none jerry',
+    597: 'frankenjet overboost nacelle stovepipe rattle doors none jerry',
+    608: 'frankenjet overboost ram stovepipe rattle doors none jerry',
+  },
+  launch: {
+    507: 'pitpony stock screen funnel seawater seaanchor rudder bunker',
+    524: 'pitpony stock ventilator funnel seawater seaanchor rudder bunker',
+    530: 'pitpony stock ventilator funnel seawater seaanchor rudder bunker',
+    550: 'kestrels stock ventilator funnel seawater seaanchor rudder bunker',
+    570: 'donkey bilge ventilator funnel seawater seaanchor clipped bunker',
+    585: 'donkey bilge ventilator funnel seawater seaanchor none bunker',
+    597: 'donkey bilge grille funnel seawater seaanchor none bunker',
+    608: 'donkey bilge ram funnel seawater none none bunker',
+  },
+  dart: {
+    507: 'kestrel stock screen standard cowlflaps speedbrake quad wing',
+    524: 'kestrel stock screen standard cowlflaps speedbrake tailplane wing',
+    530: 'kestrel stock screen standard cowlflaps speedbrake tailplane wing',
+    550: 'kestrel twospeed screen eyelid cowlflaps speedbrake tailplane wing',
+    570: 'kestrel twospeed polished eyelid cowlflaps speedbrake tailplane wing',
+    585: 'airliner twospeed polished eyelid cowlflaps speedbrake tailplane wing',
+    597: 'airliner twospeed nacelle eyelid cowlflaps speedbrake tailplane wing',
+    608: 'airliner twospeed nacelle eyelid cowlflaps speedbrake none wing',
+  },
+  gyro: {
+    507: 'kestrel stock screen standard thermostat vanes clipped slim',
+    524: 'kestrel stock screen standard thermostat vanes live foam',
+    530: 'kestrel stock screen standard thermostat vanes live foam',
+    550: 'kestrel stock polished trimmed thermostat vanes live foam',
+    570: 'kestrel stock comb trimmed thermostat vanes live foam',
+    585: 'kestrel matched comb vortex thermostat vanes live foam',
+    597: 'kestrels matched comb vortex thermostat vanes live foam',
+    608: 'kestrels plasma comb vortex thermostat vanes live foam',
+  },
+  comet: {
+    507: 'pitpony stock screen standard thermostat fanbrake faired pressed',
+    524: 'kestrel stock screen standard thermostat fanbrake faired pressed',
+    530: 'kestrel stock screen trimmed thermostat fanbrake faired pressed',
+    550: 'kestrel stock screen twin radiator fanbrake faired pressed',
+    570: 'kestrel stock grille standard radiator fanbrake faired pressed',
+    585: 'kestrel roots grille standard radiator fanbrake faired pressed',
+    597: 'kestrel roots grille twin radiator fanbrake faired pressed',
+    608: 'kestrels roots grille twin radiator fanbrake faired pressed',
+  },
+  stiletto: {
+    530: 'circuito stock cone snap thermostat petals swept small',
+    550: 'circuito stock cone trimmed bleed petals swept small',
+    570: 'circuito high cone standard bleed petals swept small',
+    585: 'kestrels high cone standard bleed petals swept small',
+    597: 'kestrels high cone standard bleed petals blades small',
+    608: 'kestrels high ram standard bleed petals blades small',
+  },
+  halberd: {
+    530: 'veteran cartridge bellmouth plain gills slab quad drop',
+    550: 'warden cartridge bellmouth plain gills slab quad drop',
+    570: 'warden cartridge bellmouth plain gills slab clipped drop',
+    585: 'warden cartridge bellmouth plain gills slab none drop',
+    597: 'warden twospeed bellmouth plain gills slab none drop',
+    608: 'warden plasma bellmouth plain gills slab none drop',
+  },
+  trapeze: {
+    530: 'kestrel stock polished standard thermostat vanes quad foam',
+    550: 'kestrel stock polished standard thermostat vanes clipped foam',
+    570: 'kestrel plasma polished standard thermostat vanes clipped foam',
+    585: 'kestrel plasma polished standard thermostat vanes live foam',
+    597: 'kestrel plasma polished vortex thermostat vanes live foam',
+    608: 'kestrels plasma polished vortex thermostat vanes live foam',
+  },
+  swallow: {
+    530: 'pitpony stock screen standard radiator fanbrake faired pressed',
+    550: 'kestrel stock screen trimmed radiator fanbrake faired pressed',
+    570: 'kestrel stock polished trimmed radiator fanbrake faired pressed',
+    585: 'kestrel stock grille trimmed radiator fanbrake faired pressed',
+    597: 'kestrel matched grille twin radiator fanbrake faired pressed',
+    608: 'kestrels matched grille twin radiator fanbrake faired pressed',
+  },
+  swordfish: {
+    530: 'kestrel stock screen standard thermostat speedbrake tailplane wing',
+    550: 'kestrel stock screen eyelid cowlflaps speedbrake tailplane wing',
+    570: 'kestrel stock polished eyelid cowlflaps speedbrake tailplane wing',
+    585: 'kestrel twospeed polished eyelid cowlflaps speedbrake tailplane wing',
+    597: 'kestrel twospeed nacelle eyelid cowlflaps speedbrake tailplane wing',
+    608: 'airliner twospeed nacelle eyelid cowlflaps speedbrake tailplane wing',
+  },
+  skimmer: {
+    530: 'pitpony bilge ventilator funnel seawater seaanchor rudder small',
+    550: 'haulmaster bilge ventilator funnel seawater seaanchor rudder bunker',
+    570: 'kestrels bilge ventilator funnel seawater seaanchor rudder bunker',
+    585: 'donkey bilge ventilator funnel seawater seaanchor clipped bunker',
+    597: 'donkey bilge ventilator funnel seawater seaanchor none bunker',
+    608: 'donkey bilge nacelle funnel seawater seaanchor none bunker',
+  },
+  corebit: {
+    530: 'kestrels matched snorkel cooled spray clamshell delta long',
+    550: 'kestrel matched snorkel cooled spray clamshell none long',
+    570: 'kestrels matched polished cooled spray clamshell none long',
+    585: 'kestrels roots polished cooled spray clamshell none long',
+    597: 'kestrels roots grille cooled spray clamshell none long',
+    608: 'kestrels roots ram cooled spray clamshell none long',
+  },
+  dragonfly: {
+    530: 'frankenjet stock polished stovepipe rattle doors scrap jerry',
+    550: 'frankenjet overboost trumpets trimmed rattle doors scrap jerry',
+    570: 'frankenjet overboost trumpets stovepipe rattle doors none jerry',
+    585: 'frankenjet overboost grille stovepipe rattle doors scrap jerry',
+    597: 'frankenjet overboost polished stovepipe rattle doors none jerry',
+    608: 'frankenjet overboost cone stovepipe rattle doors none jerry',
+  },
+  sidecar: {
+    530: 'kestrel stock polished standard thermostat none rudder slim',
+    550: 'kestrel matched polished standard thermostat none clipped slim',
+    570: 'kestrels matched polished standard thermostat none none slim',
+    585: 'kestrels matched polished eyelid thermostat none none slim',
+    597: 'kestrels matched ram trimmed thermostat none none slim',
+    608: 'kestrels matched ram trimmed thermostat none none bunker',
+  },
+  boxkite: {
+    530: 'kestrel stock polished standard thermostat none swept slim',
+    550: 'kestrel stock polished standard thermostat none none slim',
+    570: 'kestrels matched polished standard thermostat none none slim',
+    585: 'kestrels matched polished trimmed thermostat none none drop',
+    597: 'kestrels matched grille trimmed thermostat none none drop',
+    608: 'kestrels matched ram trimmed twostage none none drop',
+  },
+  lantern: {
+    530: 'kestrel stock polished standard thermostat none swept slim',
+    550: 'kestrel stock polished standard thermostat none none slim',
+    570: 'kestrels stock polished trimmed thermostat none none slim',
+    585: 'kestrels twospeed polished trimmed thermostat none none slim',
+    597: 'kestrels high polished trimmed thermostat none none slim',
+    608: 'kestrels high grille trimmed thermostat none none slim',
+  },
+  hearsay: {
+    530: 'kestrel stock polished standard thermostat none swept slim',
+    550: 'kestrel stock polished standard thermostat none none slim',
+    570: 'kestrels matched polished standard thermostat none none slim',
+    585: 'kestrels roots polished standard thermostat none none slim',
+    597: 'kestrels roots polished trimmed thermostat none none bunker',
+    608: 'kestrels roots nacelle trimmed thermostat none none bunker',
+  },
 };
 
-/** The parts of a maker's pod at a rung. */
-export function rivalParts(maker, rung) {
-  const ids = LADDERS[maker][rung].split(' ');
-  return Object.fromEntries([['hull', MAKER_HULLS[maker]], ...SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot, i) => [slot, ids[i]])]);
+/** The parts of a pod on a hull, at a rung. */
+export function rivalParts(hull, rung) {
+  const ids = LADDERS[hull][rung].split(' ');
+  return Object.fromEntries([['hull', hull], ...SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot, i) => [slot, ids[i]])]);
 }

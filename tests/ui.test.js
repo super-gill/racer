@@ -1572,7 +1572,7 @@ const parts = {
     // Every maker's pieces on every engine, with every size of tank: sound shapes, a structure where there should be one.
     const odd = await page.evaluate(async () => {
       const from = (/** @type {string} */ path) => import(new URL(path, location.href).href);
-      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod, legendDriver }, { LEGENDS }, { PROTOTYPES }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/legends.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
+      const [{ PodFactory }, { PRESETS }, { PARTS, applyParts }, { looksOf }, { RACERS, racerPod, legendDriver }, { LEGENDS }, { PROTOTYPES, FORMULA }, { WORKS_DRIVES, worksSpec }, { sanitizeSpec }] = await Promise.all([from('client/podFactory.js'), from('shared/podPresets.js'), from('shared/parts.js'), from('client/makerLooks.js'), from('shared/racers.js'), from('shared/legends.js'), from('shared/kitbash.js'), from('shared/deals.js'), from('shared/podPresets.js')]);
       const wrong = [], base = structuredClone(PRESETS['Redline Special']);
       const sound = (root) => { let ok = true; root.traverse((o) => { if (o.geometry?.attributes.position.array.some(Number.isNaN)) ok = false; }); return ok; };
       const tagged = (root, slot) => { let n = 0; root.traverse((o) => { if (o.userData.slot === slot && o.children.length) n++; }); return n; };
@@ -1612,6 +1612,12 @@ const parts = {
         const pod = PodFactory.buildPod(sanitizeSpec({ ...base, parts }), { textureSize: 16, race: true }), far = reach(pod.root);
         if (!sound(pod.root)) wrong.push(`all ${maker}`);
         if (far > widest) wrong.push(`all ${maker} is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
+        pod.dispose();
+      }
+      // Nor the formula frames, whatever engines are in them.
+      for (const hull in FORMULA) for (const engines of ['kestrel', 'warden', 'haulmaster']) {
+        const pod = PodFactory.buildPod(sanitizeSpec({ ...base, parts: { ...base.parts, hull, engines } }), { textureSize: 16, race: true }), far = reach(pod.root);
+        if (!sound(pod.root) || pod.linkList.length !== 3 || far > widest) wrong.push(`${hull} on ${engines}, ${far.toFixed(2)} wide of ${widest.toFixed(2)}`);
         pod.dispose();
       }
       if (new Set(RACERS.map((r) => r.kit)).size !== RACERS.length) wrong.push('two racers share a pod');

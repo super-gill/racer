@@ -5,6 +5,17 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.101.0] - 2026-12-25
+
+### Added
+- **Formula frames.** Twelve frames built for the Grand Circuit and nothing else, eight from the makers and four from teams that build their own: Stiletto, Halberd, Trapeze, Swallow, Swordfish, Skimmer, Corebit, Dragonfly, Sidecar, Box Kite, Lantern and Hearsay. They are the sleekest hulls there are, and the easiest to break
+- **Buy one yourself.** From the Sector Tour up they are for sale with the other new frames, whole and ready to race there
+
+### Changed
+- **Machines go out of date up the leagues.** The Yard League is all kitbashes but one, the middle leagues are more and more workshop and factory machines, and the Grand Circuit is nearly all formula frames
+- Pilots who go up get a machine to match, in their own colours and with their own number. Wendel Stagg keeps the caravan
+- The makers' prototypes race: rivals fly them in the middle leagues, and all eight have a hull of their own
+
 ## [0.100.0] - 2026-12-25
 
 ### Added

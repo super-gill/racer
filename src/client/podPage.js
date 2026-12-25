@@ -3,15 +3,15 @@
  * to race for. The rules are in shared/podBays.js, legends.js and career.js. hangar.js shows the page in its panel and
  * passes on the clicks (podActions), like the parts shops.
  */
-import { allPods, viewOf, canSwitch, switchPod, freeBays, bayPrice, buyBay, sellPod, stripPod, podSellPrice, FACTORY, factoryPrice, buyFactory, wreckAd, buyWreck, hasLegend } from '../shared/podBays.js';
+import { allPods, viewOf, canSwitch, switchPod, freeBays, bayPrice, buyBay, sellPod, stripPod, podSellPrice, FACTORY, FORMULA_FRAMES, factoryPrice, factorySpec, factoryOffer, formulaWait, buyFactory, wreckAd, buyWreck, hasLegend } from '../shared/podBays.js';
 import { lotMachine, buyUsed, racesLeft } from '../shared/usedLot.js';
 import { LEGENDS, LEGEND_SLOTS, legendDef } from '../shared/legends.js';
-import { SLOTS, PARTS } from '../shared/parts.js';
+import { SLOTS, PARTS, MAKERS } from '../shared/parts.js';
 import { SHOPS } from '../shared/shops.js';
 import { garageSpec, fixCost } from '../shared/garage.js';
 import { missingSlots, openChallenges, canRace, enterChallenge } from '../shared/career.js';
 import { podRating, ratingAsNew, podStats, topSpeedKmh } from '../shared/podBuild.js';
-import { PRESETS, sanitizeSpec } from '../shared/podPresets.js';
+import { sanitizeSpec } from '../shared/podPresets.js';
 import { leagueEntry } from '../shared/season.js';
 import { trackDef, trackTags } from '../shared/tracks.js';
 import { cupDef } from '../shared/cups.js';
@@ -39,7 +39,7 @@ export function podSpec(career, what) {
   if (kind === 'legend') return legendSpec(id);
   if (kind === 'used') return usedSpec(career.lot.find((m) => m.id === id));
   if (kind === 'wreck') { const ad = wreckAd(career); return ad && wreckSpec(ad); }
-  return PRESETS[FACTORY.find((f) => f.id === id).pod];
+  return factorySpec(factoryOffer(id));
 }
 const usedSpec = (entry) => sanitizeSpec(lotMachine(entry).spec);
 const wreckSpec = ({ spec, conds }) => sanitizeSpec({ ...spec, livery: { ...spec.livery, wear: 1 }, cond: Object.fromEntries(Object.entries(conds).map(([slot, c]) => [slot, c ?? 0.1])) });
@@ -89,6 +89,9 @@ function confirm(career, { id, name }) {
 function podsForSale(career) {
   const free = freeBays(career), ad = wreckAd(career), n = career.shop.racesLeft;
   const buy = (action, id, price) => `<div class="buttons"><button class="buy" data-do="${action}" data-id="${id}"${!free || price > career.credits ? ' disabled' : ''}>Buy it</button>${price > career.credits ? `<span class="sub"> ${credits(price - career.credits)} short</span>` : ''}</div>`;
+  const wait = formulaWait(career), factory = (closed) => (offer) => { const price = factoryPrice(offer), spec = factorySpec(offer);
+    return `<div class="card-part" data-preview="pod:factory:${offer.id}">${podPicture(spec)}<div class="price">${credits(price)}</div><div class="part-name">${escapeHtml(offer.pod)}</div><div class="have">${escapeHtml(offer.team ?? SHOPS[offer.maker]?.name ?? MAKERS[offer.maker].name)}</div>
+      <div class="blurb">"${escapeHtml(offer.says)}"</div>${figures(career, spec)}${closed ? '' : buy('buypod', offer.id, price)}</div>`; };
   const wreck = !ad ? '<p class="about">You have had this one. There is another when the yard has new ads.</p>'
     : `<div class="goods"><div class="card-part" data-preview="pod:wreck">${podPicture(wreckSpec(ad))}<div class="price">${credits(ad.price)}</div><div class="part-name">What is left of a ${escapeHtml(ad.pod)}</div>
       <div class="cost">Missing: ${escapeHtml(ad.missing.map((slot) => slotName(slot).toLowerCase()).join(', '))}</div>
@@ -98,9 +101,9 @@ function podsForSale(career) {
     <h2>On the used lot</h2><p class="about">Bolted together out of whatever was going, so there is only one of each. They race as they stand. New ones come in through the season, and nobody holds one for you.</p>
     ${career.lot.length ? `<div class="goods">${career.lot.map((entry) => usedCard(career, entry, buy)).join('')}</div>` : '<p class="about">You have cleared them out. Another comes with the yard\'s new ads.</p>'}
     <h2>From the makers</h2><p class="about">Whole frames, new, for a little less than their parts. Once it is yours you can change anything on it.</p>
-    <div class="goods">${FACTORY.map((f) => { const price = factoryPrice(f);
-    return `<div class="card-part" data-preview="pod:factory:${f.id}">${podPicture(PRESETS[f.pod])}<div class="price">${credits(price)}</div><div class="part-name">${escapeHtml(f.pod)}</div><div class="have">${escapeHtml(SHOPS[f.maker].name)}</div>
-      <div class="blurb">"${escapeHtml(f.says)}"</div>${figures(career, PRESETS[f.pod])}${buy('buypod', f.id, price)}</div>`; }).join('')}</div>`;
+    <div class="goods">${FACTORY.map(factory(false)).join('')}</div>
+    <h2>Formula frames</h2><p class="about">Built for the Grand Circuit and nothing else: sleek, quick, and not to be leaned on. Each comes ready for the Sector Tour's limit, with room to go further.</p>
+    ${wait ? `<div class="notice">${escapeHtml(wait)}</div>` : ''}<div class="goods">${FORMULA_FRAMES.map(factory(!!wait)).join('')}</div>`;
 }
 
 /** One machine on the used lot: what is wrong with it is there to read. */
