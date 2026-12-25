@@ -302,7 +302,8 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
   if (speed > easeSpeed) throttle = Math.min(throttle, 0.4);
   if (Math.abs(error) > 1.2) throttle = Math.min(throttle, 0.4);
-  throttle = Math.min(throttle, throttleCap);
+  // (A pod cruising after its finish still takes the ramp at full power, or it would land in the rubble.)
+  throttle = Math.min(throttle, rampAhead && throttleCap > 0 ? 1 : throttleCap);
 
   // Afterburner: room ahead, engines below its heat limit, and fuel to spare for the rest of the race.
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);

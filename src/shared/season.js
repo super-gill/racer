@@ -76,8 +76,8 @@ export const LEAGUES = [
 ];
 const TOP = LEAGUES.length - 1;
 
-/** The league that a track belongs to, which sets what it costs to use. */
-export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId));
+/** The league that a track belongs to, which sets what it costs to use. A reversed one goes with the track it was made from, unless a league lists it. */
+export const trackLeague = (trackId) => LEAGUES.find((l) => l.tracks.includes(trackId)) ?? LEAGUES.find((l) => l.tracks.includes(trackDef(trackId).reverseOf));
 
 /** Every title there is, grandest first: { key, name, league }. */
 export const TITLES = LEAGUES.flatMap((l, league) => [
