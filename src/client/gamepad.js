@@ -55,6 +55,9 @@ export function setPadLayout(name) {
 }
 export function nextPadLayout() { setPadLayout(PAD_LAYOUTS[(PAD_LAYOUTS.indexOf(layout) + 1) % PAD_LAYOUTS.length]); }
 
+/** The slide catch button, by the name on it. */
+export const slideCatchName = () => { const b = JOBS[layout].slideCatch; return b === 'l1' ? 'L1' : b[0].toUpperCase() + b.slice(1); };
+
 /** @type {Gamepad | null} */
 let pad = null;
 let held = new Set();
