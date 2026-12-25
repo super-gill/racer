@@ -50,6 +50,7 @@ import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart
 import { findOffer } from './shops.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
+import { loadLot, openLot, turnLot } from './usedLot.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
 
 export const CAREER_VERSION = 3;       // 1 was the garage save (credits, parts and shop only), 2 was before hulls (oldSaves.js)
@@ -85,9 +86,12 @@ const newRecord = () => ({ ...newTally(), kinds: {}, cups: {} });
 /** Championship prizes: given are the ones whose first win has paid out, owed are the parts still to choose (championship ids). */
 const newPrizes = () => ({ given: [], owed: [] });
 
-/** A career is a garage plus a record of results, your home track, your crew, your test times, the season, its prizes, what you owe your crew (tab) and your deals. */
-const withCareer = (garage, record = newRecord(), home = FREE_TRACK, crew = CREWS[0].id, times = {}, season = newSeason(), prizes = newPrizes()) =>
-  ({ ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, tab: 0, ...newDeals() });
+/** A career is a garage plus a record of results, your home track, your crew, your test times, the season, its prizes, what you owe your crew (tab), your deals and the used lot (usedLot.js). */
+function withCareer(garage, record = newRecord(), home = FREE_TRACK, crew = CREWS[0].id, times = {}, season = newSeason(), prizes = newPrizes()) {
+  const c = { ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, tab: 0, ...newDeals(), lot: [] };
+  openLot(c);
+  return c;
+}
 
 export const newCareer = (shopSeed) => withCareer(newGarage(shopSeed));
 
@@ -120,6 +124,7 @@ export function sanitizeCareer(raw) {
   const c = withCareer(garage, record, isTrackId(raw.home) ? raw.home : FREE_TRACK, crewDef(raw.crew).id, times, season, prizes);
   c.tab = isCount(raw.tab) ? raw.tab : 0;
   loadDeals(c, raw);
+  loadLot(c, raw.lot);
   grantPrizes(c);                          // a championship won before there were prizes pays out now
   return c;
 }
@@ -322,6 +327,7 @@ export function settleRace(c, { loaner = false, abandoned = false, season = fals
   if (damage) mend(c, damage);
   const held = season && isAway(c.season);
   const { prize, restocked } = awardRace(c, { place, out, difficulty, win, share: loaner ? LOANER_SHARE : 1, hold: held }, shopSeed);
+  if (restocked) turnLot(c);
   if (held) c.season.run.purse += prize;
   count(c.record, place, out);
   for (const kind of trackDef(track).kinds) count(c.record.kinds[kind] ??= newTally(), place, out);

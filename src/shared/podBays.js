@@ -6,6 +6,7 @@
  *               strip it for the rack
  *   factory     a maker's complete new pod (FACTORY), for a little less than its parts. After that it is yours to change
  *   wreck       one in the junk yard at a time (wreckAd), with parts missing and the rest in a sorry state
+ *   used        one of a kind, off the used lot (usedLot.js), as worn as it comes. It keeps its looks (kit) and its past (story)
  *   legendary   won, never bought or sold (legends.js). It brings its own bay, and only LEGEND_SLOTS can be changed
  *   works       a maker's pod on loan, for a season (deals.js)
  *
@@ -42,10 +43,10 @@ export const FACTORY = [
 
 const round10 = (v) => Math.round(v / 10) * 10;
 /** The parts of a spec that are parts: not the free "None"s. */
-const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
+export const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
 
-/** Every pod you have, the garage pod first: [{ id, name, body, works, active }]. */
-export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ id, name, body, works }) => ({ id, name, body, works, active: false }))];
+/** Every pod you have, the garage pod first: [{ id, name, body, works, kit, story, active }]. */
+export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ fitted, look, ...pod }) => ({ ...pod, active: false }))];
 /** The career as if another of your pods were the garage pod, to look at only: garageSpec, fixCost and so on work on it. */
 export const viewOf = (g, id) => {
   const p = g.parked.find((q) => q.id === id);
@@ -72,16 +73,16 @@ export function buyBay(g) {
 /**
  * Parks a new pod. spec: its parts, rolls, trims and paint. cond(slot): each part's condition, or null for a slot with
  * nothing in it. Returns its id.
- * @param {any} g @param {{ name: string, spec: any, body?: string | null, works?: string | null, cond?: (slot: string) => number | null, loan?: boolean }} pod
+ * @param {any} g @param {{ name: string, spec: any, body?: string | null, works?: string | null, cond?: (slot: string) => number | null, loan?: boolean, kit?: any, story?: string }} pod
  */
-export function addPod(g, { name, spec, body = null, works = null, cond = () => 1, loan = false }) {
+export function addPod(g, { name, spec, body = null, works = null, cond = () => 1, loan = false, kit = null, story = '' }) {
   const id = `k${g.nextId++}`, fitted = {}, on = partsOf(spec);
   for (const slot of SLOT_KEYS) {
     const it = on.find((o) => o.slot === slot), c = it ? cond(slot) : 1;
     fitted[slot] = !it ? 'none' : c === null ? null : addItem(g, { ...it, cond: c, loan, bound: isBodySlot(body, slot) }).id;
   }
   const look = defaultLook();
-  g.parked.push({ id, name, body, works, fitted, look: { trim: clone(spec.trim ?? look.trim), flaps: { ease: 0 }, livery: clone(spec.livery ?? look.livery) } });
+  g.parked.push({ id, name, body, works, ...(kit ? { kit: clone(kit) } : {}), ...(story ? { story } : {}), fitted, look: { trim: clone(spec.trim ?? look.trim), flaps: { ease: 0 }, livery: clone(spec.livery ?? look.livery) } });
   return id;
 }
 
@@ -150,7 +151,7 @@ export function stripPod(g, id) {
 export const factoryPrice = ({ pod }) => round10(partsOf(PRESETS[pod]).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
 
 /** Buys something that needs a bay and credits. buy() parks it. */
-function intoBay(g, price, buy) {
+export function intoBay(g, price, buy) {
   if (!freeBays(g)) return { ok: false, text: 'No bay free for it' };
   if (price > g.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr` };
   g.credits -= price;

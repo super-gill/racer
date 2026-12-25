@@ -30,7 +30,7 @@ import { finishField } from '../src/shared/race.js';
 import { entryChecks, entryFaults, entryProblems, meetRule } from '../src/shared/entry.js';
 import { podBuild, podStats, podRating, ratingAsNew, compareBuilds, STOCK_RATING, fuelCapacity, tanksOn, roughFelt } from '../src/shared/podBuild.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, STAT_WORDS, rolledStats, engineAir, specStats, isSold } from '../src/shared/parts.js';
-import { KITS, makerOfBody } from '../src/shared/kitbash.js';
+import { KITS, KITBASHES, makerOfBody } from '../src/shared/kitbash.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
@@ -48,6 +48,9 @@ import { updateAero, washHeat, draftDrag } from '../src/shared/aero.js';
 import * as Garage from '../src/shared/garage.js';
 import * as Deals from '../src/shared/deals.js';
 import * as Bays from '../src/shared/podBays.js';
+import * as Lot from '../src/shared/usedLot.js';
+import { mash } from '../src/shared/kitMash.js';
+import { cleanRecipe } from '../src/shared/kitPieces.js';
 import { LEGENDS, LEGEND_SLOTS } from '../src/shared/legends.js';
 import { BRANDS, SPONSORS, sponsorDef } from '../src/shared/brands.js';
 import { CREWS } from '../src/shared/crew.js';
@@ -2527,6 +2530,75 @@ function podChecks() {
   return errors.map((e) => `pods: ${e}`);
 }
 
+/** One-off machines (shared/kitMash.js) and the used lot that sells them (usedLot.js). */
+function lotChecks() {
+  const errors = [];
+  const check = (ok, what) => { if (!ok) errors.push(what); };
+  const json = (v) => JSON.parse(JSON.stringify(v)), text = JSON.stringify;
+  const limits = Season.LEAGUES.map((l) => l.limit ?? 610);
+
+  // Any seed: a sound machine at its rating, whose cockpit is the hull it has, from three makers. The same one every time.
+  for (let seed = 1; seed <= 60; seed++) {
+    const league = seed % 5, target = limits[league] - seed % 40, racer = seed % 3 ? null : RACERS[seed % RACERS.length];
+    const from = racer && { kit: KITBASHES[racer.kit], paint: racer.paint }, { name, spec, makers } = mash(seed, { target, league, from }), { kit, parts } = spec;
+    check(Math.abs(ratingAsNew(spec) - target) <= 4, `machine ${seed} rates ${ratingAsNew(spec)}, not ${target}`);
+    check(new Set(makers).size === 3 && PARTS.hull[parts.hull].maker === makerOfBody(kit.body) && kit.engines[0].intake !== kit.engines[1].intake, `machine ${seed} is not a mix, or has a cockpit that isn't its hull`);
+    check(SLOT_KEYS.every((slot) => parts[slot] === 'none' || isSold(slot, parts[slot])) && text(sanitizeSpec(json(spec))) === text(spec), `machine ${seed} is not safe to race`);
+    check(name.length <= 24 && (!racer || (kit.body === from.kit.body && spec.livery.number === racer.number)), `machine ${seed} has too long a name, or isn't the racer's`);
+    if (seed < 4) check(text(mash(seed, { target, league, from })) === text({ name, spec, makers }), `machine ${seed} is different the second time`);
+  }
+  check([null, 'posy', {}, { body: 'nope', engines: [{}, {}] }, { body: 'lorry', engines: [{ intake: 'hen' }, null] }].every((raw) => cleanRecipe(raw) === null), 'nonsense was taken for a recipe');
+  const wild = cleanRecipe({ ...json(mash(1, { target: 500 }).spec.kit), paint: 'url(x)', bits: [['gnome', 99, 1e9, 50, null], ['x']] });
+  check(/^#/.test(wild.paint) && wild.bits.every(([, spot, turn, size]) => spot === 0 && turn <= 360 && size <= 1.1), 'a wild recipe was not made safe');
+
+  // On the lot: whole, worn, inside the league's limit, and never worth buying only to fix and sell.
+  for (let seed = 1; seed <= 25; seed++) {
+    const c = Career.newCareer(seed);
+    check(c.lot.length === Lot.LOT_SIZE && new Set(c.lot.map((m) => m.id)).size === Lot.LOT_SIZE, `lot ${seed} is not full`);
+    const cards = c.lot.map(Lot.lotMachine), own = (what) => new Set(cards.map(what)).size === cards.length;
+    check(own((m) => m.name.split(' ')[0]) && own((m) => m.seller) && own((m) => makerOfBody(m.spec.kit.body)), `lot ${seed} has two of a kind: ${cards.map((m) => `${m.name}, ${m.seller}`).join('; ')}`);
+    for (const entry of c.lot) {
+      entry.league = seed % 5;
+      const g = Object.assign(json(c), { credits: 100000, bays: 2 }), { name, spec, conds, story, price, fix } = Lot.lotMachine(entry);
+      check(ratingAsNew(spec) <= limits[entry.league] && podRating(spec) < ratingAsNew(spec), `${name} may not race in its league, or is as new`);
+      check(Lot.buyUsed(g, entry.id).ok && g.credits === 100000 - price && g.lot.length === 2 && !Lot.buyUsed(g, entry.id).ok, `${name} was sold twice, or for the wrong price`);
+      const id = g.parked[0].id, view = Bays.viewOf(g, id), mine = Garage.garageSpec(view);
+      check(Career.canRace(view) && text(mine.kit) === text(spec.kit) && text(mine.parts) === text(spec.parts) && podRating(mine) === podRating(sanitizeSpec(spec)) && g.parked[0].story === story, `${name} is not what was on the lot`);
+      check(Garage.fixCost(view) === fix, `fixing ${name} costs ${Garage.fixCost(view)}, not ${fix}`);
+      const before = Bays.podSellPrice(g, id);
+      for (const it of g.items) if (Object.values(g.parked[0].fitted).includes(it.id)) it.cond = 1;
+      check(before < price && Bays.podSellPrice(g, id) < price + fix && Object.values(conds).every((k) => k >= 0.45 && k < 1), `${name} sells at a profit`);
+    }
+  }
+
+  // Through the season: one goes and one comes with each new set of ads, and none is back after loading.
+  const c = Object.assign(Career.newCareer(5), { credits: 100000, bays: 3 });
+  const same = (what) => check(text(Career.sanitizeCareer(json(c))) === text(c), `${what} does not load the same`);
+  const seen = new Set(c.lot.map((m) => m.id));
+  for (let turn = 0; turn < 8; turn++) {
+    const [first] = c.lot, was = c.lot.length, left = Lot.racesLeft(c, first);
+    check(left === Garage.SHOP_RESTOCK_RACES, `the next to go is here for ${left} races`);
+    for (let k = 0; k < Garage.SHOP_RESTOCK_RACES; k++) Career.settleRace(c, { loaner: true, place: 6, out: false, win: 100, track: 'desert' }, { shopSeed: 100 + turn });
+    check(c.lot.length === was && !c.lot.includes(first) && !c.lot.some((m) => m.id === first.id), 'the oldest machine is still on the lot');
+    for (const m of c.lot) seen.add(m.id);
+    const sellers = c.lot.map((m) => m.from).filter(Boolean);
+    check(new Set(sellers).size === sellers.length && sellers.every((id) => Season.leagueOf(c.season, id) === 0), 'a rival sells two, or is from another league');
+  }
+  check(seen.size === Lot.LOT_SIZE + 8, `${seen.size} machines were ever on the lot`);
+  same('a career with a lot');
+  Lot.buyUsed(c, c.lot[1].id);
+  Bays.switchPod(c, c.parked[0].id);
+  same('a career with a machine off the lot');
+  check(c.lot.length === 2 && Garage.garageSpec(c).kit, 'the machine lost its looks on the stands');
+  Lot.turnLot(c);
+  check(c.lot.length === 2, 'the gap was filled by more than one');
+  Lot.turnLot(c);
+  const { lot, ...before } = json(c);
+  check(Career.sanitizeCareer(before).lot.length === Lot.LOT_SIZE, 'an older career has no lot');
+  check(Career.sanitizeCareer({ ...before, lot: [null, { seed: 'x' }, { ...lot[0], from: 'nobody' }, { ...lot[0], league: 9 }] }).lot.length === 0, 'nonsense was put on the lot');
+  return errors.map((e) => `used lot: ${e}`);
+}
+
 function presetChecks() {
   const bad = Object.entries(PRESETS).filter(([, spec]) => JSON.stringify(sanitizeSpec(spec)) !== JSON.stringify(spec));
   console.log(`\nPresets: ${Object.keys(PRESETS).length}, ${bad.length ? 'invalid: ' + bad.map(([n]) => n).join(', ') : 'all valid'}`);
@@ -2873,7 +2945,7 @@ const failures = !general ? [] : [
   ...shopChecks(),
   ...careerChecks(),
   ...runningCostChecks(),
-  ...dealChecks(), ...podChecks(),
+  ...dealChecks(), ...podChecks(), ...lotChecks(),
   ...seasonChecks(), ...calendarChecks(), ...roadChecks(),
   ...entryRuleChecks(),
   ...buildChecks(),

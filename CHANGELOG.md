@@ -5,6 +5,15 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.98.0] - 2026-12-25
+
+### Added
+- **A used lot.** Up to three second-hand machines on the page with frames for sale, each bolted together from different makers' pieces, in looks and in parts, so there is only ever one of each. Every one has its own name, wear, price and past
+- **Rivals sell their old machines there,** in their own colours and with their number on
+- One machine leaves and another comes each time the junk yard has new ads. A career already under way finds the lot full
+
+New frames from the makers cost what they did.
+
 ## [0.97.0] - 2026-12-25
 
 The game has its own words now. Your career, builds and settings carry on as they were.

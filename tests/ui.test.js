@@ -1366,6 +1366,21 @@ const parts = {
     await click('[data-do="buywreck"]');
     const bought = await career();
     check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
+    // Off the used lot: it arrives as pictured, keeps its past, and new paint covers every colour it came in.
+    check('three machines are on the used lot', await page.locator('[data-do="buyused"]').count() === 3);
+    const story = await page.locator('.card-part', { has: page.locator('[data-do="buyused"]') }).first().locator('.blurb').textContent();
+    const spare = await page.evaluate(async () => {
+      const load = (path) => import(new URL(path, document.baseURI).href);
+      const [{ loadCareer }, { buyUsed }, { viewOf }, { garageSpec }, { looksOf }] = await Promise.all(['client/careerStore.js', 'shared/usedLot.js', 'shared/podBays.js', 'shared/garage.js', 'client/makerLooks.js'].map(load));
+      const c = loadCareer();
+      c.bays = 5;
+      const ok = buyUsed(c, c.lot[0].id).ok, pod = c.parked.at(-1), spec = garageSpec(viewOf(c, pod.id)), sold = looksOf(spec);
+      const painted = looksOf({ ...spec, livery: { ...spec.livery, base: '#123456' } }), other = looksOf({ ...spec, parts: { ...spec.parts, engines: spec.parts.engines === 'mistral' ? 'strada' : 'mistral', hull: 'redline' } });
+      return { ok, story: pod.story, dressed: sold.body === spec.kit.body && sold.engines[1].paint === spec.kit.engines[1].paint,
+        painted: painted.body === sold.body && !painted.paint && painted.engines.every((e) => !e.paint), other: other.body === null && other.engines.every((e) => e.detail === 'vellani' && !e.bits) };
+    });
+    check('a machine off it keeps its looks and its past', spare.ok && spare.story === story && spare.dressed, story);
+    check('until it is painted, or its engines and hull are changed', spare.painted && spare.other);
     await openPods('yours');
     const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
     // By its id: the wreck can be another Sharktooth.
@@ -1596,6 +1611,19 @@ const parts = {
         if (!spec.kit || !sound(pod.root)) wrong.push(which);
         if (far > widest) wrong.push(`${which} is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
         pod.dispose();
+      }
+      // Machines nobody designed (kitMash.js): just as sound, and no wider. What stands on a roof stands on it.
+      const [{ mash }, { ROOFS }, { makerBody }, THREE] = await Promise.all([from('shared/kitMash.js'), from('shared/kitPieces.js'), from('client/makerBodies.js'), import('three')]);
+      for (let seed = 1; seed <= 100; seed++) {
+        const { spec, name } = mash(seed * 7919, { target: 480 + (seed % 5) * 28, league: seed % 5 }), pod = PodFactory.buildPod(spec, { textureSize: 16, race: true }), far = reach(pod.root);
+        if (!sound(pod.root) || pod.linkList.length !== 3) wrong.push(`${name}, machine ${seed}`);
+        if (far > widest) wrong.push(`${name}, machine ${seed}, is too wide: ${far.toFixed(2)}, not ${widest.toFixed(2)}`);
+        pod.dispose();
+      }
+      for (const [body, spots] of Object.entries(ROOFS)) for (const [x, y] of spots) {
+        const cockpit = makerBody(body, null, { paintwork: '#888888' });
+        const [hit] = new THREE.Raycaster(new THREE.Vector3(x, 6, 0), new THREE.Vector3(0, -1, 0)).intersectObject(cockpit, true);
+        if (!hit || Math.abs(hit.point.y - y) > 0.06) wrong.push(`the roof of ${body} at ${x} is at ${hit?.point.y.toFixed(2)}, not ${y}`);
       }
       // Whatever the hull and whoever built its engines, both engines are tied to the cockpit and to each other.
       for (const parts of Object.keys(PARTS.hull).map((hull) => ({ ...base.parts, hull }))) for (const engines of ['kestrel', 'warden', 'strada', 'pitpony', 'frankenjet']) {
