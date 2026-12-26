@@ -50,7 +50,7 @@ const sundayGrid = (models) => [['hard', 0.95], ['pro', 0.92], ['normal', 0.92],
 const trophyGrid = (models) => [['hard', 0], ['hard', 0], ['hard', 1], ['pro', 1], ['pro', 2]].map(([level, build]) => ({ level, models, build }));
 
 /** How well each of the five in a one-model cup flies, and how many of the steps their machine has had. */
-export const CUP_GRID = [['hard', 2], ['pro', 0], ['pro', 1], ['normal', ALL.length], ['normal', 1]];
+export const CUP_GRID = /** @type {[string, number][]} */ ([['hard', 2], ['pro', 0], ['pro', 1], ['normal', ALL.length], ['normal', 1]]);
 /** Where a class has its one-model cups: three of these, one after another. The tight and the short for touring. */
 const CUP_TRACKS = { touring: ['crossroads', 'gully', 'desert', 'tailings', 'smelter', 'backdraft', 'foundry'], gt: ['flats', 'desert', 'crossroads', 'crustbreak', 'foundry', 'rattler', 'landslide'] };
 const round10 = (v) => Math.round(v / 10) * 10;
@@ -65,7 +65,7 @@ function cupOf(id, i) {
 }
 
 export const SPECIALS = [
-  { id: 'sunday-cup', name: 'Sunday Cup', blurb: 'Two races for road machines, home before lunch. Come as you are, with the rugs in.',
+  { id: 'sunday-cup', name: 'Sunday Cup', blurb: 'Two races for road machines, home before lunch. Come as you are, with the carpets in.',
     who: 'an ordinary road machine', opens: calm, rule: { class: 'road', text: 'A road machine exactly as it was sold.' }, limit: SUNDAY,
     tracks: ['mirror', 'crossroads'], fee: 0, win: 120, prize: [200, 100, 50], grid: sundayGrid(calm) },
   { id: 'sunday-sport', name: 'Sunday Sport', blurb: 'The same Sunday, for the sort of road machine that came with a sales talk about bends.',
@@ -88,7 +88,7 @@ export const SPECIALS = [
 /** The event with this id, or null. */
 export const specialDef = (id) => SPECIALS.find((e) => e.id === id) ?? null;
 /** What you need for an event, to follow 'You need'. */
-export const keyTo = ({ who, opens }) => who ?? aModel(opens[0]);
+export const keyTo = (/** @type {{ who?: string, opens: string[] }} */ { who, opens }) => who ?? aModel(opens[0]);
 /** The events a model opens. */
 export const openedBy = (model) => SPECIALS.filter((e) => e.opens.includes(model));
 

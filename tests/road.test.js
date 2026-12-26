@@ -3,7 +3,9 @@
  * (specials.js). Run by npm test, in a second or two.
  */
 import { PARTS, SLOT_KEYS } from '../src/shared/parts.js';
-import { MODELS, STEPS, CLASSES, classOf, cleanPrep } from '../src/shared/roadMachines.js';
+import { MODELS, STEPS, CLASSES, classOf, cleanPrep, needsOf } from '../src/shared/roadMachines.js';
+import { RANGE, ROAD_MAKERS, STYLES, SIZES, ENGINES, TRIMS } from '../src/shared/roadRange.js';
+import { CUPS, RACERS } from '../src/shared/roadCups.js';
 import { roadMachines, stepsFor, doStep, restore, restorePrice, stepPrice } from '../src/shared/roadWork.js';
 import { SPECIALS, specialField, openedBy } from '../src/shared/specials.js';
 import { ROAD_FRAMES, factorySpec, factoryPrice, buyFactory, switchPod, sellPod, podSellPrice } from '../src/shared/podBays.js';
@@ -48,9 +50,16 @@ function win(c) {
 for (const [id, model] of Object.entries(MODELS)) {
   check(model.hulls.every((hull) => PARTS.hull[hull]?.made && PARTS.hull[hull].maker === model.maker), `${id} has a hull that isn't its maker's, or that a shop sells`);
   check(SLOT_KEYS.every((slot) => slot === 'hull' || PARTS[slot][model.parts[slot]]), `${id} isn't sold with a part in every slot`);
-  check(Object.keys(model.steps).every((step) => STEPS[step] && STEPS[step].needs.every((need) => Object.hasOwn(model.steps, need))), `${id} has a step that can't be done`);
+  check(Object.keys(model.steps).every((step) => STEPS[step]) && Object.keys(model.steps).join() === Object.keys(STEPS).filter((step) => model.steps[step] !== undefined).join(), `${id} has a step there is no such thing as, or out of order`);
+  check(model.hulls.length === (Object.hasOwn(model.steps, 'shell') ? 2 : 1), `${id} has race bodywork it can't fit, or a step for bodywork it hasn't got`);
   check(CLASSES[model.races] && openedBy(id).length > 0, `${id} has no class, or opens nothing`);
 }
+// Every description comes out whole. A new one fails here until tools/new-machines.mjs has been run.
+for (const [id, it] of Object.entries(RANGE)) {
+  check((ROAD_MAKERS[it.maker] || it.maker === 'luxury') && STYLES[it.style] && SIZES[it.size] && ENGINES[it.engine] && TRIMS[it.trim], `${id} is described with something there is no such thing as`);
+  check(CUPS[id]?.grid.length === 5 && RACERS[id]?.length === 3, `${id} has no rivals: run node tools/new-machines.mjs`);
+}
+check(new Set(Object.values(MODELS).map(({ name }) => name)).size === Object.keys(MODELS).length && new Set(SPECIALS.map(({ id }) => id)).size === SPECIALS.length, 'two machines, or two events, with one name');
 for (const e of SPECIALS) {
   check(e.opens.every((id) => MODELS[id]) && e.tracks.length > 1 && e.tracks.every(isTrackId) && e.prize.length === 3, `${e.id} is not an event`);
   for (let n = 1; n <= 8; n++) {
@@ -60,7 +69,7 @@ for (const e of SPECIALS) {
     check(field.every((r) => same(sanitizeSpec(JSON.parse(JSON.stringify(r.spec))), r.spec)), `${e.id}: a rival's machine doesn't survive a trip over the wire`);
   }
 }
-check(same(cleanPrep('weekender', ['papers', 'strip', 'nonsense']), ['strip']) && cleanPrep('redline', ['strip']) === null && same(cleanPrep('concours', []), ['strip', 'shell']) && same(cleanPrep('weekender', ['strip', 'shell', 'systems']), ['strip']), 'a list of steps that can\'t be is kept');
+check(same(cleanPrep('weekender', ['papers', 'strip', 'nonsense']), ['strip']) && cleanPrep('redline', ['strip']) === null && same(cleanPrep('concours', []), ['strip', 'shell']) && same(cleanPrep('weekender', ['strip', 'shell', 'systems']), ['strip']) && same(cleanPrep('regular', ['papers', 'systems', 'shell', 'strip']), ['strip', 'systems', 'papers']) && same(needsOf('regular', 'papers'), ['strip', 'systems']), 'a list of steps that can\'t be is kept');
 
 /* ---------- From the road to a racer ---------- */
 
@@ -72,26 +81,26 @@ for (const { id } of ROAD_FRAMES) {
   check(!restorePrice(c, me()) && !restore(c, me()).ok, `a new ${id} can be put back`);
   check(!tradeHull(c, 'new:hull:teardrop').ok, `a ${id} trades its hull in`);
   // Out of order, nothing happens and nothing is paid.
-  const before = c.credits;
-  check(['shell', 'systems', 'papers'].every((name) => !doStep(c, me(), name).ok) && c.credits === before, `a ${id} skips a step`);
+  const before = c.credits, order = Object.keys(MODELS[id].steps), shell = order.includes('shell');
+  check(order.slice(1).every((name) => !doStep(c, me(), name).ok) && c.credits === before, `a ${id} skips a step`);
   // Stripped and back, at a loss.
   check(doStep(c, me(), 'strip').ok && classOf(spec()) === null && before - c.credits === stepPrice(id, 'strip'), `stripping a ${id}`);
   rates.push(ratingAsNew(spec())); masses.push(podBuild(spec(), 1).mass);
   check(same(garageSpec(saved(c)), spec()), `a stripped ${id} doesn't survive a save`);
-  fitItem(c, 'engines', addItem(c, { slot: 'engines', part: 'kestrel', cond: 1 }).id);
+  fitItem(c, 'engines', addItem(c, { slot: 'engines', part: 'straight8', cond: 1 }).id);
   c.fitted.nozzle = null;
   check(replacementPart(c, 'nozzle') === MODELS[id].parts.nozzle, `a ${id} mends with somebody else's nozzle`);
-  check(restore(c, me()).ok && classOf(spec()) === 'road' && c.items.some((it) => it.part === 'kestrel' && it.id !== c.fitted.engines), `a ${id} doesn't go back to the road, or loses what was on it`);
+  check(restore(c, me()).ok && classOf(spec()) === 'road' && c.items.some((it) => it.part === 'straight8' && it.id !== c.fitted.engines), `a ${id} doesn't go back to the road, or loses what was on it`);
   check(c.credits < before - stepPrice(id, 'strip'), `putting a ${id} back is free`);
   // All the way.
   doStep(c, me(), 'strip');
-  check(doStep(c, me(), 'shell').ok && fittedItem(c, 'hull').part === MODELS[id].hulls[1] && restorePrice(c, me()) === null && step('strip').undo === null, `race bodywork on a ${id} can be undone`);
-  check(c.items.filter((it) => it.slot === 'hull' && it.part === MODELS[id].hulls[0]).length === 0, `the old panels of a ${id} are still about`);
-  rates.push(ratingAsNew(spec())); masses.push(podBuild(spec(), 1).mass);
-  check(doStep(c, me(), 'systems').ok, `racing systems on a ${id}`);
+  if (shell) check(doStep(c, me(), 'shell').ok && fittedItem(c, 'hull').part === MODELS[id].hulls[1] && restorePrice(c, me()) === null && step('strip').undo === null, `race bodywork on a ${id} can be undone`);
+  if (shell) check(c.items.filter((it) => it.slot === 'hull' && it.part === MODELS[id].hulls[0]).length === 0, `the old panels of a ${id} are still about`);
+  if (shell) { rates.push(ratingAsNew(spec())); masses.push(podBuild(spec(), 1).mass); }
+  check(doStep(c, me(), 'systems').ok && restorePrice(c, me()) === null, `racing systems on a ${id}`);
   rates.push(ratingAsNew(spec()));
   check(/engines/i.test(step('papers').why ?? '') && !doStep(c, me(), 'papers').ok, `the stewards pass a ${id} on its road engines`);
-  fitItem(c, 'engines', c.items.find((it) => it.part === 'kestrel').id);
+  fitItem(c, 'engines', c.items.find((it) => it.part === 'straight8').id);
   check(doStep(c, me(), 'papers').ok && classOf(spec()) === MODELS[id].races && !doStep(c, me(), 'papers').ok, `papers for a ${id}`);
   c = saved(c);
   check(classOf(spec()) === MODELS[id].races, `a ${id} loses its papers in a save`);
@@ -141,17 +150,17 @@ for (const e of SPECIALS) {
 }
 {
   // What gets in where: a tuned Weekender leaves the Sunday Cup, stays in its own cup up to the limit, and needs papers for the Trophy.
-  const c = owner('weekender'), [sunday, own, gt] = SPECIALS, into = (e) => entryFaults(garageSpec(c), e);
+  const c = owner('weekender'), [sunday, own, gt] = ['sunday-cup', 'weekender-cup', 'gt-trophy'].map((id) => SPECIALS.find((e) => e.id === id)), into = (e) => entryFaults(garageSpec(c), e);
   check(!into(sunday).length && !into(own).length && into(gt)[0]?.road === 'papers', 'a new Weekender');
   fitItem(c, 'engines', addItem(c, { slot: 'engines', part: 'straight8', cond: 1 }).id);
-  check(into(sunday)[0]?.road === 'restore' && !into(own).length, 'a tuned Weekender');
+  check(into(sunday).find((f) => f.road)?.road === 'restore' && !into(own).length, 'a tuned Weekender');
   joinSpecial(c, 'sunday-cup');
   check(cupPod(c, { entry: eventEntry(c.season) }) === 'loaner', 'a tuned Weekender races on Sunday');
   for (const [slot, part] of [['intakes', 'grille'], ['compressor', 'roots'], ['nozzle', 'twin']]) fitItem(c, slot, addItem(c, { slot, part, cond: 1 }).id);
   check(into(own).length === 1, 'the Weekender Cup has no limit');
   doStep(c, c.pod.id, 'strip'); doStep(c, c.pod.id, 'shell');
-  check(into(sunday)[0]?.road === 'model', 'the way back to the road is still offered after race bodywork');
-  check(entryFaults(PRESETS['Redline Special'], own)[0]?.road === 'model' && entryFaults(PRESETS['Redline Special'], sunday)[0]?.road === 'model', 'an ordinary frame in a road cup');
+  check(into(sunday).find((f) => f.road)?.road === 'model', 'the way back to the road is still offered after race bodywork');
+  check(entryFaults(PRESETS['Redline Special'], own)[0]?.road === 'model' && entryFaults(PRESETS['Redline Special'], sunday).find((f) => f.road)?.road === 'model', 'an ordinary frame in a road cup');
 }
 {
   const c = owner('weekender');

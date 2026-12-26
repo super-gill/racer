@@ -835,6 +835,29 @@ You can change a legendary frame's engines, compressor, cooler and tank. The res
 
 The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the used lot in `src/shared/usedLot.js`, the legendary frames in `src/shared/legends.js`.
 
+### 5.8.7 Road machines: from the showroom to a GT
+What people who don't race go about in. There is one so far, the **Weekender**, a big grand tourer from Wintermere (2,750 cr and a bay). It weighs a third more than a stock frame, most of it comfort. You can race it as it is, or make it into a racer one step at a time (your frames, **Road to race**):
+
+| Step | Cost | Rates about | |
+|---|---|---|---|
+| As it was sold | | 456 | Road class |
+| Strip-down and cage | 500 cr | 480 | Can be put back for what it cost |
+| Race bodywork | 3,200 cr | 488 | The point of no return. The same machine in carbon, with a wing |
+| Racing systems | 1,100 cr | 492 | Cooling, brakes, tethers and controls |
+| Stewards' papers | 400 cr | | Its place in the GT class. They want every step before it, and racing engines |
+
+Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
+
+**Road cups** (the season board) open when you own a road machine. Each is held once a season, between the league's events, and scores no ranking points.
+
+| Event | Lets in | Races | Entry | A win pays | Prizes |
+|---|---|---|---|---|---|
+| Sunday Cup | Road machines exactly as they were sold | 2 | Free | 120 cr | 200, 100, 50 cr |
+| Weekender Cup | Weekenders in any state, rating 510 or less | 3 | 60 cr | 240 cr | 450, 225, 110 cr |
+| GT Trophy | GT papers, rating 545 or less | 3 | 150 cr | 400 cr | 900, 450, 225 cr |
+
+The models, the steps and the classes are data in `src/shared/roadMachines.js`, the events and who races in them in `src/shared/specials.js`, and the work and its prices in `src/shared/roadWork.js`. The bodies are in `src/client/roadBodies.js`.
+
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
 
@@ -1078,6 +1101,9 @@ racer/
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
+    roadMachines.js       road machines: the models, the steps to a racer, the classes
+    roadWork.js           having a step done, and putting it back
+    specials.js           the events road machines open, and who races in them
     podBays.js            whole frames: bays, swapping, factory frames, wrecks
     usedLot.js            the used lot: which machines are on it, their wear, price and past
     legends.js            the legendary frames: parts, stats, story, where they race
@@ -1179,6 +1205,7 @@ racer/
     kitBits.js            funnels, jibs, tail fins and other big things to bolt on
     moreIntakes.js        ten more intakes
     moreBits.js           smaller things to bolt on: scoops, dishes, mascots, gnomes
+    roadBodies.js         the road machines' bodies and engine cowls
     legendBodies.js       the legendary frames' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
@@ -1231,7 +1258,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 
 ### 7.8 Checks
 
-- `npm test`: races every track without graphics, and the LAN race room. A few minutes. First it checks that the simulation (`src/shared`) uses nothing from `src/client`, the page or the clock (`tests/split.test.js`), and that every frame races as it is drawn (`tests/shapes.test.js`).
+- `npm test`: races every track without graphics, and the LAN race room. A few minutes. First it checks that the simulation (`src/shared`) uses nothing from `src/client`, the page or the clock (`tests/split.test.js`), and that every frame races as it is drawn (`tests/shapes.test.js`), and that a road machine can be taken all the way to a racer (`tests/road.test.js`).
 - `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. One part watches a race and its replay, and fails if anything but the simulation changed a frame on the way. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 

@@ -1244,6 +1244,89 @@ const parts = {
     check('home again: paid, with your own pod on the stands and the shops back', (home.credits > 0 || home.tab < mended.tab) && home.pod.name === own && !home.season.run && (await tags()).includes('shop'), `${home.credits} cr, ${home.tab} on the tab`);
   },
 
+  /** A road machine all the way: bought, raced as it was sold, made into a racer a step at a time, and raced as a GT. ROAD_SHOT=path saves pictures. */
+  async showroom(browser, errors) {
+    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
+    const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
+    const cups = async () => { await place('season'); await click('#hangar-panel [data-do="page"][data-id="special"]'); };
+    await shown('#hangar');
+    await page.evaluate(async () => {
+      const [C, store] = await Promise.all(['shared/career.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = C.newCareer(3);
+      c.credits = 30000;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await cups();
+    check('the road cups are shut without a road machine', await page.locator('#hangar-panel [data-do="joinspecial"]').count() === 0 && (await text('#hangar-panel')).includes('You have no road machine yet'));
+    await click('#hangar-panel [data-do="podsale"]');
+    await shot('showroom');
+    await place('pods');
+    await click('#hangar-panel [data-do="buybay"]');
+    await click('#hangar-panel [data-do="podtab"][data-id="sale"]');
+    await click('#hangar-panel [data-do="buypod"][data-id="weekender"]');
+    await click('#hangar-panel [data-do="podtab"][data-id="yours"]');
+    await click('#hangar-panel [data-do="usepod"]');
+    const bought = await career();
+    check('one is bought and put on the stands', bought.pod.name === 'Weekender', bought.pod.name);
+
+    // The Sunday Cup, as it was sold: between the league's events, and for money alone.
+    const event = async (id) => {
+      await cups();
+      await shot(`cups-${id}`);
+      await click(`#hangar-panel [data-do="joinspecial"][data-id="${id}"]`);
+      const rounds = await page.evaluate(async (which) => (await import(new URL('shared/specials.js', document.baseURI).href)).specialDef(which).tracks.length, id);
+      for (let i = 0; i < rounds; i++) {
+        if (i || !(await page.locator('#hangar-panel [data-do="seasongo"]').count())) await place('season');
+        if (!i) await shot(`entry-${id}`);
+        await click('#hangar-panel [data-do="seasongo"]');
+        await hidden('#hangar');
+        await finish();
+        await page.keyboard.press('Enter');
+        await shown('#standings-screen');
+        if (i === rounds - 1) await shot(`paid-${id}`);
+        await page.keyboard.press('Enter');
+        await shown('#hangar');
+      }
+    };
+    const before = await career();
+    await event('sunday-cup');
+    const after = await career(), points = (c) => JSON.stringify(c.season.points);
+    check('the Sunday Cup is run, and scores no points', after.season.at === before.season.at + 1 && points(after) === points(before), `${before.credits} cr, then ${after.credits} cr`);
+
+    // Every step in order. Only the bodywork asks first.
+    await place('pods');
+    await click('#hangar-panel [data-do="podtab"][data-id="road"]');
+    await shot('steps');
+    const step = (action, id) => click(`#hangar-panel [data-do="${action}"][data-id$=":${id}"]`);
+    await step('step', 'strip');
+    check('a stripped one can be put back', await page.locator('#hangar-panel [data-do="restore"]').count() === 1);
+    await step('askstep', 'shell');
+    await shot('sure');
+    await step('step', 'shell');
+    check('race bodywork is for good', await page.locator('#hangar-panel [data-do="restore"]').count() === 0);
+    await step('step', 'systems');
+    check('the stewards want racing engines', (await text('#hangar-panel')).includes('racing engines'));
+    // The rest of the parts to race it with come by mail order, as for any other machine.
+    await page.evaluate(async () => {
+      const [Shops, G, store] = await Promise.all(['shared/shops.js', 'shared/garage.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = store.loadCareer(), { items } = Shops.orderParts(c, ['new:engines:straight8']);
+      for (const it of items) G.fitItem(c, it.slot, it.id);
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await place('pods');
+    await click('#hangar-panel [data-do="podtab"][data-id="road"]');
+    await step('step', 'papers');
+    await shot('done');
+    check('and papers make it a GT', (await text('#hangar-panel')).includes('GT class'), (await career()).pod.prep.join(', '));
+    await event('gt-trophy');
+    check('it races in the GT Trophy', (await career()).season.at === after.season.at + 1);
+  },
+
   /** The hangar on foot: a controller first, then the keys and the mouse. */
   async walk(browser, errors) {
     const { page, text, shown, hidden, toast } = await open(browser, '?menu=hangar', errors);

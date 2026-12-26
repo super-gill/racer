@@ -23,7 +23,7 @@ import { LEGENDS, legendDef, isBodySlot } from './legends.js';
 import { FORMULA } from './kitbash.js';
 import { rivalParts, RIVAL_SEED } from './rivalPods.js';
 import { LEAGUES, leagueOf, onRoad } from './season.js';
-import { BAYS_MAX, addItem, defaultLook, isFreePart, partsOf, wholePrice, newPrice, priceAt, rng, sellPrice } from './garage.js';
+import { BAYS_MAX, addItem, defaultLook, partsOf, wholePrice, priceAt, rng, sellPrice } from './garage.js';
 
 /** What the second bay costs, the third and so on. */
 export const BAY_PRICES = [500, 1500, 3500, 7000];

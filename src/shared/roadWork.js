@@ -86,5 +86,5 @@ export function restore(g, id) {
     it.fitted[slot] = item.id;
   }
   it.pod.prep = [];
-  return { ok: true, text: `${it.pod.name}: as it was sold, rugs and all` };
+  return { ok: true, text: `${it.pod.name}: as it was sold, carpets and all` };
 }
