@@ -11,9 +11,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('ERROR', e.stack ?? e.message)); page.on('console', (m) => m.type() === 'error' && console.log(m.text()));
-  await page.goto(`http://127.0.0.1:${server.address().port}/tools/pictures/everyday.html`);
+  await page.goto(`http://127.0.0.1:${/** @type {any} */ (server.address()).port}/tools/pictures/everyday.html`);
   await page.waitForFunction('window.ready', null, { timeout: 30000 });
   mkdirSync(out, { recursive: true });
-  for (const { id, file, ...view } of jobs) writeFileSync(join(out, file), Buffer.from((await page.evaluate(([i, v]) => window.shoot(i, v), [id, view])).split(',')[1], 'base64'));
-  if (process.argv.includes('--size')) for (const id of new Set(jobs.map((j) => j.id))) console.log(id, JSON.stringify(await page.evaluate((i) => window.size(i), id)));
+  for (const { id, file, ...view } of jobs) writeFileSync(join(out, file), Buffer.from((await page.evaluate(([i, v]) => /** @type {any} */ (window).shoot(i, v), [id, view])).split(',')[1], 'base64'));
+  if (process.argv.includes('--size')) for (const id of new Set(jobs.map((j) => j.id))) console.log(id, JSON.stringify(await page.evaluate((i) => /** @type {any} */ (window).size(i), id)));
 } finally { await browser.close(); server.close(); }

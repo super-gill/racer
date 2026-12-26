@@ -4,7 +4,7 @@
  * one for a pair that share them. Looks only.
  */
 import * as THREE from 'three';
-import { BLACK, BRASS, CHROME, STEEL, rounded, discX, ringX, lathe, tube } from './podKit.js';
+import { BLACK, BRASS, CHROME, STEEL, rounded, ringX, lathe, tube } from './podKit.js';
 import { Shell, BOTH, PLASTIC, AMBER, WHITE_LAMP, sides, lines, seam } from './coachwork.js';
 import { lamp } from './everydayBodies.js';
 
@@ -12,8 +12,8 @@ const { lerp } = THREE.MathUtils;
 const CREAM = 0xf0e6cc, CARBON = 0x1d1f22;
 
 /** A cowl's shell: [how far along (0 the tail, 1 the nose), half height, half width, corner radius, height of its middle]. nose: how far past the engine it goes. */
-function cowl(place, rows, { nose = 0.42, ...options } = {}) {
-  const x0 = place.tail + 0.02, x1 = place.front + nose, c = new Shell(rows.map(([k, h, w, r, y = 0]) => [x0 + (x1 - x0) * k, y - h, y + h, w * 0.98, w, r, r, 0.02, 0.02]), options);
+function cowl(place, rows, { nose = 0.42, bow = undefined } = /** @type {{ nose?: number, bow?: number[] }} */ ({})) {
+  const x0 = place.tail + 0.02, x1 = place.front + nose, c = new Shell(rows.map(([k, h, w, r, y = 0]) => [x0 + (x1 - x0) * k, y - h, y + h, w * 0.98, w, r, r, 0.02, 0.02]), { bow });
   return { c, x0, x1, at: (/** @type {number} */ k) => x0 + (x1 - x0) * k };
 }
 /** The hush kit on the tail: a pierced ring round a small round pipe. */
@@ -28,7 +28,7 @@ const flap = (kit, c, x, y, color, size = 0.2) => { kit.add(c.panel([[x, y], [x 
 const blinker = (kit, c, x, [y0, y1]) => kit.add(c.panel([[x, y0], [x + 0.13, y0], [x + 0.13, y1], [x + 0.04, y1]], kit.side, 0.01), AMBER, 'glow');
 
 const regular = (race) => (kit, place) => {
-  const { colors } = place, { c, x0, x1, at } = cowl(place, [[0, 0.44, 0.44, 0.3], [0.06, 0.53, 0.54, 0.3], [0.3, 0.6, 0.62, 0.26], [0.7, 0.62, 0.66, 0.24], [0.92, 0.57, 0.63, 0.22, -0.03], [1, 0.46, 0.55, 0.18, -0.06]], { bow: [0.0, 0.12] });
+  const { colors } = place, { c, x1, at } = cowl(place, [[0, 0.44, 0.44, 0.3], [0.06, 0.53, 0.54, 0.3], [0.3, 0.6, 0.62, 0.26], [0.7, 0.62, 0.66, 0.24], [0.92, 0.57, 0.63, 0.22, -0.03], [1, 0.46, 0.55, 0.18, -0.06]], { bow: [0.0, 0.12] });
   c.draw(kit, colors.base, 'gloss', { to: 0.28, ...(race ? { color: colors.accent, finish: 'gloss' } : {}) });
   silencer(kit, place, race ? 0.44 : 0.4);
   lines(kit, c, [[at(0.05), -0.06], [x1 - 0.03, -0.12]], race ? 0.026 : 0.024, race ? colors.accent : PLASTIC, race ? 'gloss' : true);
@@ -53,7 +53,7 @@ const regular = (race) => (kit, place) => {
  */
 const redline = ({ size = 1, eyes = false, race = false }) => (kit, place) => {
   const { colors, tail, back } = place, k = size;
-  const { c, x0, x1, at } = cowl(place, [[0.36, 0.5 * k, 0.5 * k, 0.46 * k], [0.42, 0.57 * k, 0.6 * k, 0.48 * k], [0.62, 0.63 * k, 0.71 * k, 0.5 * k, -0.01], [0.84, 0.58 * k, 0.7 * k, 0.46 * k, -0.03], [0.96, 0.46 * k, 0.6 * k, 0.38 * k, -0.06], [1, 0.38 * k, 0.51 * k, 0.32 * k, -0.07]], { bow: [0, 0.02], nose: 0.66 });
+  const { c, x1, at } = cowl(place, [[0.36, 0.5 * k, 0.5 * k, 0.46 * k], [0.42, 0.57 * k, 0.6 * k, 0.48 * k], [0.62, 0.63 * k, 0.71 * k, 0.5 * k, -0.01], [0.84, 0.58 * k, 0.7 * k, 0.46 * k, -0.03], [0.96, 0.46 * k, 0.6 * k, 0.38 * k, -0.06], [1, 0.38 * k, 0.51 * k, 0.32 * k, -0.07]], { bow: [0, 0.02], nose: 0.66 });
   c.draw(kit, colors.base);
   // The mouth: a bright lip, a dark throat with blades in it, a red spinner.
   const h = 0.29 * k, w = 0.41 * k, y = -0.07;
@@ -79,9 +79,8 @@ const redline = ({ size = 1, eyes = false, race = false }) => (kit, place) => {
   gills(kit, c, at(0.46), [0.06, 0.26], race ? 7 : 4);
   if (race) {
     kit.add(c.skin(at(0.4), x1 - 0.02, -0.08, 0.08, 0.008, 40, 6), colors.accent, 'gloss');
-    kit.put([x1 - 0.12, -0.42 * k, 0], rounded(0.4, 0.025, 1.06 * k), CARBON, true);
-    kit.add(rounded(0.42, 0.025, 0.3).rotateZ(0.2).translate(at(0.86), -0.12, kit.side * 0.78 * k), CARBON, true);
-    kit.add(rounded(0.5, 0.22, 0.025).rotateZ(0.2).translate(at(0.86), -0.1, kit.side * 0.92 * k), colors.accent, 'gloss');
+    kit.put([x1 - 0.1, -0.4 * k, 0], rounded(0.42, 0.03, 0.96 * k), CARBON, true);
+    kit.add(rounded(0.4, 0.025, 0.34).rotateZ(0.22).translate(at(0.86), -0.12, kit.side * 0.66 * k), CARBON, true);
   } else flap(kit, c, at(0.64), 0.12, colors.base, 0.17);
 };
 
@@ -90,7 +89,7 @@ export const EVERYDAY_COWLS = {
 
   /** A tall bright grille and a long unbroken side, lined out like the coach behind it. */
   weekday(kit, place) {
-    const { colors } = place, { c, x0, x1, at } = cowl(place, [[0, 0.42, 0.42, 0.34], [0.07, 0.54, 0.54, 0.36], [0.35, 0.65, 0.65, 0.34], [0.8, 0.66, 0.66, 0.32], [0.96, 0.62, 0.62, 0.3], [1, 0.56, 0.56, 0.26]], { bow: [0, 0.07] });
+    const { colors } = place, { c, x1, at } = cowl(place, [[0, 0.42, 0.42, 0.34], [0.07, 0.54, 0.54, 0.36], [0.35, 0.65, 0.65, 0.34], [0.8, 0.66, 0.66, 0.32], [0.96, 0.62, 0.62, 0.3], [1, 0.56, 0.56, 0.26]], { bow: [0, 0.07] });
     c.draw(kit, colors.base);
     silencer(kit, place, 0.38, CHROME);
     sides(kit, c, [[at(0.05), -0.03], [x1 - 0.1, -0.11], [x1 - 0.1, -0.02], [at(0.05), 0.06]], CREAM, 'gloss', 0.007, 30);

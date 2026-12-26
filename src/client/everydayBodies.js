@@ -11,8 +11,8 @@
  *   ready to race: regularTouring (the same shell, stripped, caged and numbered), bonusGt (new panels)
  */
 import * as THREE from 'three';
-import { BLACK, BRASS, CHROME, STEEL, DARK, rounded, discX, loft, sweep, tube, pilot } from './podKit.js';
-import { foil, fin } from './formulaKit.js';
+import { BLACK, BRASS, CHROME, STEEL, rounded, discX, loft, sweep, tube, pilot } from './podKit.js';
+import { foil } from './formulaKit.js';
 import { Shell, BOTH, PLASTIC, AMBER, TAIL, WHITE_LAMP, TINT, sides, lines, seam, handle, mirrors, glasshouse, person, seat, wheel, plate, cage } from './coachwork.js';
 
 const CLOTH = 0x6d6a66, LEATHER = 0x7a3a22, CREAM = 0xf0e6cc, FLOOR = 0x17181a, CARBON = 0x1d1f22, INTERIOR = 0x232427;
@@ -73,7 +73,7 @@ function regular(kit, { base, accent }, race = false) {
     racer(kit, [-0.14, 0.0, 0.38], accent);
     pins(kit, body, [[1.42, 0.2], [-1.66, 0.2]]);
     // A lip off the back of the roof, a strap to be dragged out by.
-    kit.add(foil([[-1.24, 0.42, 0.965, -0.62, 0.07], [-1.24, 0.42, 0.965, 0.62, 0.07]]), accent, 'gloss');
+    kit.add(foil([[-1.2, 0.46, 0.93, -0.62, 0.07], [-1.2, 0.46, 0.93, 0.62, 0.07]]), accent, 'gloss');
     kit.put([1.9, -0.22, -0.4], rounded(0.16, 0.05, 0.1), 0xf0c020, true);
   } else {
     plate(kit, body, -1, 0.02); plate(kit, body, 1, -0.27);
@@ -85,13 +85,11 @@ function regular(kit, { base, accent }, race = false) {
 
 /* ---------- Redline: low, wide and taut, a red line down the side ---------- */
 
-/** Muscle over the corners: long low swellings, faired into the sides. */
-const haunch = (kit, x, y, z, [l, h, w], color) => BOTH.forEach((s) => kit.put([x, y, s * z], new THREE.SphereGeometry(1, 30, 18).scale(l, h, w), color, 'gloss'));
 /** A flat floor that sticks out under the nose and along the sills, a wing on swan necks, and fins under the tail. */
 function raceFloor(kit, { front, back, half, y, wing, accent }) {
   kit.add(loft(sweep([[front - 0.8, 0.02, half - 0.02, 6, y], [front - 0.1, 0.02, half - 0.12, 4, y + 0.03], [front + 0.18, 0.02, half * 0.62, 3, y + 0.05]]), 28), CARBON, true);
   for (const s of BOTH) {
-    kit.add(loft(sweep([[back + 0.5, 0.04, 0.04, 6, y], [back + 1.2, 0.05, 0.14, 6, y], [front - 1.2, 0.05, 0.14, 6, y], [front - 0.5, 0.04, 0.05, 6, y]]), 16).translate(0, 0, s * (half - 0.06)), CARBON, true);
+    kit.add(loft(sweep([[back + 0.4, 0.05, 0.12, 6, y], [back + 1.1, 0.06, 0.2, 6, y], [front - 1.2, 0.06, 0.2, 6, y], [front - 0.5, 0.04, 0.05, 6, y]]), 16).translate(0, 0, s * (half - 0.14)), CARBON, true);
     for (const z of [0.2, 0.42]) kit.put([back + 0.06, y + 0.1, s * z], rounded(0.42, 0.24, 0.025), CARBON, true);
     kit.put([wing[0] - 0.26, wing[1] - 0.04, s * (half - 0.02)], rounded(0.56, 0.28, 0.025), accent, 'gloss');
     tube(kit, [[wing[0] + 0.3, wing[2], s * 0.4], [wing[0] + 0.24, wing[1] - 0.02, s * 0.4], [wing[0] + 0.06, wing[1] + 0.1, s * 0.4], [wing[0] - 0.12, wing[1] + 0.03, s * 0.4]], 0.028, STEEL, false);
@@ -103,12 +101,12 @@ function raceFloor(kit, { front, back, half, y, wing, accent }) {
 function bonus(kit, { base, accent }, race = false) {
   const body = new Shell([
     [-2.1, -0.28, 0.17, 0.68, 0.68, 0.1, 0.1], [-1.95, -0.42, 0.21, 0.8, 0.8, 0.12, 0.12], [-1.3, -0.5, 0.2, 0.84, 0.86, 0.14, 0.12], [-0.3, -0.52, 0.15, 0.81, 0.83, 0.12, 0.12],
-    [0.8, -0.5, 0.11, 0.83, 0.84, 0.15, 0.12], [1.6, -0.46, 0.0, 0.8, 0.8, 0.18, 0.12], [2.0, -0.4, -0.1, 0.68, 0.68, 0.14, 0.08], [2.1, -0.36, -0.14, 0.6, 0.6, 0.1, 0.06]], { bow: [0.06, 0.2] });
+    [0.8, -0.5, 0.11, 0.83, 0.84, 0.15, 0.12], [1.6, -0.46, 0.0, 0.8, 0.8, 0.18, 0.12], [2.0, -0.4, -0.1, 0.68, 0.68, 0.14, 0.08], [2.1, -0.36, -0.14, 0.6, 0.6, 0.1, 0.06]], { bow: [0.06, 0.2],
+    swells: race ? [[-1.3, -0.04, 0.85, 0.42, 0.17, 0.1], [1.22, -0.14, 0.8, 0.38, 0.17, 0.11]] : [[-1.3, -0.02, 0.85, 0.4, 0.1, 0.08], [1.22, -0.12, 0.8, 0.36, 0.1, 0.09]] });
   const house = new Shell([
     [-1.78, 0.17, 0.215, 0.58, 0.54, 0.05, 0.01], [-1.3, 0.18, 0.41, 0.66, 0.54, 0.12, 0.01], [-0.7, 0.17, 0.66, 0.73, 0.55, 0.15, 0.01], [-0.15, 0.15, 0.78, 0.76, 0.57, 0.15, 0.01],
     [0.25, 0.13, 0.74, 0.77, 0.58, 0.14, 0.01], [0.8, 0.1, 0.42, 0.77, 0.64, 0.12, 0.01], [1.28, 0.05, 0.1, 0.72, 0.66, 0.05, 0.01]]);
   body.draw(kit, base, 'gloss', { to: 0.2, color: race ? CARBON : PLASTIC });
-  haunch(kit, -1.32, 0.0, 0.67, race ? [0.72, 0.31, 0.31] : [0.72, 0.29, 0.25], base); haunch(kit, 1.2, -0.12, 0.62, race ? [0.7, 0.27, 0.34] : [0.7, 0.26, 0.28], base);
   inside(kit, body, -1.5, 1.15);
   glasshouse(kit, house, { color: base, roof: [-0.72, 0.18], posts: [[-1.78, -1.12, -0.86, -1.1], [-0.66, -0.52, -0.5, -0.62]] });
   lines(kit, body, [[-0.72, -0.13], [0.62, -0.17]], race ? 0.024 : 0.017, accent, 'gloss');
@@ -118,7 +116,7 @@ function bonus(kit, { base, accent }, race = false) {
   // One lamp right across the tail, with the red line run on under it.
   kit.add(body.end(-1, 0.02, 0.1, -0.97, 0.97, 0.014), TAIL, 'glow');
   // Lamps set back in the wings, and one wide mouth.
-  for (const s of BOTH) { kit.put([1.72, -0.07, s * 0.63], new THREE.SphereGeometry(0.13, 18, 12).scale(1.5, 0.62, 1), WHITE_LAMP, 'glow'); }
+  for (const s of BOTH) { kit.add(body.panel([[1.5, -0.13], [1.94, -0.21], [1.9, -0.13], [1.56, -0.055]], s, 0.012), WHITE_LAMP, 'glow'); }
   kit.add(body.end(1, -0.33, -0.2, -0.72, 0.72, 0.008), BLACK, true); kit.add(body.end(1, -0.27, -0.255, -0.72, 0.72, 0.02), accent, 'gloss');
   kit.put([0.82, 0.13, 0], rounded(0.4, 0.18, 1.25, 0.05), INTERIOR, true);
   wheel(kit, [0.44, 0.24, 0.37]);
@@ -127,8 +125,9 @@ function bonus(kit, { base, accent }, race = false) {
     cage(kit, house, [-0.75, -0.2, 0.3]);
     seat(kit, [-0.16, -0.16, 0.36], 0.5, 0x15161a, { tall: 0.6 }); racer(kit, [-0.18, -0.2, 0.36], accent);
     pins(kit, body, [[1.5, 0.16], [-1.9, 0.16]]);
-    raceFloor(kit, { front: 2.18, back: -2.1, half: 0.96, y: -0.47, wing: [-1.8, 0.66, 0.18], accent });
-    for (const s of BOTH) for (let i = 0; i < 4; i++) kit.put([1.05 + i * 0.13, 0.13 - i * 0.012, s * 0.62], rounded(0.06, 0.05, 0.3).rotateZ(-0.5), BLACK, true);
+    raceFloor(kit, { front: 2.18, back: -2.1, half: 0.94, y: -0.47, wing: [-1.8, 0.66, 0.18], accent });
+    // Slots in the wings to let the air out.
+    for (const s of BOTH) for (let i = 0; i < 4; i++) kit.add(body.skin(1.12 + i * 0.13, 1.19 + i * 0.13, s * 0.33, s * 0.4, 0.012, 3, 8), BLACK, true);
   } else {
     plate(kit, body, -1, -0.12);
     kit.add(foil([[-1.86, 0.3, 0.235, -0.68, 0.07], [-1.86, 0.3, 0.235, 0.68, 0.07]]), base, 'gloss');
@@ -141,12 +140,12 @@ function bonus(kit, { base, accent }, race = false) {
 function alibi(kit, { base, accent }) {
   const body = new Shell([
     [-2.0, -0.26, 0.12, 0.76, 0.74, 0.08, 0.08], [-1.85, -0.42, 0.18, 0.88, 0.86, 0.1, 0.1], [-1.1, -0.5, 0.18, 0.88, 0.88, 0.14, 0.12], [-0.1, -0.52, 0.08, 0.82, 0.82, 0.14, 0.12],
-    [0.7, -0.5, 0.02, 0.84, 0.84, 0.16, 0.12], [1.5, -0.46, -0.1, 0.8, 0.8, 0.16, 0.1], [2.0, -0.4, -0.22, 0.62, 0.62, 0.1, 0.06], [2.12, -0.37, -0.26, 0.52, 0.52, 0.06, 0.04]], { bow: [0.05, 0.22] });
+    [0.7, -0.5, 0.02, 0.84, 0.84, 0.16, 0.12], [1.5, -0.46, -0.1, 0.8, 0.8, 0.16, 0.1], [2.0, -0.4, -0.22, 0.62, 0.62, 0.1, 0.06], [2.12, -0.37, -0.26, 0.52, 0.52, 0.06, 0.04]], { bow: [0.05, 0.22],
+    swells: [[-1.15, -0.04, 0.95, 0.44, 0.15, 0.12], [1.15, -0.2, 0.85, 0.36, 0.13, 0.12]] });
   const house = new Shell([
     [-1.7, 0.16, 0.2, 0.5, 0.44, 0.04, 0.01], [-1.1, 0.16, 0.36, 0.58, 0.44, 0.1, 0.01], [-0.5, 0.11, 0.57, 0.68, 0.48, 0.14, 0.01], [0.0, 0.07, 0.66, 0.74, 0.5, 0.15, 0.01],
     [0.35, 0.04, 0.6, 0.75, 0.52, 0.14, 0.01], [0.9, -0.01, 0.27, 0.74, 0.58, 0.1, 0.01], [1.35, -0.08, -0.03, 0.68, 0.6, 0.04, 0.01]]);
   body.draw(kit, base, 'gloss', { to: 0.2, color: CARBON });
-  haunch(kit, -1.2, -0.02, 0.72, [0.8, 0.33, 0.29], base); haunch(kit, 1.15, -0.2, 0.66, [0.76, 0.25, 0.29], base);
   inside(kit, body, -0.7, 1.2);
   glasshouse(kit, house, { color: base, roof: [-0.42, 0.22], posts: [[-1.7, -0.62, -0.36, -0.7]] });
   // Slats over the back window: there is nothing behind you worth seeing.
@@ -158,7 +157,7 @@ function alibi(kit, { base, accent }) {
   // A deep mouth behind each door, feeding nothing. The engines are out in front.
   for (const s of BOTH) {
     kit.add(body.panel([[-0.78, -0.28], [-0.52, -0.3], [-0.5, -0.02], [-0.72, 0.04]], s, 0.012), BLACK, true);
-    kit.put([1.74, -0.17, s * 0.62], new THREE.SphereGeometry(0.12, 18, 12).scale(1.9, 0.5, 1), WHITE_LAMP, 'glow');
+    kit.add(body.panel([[1.4, -0.21], [1.98, -0.31], [1.94, -0.255], [1.46, -0.145]], s, 0.012), WHITE_LAMP, 'glow');
     for (const z of [0.5, 0.74]) lamp(kit, body, -1, 0.0, s * z, 0.072, TAIL, BLACK, true);
     kit.put([-2.08, -0.28, s * 0.16], new THREE.CylinderGeometry(0.075, 0.075, 0.16, 16).rotateZ(Math.PI / 2), CHROME); kit.put([-2.165, -0.28, s * 0.16], discX(0.058, 14).rotateY(Math.PI), BLACK, true);
   }
@@ -196,7 +195,7 @@ function weekday(kit, { base, accent }) {
   // Curtains in the back, a reading lamp, tall narrow tail lamps.
   for (const s of BOTH) {
     for (const [x, w] of [[-1.24, 0.1], [-0.46, 0.08]]) { const p = house.point(x, house.round(x, 0.5, s), -0.05); kit.put([p[0], 0.52, p[2]], rounded(w, 0.46, 0.05).rotateX(-s * 0.32), 0xb23a3a, true); }
-    kit.put([-0.62, 0.78, s * 0.56], new THREE.SphereGeometry(0.05, 12, 8), 0xffd890, 'glow');
+    kit.put([-0.75, 0.86, s * 0.42], new THREE.SphereGeometry(0.05, 12, 8), 0xffd890, 'glow');
     lampTall(kit, body, s);
   }
   for (const s of BOTH) lamp(kit, body, 1, -0.08, s * 0.66, 0.085);
@@ -238,7 +237,7 @@ function fidget(kit, { base, accent }) {
   plate(kit, body, -1, -0.08); plate(kit, body, 1, -0.28);
   // A pipe out of the middle of the back that does nothing whatever.
   kit.put([-1.5, -0.33, 0], new THREE.CylinderGeometry(0.07, 0.07, 0.16, 16).rotateZ(Math.PI / 2), CHROME); kit.put([-1.585, -0.33, 0], discX(0.05, 14).rotateY(Math.PI), BLACK, true);
-  kit.add(foil([[-0.88, 0.34, 0.9, -0.48, 0.08], [-0.88, 0.34, 0.9, 0.48, 0.08]]), base, 'gloss');
+  kit.add(foil([[-0.86, 0.36, 0.87, -0.5, 0.07], [-0.86, 0.36, 0.87, 0.5, 0.07]]), base, 'gloss');
   kit.put([0.52, 0.16, 0], rounded(0.28, 0.18, 1.2, 0.05), INTERIOR, true); wheel(kit, [0.26, 0.32, 0.34]);
   for (const s of BOTH) seat(kit, [-0.16, -0.02, s * 0.35], 0.46, new THREE.Color(accent).getHex()); seat(kit, [-0.8, -0.02, 0], 1.05, INTERIOR, { tall: 0.4 });
   person(kit, [-0.18, -0.03, 0.35], { shirt: 0x2a8a8a, hands: true, hair: 0xb04a20, skin: 0xe0b08a });
@@ -404,10 +403,10 @@ export const EVERYDAY_FITTINGS = {
   bonus: { ...NONE, long: 4.2, half: 0.92, tow: [1.85, -0.28, 0.55] }, alibi: { ...NONE, long: 4.2, half: 1.0, tow: [1.8, -0.32, 0.56] },
   bonusGt: { ...NONE, long: 4.2, half: 0.96, tow: [1.85, -0.28, 0.55], number: [0.02, -0.14, 0.86, 0.46, 0, 0, roundel, 0], ads: [[1.25, -0.16, 0.975, 0.28, 0], [-1.35, -0.06, 0.985, 0.32, 0]] },
   weekday: { ...NONE, long: 4.7, half: 0.89, tow: [2.05, -0.2, 0.55] },
-  fidget: { ...NONE, long: 2.8, half: 0.83, tow: [1.22, -0.22, 0.55] },
-  elope: { ...NONE, long: 3.3, half: 0.83, tow: [1.35, -0.22, 0.52] },
-  errand: { ...NONE, long: 2.2, half: 0.75, tow: [0.9, -0.24, 0.5] },
-  ticket: { ...NONE, long: 3.2, half: 0.6, tow: [1.35, -0.24, 0.3] },
+  fidget: { ...NONE, long: 2.8, half: 0.83, tow: [1.1, -0.25, 0.42] },
+  elope: { ...NONE, long: 3.3, half: 0.83, tow: [1.2, -0.25, 0.42] },
+  errand: { ...NONE, long: 2.2, half: 0.75, tow: [0.8, -0.28, 0.42] },
+  ticket: { ...NONE, long: 3.2, half: 0.6, tow: [1.2, -0.27, 0.2] },
   doorstep: { ...NONE, long: 3.6, half: 0.9, tow: [1.52, -0.24, 0.6], sign: ['Tuckwell & Daughter', -0.88, 0.74, 0.872, 1.5, 0.34, '#2c4a3a', -0.125] },
   outing: { ...NONE, long: 3.6, half: 0.9, tow: [1.52, -0.24, 0.6] },
 };
