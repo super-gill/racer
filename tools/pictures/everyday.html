@@ -6,8 +6,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PodFactory } from '/src/client/podFactory.js';
 import { sanitizeSpec, PRESETS } from '/src/shared/podPresets.js';
 import { KITS } from '/src/shared/kitbash.js';
-import { ROAD } from '/src/shared/everyday.js';
-Object.assign(KITS, ROAD);
+import { EVERYDAY } from '/src/shared/everyday.js';
+Object.assign(KITS, EVERYDAY);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 document.body.append(renderer.domElement);
@@ -16,13 +16,13 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 scene.add(new THREE.HemisphereLight(0xfff1dc, 0x9a6a40, 0.7));
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.2); sun.position.set(12, 30, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9854f, roughness: 1, envMapIntensity: 0.25 })); ground.receiveShadow = true; scene.add(ground);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb78f66, roughness: 1, envMapIntensity: 0.25 })); ground.receiveShadow = true; scene.add(ground);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 1000);
 let model = null, shown = null;
 function build(id) {
   const m = KITS[id], base = PRESETS['Redline Special'];
   const spec = sanitizeSpec({ ...base, kit: id, livery: { ...base.livery, ...m.livery } });
-  if (m.road) { Object.assign(spec.engine, { airBrake: 'none', cooler: 'none', nozzle: 'plain', ...m.road.engine }); spec.fins.layout = 'none'; Object.assign(spec.cockpit, m.road.cockpit); }
+  if (m.drawn) { Object.assign(spec.engine, { airBrake: 'none', cooler: 'none', nozzle: 'plain', ...m.drawn.engine }); spec.fins.layout = 'none'; Object.assign(spec.cockpit, m.drawn.cockpit); }
   const p = PodFactory.buildPod(spec, { textureSize: 1024 });
   p.body.position.y = 1.25;
   for (const e of p.engines) { e.exhaustMaterial.opacity = 0.2; for (const r of e.reverserPivots) r.visible = false; }
@@ -31,11 +31,22 @@ function build(id) {
   return p;
 }
 /** view: eye and target in the frame of the machine; part: 'cabin' puts them round the cabin, 'engine' round the right engine. */
-window.shoot = (id, { eye, to = [0, 0.8, 0], fov = 30, w, h, part = null }) => {
+const under = (o, top) => { for (; o; o = o.parent) if (o === top) return true; return false; };
+window.shoot = (id, { eye, to = [0, 0.8, 0], fov = 30, w, h, part = null, fit = 0, low = 0 }) => {
   if (shown !== id) { if (model) { scene.remove(model.root); model.dispose(); } model = build(id); scene.add(model.root); shown = id; model.root.updateMatrixWorld(true); }
   const o = part === 'cabin' ? model.cockpit.position : part === 'engine' ? model.engines[1].group.position : { x: 0, z: 0 };
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = fov; camera.updateProjectionMatrix();
   camera.position.set(eye[0] + o.x, eye[1], eye[2] + o.z); camera.lookAt(to[0] + o.x, to[1], to[2] + o.z);
+  if (fit) {
+    // Turned and zoomed until the machine fills the frame, with this much of it left as air.
+    const corners = []; model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible || m.material.blending === THREE.AdditiveBlending) return; if (part && !under(m, part === 'cabin' ? model.cockpit : model.engines[1].group)) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) corners.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); });
+    for (let k = 0; k < 6; k++) {
+      camera.updateMatrixWorld(); let a = [9, 9], b = [-9, -9]; const v = new THREE.Vector3();
+      for (const c of corners) { v.copy(c).project(camera); a = [Math.min(a[0], v.x), Math.min(a[1], v.y)]; b = [Math.max(b[0], v.x), Math.max(b[1], v.y)]; }
+      const t = Math.tan(camera.fov * Math.PI / 360), d = new THREE.Vector3((a[0] + b[0]) / 2 * t * camera.aspect, ((a[1] + b[1]) / 2 + low) * t, -1).applyQuaternion(camera.quaternion);
+      camera.lookAt(d.add(camera.position)); camera.fov = Math.atan(t * Math.max(b[0] - a[0], b[1] - a[1]) / 2 * (1 + fit)) * 360 / Math.PI; camera.updateProjectionMatrix();
+    }
+  }
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/jpeg', 0.93);
 };

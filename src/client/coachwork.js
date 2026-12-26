@@ -162,7 +162,10 @@ export function glasshouse(kit, house, { color, roof, rail = [house.x0, house.x1
   kit.add(house.skin(house.x0, house.x1, -1, 1, 0, 60, 48), glass, 'glass');
   if (roof) kit.add(house.skin(roof[0], roof[1], -(1 - 0.55), 1 - 0.55, 0.012, 40, 30), roofColor, finish);
   for (const s of BOTH) {
-    kit.add(house.skin(rail[0], rail[1], s * (1 - thin), s * (1 - 0.72), 0.011, 60, 8), color, finish);
+    // Broad over the doors, slimmer where it runs down past the screens.
+    const over = roof ?? rail;
+    kit.add(house.skin(over[0], over[1], s * (1 - thin), s * (1 - 0.72), 0.011, 40, 8), color, finish);
+    for (const [a, b] of [[rail[0], over[0]], [over[1], rail[1]]]) if (b - a > 0.02) kit.add(house.skin(a, b, s * (1 - thin), s * (1 - 0.655), 0.011, 30, 8), color, finish);
     for (const [a, b, c, d] of posts) {
       const y = (x) => [house.curves[1](x) + 0.004, house.raw(x, 1 - SIDE)[1]];
       kit.add(house.panel([[a, y(a)[0]], [b, y(b)[0]], [c, y(c)[1]], [d, y(d)[1]]], s, 0.01, 12), color, finish);

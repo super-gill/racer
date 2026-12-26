@@ -21,7 +21,7 @@ import { TANK_FAT } from '../shared/shapes.js';
 import { KIT_INTAKES, KIT_MOUTHS, KIT_TANKS, KIT_DETAIL, LONG_INTAKES } from './kitEngines.js';
 import { PROTO_INTAKES, PROTO_MOUTHS } from './protoBodies.js';
 import { FORMULA_INTAKES, FORMULA_MOUTHS, FORMULA_DETAIL } from './formulaBodies.js';
-import { ROAD_COWLS } from './everydayCowls.js';
+import { EVERYDAY_COWLS } from './everydayCowls.js';
 import { placeBits } from './kitBits.js';
 import { Kit, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, bolt, ringX, discX, drumX, lathe, loft, stripes } from './podKit.js';
 
@@ -30,7 +30,7 @@ const { degToRad, lerp } = THREE.MathUtils;
 /* ---------- Intake structures ---------- */
 
 const INTAKES = {
-  ...KIT_INTAKES, ...PROTO_INTAKES, ...FORMULA_INTAKES, ...ROAD_COWLS,
+  ...KIT_INTAKES, ...PROTO_INTAKES, ...FORMULA_INTAKES, ...EVERYDAY_COWLS,
   /** An armoured box of dust-spinning tubes, as on desert helicopters, with a duct falling away behind it. */
   garrison(kit, { front, R, I, colors }) {
     const h = I * 1.16, w = I * 1.34, x0 = front - 0.95, x1 = front + 0.5;
