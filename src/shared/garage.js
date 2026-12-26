@@ -91,6 +91,13 @@ export function newPrice(slot, id, roll) {
   return round10((price ?? SLOT_PRICE[slot] * (standard ? STANDARD_PRICE : MAKER_PRICE[maker])) + LUCK_PRICE * luck(slot, id, roll));
 }
 
+/** The parts of a spec that are parts: not the free "None"s. */
+export const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
+/** A whole pod costs this share of its parts bought one by one. */
+const WHOLE_PRICE = 0.9;
+/** What a whole machine costs new. */
+export const wholePrice = (spec) => round10(partsOf(spec).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
+
 /** What a part costs at a condition: used goes for 41% (worn) to 74% (barely used) of new, 80% if fully repaired. */
 export function priceAt(slot, id, cond, used = cond < 1, roll) {
   const price = newPrice(slot, id, roll);

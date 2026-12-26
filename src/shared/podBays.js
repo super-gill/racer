@@ -23,12 +23,10 @@ import { LEGENDS, legendDef, isBodySlot } from './legends.js';
 import { FORMULA } from './kitbash.js';
 import { rivalParts, RIVAL_SEED } from './rivalPods.js';
 import { LEAGUES, leagueOf, onRoad } from './season.js';
-import { BAYS_MAX, addItem, defaultLook, isFreePart, newPrice, priceAt, rng, sellPrice } from './garage.js';
+import { BAYS_MAX, addItem, defaultLook, isFreePart, partsOf, wholePrice, newPrice, priceAt, rng, sellPrice } from './garage.js';
 
 /** What the second bay costs, the third and so on. */
 export const BAY_PRICES = [500, 1500, 3500, 7000];
-/** A whole pod costs this share of its parts bought one by one. */
-const WHOLE_PRICE = 0.9;
 /** What a wreck costs against its parts sold properly. Above the half that selling them pays. */
 const WRECK_PRICE = 0.65;
 const WRECK_MISSING = 3;
@@ -62,8 +60,6 @@ export const factorySpec = ({ id, pod }) => (Object.hasOwn(MODELS, id) ? roadSpe
 export const formulaWait = (c) => (leagueOf(c.season) >= FORMULA_LEAGUE ? null : `Nobody builds one for a pilot they have never heard of. Reach the ${LEAGUES[FORMULA_LEAGUE].name} and they will take your order.`);
 
 const round10 = (v) => Math.round(v / 10) * 10;
-/** The parts of a spec that are parts: not the free "None"s. */
-export const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
 
 /** Every pod you have, the garage pod first: [{ id, name, body, works, kit, story, active }]. */
 export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ fitted, look, ...pod }) => ({ ...pod, active: false }))];
@@ -177,7 +173,7 @@ export function stripPod(g, id) {
 
 /* ---------- Buying ---------- */
 
-export const factoryPrice = (offer) => round10(partsOf(factorySpec(offer)).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
+export const factoryPrice = (offer) => wholePrice(factorySpec(offer));
 
 /** Buys something that needs a bay and credits. buy() parks it. */
 export function intoBay(g, price, buy) {

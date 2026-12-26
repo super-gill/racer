@@ -45,7 +45,7 @@ import { SPEED_DISPLAY } from './config.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { legendDef } from './legends.js';
 import { prepStats } from './roadMachines.js';
-import { ROAD_MAKERS, rangeHulls, rangeEngines } from './roadRange.js';
+import { ROAD_MAKERS, TAILPIPE, rangeHulls, rangeEngines } from './roadRange.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
@@ -293,6 +293,7 @@ export const PARTS = {
   nozzle: {
     standard: { name: 'Standard reheat', maker: 'stock', blurb: 'The baseline afterburner.',
       look: { nozzle: 'afterburner', nozzleLength: 1.0 }, stats: {} },
+    tailpipe: TAILPIPE,
     plain: { name: 'Plain nozzle', maker: 'garrison', blurb: 'Light. Its reheat is weak but sips fuel and runs cool.',
       look: { nozzle: 'plain', nozzleLength: 0.8 }, stats: { reheat: -0.25, reheatFuel: -0.3, reheatHeat: -0.2, mass: -0.02 } },
     longburn: { name: 'Long-burn reheat', maker: 'vellani', price: 1200, blurb: 'Big reheat push, at a big cost in fuel and heat.',

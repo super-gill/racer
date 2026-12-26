@@ -10,7 +10,7 @@ import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
 import { looksOf, engineLooks } from '../shared/makerLooks.js';
 import { isStripped } from '../shared/roadMachines.js';
-import { ROAD_MAKERS } from '../shared/roadRange.js';
+import { ROAD_MAKERS, cowled } from '../shared/roadRange.js';
 import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
@@ -513,11 +513,13 @@ export const PodFactory = (() => {
     // the fins, hinged at their front edge. Shut, they lie along the body; open, they fan out into the
     // airflow. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
     const airBrakes = [];
-    const brakeRadius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
+    // On a road maker's engine they are panels of its cowl, in its paint (rangeBodies.js).
+    const cowl = looks && cowled(looks.intake) ? new THREE.MeshStandardMaterial({ color: dress?.paintwork ?? spec.livery.base, metalness: 0.15, roughness: 0.35 }) : null;
+    const brakeRadius = cowl ? e.intakeRadius * 0.92 : e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
     const finFront = back + e.nozzleLength + 1.8 * spec.fins.size;
     for (const plate of AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals) {
       const length = e.length * plate[1];
-      const { around, hinge } = airBrakePlate(plate, side, brakeRadius, length, e.bodyRadius * plate[2]);
+      const { around, hinge } = airBrakePlate(cowl && plate[4] === coneMetal ? plate.with(4, cowl) : plate, side, brakeRadius, length, e.bodyRadius * plate[2]);
       around.userData.slot = 'airBrakes';
       around.position.x = Math.min(finFront + 0.05 + length, front - 0.5);
       group.add(around);

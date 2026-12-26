@@ -25,7 +25,7 @@ import { rangeModels } from './roadRange.js';
  */
 export const STEPS = {
   strip: { name: 'Strip-down and cage', says: 'Seats, carpets, curtains and soundproofing out. A racing cage in.',
-    gives: 'Most of the weight off, and a stronger cabin', takes: 'Comfort, most of what it would sell for, and its place in the Sunday Cup until you put it back',
+    gives: 'Most of the weight off, and a stronger cabin', takes: 'Comfort, most of what it would sell for, and its place in the Sunday races until you put it back',
     needs: [], comfort: true, stats: { mass: 0.05, toughness: 0.06 }, undo: 1, resale: -0.6 },
   shell: { name: 'Race bodywork', says: 'Every panel replaced with the same shape in carbon, smoothed and sealed.',
     gives: 'Lighter still, sleeker, and a wing and a floor that hold it in the bends', takes: 'Toughness and cheap repairs. There is no way back to the road from here',
@@ -59,6 +59,9 @@ export const MODELS = {
   // The rest come from a short description each (roadRange.js).
   ...rangeModels(),
 };
+
+/** 'a Regular', 'an Errand'. */
+export const aModel = (id) => `${/^[AEIOU]/.test(MODELS[id].name) ? 'an' : 'a'} ${MODELS[id].name}`;
 
 /** The classes with a door of their own. entered: what gets a machine in, for the entry card. */
 export const CLASSES = {

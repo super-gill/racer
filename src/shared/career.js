@@ -44,9 +44,9 @@ import { PARTS, SLOT_KEYS, COND_MIN, ROLL_MAX, ZONES, isSold, startCondition } f
 import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
-import { specialDef } from './specials.js';
+import { specialDef, keyTo } from './specials.js';
 import { hasModel } from './roadWork.js';
-import { MODELS, modelOf } from './roadMachines.js';
+import { modelOf } from './roadMachines.js';
 import { WORKS_PODS, legendDriver } from './racers.js';
 import { LEGENDS, isBodySlot } from './legends.js';
 import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js';
@@ -544,8 +544,8 @@ export const tradePrice = (c, offer) => offer.price - sellPrice(fittedItem(c, 'h
 
 /** Why you can't enter one of these events (specials.js) now, or null if you can. Whether your frame may race in it is another matter: entry.js. */
 export function specialTrouble(c, id) {
-  const { opens } = specialDef(id), names = opens.map((model) => MODELS[model].name).join(' or a ');
-  if (!hasModel(c, opens)) return `You need a ${names} to be let in.`;
+  const def = specialDef(id);
+  if (!hasModel(c, def.opens)) return `You need ${keyTo(def)} to be let in.`;
   const state = specialState(c.season, id);
   if (state === 'done') return 'Raced this season. It is held again next season.';
   return state === 'next' ? 'It is your next event.' : c.season.run ? 'Finish the event you are in first.' : null;

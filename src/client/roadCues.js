@@ -163,7 +163,7 @@ export const CUES = {
   // Smooth, seamless and pale, with thin lights and nothing sticking out.
   eisling: {
     shape: { round: 1.5, bow: [0.12, 0.22] }, low: { to: 0.13 }, roof: 'black', flush: true, cloth: 0xd9d6ce, inside: ['#c9cfd2', 0x8d959a, 0x4a5358],
-    nose(kit, { body }) { patch(kit, body, 1, 0.66, 0.72, -0.98, 0.98, 0xeaf6ff, 'glow', 0.008); corner(kit, body, 1, 0.66, 0.72, 0.3, 0xeaf6ff); patch(kit, body, 1, 0.1, 0.2, -0.7, 0.7, BLACK, true, 0.006); },
+    nose(kit, { body }) { patch(kit, body, 1, 0.65, 0.74, -0.98, 0.98, 0xeaf6ff, 'glow', 0.008); corner(kit, body, 1, 0.65, 0.74, 0.3, 0xeaf6ff); patch(kit, body, 1, 0.1, 0.2, -0.7, 0.7, BLACK, true, 0.006); },
     tail(kit, { body }) { patch(kit, body, -1, 0.7, 0.755, -0.98, 0.98, TAIL, 'glow', 0.008); corner(kit, body, -1, 0.7, 0.755, 0.24, TAIL); patch(kit, body, -1, 0.06, 0.24, -0.72, 0.72, PLASTIC, true, 0.006); plate(kit, body, -1, up(body, -1, 0.42)); },
     side() {},
     cowl: { rows: [[0, 0.52, 0.52, 0.5], [0.14, 0.74, 0.74, 0.72], [0.5, 0.92, 0.92, 0.9], [0.8, 0.9, 0.9, 0.88], [0.95, 0.76, 0.76, 0.74], [1, 0.66, 0.66, 0.64]], low: null,
