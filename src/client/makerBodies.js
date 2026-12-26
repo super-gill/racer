@@ -325,10 +325,10 @@ function plates(look, livery) {
   return mesh;
 }
 
-/** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
-export function makerBody(look, livery, { paintwork = undefined, bits = undefined } = {}) {
+/** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. stripped: a road machine's with its trim out and a cage in. */
+export function makerBody(look, livery, { paintwork = undefined, bits = undefined, stripped = false } = {}) {
   const kit = new Kit(1, () => 0, livery?.wear ?? 0);
-  const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 };
+  const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2, stripped };
   BODIES[look](kit, colors);
   if (bits) placeBits(kit, bits, colors);
   const group = kit.build();

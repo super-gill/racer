@@ -11,7 +11,7 @@ import { savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost } from '../shared/garage.js';
 import { settleRace, settleChallenge, legendGuest, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { rivals, racedIn, isOpen, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { rivals, racedIn, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { LEGENDS } from '../shared/legends.js';
 import { cupDef, isCupId } from '../shared/cups.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
@@ -53,7 +53,7 @@ export function payRace(out) {
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
-  const lines = [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when the championship is over' : ''}. `
+  const lines = [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when it is all over' : ''}. `
     + `${held ? `That makes ${c.season.run.purse} cr so far.` : `You have ${c.credits} cr.`} ${held ? '' : restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
   if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the frames page.`);
   if (sponsors) lines.push(...sponsorLines(sponsors));
@@ -148,11 +148,11 @@ export const tableRows = (order) => order.map((pod) => ({
 }));
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
-export function eventLines({ cup, place, points, prize, purse, loaner, fee, tab, title, season, gift, deal }) {
+export function eventLines({ cup, special, place, points, prize, purse, loaner, fee, tab, title, season, gift, deal }) {
   const c = loadCareer(), now = standingOf(c.season), lines = [];
   const named = (key) => wonTitles(c.season).find((w) => w.title === key).name;
-  lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.`);
-  if (cup) {
+  if (!special) lines.push(`${points ? `+${points}` : 'No'} ranking points for ${ordinal(place)}.`);
+  if (cup || special) {
     const less = [[fee, 'the entry fee you owed'], [tab, 'your crew\'s tab']].filter(([cost]) => cost).map(([cost, what]) => `${cost} cr for ${what}`);
     lines.push(`Your winnings: ${purse} cr from the races${prize ? ` and ${prize} cr for ${ordinal(place)} place${loaner ? ' (half, for using the loaner)' : ''}` : ''}${less.length ? `, less ${less.join(' and ')}` : ''}.${c.tab ? ` You still owe your crew ${c.tab} cr: half of each prize goes to them until it is paid.` : ''}`);
   }
@@ -161,6 +161,7 @@ export function eventLines({ cup, place, points, prize, purse, loaner, fee, tab,
   const whole = first && c.parked.some((p) => (first.legend ? p.body === first.legend : p.name === first.pod?.name));
   if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : whole ? 'It waits with your other frames.' : 'It is on the rack.'}`);
   lines.push(...deal);
+  if (special) return [...lines, 'It is held again next season.'];
   if (!season) {
     lines.push(`${LEAGUES[now.league].name}: ${ordinal(now.place)} of 12. Ranked ${ordinal(now.rank)} of 60.`);
     return lines;
@@ -180,6 +181,6 @@ export function seasonTitles() {
 
 /** Who you race in the season event that is next: five racers from your league. Now and then a legendary pod takes the last one's place in an open race. */
 export function eventDrivers(c) {
-  const event = c.season.calendar[c.season.at], field = rivals(c.season), guest = isOpen(event) ? legendGuest(c, event.open) : null;
+  const event = c.season.calendar[c.season.at], field = rivals(c.season), guest = event.open ? legendGuest(c, event.open) : null;
   return guest ? [...field.slice(0, -1), guest] : field;
 }

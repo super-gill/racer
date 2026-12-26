@@ -111,6 +111,12 @@ const RATING_WEIGHTS = { speed: 0.65, accel: 0.05, turning: 0.03, grip: 0.03, re
  */
 const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
 /**
+ * What weight costs a road machine with all its trim in, on top of the accel stat: [mass, worth], for every stock frame's
+ * weight past it. A little weight is hardly felt, but a lot of it runs wide in every corner. Fitted to a stock frame with up to
+ * half its own weight added, raced on eight tracks. It starts above anything built to race, so their ratings don't move.
+ */
+const RATING_HEAVY = [1.19, 0.125];
+/**
  * Water injection (water.js), by seconds times push to the power 1.5 (a short, hard shot gains more than the
  * same push spread out). Set by what the kits gain the Hard AI on the sprints, about 2%, although they gain
  * next to nothing on a circuit: sprints are where they get fitted, so there they must not be a way round an
@@ -137,6 +143,7 @@ export function podRating(spec) {
   const pace = Object.entries(RATING_WEIGHTS).reduce((sum, [k, w]) => sum + w * Math.log(st[k]), 0)
     + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
     + RATING_WALL.reduce((sum, [push, w]) => sum + w * Math.log(wallLeaves(b, push) / wallLeaves(stock, push)), 0)
+    - RATING_HEAVY[1] * Math.max(0, b.mass - RATING_HEAVY[0])
     + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 1.5;
   return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }

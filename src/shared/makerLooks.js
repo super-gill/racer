@@ -21,7 +21,7 @@ const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram:
   polished: OWN, ventilator: 'cowls', nacelle: 'turbofan', grille: 'coach', comb: 'comb' };
 /** By hull. The Redline and a legendary pod's own are plain, whatever their engines. */
 const BODIES = { tractor: 'backyard', turret: 'garrison', tug: 'wheelhouse', digger: 'deepcut', chopper: 'chopper', tourer: 'coach', bubble: 'lab', teardrop: 'vellani',
-  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta', champion: 'champion', launch: 'launch', dart: 'dart', gyro: 'gyro', comet: 'comet' };
+  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta', champion: 'champion', launch: 'launch', dart: 'dart', gyro: 'gyro', comet: 'comet', weekender: 'towncar', concours: 'concours' };
 const TANKS = { jerry: 'backyard', bunker: 'boiler', wing: 'droptank', pressed: 'coach', foam: 'lab' };
 /** What an engine from these makers brings, where it isn't a look of the maker's own name: from the kit (kitEngines.js). */
 const INTAKE_BY = { shipyard: 'prop', boneyard: 'turbofan', coach: 'grille' };

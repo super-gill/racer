@@ -9,6 +9,7 @@ import { DRESS_MATERIALS, Kit } from './podKit.js';
 import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
 import { looksOf, engineLooks } from '../shared/makerLooks.js';
+import { isStripped } from '../shared/roadMachines.js';
 import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
@@ -637,7 +638,7 @@ export const PodFactory = (() => {
     const fit = look ? fittingsOf(look) : null, c = fit ? { ...spec.cockpit, length: fit.long * 0.85, width: fit.half } : spec.cockpit;
     const group = new THREE.Group();
     if (look) {
-      group.add(makerBody(look, spec.livery, { paintwork: looks.paint, bits: looks.bits }));
+      group.add(makerBody(look, spec.livery, { paintwork: looks.paint, bits: looks.bits, stripped: isStripped(spec) }));
       if (fit.tow !== undefined) group.userData.tow = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });

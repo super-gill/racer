@@ -460,7 +460,7 @@ export const prototypeOf = (/** @type {string | null | undefined} */ maker) => O
 /** Whose a cockpit is, for the ones that aren't called after their maker. */
 const FAMILY = Object.fromEntries(Object.entries({
   garrison: ['scout', 'lorry', 'casemate', 'citadel', 'halberd'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron', 'stiletto'], deepcut: ['skip', 'dumper', 'roller', 'mole', 'corebit'],
-  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle', 'dragonfly'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass', 'trapeze'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian', 'swallow'],
+  backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle', 'dragonfly'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass', 'trapeze'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian', 'swallow', 'concours'],
   shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub', 'skimmer'], boneyard: ['chopper', 'airliner', 'trainer', 'dart', 'swordfish'],
 }).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])));
 /** The maker a cockpit (a kit's body) is one of. */

@@ -11,6 +11,7 @@ import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, ap
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
 import { legendDef, isBodySlot } from './legends.js';
+import { cleanPrep } from './roadMachines.js';
 
 /** Presets as parts, rolls (for Backyard parts), trims, cooler setting and livery. Expanded into full specs below. */
 const PRESET_BUILDS = {
@@ -163,6 +164,9 @@ export function sanitizeSpec(input) {
   // Drawn as a kitbash: one of the list, by id, or put together from a recipe of its own (kitPieces.js).
   const kit = legend ? null : typeof input?.kit === 'string' ? (Object.hasOwn(KITS, input.kit) ? input.kit : null) : cleanRecipe(input?.kit);
   if (kit) out.kit = kit;
+  // A road machine: what has been done to it since it was sold (roadMachines.js). Not there on one as it was sold.
+  const prep = legend ? null : cleanPrep(parts.hull, input?.prep);
+  if (prep?.length) out.prep = prep;
   return applyParts(out);
 }
 

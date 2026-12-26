@@ -36,7 +36,7 @@ const MADE_OF = {
   aluminium: ['plain', 'caravan', 'hovercraft', 'chopper', 'airliner', 'trainer', 'coach', 'record', 'capsule', 'probe', 'barchetta', 'mole', 'champion', 'dart', 'comet', 'candle', 'heron', 'meridian'],
   glass: ['lab', 'torus', 'gyro'],
   wood: ['milkfloat', 'lifeboat', 'launch'],
-  carbon: ['vellani', 'needle', 'halo', 'citadel', 'manta', 'nightglass', 'stiletto', 'halberd', 'trapeze', 'swallow', 'swordfish', 'skimmer', 'corebit', 'sidecar', 'lantern'],
+  carbon: ['vellani', 'needle', 'halo', 'citadel', 'manta', 'nightglass', 'stiletto', 'halberd', 'trapeze', 'swallow', 'swordfish', 'skimmer', 'corebit', 'sidecar', 'lantern', 'concours'],
   linen: ['dragonfly', 'boxkite'],
 };
 const MATERIAL = Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material])));
