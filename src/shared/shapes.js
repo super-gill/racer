@@ -32,7 +32,7 @@ const WEIGHS = { iron: 1.7, plate: 1.4, steel: 1, aluminium: 0.65, glass: 0.6, w
 const MADE_OF = {
   iron: ['roller', 'bell'],
   plate: ['garrison', 'casemate', 'deepcut', 'dumper', 'submarine', 'kettle'],
-  steel: ['scout', 'lorry', 'skip', 'backyard', 'pickup', 'combine', 'wheelhouse', 'towncar', 'zephyr', 'bathtub'],
+  steel: ['scout', 'lorry', 'skip', 'backyard', 'pickup', 'combine', 'wheelhouse', 'towncar', 'zephyr', 'bathtub', 'weekender'],
   aluminium: ['plain', 'caravan', 'hovercraft', 'chopper', 'airliner', 'trainer', 'coach', 'record', 'capsule', 'probe', 'barchetta', 'mole', 'champion', 'dart', 'comet', 'candle', 'heron', 'meridian'],
   glass: ['lab', 'torus', 'gyro'],
   wood: ['milkfloat', 'lifeboat', 'launch'],

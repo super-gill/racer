@@ -114,6 +114,20 @@ const PALE = { face: '#e6d9b8', ink: '#2b1a0e', dim: '#7a5c3a', ok: '#256b1e', b
  * paint. dress(kit, colours): what is on the cowl and the panel. frame(kit, colours): what is round the window.
  */
 const TRIMS = {
+  // A drawing room at speed: veneer from door to door, cream dials, and stitched leather over the top.
+  luxury: {
+    panel: ['veneer', '#5a2e16'], metal: 0.05, bezel: 0xdfe3e8, padding: 0x8a4a2a, case: '#4a2a18', tone: PALE,
+    gloves: { leather: 0x3a2418, trim: 0xd8b45a, cloth: 0x3a4048 },
+    dress(kit) {
+      const stitched = [];
+      alongEdge(45, 0.96, 0.0, (x, y, z, i) => { if (i % 2) stitched.push([x, y, z]); });
+      for (const [x, y, z] of stitched) kit.put([x, y + 0.005, z + 0.02], rounded(0.02, 0.003, 0.003).rotateZ(-x * 0.6), CREAM, true);
+      onCowl(kit, 0, 0.17, () => { kit.put([0, 0.03, 0], hoop(0.034, 0.006), CHROME); kit.put([0, 0.03, -0.004], facing(0.033, 0.012), CREAM, true); kit.rod([0, 0.03, 0.004], [0, 0.052, 0.004], 0.0025, BLACK, true, 4); kit.rod([0, 0.03, 0.004], [0.014, 0.024, 0.004], 0.0025, BLACK, true, 4); });
+    },
+    frame(kit) {
+      for (const s of BOTH) tube(kit, [[s * 1.2, -0.5, FRAME_Z], [s * 1.02, 0.2, FRAME_Z], [s * 0.86, 0.56, FRAME_Z], [s * 0.6, 0.66, FRAME_Z], [0, 0.68, FRAME_Z]], 0.018, CHROME, false, 8);
+    },
+  },
   // Not a maker's: any road machine once its trim is out (shared/roadMachines.js). Bare panel, tape, and the cage.
   stripped: {
     panel: ['plate', '#3a3d40', 'rgba(190, 196, 200, 0.4)'], bezel: 0x2a2c2f, padding: 0x15171a, case: '#2c2f33',

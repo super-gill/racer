@@ -9,14 +9,13 @@
  *              probe      gold foil, a dish and nobody's idea of streamlining
  *              torus      a ring with a cabin hanging in the middle
  *   coach      record     a land speed record car: one blade of a fin, driver behind the engine
- *              towncar    a state limousine, the driver out in the rain. stripped: with a cage where the curtains were
- *              concours   the same car rebuilt to race: one roof over the lot, everything smoothed in
+ *              towncar    a state limousine, the driver out in the rain
  *              zephyr     the nose of an express train, in polished metal
  */
 import * as THREE from 'three';
 import { DARK, BLACK, CHROME, BRASS, LAMP, rounded, rivet, ringX, discX, drumX, lathe, loft, pilot, skin, slab, sweep, tube } from './podKit.js';
 
-const GLASS = 0x9fc3c8, SMOKED = 0x101c26, CARBON = 0x1d1f22, TITANIUM = 0xa7a49c, LEATHER = 0x7a3a22, FOIL = 0xd8a02c, CYAN = 0x59f0ff, WHITE = 0xf0f1ee, CAGE = 0xd8dcdf;
+const GLASS = 0x9fc3c8, SMOKED = 0x101c26, CARBON = 0x1d1f22, TITANIUM = 0xa7a49c, LEATHER = 0x7a3a22, FOIL = 0xd8a02c, CYAN = 0x59f0ff, WHITE = 0xf0f1ee;
 const BOTH = [-1, 1];
 /** Something standing at a place, turned: about X, then Y, then Z (radians). */
 const at = (kit, [x, y, z], [rx, ry, rz], draw) => kit.at(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z), draw);
@@ -218,7 +217,7 @@ export const FACTORY_BODIES = {
     pilot(kit, [-0.66, 0.04, 0], { suit: 0xe8e2d2, helmet: 0xe8e2d2, goggles: true, scarf: accent });
   },
 
-  towncar(kit, { base, accent, stripped }) {
+  towncar(kit, { base, accent }) {
     const dark = new THREE.Color(base).multiplyScalar(0.5);
     // A bonnet as long as the rest of it, a chrome shell of a grille with a lady on top.
     kit.add(loft([[0.35, 0.44, 0.5, 4, 0.04], [1.5, 0.4, 0.36, 4, 0.04], [1.72, 0.4, 0.33, 4, 0.04], [1.72, 0.01, 0.01, 2, 0.04]], 30), base, true);
@@ -236,8 +235,7 @@ export const FACTORY_BODIES = {
       for (const x of [-0.86, -1.44]) {
         kit.put([x, 0.72, s * 0.715], rounded(0.48, 0.46, 0.05), CHROME);
         kit.put([x, 0.72, s * 0.725], rounded(0.43, 0.41, 0.05), SMOKED);
-        if (!stripped) kit.put([x + 0.15, 0.72, s * 0.735], rounded(0.1, 0.4, 0.04), 0xc8a050, true);
-        else for (const lean of [-1, 1]) kit.rod([x - 0.19, 0.72 - lean * 0.18, s * 0.745], [x + 0.19, 0.72 + lean * 0.18, s * 0.745], 0.022, CAGE, true, 6);
+        kit.put([x + 0.15, 0.72, s * 0.735], rounded(0.1, 0.4, 0.04), 0xc8a050, true);
       }
       kit.put([-1.15, 0.4, s * 0.735], rounded(1.35, 0.05, 0.03), accent, true);
       kit.put([-0.72, 0.28, s * 0.75], rounded(0.16, 0.035, 0.04), CHROME);
@@ -252,8 +250,6 @@ export const FACTORY_BODIES = {
       kit.rod([0.4, 0.42, s * 0.44], [0.2, 0.92, s * 0.4], 0.02, CHROME);
     }
     kit.rod([0.2, 0.92, -0.4], [0.2, 0.92, 0.4], 0.02, CHROME);
-    // Half of the cage is where the pilot sits.
-    if (stripped) for (const s of BOTH) tube(kit, [[-0.4, 1.04, s * 0.5], [0.0, 1.06, s * 0.47], [0.24, 0.86, s * 0.45], [0.36, 0.4, s * 0.46]], 0.026, CAGE);
     kit.put([0.3, 0.67, 0], rounded(0.015, 0.48, 0.8).rotateZ(0.38), GLASS, 'glass');
     // The chauffeur, out in the weather, and a trunk strapped on behind.
     kit.put([-0.16, 0.14, 0], rounded(0.46, 0.16, 1.1), LEATHER, true);
@@ -262,42 +258,6 @@ export const FACTORY_BODIES = {
     pilot(kit, [-0.14, 0.18, 0.28], { suit: 0x23262c, helmet: 0x16181c, goggles: true });
     kit.put([-2.08, 0.1, 0], rounded(0.36, 0.56, 1.0, 0.03), LEATHER, true);
     for (const z of [-0.3, 0.3]) kit.put([-2.08, 0.1, z], rounded(0.39, 0.59, 0.06), 0x2c1810, true);
-  },
-
-  concours(kit, { base, accent }) {
-    // The same upright radiator and long bonnet, with the edges taken off: a rounded shell, mesh where the bars were, no lady.
-    kit.add(loft(sweep([[-0.1, 0.44, 0.6, 4, 0.02], [0.6, 0.42, 0.5, 4, 0.02], [1.5, 0.38, 0.35, 3.6, 0.02], [1.8, 0.34, 0.3, 3.2, 0.02], [1.95, 0.22, 0.2, 2.8, 0.01], [2.0, 0.02, 0.02, 2, 0]]), 36), base, true);
-    kit.put([1.9, 0.02, 0], new THREE.SphereGeometry(0.2, 20, 14).scale(0.62, 1.35, 1.0), BLACK, true);
-    for (const z of [-0.09, 0, 0.09]) tube(kit, [[1.97, -0.2, z], [2.03, 0.02, z], [1.97, 0.24, z]], 0.012, CHROME, false, 6);
-    kit.add(loft(sweep([[0.62, 0.424, 0.13, 4, 0.024], [1.5, 0.386, 0.12, 3.4, 0.024], [1.76, 0.352, 0.1, 3, 0.024]]), 20), accent, true);
-    // The cabin is as tall as it was, with a roof over the pilot too, and a tail where the trunk was strapped on.
-    kit.add(loft(sweep([[-2.45, 0.05, 0.34, 2.6, 0.1], [-2.2, 0.26, 0.5, 3, 0.14], [-1.75, 0.56, 0.66, 3.6, 0.32], [-1.2, 0.7, 0.71, 4.2, 0.4], [-0.4, 0.7, 0.7, 4.4, 0.4], [-0.1, 0.66, 0.68, 4, 0.36], [0.16, 0.5, 0.62, 3.4, 0.24], [0.5, 0.2, 0.5, 3, 0.06]]), 48), base, true);
-    kit.add(loft(sweep([[-2.18, 0.29, 0.12, 2.6, 0.145], [-1.75, 0.585, 0.13, 3, 0.32], [-1.2, 0.72, 0.14, 3.4, 0.4], [-0.4, 0.72, 0.14, 3.6, 0.4], [-0.14, 0.69, 0.14, 3.4, 0.37]]), 20), accent, true);
-    at(kit, [0.2, 0.69, 0], [0, 0, 0.72], () => kit.add(rounded(0.05, 0.52, 1.0, 0.02), SMOKED));
-    for (const s of BOTH) {
-      // Nobody is behind the windows now but the cage.
-      for (const [x, long] of [[-0.3, 0.42], [-0.86, 0.5], [-1.4, 0.4]]) {
-        at(kit, [x, 0.68, s * (x < -1.2 ? 0.655 : 0.675)], [-s * 0.13, x < -1.2 ? s * 0.1 : 0, 0], () => {
-          kit.add(rounded(long, 0.32, 0.05, 0.02), SMOKED);
-          for (const lean of [-1, 1]) kit.rod([-long * 0.4, -lean * 0.12, s * 0.028], [long * 0.4, lean * 0.12, s * 0.028], 0.018, CAGE, true, 6);
-        });
-      }
-      // The wings, closed in from end to end, with the lamps let into them.
-      kit.add(loft(sweep([[0.35, 0.1, 0.05, 2.4, -0.2], [0.8, 0.26, 0.15, 2.6, -0.12], [1.3, 0.32, 0.17, 2.6, -0.08], [1.62, 0.24, 0.14, 2.4, -0.1], [1.8, 0.03, 0.03, 2, -0.12]]), 22).translate(0, 0, s * 0.56), base, true);
-      kit.add(loft(sweep([[-2.2, 0.03, 0.03, 2, -0.2], [-1.95, 0.24, 0.12, 2.4, -0.14], [-1.4, 0.34, 0.16, 2.6, -0.1], [-0.9, 0.24, 0.12, 2.4, -0.16], [-0.6, 0.05, 0.03, 2, -0.24]]), 22).translate(0, 0, s * 0.72), base, true);
-      kit.put([1.66, 0.0, s * 0.56], new THREE.SphereGeometry(0.12, 16, 10).scale(1.0, 1.0, 0.85), LAMP, 'glow');
-      for (const x of [0.85, 1.3]) {
-        kit.put([x, 0.33, s * (x < 1 ? 0.4 : 0.33)], rounded(0.06, 0.26, 0.05).rotateX(s * -0.35), LEATHER, true);
-        kit.put([x, 0.28, s * (x < 1 ? 0.435 : 0.365)], rounded(0.08, 0.05, 0.04).rotateX(s * -0.35), CHROME);
-      }
-      for (let i = 0; i < 5; i++) kit.put([0.42 + i * 0.09, 0.14, s * (0.54 - i * 0.014)], rounded(0.035, 0.24, 0.04).rotateZ(-0.25), BLACK, true);
-      tube(kit, [[0.42, -0.3, s * 0.56], [0.1, -0.36, s * 0.7], [-0.7, -0.37, s * 0.72]], 0.055, CHROME, false);
-    }
-    // A lip on the tail, a blade under the chin, and a quick filler for the fuel.
-    kit.put([-2.3, 0.42, 0], rounded(0.26, 0.03, 0.98).rotateZ(-0.24), CARBON, true);
-    for (const z of [-0.3, 0.3]) kit.rod([-2.2, 0.28, z], [-2.28, 0.42, z], 0.018, CARBON, true, 6);
-    kit.put([1.68, -0.36, 0], rounded(0.5, 0.025, 0.9), CARBON, true);
-    kit.put([-1.62, 0.96, 0.32], new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16), CHROME);
   },
 
   zephyr(kit, { base, accent }) {
@@ -347,8 +307,6 @@ export const FACTORY_FITTINGS = {
     ads: [[-0.2, -0.08, 0.64, 0.36, 0], [0.6, -0.1, 0.64, 0.3, 0]], badge: null },
   towncar: { long: 3.8, half: 0.85, tow: -0.3, number: [-1.35, 0.27, 0.747, 0.26, 0, 0, inked('#f0e6cc', SERIF)],
     ads: [[-0.1, -0.12, 0.7, 0.3, 0]], badge: null },
-  concours: { long: 4.2, half: 0.85, tow: -0.2, number: [-0.32, 0.2, 0.712, 0.5, 0, 0, inked('#15130f', SERIF, '#f4f1ea')],
-    ads: [[-0.86, 0.2, 0.728, 0.36, 0], [-1.4, 0.34, 0.715, 0.24, 0]], badge: null },
   zephyr: { long: 3.6, half: 0.85, tow: -0.4, number: [0.6, 0.18, 0.79, 0.34, 0.1, 0, inked('#15130f', RACE, '#f4f1ea')],
     ads: [[-0.95, 0.32, 0.825, 0.36, 0], [0.1, 0.32, 0.825, 0.34, 0]], badge: null },
 };

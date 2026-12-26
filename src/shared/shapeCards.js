@@ -24,7 +24,7 @@ export const BODIES = {
   coach: [0.73, 0.26, 22.2],
   combine: [2.94, 2.8, 32],
   comet: [0.61, 0.23, 30.4],
-  concours: [0.82, 0.65, 27.4],
+  concours: [0.44, 0.44, 28.1],
   corebit: [0.32, 0.41, 18.8],
   dart: [0.49, 0.8, 28.3],
   deepcut: [4.74, 4.71, 39.7],
@@ -61,6 +61,7 @@ export const BODIES = {
   trainer: [0.47, 0.78, 22.5],
   trapeze: [0.1, 0.08, 16.7],
   vellani: [0.22, 0.23, 25.9],
+  weekender: [0.53, 0.42, 26.9],
   wheelhouse: [2.52, 3.07, 33.1],
   zephyr: [1.08, 2.47, 27.1],
 };
@@ -95,6 +96,7 @@ export const ENGINES = {
   lab: [0.76, 0.6],
   lantern: [0.42, 0.35],
   launch: [1.38, 1.06],
+  luxury: [0.47, 0.33],
   manta: [0.55, 0.34],
   mole: [1.55, 1.03],
   prop: [0.7, 0.68],
@@ -123,6 +125,7 @@ export const TANKS = {
   garrison: [0.27, 0.27],
   haybarrel: [0.34, 0.34],
   lab: [0.16, 0.16],
+  luxury: [0.02, 0],
   stock: [0.07, 0.08],
   vellani: [0.02, 0],
 };

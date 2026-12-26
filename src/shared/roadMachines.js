@@ -27,8 +27,8 @@ export const STEPS = {
     gives: 'Most of the weight off, and a stronger cabin', takes: 'Comfort, most of what it would sell for, and its place in the Sunday Cup until you put it back',
     needs: [], comfort: true, stats: { mass: 0.05, toughness: 0.06 }, undo: 1, resale: -0.6 },
   shell: { name: 'Race bodywork', says: 'Every panel replaced with the same shape in carbon, smoothed and sealed.',
-    gives: 'Lighter still, and much sleeker', takes: 'Toughness and cheap repairs. There is no way back to the road from here',
-    needs: ['strip'], body: true },
+    gives: 'Lighter still, sleeker, and a wing and a floor that hold it in the bends', takes: 'Toughness and cheap repairs. There is no way back to the road from here',
+    needs: ['strip'], body: true, stats: { mass: -0.04, turn: 0.06, grip: 0.1, damping: 0.02 } },
   systems: { name: 'Racing systems', says: 'Racing cooling, brakes, tethers and controls.',
     gives: 'Runs cooler, answers quicker, stops harder and settles sooner', takes: 'Some fuel, and engines that wear faster past the red line',
     needs: ['strip', 'shell'], stats: { cooling: 0.1, spool: 0.1, airBrake: 0.2, damping: 0.03, turn: 0.04, grip: 0.05, fuel: 0.03, wear: 0.25 }, resale: 0.5 },
@@ -49,7 +49,7 @@ export const STEPS = {
  */
 export const MODELS = {
   weekender: {
-    name: 'Weekender', maker: 'coach', racer: 'Weekender Concours', says: 'A town car for people with a driver. One man, one hammer, four months.',
+    name: 'Weekender', maker: 'luxury', racer: 'Weekender Concours', says: 'Four seats, a boot for a fortnight and a boat\'s worth of walnut. You will arrive early, and nobody will have noticed the journey.',
     hulls: ['weekender', 'concours'], comfort: 0.3, races: 'gt',
     parts: { engines: 'landau', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard' },
     steps: { strip: 500, shell: null, systems: 1100, papers: 400 },
