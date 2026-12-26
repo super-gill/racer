@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.104.0] - 2026-12-26
+
+### Added
+- **Low Tide, a new track.** The bed of a harbour ninety years after the sea left: quick bends between stranded ferries, heavy braking for the dry dock, and flat out home along the old sea wall. It is very wide, so there is room to pass. It is a Homeworld Championship track, in practice, single races and the career
+
 ## [0.103.0] - 2026-12-26
 
 ### Added

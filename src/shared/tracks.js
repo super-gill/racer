@@ -201,6 +201,25 @@ const STANDBY_LEGS = [
   ['left', 60, 150], ['straight', 260.9], ['left', 90, 85], ['straight', 200],
 ];
 
+/** The bed of the old harbour, pale and hazy, with weed that dried where it lay. */
+const HARBOUR_LOOK = {
+  sky: 0xc6d6d6, fogNear: 420, fogFar: 1900,
+  hemiSky: 0xf4fbff, hemiGround: 0x94907e, hemiIntensity: 1.05, sunColor: 0xfff0d6, sunIntensity: 2.2,
+  ground: { base: '#b9ae97', speckles: [['#8f8a70', 1100, 2.0], ['#d3cab4', 600, 1.4], ['#66704f', 300, 2.8]] },
+  surface: { base: '#7f8480', streak: '#343a3a', band: '#626a68', speckles: [['#6a706d', 700, 1.4], ['#9aa09a', 400, 1.1]] },
+  walls: 'quay',
+  wallLow: [0.42, 0.44, 0.40], wallHigh: [0.66, 0.66, 0.60], wallTop: [0.80, 0.79, 0.73],
+  scenery: 'mountains', sceneryColor: 0x8b9aa0,
+  rock: 0x9a978a,
+  dust: [0.74, 0.70, 0.60],
+};
+/** Low Tide: in through the harbour mouth, round the docks and home along the sea wall. */
+const LOW_TIDE_LEGS = [
+  ['straight', 520], ['left', 90, 85], ['straight', 330], ['right', 60, 140], ['straight', 120], ['left', 45, 170], ['straight', 300],
+  ['right', 75, 90], ['straight', 60], ['left', 150, 80], ['straight', 300], ['left', 75, 120], ['straight', 1429.9],
+  ['left', 60, 220], ['straight', 56.7], ['left', 75, 78], ['straight', 260],
+];
+
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
 const MIRROR_LEGS = [
   ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
@@ -252,7 +271,7 @@ const BADLANDS_LEGS = [
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
 /** Track styles: how it is laid out and looks, whatever it tests. */
-export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield' };
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour' };
 
 export const TRACKS = [
   {
@@ -707,6 +726,45 @@ export const TRACKS = [
       { kind: 'hangar', at: 0.84, side: -1, out: 42, turn: 90, livery: 2 }, { kind: 'windsock', at: 0.905, side: -1, out: 18 },
     ],
     look: AIRFIELD_LOOK,
+  },
+
+  {
+    // Quick bends in a rhythm, with a heavy braking zone at the harbour mouth, the dry dock and the last bend. The road is
+    // wide because it has to be: on a narrower one nobody can get past.
+    id: 'low-tide',
+    kinds: ['technical'],
+    style: 'harbour',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Low Tide',
+    blurb: 'The harbour the sea left ninety years ago. In between the stranded ferries, round the dry dock and flat out home along the old sea wall.',
+    halfWidth: 40,
+    laps: 4,
+    dryLapSeconds: 56,
+    controlPoints: layout([-400, -685], 0, LOW_TIDE_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      // The start is on the quayside: cranes and containers on the outside, boats on the mud inside.
+      { kind: 'crane', at: 0.012, side: -1, out: 24, turn: 0, livery: 2 }, { kind: 'crane', at: 0.05, side: -1, out: 24, turn: 180, livery: 0 },
+      { kind: 'containers', at: 0.031, side: -1, out: 22, rows: 3 }, { kind: 'containers', at: 0.072, side: -1, out: 24, rows: 4, livery: 2 }, { kind: 'containers', at: 0.985, side: -1, out: 24, rows: 4, livery: 1 },
+      { kind: 'boat', at: 0.02, side: 1, out: 30, turn: 35, lean: 16, livery: 1 }, { kind: 'boat', at: 0.045, side: 1, out: 44, turn: -20, lean: -14, livery: 0 }, { kind: 'boat', at: 0.07, side: 1, out: 28, turn: 60, lean: 18, livery: 3 },
+      // The harbour mouth, with the light that used to mark it, then the gap between the two ferries.
+      { kind: 'lighthouse', at: 0.128, side: -1, out: 26 },
+      { kind: 'ferry', at: 0.18, side: -1, out: 27, turn: 5, lean: 5, livery: 0 }, { kind: 'ferry', at: 0.186, side: 1, out: 27, turn: 185, lean: 6, livery: 1 },
+      { kind: 'boat', at: 0.255, side: 1, out: 30, turn: 70, lean: 15, livery: 2 }, { kind: 'boat', at: 0.32, side: -1, out: 34, turn: -40, lean: -17, livery: 0 }, { kind: 'boat', at: 0.345, side: 1, out: 26, turn: 15, lean: 16, livery: 1 },
+      // The dry dock: a ferry that never got her new paint, and the cranes that stood over her.
+      { kind: 'slab', at: 0.427, side: -1, out: 62, turn: 90, long: 112, wide: 40 }, { kind: 'ferry', at: 0.427, side: -1, out: 62, turn: 90, livery: 2 }, { kind: 'crane', at: 0.408, side: -1, out: 30, turn: -60, livery: 2 }, { kind: 'crane', at: 0.45, side: -1, out: 46, turn: 60, livery: 1 },
+      { kind: 'containers', at: 0.48, side: -1, out: 28, rows: 4 }, { kind: 'boat', at: 0.532, side: -1, out: 26, turn: 90, lean: 15, livery: 0 },
+      // The sea wall, with what the last tide put down on both sides of it.
+      { kind: 'seawall', at: 0.704, side: -1, out: 12, long: 1300 },
+      { kind: 'boat', at: 0.6, side: 1, out: 30, turn: 30, lean: 16, livery: 2 }, { kind: 'ferry', at: 0.67, side: -1, out: 78, turn: 25, lean: 9, livery: 3 }, { kind: 'boat', at: 0.655, side: 1, out: 44, turn: -50, lean: -15, livery: 1 },
+      { kind: 'ferry', at: 0.7, side: 1, out: 90, turn: 150, lean: -8, livery: 0 }, { kind: 'boat', at: 0.79, side: 1, out: 30, turn: 10, lean: 17, livery: 3 },
+      { kind: 'lighthouse', at: 0.885, side: -1, out: 30 }, { kind: 'crane', at: 0.955, side: -1, out: 24, turn: 0, livery: 3 },
+    ],
+    look: HARBOUR_LOOK,
   },
 
   {

@@ -290,9 +290,11 @@ function buildScenery() {
     return;
   }
   if (look.scenery === 'mountains') {
+    // Beyond the furthest corner of a big circuit, so no foothill lands on the road.
+    const from = Math.max(1250, Math.max(...track.pts.map((p) => Math.hypot(p.x, p.y))) + 400);
     for (let k = 0; k < 46; k++) {
       const a = (k / 46) * Math.PI * 2 + worldRange(-0.04, 0.04);
-      const d = worldRange(1250, 1550);
+      const d = worldRange(from, from + 300);
       const radius = worldRange(120, 260), height = worldRange(90, 260);
       const mesh = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6, 1), material);
       mesh.position.set(Math.cos(a) * d, height / 2 - 4, Math.sin(a) * d);
@@ -758,6 +760,23 @@ function oilDrums(places, h) {
   drums.forEach((d, k) => { mesh.setMatrixAt(k, m.makeTranslation(d.x, h + 1.3, d.z)); mesh.setColorAt(k, paint[k % paint.length]); });
   mesh.castShadow = true;
   add(mesh);
+}
+
+/** The edge of the harbour: a stone quay, with an iron bollard here and an old tyre there. */
+const buildQuay = (route, options = {}) => buildBarriers(route, { ...options, h: 2, topped: bollards });
+function bollards(places, h) {
+  const posts = places.filter((_, k) => k % 6 === 0), tyres = places.filter((_, k) => k % 6 === 3);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const rows = [
+    [posts, new THREE.CylinderGeometry(1, 0.7, 1.8, 8), 0xd9a52e, h + 0.9],
+    [tyres, new THREE.TorusGeometry(1, 0.42, 5, 10), 0x2b2a2a, h + 0.7],
+  ];
+  for (const [list, shape, color, y] of rows) {
+    const mesh = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true }), list.length);
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    mesh.castShadow = true;
+    add(mesh);
+  }
 }
 
 /** A canvas of crowd: rows of little heads and shirts in every colour, for the stands. */
@@ -1227,7 +1246,7 @@ export function ensureWorld() {
   }
   buildCrust();
   buildJunctions();
-  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums }[look.walls] ?? buildCanyonWalls;
+  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay }[look.walls] ?? buildCanyonWalls;
   // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
   // so the pits can be seen from the track. Everything else gets the track's own walls.
   const byPits = (i, side) => {

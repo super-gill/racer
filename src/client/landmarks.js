@@ -101,8 +101,80 @@ function tents(p, { count = 4 }) {
 /** A slab of old concrete lying flat on the ground: an apron to park on, or a runway nobody needs. long runs the way it faces. */
 function slab(p, { long = 60, wide = 60 }) { p.put('old', new THREE.PlaneGeometry(long, wide).rotateX(-Math.PI / 2), [0, 0, 0]); }
 
+/** The outline of a hull seen from above, from the stern to a pointed bow. */
+const hullShape = (long, wide) => [[-long / 2, -wide * 0.42], [long * 0.2, -wide / 2], [long * 0.38, -wide * 0.32], [long / 2, 0], [long * 0.38, wide * 0.32], [long * 0.2, wide / 2], [-long / 2, wide * 0.42]];
+
+/** A car ferry, left where the water put it down. */
+function ferry(p, { livery = 1 }) {
+  const paint = LIVERIES[livery % LIVERIES.length];
+  p.plate('rust', hullShape(92, 21), -3, 7);
+  p.plate(paint, hullShape(95, 22), 4, 5);
+  p.plate('white', hullShape(96, 22.6), 9, 3);
+  p.box('white', [62, 5, 18], [-10, 14.5, 0]);
+  p.box('glass', [58, 1.6, 18.4], [-10, 15, 0]);
+  p.box('white', [44, 4.5, 15], [-10, 19.2, 0]);
+  p.box('glass', [40, 1.5, 15.4], [-10, 19.6, 0]);
+  p.box('white', [9, 5, 19], [9, 23.4, 0]);
+  p.box('glass', [9.4, 1.8, 17], [9, 24.2, 0]);
+  p.rod(paint, 3.4, 2.9, 11, [-20, 26, 0], false, 10);
+  p.rod('dark', 2.95, 2.95, 1.6, [-20, 32, 0], false, 10);
+  p.rod('dark', 0.3, 0.2, 14, [9, 32, 0], false, 5);
+  for (const s of [-1, 1]) for (const x of [-32, -22, -12]) p.put('red', new THREE.SphereGeometry(1.4, 7, 5).scale(2.2, 0.8, 1), [x, 18, s * 8.8]);
+}
+
+/** A fishing boat. Give it some lean. */
+function boat(p, { livery = 0 }) {
+  p.plate('rust', hullShape(25, 7), -1.5, 3);
+  p.plate(LIVERIES[livery % LIVERIES.length], hullShape(27, 8.4), 1.5, 2.8);
+  p.plate('white', hullShape(27.6, 8.8), 4.3, 0.7);
+  p.box('white', [6.5, 5, 5], [-5, 7.3, 0]);
+  p.box('glass', [6.8, 1.5, 5.3], [-5, 8.3, 0]);
+  p.rod('rust', 0.3, 0.2, 13, [2, 11, 0], false, 5);
+  p.box('rust', [9, 0.35, 0.35], [6, 11, 0], [0, 0, 0.5]);
+}
+
+/** A harbour crane on its four legs, its jib out over whatever is in front of it. */
+function crane(p, { livery = 2 }) {
+  const paint = LIVERIES[livery % LIVERIES.length];
+  for (const x of [-7, 7]) for (const z of [-7, 7]) p.box(paint, [1.5, 24, 1.5], [x, 12, z]);
+  for (const z of [-7, 7]) p.box(paint, [15.5, 1.6, 1.6], [0, 13, z]);
+  p.box(paint, [18, 2.4, 18], [0, 25, 0]);
+  p.box('rust', [16, 8, 9], [-4, 30.4, 0]);
+  p.box('glass', [3, 4, 4], [5.5, 29, 4]);
+  p.box('concrete', [5, 6, 8], [-14, 30, 0]);
+  p.box(paint, [48, 1.5, 1.5], [21, 45, 0], [0, 0, 0.6]);
+  p.box(paint, [1.2, 18, 1.2], [-5, 42, 0]);
+  p.rod('dark', 0.15, 0.15, 36, [40, 40, 0], false, 4);
+  p.box('dark', [1.6, 2.4, 1.6], [40, 21, 0]);
+}
+
+/** A lighthouse in red and white rings. */
+function lighthouse(p) {
+  p.rod('concrete', 9, 8, 5, [0, 2.5, 0], false, 10);
+  for (let k = 0; k < 6; k++) p.rod(k % 2 ? 'white' : 'red', 5.6 - k * 0.38, 5.22 - k * 0.38, 7, [0, 8.5 + k * 7, 0], false, 10);
+  p.rod('dark', 4.8, 4.8, 0.8, [0, 47.3, 0], false, 10);
+  p.rod('glass', 2.6, 2.6, 4.6, [0, 50, 0], false, 8);
+  p.rod('red', 3.4, 0.3, 3.2, [0, 53.8, 0], false, 8);
+}
+
+/** Shipping containers in rows, stacked up to `high`. */
+function containers(p, { rows = 3, high = 3, livery = 0 }) {
+  for (let r = 0; r < rows; r++) for (let c = 0; c < 2; c++) for (let h = 0; h < 1 + (r * 2 + c + livery) % high; h++) {
+    p.box([...LIVERIES, 'rust', 'grey'][(r * 5 + c * 3 + h * 2 + livery) % 6], [15, 6, 6], [(c - 0.5) * 16.5, 3 + h * 6.05, (r - (rows - 1) / 2) * 7.5]);
+  }
+}
+
+/** A sea wall, stepped on the side where people sat and buttressed on the side where the sea was (its left). */
+function seawall(p, { long = 200, high = 7 }) {
+  p.box('concrete', [long, high, 2.4], [0, high / 2, 0]);
+  p.box('white', [long, 0.7, 3.4], [0, high + 0.35, 0]);
+  p.box('old', [long, high * 0.55, 2.4], [0, high * 0.275, 2.4]);
+  p.box('old', [long, high * 0.25, 2.4], [0, high * 0.125, 4.8]);
+  for (let x = -long / 2 + 10; x < long / 2; x += 40) p.box('concrete', [2, high * 0.8, 3], [x, high * 0.4, -2.4]);
+}
+
 /** Every kind there is. What a kind takes besides its place is in its own function. */
-export const KINDS = { airliner, tower, hangar, windsock, tents, slab };
+export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall };
 
 /** Where one stands: { x, z, angle }. at: lap fraction. out: how far its middle is outside the wall on that side. turn: degrees from the way the road runs. */
 export function placeOf({ at, side, out, turn = 0 }) {
@@ -114,7 +186,10 @@ export function placeOf({ at, side, out, turn = 0 }) {
 export function buildLandmark(mark) {
   const parts = new Parts();
   KINDS[mark.kind](parts, mark);
-  return parts.group();
+  const group = parts.group();
+  if (!mark.lean) return group;
+  group.rotation.x = mark.lean * Math.PI / 180;
+  return new THREE.Group().add(group);
 }
 
 /** Builds the loaded track's. add puts an object in the world (scene.js). */

@@ -81,7 +81,7 @@ export const LEAGUES = [
       cups: [{ of: ['prospectors-double', 'gorge-and-salt'] }, { of: ['dash-trophy'] }, { of: ['canyon-cup'], last: true }] } },
   { id: 'homeworld', name: 'Homeworld Championship', title: 'Homeworld Champion', bonus: 2000, win: 450, limit: 555, says: 'Sharp pilots in good frames, the best of them flat out.',
     makers: ['deepcut', 'vellani'], fees: [60, 255], base: 30, visit: 30,
-    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror', 'backdraft'],
+    tracks: ['leapfrog', 'slag-run', 'smelter', 'mirror', 'backdraft', 'low-tide'],
     season: { says: 'Run by the book: four trials, Salt Week, and one big final. The Stadium Series and the Furnace Cup take turns at that.',
       ranked: 4, opens: 6, sprints: 1,
       cups: [{ of: ['salt-week'] }, { of: ['furnace-cup', 'stadium-series'], last: true }] } },
