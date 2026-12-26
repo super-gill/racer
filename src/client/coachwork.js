@@ -2,13 +2,13 @@
  * Coachwork: what the everyday road machines (everydayBodies.js, everydayCowls.js) are drawn with, on top of podKit.js.
  *
  * A Shell is a body panelled like a car's: a floor, sides, shoulders and a top, swept along X through stations. Windows,
- * doors, lamps, trim and grilles are laid on it by where they are on the side (x, y) or across an end (y, and how far
+ * doors, lamps and trim are laid on it by where they are on the side (x, y) or across an end (y, and how far
  * out), so they follow its curves whatever they are.
  */
 import * as THREE from 'three';
 import { BLACK, CHROME, rounded, tube } from './podKit.js';
 
-export const BOTH = [-1, 1], PLASTIC = 0x1c1d1f, TINT = 0x2f444c, RED = 0xc81e18, AMBER = 0xff9a28, WHITE_LAMP = 0xfff6de, TAIL = 0xe02418;
+export const BOTH = [-1, 1], PLASTIC = 0x1c1d1f, TINT = 0x2f444c, RED = 0xc81e18, WHITE_LAMP = 0xfff6de, TAIL = 0xe02418;
 
 /** A smooth curve through points that never overshoots: a flat roof stays flat. */
 function curve(xs, ys) {
@@ -209,17 +209,10 @@ export function seat(kit, [x, y, z], wide, color, { head = true, tall = 0.55 } =
   if (head) for (const o of wide > 0.7 ? [-0.27, 0.27] : [0]) kit.put([x - 0.33, y + tall + 0.1, z + o * wide], rounded(0.1, 0.17, 0.24, 0.04).rotateZ(0.16), color, true);
 }
 
-/** A steering yoke: two levers in a machine that is flown by its engines, dressed up as a wheel. */
-export function wheel(kit, [x, y, z]) {
-  kit.put([x, y, z], new THREE.TorusGeometry(0.14, 0.018, 7, 20).rotateY(Math.PI / 2).rotateZ(-0.45), 0x14100c, true);
-  kit.rod([x, y, z], [x + 0.18, y - 0.08, z], 0.02, 0x14100c, true);
-}
-
-/** A number plate on an end. */
-export function plate(kit, shell, way, y, k = 0, color = 0xf2efe2) {
-  const p = shell.spot(way, y, k, 0.02);
-  kit.put(p, rounded(0.025, 0.12, 0.42), color, true);
-  for (const o of [-0.13, -0.06, 0.03, 0.09, 0.15]) kit.put([p[0] + way * 0.015, p[1], p[2] + o], rounded(0.01, 0.065, 0.035), 0x16181a, true);
+/** Two levers, one for each engine: that is all the steering there is. at: between the hands, level with the grips. */
+export function levers(kit, [x, y, z]) {
+  kit.put([x + 0.05, y - 0.3, z], rounded(0.2, 0.1, 0.36, 0.03), PLASTIC, true);
+  for (const s of BOTH) { kit.rod([x + 0.05, y - 0.27, z + s * 0.12], [x, y, z + s * 0.12], 0.016, CHROME); kit.put([x, y + 0.02, z + s * 0.12], new THREE.CapsuleGeometry(0.027, 0.07, 4, 10), RED, true); }
 }
 
 /** A roll cage inside a glasshouse: two hoops, rails, and a cross behind the seat. */

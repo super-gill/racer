@@ -1,10 +1,10 @@
 /**
  * The bodies road machines come in, whoever builds them: a hatchback, a van, an open two-seater. Each is only a shape, as
- * the stations of two Shells (coachwork.js), and where its doors, posts and seats are. Lamps, grilles, colours and
+ * the stations of two Shells (coachwork.js), and where its doors, posts and seats are. Lamps, lids, colours and
  * everything else that says who built it are the maker's (roadCues.js), so any maker can build any of these.
  *
  *   body, house  stations: [x, floor or belt, top, half width low, half width high, shoulder, hem, crown], back to front
- *   swells       haunches pressed out of the panels (coachwork.js)
+ *   swells       where the panels are pressed out over what is behind them (coachwork.js): the shoulders the tethers pull on
  *   roof         [back, front] of the metal on top. None on an open one
  *   posts        on each side: [back low, front low, front high, back high], as x only
  *   blank        a side with no glass in it from here to here, on a van
@@ -85,7 +85,7 @@ export const PROFILES = {
       [0.8, -0.5, 0.11, 0.83, 0.84, 0.15, 0.12], [1.6, -0.46, 0, 0.8, 0.8, 0.18, 0.12], [2, -0.4, -0.1, 0.68, 0.68, 0.14, 0.08], [2.1, -0.36, -0.14, 0.6, 0.6, 0.1, 0.06]],
     house: [[-1.78, 0.17, 0.215, 0.58, 0.54, 0.05], [-1.3, 0.18, 0.41, 0.66, 0.54, 0.12], [-0.7, 0.17, 0.66, 0.73, 0.55, 0.15], [-0.15, 0.15, 0.78, 0.76, 0.57, 0.15],
       [0.25, 0.13, 0.74, 0.77, 0.58, 0.14], [0.8, 0.1, 0.42, 0.77, 0.64, 0.12], [1.28, 0.05, 0.1, 0.72, 0.66, 0.05]],
-    swells: [[-1.3, -0.02, 0.85, 0.4, 0.1, 0.08], [1.22, -0.12, 0.8, 0.36, 0.1, 0.09]],
+    swells: [[1.4, -0.06, 0.6, 0.26, 0.07, 0.04]],
     roof: [-0.72, 0.18], posts: [[-1.78, -1.12, -0.86, -1.1], [-0.66, -0.52, -0.5, -0.62]],
     doors: [[[0.66, 0.96], [0.68, 0.42], [0.56, 0.16], [-0.6, 0.16], [-0.68, 0.46], [-0.62, 0.98]]],
     handles: [-0.42], mirror: 0.68, seats: [[-0.16, 0.36, 0.5], [-0.16, -0.36, 0.5], [-0.82, 0, 1.0]], floor: -0.14, number: [0.02, 0.5, 0.46],
@@ -95,7 +95,7 @@ export const PROFILES = {
       [0.7, -0.5, 0.02, 0.84, 0.84, 0.16, 0.12], [1.5, -0.46, -0.1, 0.8, 0.8, 0.16, 0.1], [2, -0.4, -0.22, 0.62, 0.62, 0.1, 0.06], [2.12, -0.37, -0.26, 0.52, 0.52, 0.06, 0.04]],
     house: [[-1.7, 0.16, 0.2, 0.5, 0.44, 0.04], [-1.1, 0.16, 0.36, 0.58, 0.44, 0.1], [-0.5, 0.11, 0.57, 0.68, 0.48, 0.14], [0, 0.07, 0.66, 0.74, 0.5, 0.15],
       [0.35, 0.04, 0.6, 0.75, 0.52, 0.14], [0.9, -0.01, 0.27, 0.74, 0.58, 0.1], [1.35, -0.08, -0.03, 0.68, 0.6, 0.04]],
-    swells: [[-1.15, -0.04, 0.95, 0.44, 0.15, 0.12], [1.15, -0.2, 0.85, 0.36, 0.13, 0.12]],
+    swells: [[1.42, -0.2, 0.62, 0.26, 0.09, 0.05]],
     roof: [-0.42, 0.22], posts: [[-1.7, -0.62, -0.36, -0.7]],
     doors: [[[0.62, 0.96], [0.66, 0.46], [0.54, 0.18], [-0.42, 0.16], [-0.5, 0.48], [-0.44, 0.98]]],
     handles: [-0.28], mirror: 0.72, seats: [[-0.06, 0.34, 0.48], [-0.06, -0.34, 0.48]], floor: -0.26, number: [0.08, 0.5, 0.42],

@@ -875,6 +875,7 @@ Then run `node tools/new-machines.mjs` (about five minutes for the whole range, 
 - **Another body** (a pick-up, a limousine) is an entry in `STYLES` and its outline in `src/client/roadStyles.js`. Any maker can then build it.
 - **Another maker** is an entry in `ROAD_MAKERS` and its nose, tail, side line and engine cowls in `src/client/roadCues.js`. They go on any body, which is what makes a maker's machines look related.
 - **Something only one machine has** is an extra (`EXTRAS`, same file): a wing, roof rails, stripes.
+- **It isn't a car.** Everything on a cabin needs a job on something that hangs from two engines. The engines are out in front, so no grille, radiator, exhaust, bumpers, wheel arches or indicators. The nose is a luggage hold. Intakes go on engines.
 - Never set how quick, heavy or sleek it is by hand. That comes from the drawing (5.8).
 
 ### 5.9 Aero: slipstream, jet wash and air brakes

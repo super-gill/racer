@@ -3,12 +3,12 @@
  * its maker does, and puts the maker's face on it (roadCues.js). Nothing here knows any machine by name. Looks only.
  *
  * What goes in depends on where it is in its life: seats and people as it is sold, a cage and one seat once it is stripped,
- * and for a GT its race bodywork: a splitter, skirts, vents and a wing.
+ * and for a GT its race bodywork: a blade under the chin, skirts and a wing.
  */
 import * as THREE from 'three';
 import { RANGE, RANGE_BODIES, SIZES, ROAD_MAKERS } from '../shared/roadRange.js';
-import { BLACK, CHROME, rounded, pilot, lathe, tube } from './podKit.js';
-import { Shell, BOTH, PLASTIC, RED, seam, handle, mirrors, glasshouse, person, seat, wheel, cage, grid } from './coachwork.js';
+import { CHROME, rounded, pilot, lathe, tube } from './podKit.js';
+import { Shell, BOTH, PLASTIC, RED, seam, handle, mirrors, glasshouse, person, seat, levers, cage, grid } from './coachwork.js';
 import { PROFILES } from './roadStyles.js';
 import { CUES, EXTRAS } from './roadCues.js';
 
@@ -48,7 +48,7 @@ function inside(kit, { profile, cue, race }, { stripped, accent }) {
   }
   const dash = profile.mirror + 0.08;
   if (profile.roof) kit.put([dash, floor + 0.2, 0], rounded(0.34, 0.2, Math.min(1.3, 2 * Math.abs(mine[1]) + 0.56), 0.05), bare ? CARBON : 0x232427, true);
-  wheel(kit, [mine[0] + 0.5, floor + 0.36, mine[1]]);
+  levers(kit, [mine[0] + 0.4, floor + 0.3, mine[1]]);
 }
 
 /** The top half with no roof: the hole, its edge, a screen you look over. */
@@ -65,23 +65,70 @@ function openTop(kit, { body, profile }, { base, stripped }, race) {
   for (const [sx, z] of stripped ? [profile.seats[0]] : profile.seats) tube(kit, [[sx - 0.42, y - 0.06, z - 0.2], [sx - 0.44, y + 0.36, z - 0.15], [sx - 0.44, y + 0.43, z], [sx - 0.44, y + 0.36, z + 0.15], [sx - 0.42, y - 0.06, z + 0.2]], 0.03, stripped ? 0xe8e6de : base, !stripped, 8);
 }
 
-/** What racing adds to a GT: a blade under the chin, skirts, vents, and a wing. */
-function raceKit(kit, { body, house }, { base, accent }) {
+/** What racing adds to a GT: a blade under the chin, skirts and a wing. Nothing in there needs cooling, so there are no vents. */
+function raceKit(kit, { body }, { base, accent }) {
   const { x0, x1 } = body, floor = Math.min(...[0.3, 0.6].map((k) => body.curves[1](x0 + (x1 - x0) * k)));
-  const chin = x1 + body.bow[1], w = body.wide(x1 - 0.3, body.curves[1](x1 - 0.3) + 0.1);
+  const w = body.wide(x1 - 0.3, body.curves[1](x1 - 0.3) + 0.1);
   kit.add(grid(6, 20, (u, v) => { const k = v * 2 - 1; return [x1 - 0.34 + u * (0.34 + body.bow[1] * (1 - k * k) + 0.16), floor + 0.03, k * (w + 0.05 - 0.1 * u)]; }), CARBON, true);
   for (const s of BOTH) {
     const xs = (x0 + x1) / 2 - 0.05, long = (x1 - x0) * 0.5, z = body.wide(xs, body.curves[1](xs) + 0.08);
     kit.put([xs, floor + 0.02, s * (z + 0.02)], rounded(long, 0.07, 0.14, 0.02), CARBON, true);
-    for (let i = 0; i < 3; i++) { const x = x1 - 0.86 - i * 0.1; kit.add(body.panel([[x, high(body, x, 0.42)], [x + 0.05, high(body, x, 0.42)], [x + 0.01, high(body, x, 0.8)], [x - 0.04, high(body, x, 0.8)]], s, 0.012, 4), BLACK, true); }
-    kit.put([chin - 0.42, body.top(x1 - 0.42) + 0.012, s * 0.3], rounded(0.2, 0.02, 0.26), BLACK, true);
   }
   // The wing: as wide as the body and a hand above the tail.
   const x = x0 + 0.16, y = body.top(x) + 0.36, half = body.wide(x0 + 0.5, high(body, x0 + 0.5, 0.6)) * 0.96;
   kit.add(grid(8, 2, (u, v) => { const a = u * 2 - 1; return [x + 0.2 * a, y + 0.03 * (1 - a * a) - 0.03 * a, half * (v * 2 - 1)]; }), base, 'gloss');
   kit.put([x, y - 0.012, 0], rounded(0.36, 0.02, half * 2, 0.008).rotateZ(-0.12), CARBON, true);
   for (const s of BOTH) { kit.put([x - 0.02, y - 0.02, s * half], rounded(0.46, 0.2, 0.024), accent, true); kit.put([x + 0.08, y - 0.2, s * half * 0.55], rounded(0.2, 0.42, 0.024).rotateZ(0.2), CARBON, true); }
-  if (house) kit.put([x0 + (x1 - x0) * 0.24, high(body, x0 + (x1 - x0) * 0.24, 0.8), body.wide(x0 + 1, high(body, x0 + 1, 0.7)) - 0.04], new THREE.CylinderGeometry(0.06, 0.06, 0.05, 16).rotateX(Math.PI / 2), CHROME);
+}
+
+/** The middle of the shoulder a tether pulls on, on the right side. */
+const eye = (body) => { const x = body.x1 - 0.42; return body.point(x, body.round(x, high(body, x, 0.5)), 0.07); };
+
+/** The eyes the tethers are shackled to, each on a plate that spreads the pull. */
+function towEyes(kit, body, [color, finish]) {
+  const [x, y] = eye(body);
+  for (const s of BOTH) {
+    kit.add(body.panel([[x - 0.17, y - 0.1], [x + 0.13, y - 0.07], [x + 0.13, y + 0.07], [x - 0.17, y + 0.1]], s, 0.03, 8), color, finish);
+    const p = body.point(x, body.round(x, y, s)), q = body.point(x, body.round(x, y, s), 0.07);
+    kit.rod(p, q, 0.05, CHROME);
+    for (const [dx, dy] of [[-0.12, 0.05], [-0.12, -0.05], [0.09, 0.035], [0.09, -0.035]]) kit.put(body.point(x + dx, body.round(x + dx, y + dy, s), 0.034), new THREE.SphereGeometry(0.014, 8, 6), CHROME);
+  }
+}
+
+/** The lid of the luggage hold, ahead of the glass: the engines are out in front, so that is what the room is for. */
+function lid(kit, { body, house, cue, profile }) {
+  const x0 = (house ? house.x1 : profile.open[1] + 0.24) + 0.05, x1 = body.x1 - 0.1, wide = 0.19;
+  if (x1 - x0 < 0.24) return;
+  const round = Math.min(0.12, (x1 - x0) / 3), edge = [];
+  for (const [cx, cv, from] of [[x1 - round, wide - 0.05, 0], [x1 - round, 0.05 - wide, -1], [x0 + round, 0.05 - wide, -2], [x0 + round, wide - 0.05, -3]]) {
+    for (let i = 0; i <= 5; i++) { const a = (from - i / 5 + 1) * Math.PI / 2; edge.push(body.point(cx + round * Math.cos(a), cv + 0.05 * Math.sin(a), 0.003)); }
+  }
+  // Every line on the skin, with enough points to follow it.
+  const line = [];
+  edge.forEach((p, i) => { const q = edge[(i + 1) % edge.length]; line.push(p); if (Math.hypot(p[0] - q[0], p[2] - q[2]) > 0.3) for (const t of [0.25, 0.5, 0.75]) { const x = p[0] + (q[0] - p[0]) * t, z = p[2] + (q[2] - p[2]) * t; line.push([x, body.point(x, vAt(body, x, z), 0.003)[1], z]); } });
+  tube(kit, [...line, line[0]], cue.flush ? 0.006 : 0.01, 0x141414, true, 6);
+  if (cue.lid === 'flush') return;
+  for (const s of BOTH) {
+    if (cue.lid === 'straps') {
+      kit.add(body.skin(x0 - 0.02, body.x1 - 0.03, s * 0.09, s * 0.115, 0.016, 20, 2), 0x6a4426, true);
+      kit.put(body.point(x1 - 0.12, s * 0.1025, 0.026), rounded(0.09, 0.02, 0.1), CHROME);
+    } else {
+      kit.put(body.point(x1 + 0.01, s * 0.1, 0.014), rounded(0.12, 0.026, 0.05), CHROME);
+      kit.put(body.point(x0 + 0.02, s * 0.12, 0.012), rounded(0.07, 0.022, 0.09), CHROME);
+    }
+  }
+}
+/** Where round the top of a body a distance from its middle is. */
+const vAt = (body, x, z) => { let a = 0, b = 0.4; for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (Math.abs(body.raw(x, m)[2]) < Math.abs(z)) a = m; else b = m; } return Math.sign(z) * a; };
+
+/** Two runners to stand on when the engines are off. */
+function skids(kit, body, [color, finish]) {
+  const long = body.x1 - body.x0, a = body.x0 + long * 0.2, b = body.x1 - long * 0.2, y = Math.min(body.curves[1](a), body.curves[1](b)) - 0.13;
+  for (const s of BOTH) {
+    const z = s * body.curves[3]((a + b) / 2) * 0.72;
+    tube(kit, [[a - 0.16, y + 0.05, z], [a, y, z], [(a + b) / 2, y, z], [b, y, z], [b + 0.14, y + 0.03, z], [b + 0.24, y + 0.11, z]], 0.032, color, finish, 8);
+    for (const x of [a + 0.1, b - 0.1]) kit.rod([x, y, z], [x, body.curves[1](x) + 0.03, z * 0.86], 0.026, color, finish);
+  }
 }
 
 const pick = (which, { base, accent }) => (which === 'accent' ? accent : which === 'black' ? 0x17191b : base);
@@ -110,6 +157,9 @@ function draw(kit, made, colours) {
   if (house) mirrors(kit, house, profile.mirror, house.curves[1](profile.mirror) + 0.1, pick(cue.roof === 'accent' ? 'accent' : null, colours), 'gloss', cue.flush ? 0.75 : 1);
   else mirrors(kit, body, profile.mirror, high(body, profile.mirror, 0.78), base, 'gloss', 0.8);
   cue.nose(kit, m); cue.tail(kit, m); cue.side(kit, m);
+  lid(kit, m);
+  towEyes(kit, body, cue.skids);
+  if (!race) skids(kit, body, cue.skids);
   // Somebody's name, on a van with room for it.
   if (profile.blank) for (const s of BOTH) {
     const y = house.curves[1](-0.9), [a, b] = [profile.blank[0] + 0.3, profile.blank[1] - 0.16];
@@ -139,7 +189,7 @@ export const RANGE_FITTINGS = Object.fromEntries(Object.keys(RANGE_BODIES).map((
   const onHouse = f > 0.9, shell = onHouse ? house : body, y = onHouse ? house.curves[1](x) + 0.5 : high(body, x, f), z = shell.wide(x, y) + (onHouse ? 0.035 : 0.02);
   const ink = { ink: '#15130f', paper: '#f4f1ea', font: cue === CUES.luxury ? '900 140px Georgia, serif' : '900 140px "Arial Black", Arial, sans-serif' };
   const ad = (/** @type {number} */ ax) => { const ay = high(body, ax, 0.5); return [ax, ay, body.wide(ax, ay) + 0.012, 0.38, 0]; };
-  return [hull, { long: body.x1 - body.x0, half: body.wide(0, -0.1), tow: -0.1, plain: true, number: [x, y, z, size, 0, 0, ink], ads: [ad(-0.62), ad(body.x1 - 0.72), ad(body.x0 + 0.5)], badge: null }];
+  return [hull, { long: body.x1 - body.x0, half: body.wide(0, -0.1), tow: eye(body), plain: true, number: [x, y, z, size, 0, 0, ink], ads: [ad(-0.62), ad(body.x1 - 0.72), ad(body.x0 + 0.5)], badge: null }];
 }));
 
 /* ---------- Their engines: tables like the makers' own (engineDress.js), and the same arguments ---------- */
