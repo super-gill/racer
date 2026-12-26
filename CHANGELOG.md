@@ -11,7 +11,7 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - **Road machines, and the road from one to a racer.** The first is the Weekender, a big grand tourer from a new maker, Wintermere: four seats, walnut, and a third of a frame's weight in comfort. It is with the frames for sale, for 2,750 cr
 - **Road to race,** on the page with your frames: strip it and fit a cage (500 cr), fit race bodywork (3,200 cr), then racing systems (1,100 cr), then have the stewards pass it as a GT (400 cr). You can stop at any step. Up to the bodywork you can put it all back, and after it you can't. Each step says what it gives and what it takes, and the stewards want racing engines too
 - **Road cups,** a page on the season board, opened by owning a road machine: the Sunday Cup for road machines exactly as they were sold, the Weekender Cup for Weekenders in any state up to a rating of 510, and the GT Trophy for machines with GT papers, up to 545. Each is held once a season, whenever you like. They pay, and have nothing to do with the league
-- Six people who race them, all with other jobs
+- Seven people who race them, all with other jobs
 - A walnut dashboard in the road version, and bare metal and a cage once it is stripped
 
 ### Changed
