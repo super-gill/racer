@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.106.0] - 2026-12-26
+
+### Added
+- **The Long Way Home, a new track.** The road from the chapel to the hotel on a warm evening: quick, flowing bends between hedges and cypresses, with nothing to brake hard for. It is a Yard League track, in practice, single races and the career
+
 ## [0.105.0] - 2026-12-26
 
 ### Added

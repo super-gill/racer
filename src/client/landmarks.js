@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { track, wallAt, wrapIndex, N } from '../shared/track.js';
 
-const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, olive: 0x6b6f47, khaki: 0x9a8f66, concrete: 0xa9a59b, old: 0xb3ab93 };
+const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, olive: 0x6b6f47, khaki: 0x9a8f66, leaf: 0x3f5a3c, plaster: 0xe6cfa6, tile: 0xa8533a, lit: 0xffd98a, concrete: 0xa9a59b, old: 0xb3ab93 };
 /** Tail and stripe colours of the airlines that left their machines here, and the stripes on the tents. */
 const LIVERIES = ['red', 'blue', 'yellow', 'green'];
 
@@ -33,7 +33,7 @@ class Parts {
   group() {
     const group = new THREE.Group();
     for (const [colour, list] of Object.entries(this.by)) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), new THREE.MeshStandardMaterial({ color: PAINT[colour], flatShading: true, roughness: colour === 'glass' ? 0.25 : 0.8, side: THREE.DoubleSide }));
+      const mesh = new THREE.Mesh(mergeGeometries(list), new THREE.MeshStandardMaterial({ color: PAINT[colour], emissive: colour === 'lit' ? 0xd09a40 : 0x000000, flatShading: true, roughness: colour === 'glass' ? 0.25 : 0.8, side: THREE.DoubleSide }));
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -217,8 +217,62 @@ function targets(p, { count = 4 }) {
   }
 }
 
+/** A ridged roof, long along x, its eaves at y. */
+function roof(p, colour, [long, high, wide], [x, y, z]) {
+  const gable = new THREE.Shape([[-wide / 2, 0], [0, high], [wide / 2, 0]].map(([a, b]) => new THREE.Vector2(a, b)));
+  p.put(colour, new THREE.ExtrudeGeometry(gable, { depth: long, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-long / 2, 0, 0), [x, y, z]);
+}
+
+/** A little white chapel with a bell in its tower, its door on the +x side. */
+function chapel(p) {
+  p.box('white', [30, 13, 14], [-6, 6.5, 0]);
+  roof(p, 'tile', [32, 8, 16], [-6, 13, 0]);
+  p.box('white', [8, 27, 8], [12, 13.5, 0]);
+  p.box('dark', [8.4, 5, 3], [12, 22, 0]);
+  p.box('dark', [3, 5, 8.4], [12, 22, 0]);
+  p.put('yellow', new THREE.ConeGeometry(1.4, 2.4, 8), [12, 21.6, 0]);
+  p.put('tile', new THREE.ConeGeometry(6.6, 9, 4), [12, 31.5, 0], [0, Math.PI / 4, 0]);
+  p.box('rust', [0.6, 7, 3.6], [16, 3.5, 0]);
+  for (const s of [-1, 1]) for (const x of [-16, -8, 0]) p.box('lit', [2, 6, 0.4], [x, 7, s * 7.1]);
+}
+
+/** A grand hotel that has seen better days, its terrace on the +x side and its lights on. */
+function hotel(p) {
+  p.box('plaster', [22, 34, 62], [0, 17, 0]);
+  for (const s of [-1, 1]) { p.box('plaster', [26, 40, 14], [1, 20, s * 28]); p.put('tile', new THREE.ConeGeometry(14, 10, 4), [1, 45, s * 28], [0, Math.PI / 4, 0]); }
+  p.box('white', [24, 1.2, 64], [0, 34.4, 0]);
+  p.box('concrete', [18, 2, 58], [18, 1, 0]);
+  p.box('red', [9, 0.6, 26], [15.5, 8, 0], [0, 0, -0.12]);
+  for (let f = 0; f < 4; f++) for (let k = 0; k < 11; k++) {
+    p.box((f * 7 + k * 5) % 4 ? 'lit' : 'glass', [0.5, 4.4, 2.4], [k === 0 || k === 10 ? 14.1 : 11.1, 7 + f * 7.6, (k - 5) * 5.4]);
+  }
+  p.box('red', [1, 5, 30], [10, 38, 0]);
+  p.box('lit', [0.6, 2, 26], [10.6, 38, 0]);
+}
+
+/** A house by the road with its shutters half open. */
+function villa(p, { livery = 0 }) {
+  p.box(livery % 2 ? 'white' : 'plaster', [18, 11, 14], [0, 5.5, 0]);
+  p.box(livery % 2 ? 'white' : 'plaster', [10, 7, 10], [-12, 3.5, 3]);
+  roof(p, 'tile', [20, 5, 16.5], [0, 11, 0]);
+  roof(p, 'tile', [11, 3.5, 12], [-13, 7, 3]);
+  for (const x of [-5, 0, 5]) for (const s of [-1, 1]) {
+    p.box((x + s + livery) % 3 ? 'lit' : 'glass', [2, 3, 0.4], [x, 7, s * 7.1]);
+    p.box(LIVERIES[livery % LIVERIES.length], [1, 3.2, 0.5], [x + 1.7, 7, s * 7.2]);
+  }
+}
+
+/** A row of cypresses, `count` of them, `gap` apart along x. */
+function cypresses(p, { count = 8, gap = 16 }) {
+  for (let k = 0; k < count; k++) {
+    const x = (k - (count - 1) / 2) * gap, h = 17 + (k * 7 % 5) * 1.6;
+    p.rod('rust', 0.5, 0.5, 2.5, [x, 1.2, 0], false, 5);
+    p.put('leaf', new THREE.ConeGeometry(2.6, h, 7), [x, 2 + h / 2, 0]);
+  }
+}
+
 /** Every kind there is. What a kind takes besides its place is in its own function. */
-export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall, tank, watchtower, bunker, targets };
+export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall, tank, watchtower, bunker, targets, chapel, hotel, villa, cypresses };
 
 /** Where one stands: { x, z, angle }. at: lap fraction. out: how far its middle is outside the wall on that side. turn: degrees from the way the road runs. */
 export function placeOf({ at, side, out, turn = 0 }) {

@@ -238,6 +238,24 @@ const PROVING_LEGS = [
   ['left', 180, 70], ['straight', 604], ['left', 90, 75], ['straight', 70],
 ];
 
+/** A country road in the last of the evening sun. */
+const EVENING_LOOK = {
+  sky: 0xf0c49a, fogNear: 420, fogFar: 1900,
+  hemiSky: 0xffe2c4, hemiGround: 0x7d7058, hemiIntensity: 0.95, sunColor: 0xffd3a4, sunIntensity: 2.4,
+  ground: { base: '#ad9d78', speckles: [['#828054', 1300, 2.2], ['#cbbb93', 600, 1.4], ['#646b3c', 480, 2.8]] },
+  surface: { base: '#9c8c7a', streak: '#4a3d34', band: '#e6dac2', speckles: [['#80715f', 700, 1.4], ['#b7a691', 400, 1.1]] },
+  walls: 'hedge',
+  wallLow: [0.50, 0.44, 0.36], wallHigh: [0.70, 0.62, 0.50], wallTop: [0.78, 0.70, 0.58],
+  scenery: 'mountains', sceneryColor: 0xa9808a,
+  rock: 0xa8937a,
+  dust: [0.78, 0.66, 0.48],
+};
+/** The Long Way Home: from the chapel to the hotel, and nobody in a hurry to get there. */
+const LONG_WAY_LEGS = [
+  ['straight', 380], ['left', 70, 150], ['straight', 260], ['right', 60, 180], ['straight', 180], ['left', 130, 130], ['straight', 300],
+  ['right', 70, 170], ['straight', 160], ['left', 120, 140], ['straight', 380.8], ['left', 60, 220], ['straight', 1120.5], ['left', 110, 130], ['straight', 200],
+];
+
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
 const MIRROR_LEGS = [
   ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
@@ -289,7 +307,7 @@ const BADLANDS_LEGS = [
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
 /** Track styles: how it is laid out and looks, whatever it tests. */
-export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour', yard: 'Yard' };
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour', yard: 'Yard', road: 'Country road' };
 
 export const TRACKS = [
   {
@@ -820,6 +838,42 @@ export const TRACKS = [
       { kind: 'bunker', at: 0.87, side: -1, out: 22, turn: 90 }, { kind: 'watchtower', at: 0.945, side: -1, out: 16 }, { kind: 'windsock', at: 0.985, side: -1, out: 16 },
     ],
     look: YARD_LOOK,
+  },
+
+  {
+    // Quick and flowing: every bend is a breath and none of them a stop, so weight hardly matters and nobody has to strip
+    // anything out to enjoy it.
+    id: 'long-way',
+    kinds: ['all-rounder'],
+    style: 'road',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'The Long Way Home',
+    blurb: 'The road from the chapel to the hotel, on a warm evening. There is a shorter one. Quick, flowing bends, and nothing to brake hard for.',
+    halfWidth: 38,
+    laps: 3,
+    dryLapSeconds: 54,
+    controlPoints: layout([-352, -718], 0, LONG_WAY_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'cypresses', at: 0.04, side: -1, out: 12, count: 18 }, { kind: 'cypresses', at: 0.04, side: 1, out: 12, count: 18 },
+      { kind: 'tents', at: 0.985, side: -1, out: 14 }, { kind: 'villa', at: 0.1, side: -1, out: 30, turn: 40, livery: 0 },
+      { kind: 'villa', at: 0.135, side: 1, out: 26, turn: 20, livery: 1 }, { kind: 'cypresses', at: 0.15, side: -1, out: 14, count: 10 }, { kind: 'villa', at: 0.2, side: 1, out: 30, turn: 80, livery: 2 },
+      // The chapel stands on the outside of its bend, so you see it all the way up the road to it.
+      { kind: 'chapel', at: 0.289, side: -1, out: 36, turn: 180 }, { kind: 'cypresses', at: 0.24, side: -1, out: 13, count: 7 }, { kind: 'cypresses', at: 0.345, side: -1, out: 13, count: 9 },
+      { kind: 'villa', at: 0.37, side: 1, out: 28, turn: -15, livery: 3 }, { kind: 'villa', at: 0.41, side: 1, out: 30, turn: 60, livery: 1 },
+      // And so does the hotel.
+      { kind: 'hotel', at: 0.498, side: -1, out: 42, turn: 90 }, { kind: 'cypresses', at: 0.448, side: -1, out: 13, count: 6 }, { kind: 'cypresses', at: 0.56, side: -1, out: 13, count: 14 },
+      { kind: 'villa', at: 0.585, side: 1, out: 30, turn: 10, livery: 0 }, { kind: 'villa', at: 0.636, side: -1, out: 30, turn: 10, livery: 2 },
+      // The long road back, an avenue at first and then open country.
+      { kind: 'cypresses', at: 0.715, side: -1, out: 12, count: 24 }, { kind: 'cypresses', at: 0.715, side: 1, out: 12, count: 24 },
+      { kind: 'villa', at: 0.8, side: 1, out: 34, turn: -25, livery: 1 }, { kind: 'villa', at: 0.835, side: -1, out: 30, turn: 15, livery: 3 }, { kind: 'cypresses', at: 0.875, side: -1, out: 14, count: 8 },
+      { kind: 'villa', at: 0.93, side: -1, out: 32, turn: 90, livery: 0 },
+    ],
+    look: EVENING_LOOK,
   },
 
   {

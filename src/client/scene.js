@@ -762,6 +762,25 @@ function oilDrums(places, h) {
   add(mesh);
 }
 
+/** The edge of a country road: a dry stone wall with a clipped hedge behind the top of it, and a lamp here and there. */
+const buildHedges = (route, options = {}) => buildBarriers(route, { ...options, h: 1.6, topped: hedges });
+function hedges(places, h) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x4f6a45, roughness: 1, flatShading: true });
+  const lamps = places.filter((_, k) => k % 14 === 0);
+  const rows = [
+    [places, new THREE.BoxGeometry(4.3, 1.3, 1.5), leaf, h + 0.6],
+    [lamps, new THREE.CylinderGeometry(0.16, 0.22, 7, 5), new THREE.MeshStandardMaterial({ color: 0x33302c, roughness: 0.7 }), h + 3.5],
+    [lamps, new THREE.SphereGeometry(0.75, 7, 5), new THREE.MeshBasicMaterial({ color: 0xffdf9a }), h + 7.2],
+  ];
+  for (const [list, shape, material, y] of rows) {
+    const mesh = new THREE.InstancedMesh(shape, material, list.length);
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    mesh.castShadow = shape.type === 'BoxGeometry';
+    add(mesh);
+  }
+}
+
 /** The edge of the tank yard: concrete, with the old tank traps standing on it. */
 const buildTraps = (route, options = {}) => buildBarriers(route, { ...options, h: 1.5, topped: tankTraps });
 function tankTraps(places, h) {
@@ -1257,7 +1276,7 @@ export function ensureWorld() {
   }
   buildCrust();
   buildJunctions();
-  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps }[look.walls] ?? buildCanyonWalls;
+  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps, hedge: buildHedges }[look.walls] ?? buildCanyonWalls;
   // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
   // so the pits can be seen from the track. Everything else gets the track's own walls.
   const byPits = (i, side) => {
