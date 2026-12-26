@@ -52,7 +52,7 @@ const trophyGrid = (models) => [['hard', 0], ['hard', 0], ['hard', 1], ['pro', 1
 /** How well each of the five in a one-model cup flies, and how many of the steps their machine has had. */
 export const CUP_GRID = /** @type {[string, number][]} */ ([['hard', 2], ['pro', 0], ['pro', 1], ['normal', ALL.length], ['normal', 1]]);
 /** Where a class has its one-model cups: three of these, one after another. The tight and the short for touring. */
-const CUP_TRACKS = { touring: ['crossroads', 'gully', 'desert', 'tailings', 'smelter', 'backdraft', 'foundry'], gt: ['flats', 'desert', 'crossroads', 'crustbreak', 'foundry', 'rattler', 'landslide'] };
+const CUP_TRACKS = { touring: ['crossroads', 'gully', 'desert', 'tailings', 'smelter', 'backdraft', 'foundry'], gt: ['flats', 'desert', 'crossroads', 'crustbreak', 'foundry', 'mirror', 'landslide'] };
 const round10 = (v) => Math.round(v / 10) * 10;
 
 /** The cup of a model from the range. */

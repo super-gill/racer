@@ -836,7 +836,7 @@ You can change a legendary frame's engines, compressor, cooler and tank. The res
 The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the used lot in `src/shared/usedLot.js`, the legendary frames in `src/shared/legends.js`.
 
 ### 5.8.7 Road machines: from the showroom to a GT
-What people who don't race go about in. There is one so far, the **Weekender**, a big grand tourer from Wintermere (2,750 cr and a bay). It weighs a third more than a stock frame, most of it comfort. You can race it as it is, or make it into a racer one step at a time (your frames, **Road to race**):
+What people who don't race go about in: 18 machines from eight makers, from the Sixpenny Errand (1,740 cr) to the Redline Alibi (4,720 cr). Take the **Weekender**, a big grand tourer from Wintermere (2,750 cr and a bay). It weighs a third more than a stock frame, most of it comfort. You can race it as it is, or make it into a racer one step at a time (your frames, **Road to race**):
 
 | Step | Cost | Rates about | |
 |---|---|---|---|
@@ -846,17 +846,36 @@ What people who don't race go about in. There is one so far, the **Weekender**, 
 | Racing systems | 1,100 cr | 492 | Cooling, brakes, tethers and controls |
 | Stewards' papers | 400 cr | | Its place in the GT class. They want every step before it, and racing engines |
 
+Coupés, two-seaters and grand tourers become GTs that way. Everything else races in **Touring**, in its own shell: it has no race bodywork, and racing systems are its point of no return.
+
 Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
 
 **Road cups** (the season board) open when you own a road machine. Each is held once a season, between the league's events, and scores no ranking points.
 
 | Event | Lets in | Races | Entry | A win pays | Prizes |
 |---|---|---|---|---|---|
-| Sunday Cup | Road machines exactly as they were sold | 2 | Free | 120 cr | 200, 100, 50 cr |
+| Sunday Cup | Road machines exactly as they were sold, rating 476 or less | 2 | Free | 120 cr | 200, 100, 50 cr |
+| Sunday Sport | The same, for the quicker ones | 2 | 30 cr | 160 cr | 280, 140, 70 cr |
 | Weekender Cup | Weekenders in any state, rating 510 or less | 3 | 60 cr | 240 cr | 450, 225, 110 cr |
+| A cup for each of the others | That machine in any state, up to its own limit | 3 | By its price | | |
+| Touring Trophy | Touring papers, rating 530 or less | 3 | 110 cr | 300 cr | 680, 340, 170 cr |
 | GT Trophy | GT papers, rating 545 or less | 3 | 150 cr | 400 cr | 900, 450, 225 cr |
 
-The models, the steps and the classes are data in `src/shared/roadMachines.js`, the events and who races in them in `src/shared/specials.js`, and the work and its prices in `src/shared/roadWork.js`. The bodies are in `src/client/roadBodies.js`.
+The models, the steps and the classes are data in `src/shared/roadMachines.js`, the events and who races in them in `src/shared/specials.js`, and the work and its prices in `src/shared/roadWork.js`. The Weekender's bodies are in `src/client/roadBodies.js`.
+
+**Making a new one.** Add a description to `RANGE` in `src/shared/roadRange.js`:
+
+```js
+regular: { name: 'Regular', maker: 'mabbott', style: 'hatch', size: 'medium', engine: 'town', trim: 'plain', colours: ['#5f8fae', '#d9dcd8'],
+  says: 'You have parked next to three of them today. It starts every morning.' },
+```
+
+Then run `node tools/new-machines.mjs` (about five minutes for the whole range, or name the ones you want flown and photographed). It measures the bodies, finds the rivals for its cup (`src/shared/roadCups.js`), has the Hard AI fly every version on six tracks, and says so if one is more than 2% off what it rates or if too few get home. The picture sheets are in `machine-sheets/`. Look at them before you keep it.
+
+- **Another body** (a pick-up, a limousine) is an entry in `STYLES` and its outline in `src/client/roadStyles.js`. Any maker can then build it.
+- **Another maker** is an entry in `ROAD_MAKERS` and its nose, tail, side line and engine cowls in `src/client/roadCues.js`. They go on any body, which is what makes a maker's machines look related.
+- **Something only one machine has** is an extra (`EXTRAS`, same file): a wing, roof rails, stripes.
+- Never set how quick, heavy or sleek it is by hand. That comes from the drawing (5.8).
 
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
@@ -1056,6 +1075,7 @@ racer/
   tools/build-site.mjs    npm run build:site: builds the website in dist/site
   tools/gameFiles.mjs     lists the files those two builds carry
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
+  tools/new-machines.mjs  makes road machines from their descriptions, tests them and photographs them (section 5.8.7)
   tools/rival-pods.mjs    works out the rivals' frames again (section 5.8.3)
   tools/shape-cards.mjs   measures the drawn frames, for the air (section 5.8)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
@@ -1102,6 +1122,8 @@ racer/
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
     roadMachines.js       road machines: the models, the steps to a racer, the classes
+    roadRange.js          the road makers' range: one description for each machine, and all that follows from it
+    roadCups.js           their rivals' parts, written by tools/new-machines.mjs
     roadWork.js           having a step done, and putting it back
     specials.js           the events road machines open, and who races in them
     podBays.js            whole frames: bays, swapping, factory frames, wrecks
@@ -1205,7 +1227,10 @@ racer/
     kitBits.js            funnels, jibs, tail fins and other big things to bolt on
     moreIntakes.js        ten more intakes
     moreBits.js           smaller things to bolt on: scoops, dishes, mascots, gnomes
-    roadBodies.js         the road machines' bodies and engine cowls
+    roadBodies.js         the Weekender's bodies and engine cowls
+    roadStyles.js         the outline of every kind of road body, whoever builds it
+    roadCues.js           what makes a body its maker's: nose, tail, side line, engine cowls
+    rangeBodies.js        puts the two together, and fits race bodywork
     legendBodies.js       the legendary frames' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page

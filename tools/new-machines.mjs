@@ -27,6 +27,8 @@ const UNDER = [2, 3, 5, 6, 9], TROPHY_UNDER = [3, 8, 20];
 const ROOM = { touring: 40, gt: 54 };
 /** What a part costs a build in the search: changing it at all, its price (credits for 1 point), and flying the engine a rival already has. */
 const CHANGE = 0.5, CREDITS = 1500, SAME = 1.5;
+/** Nobody races on scrap, or without fins or brakes, and they keep the tank it came with: a bigger one rates up to 1.5% more than it flies, as its weight tells in the bends. */
+const never = (parts, slot, id) => !!parts[slot][id].roll || id === 'none' || slot === 'tank';
 
 async function rivals(ids) {
   const { MODELS, STEPS } = await import('../src/shared/roadMachines.js'), { ratingAsNew } = await import('../src/shared/podBuild.js');
@@ -34,10 +36,10 @@ async function rivals(ids) {
   const { gridSpec, CUP_GRID, TROPHIES } = await import('../src/shared/specials.js'), { PARTS } = await import('../src/shared/parts.js');
   return ids.map((model) => {
     const { parts: sold, steps, races } = MODELS[model], all = Object.keys(steps);
-    /** A build with these steps done that rates this, as what isn't as it is sold. raced: it needs racing engines for its papers. Nobody races on scrap, or without fins or brakes. */
+    /** A build with these steps done that rates this, as what isn't as it is sold. raced: it needs racing engines for its papers. */
     const build = (prep, target, taken, raced = false) => {
       const cost = (parts) => Object.keys(sold).reduce((sum, slot) => sum + (parts[slot] === sold[slot] ? 0 : CHANGE + newPrice(slot, parts[slot]) / CREDITS), 0)
-        + Object.entries(parts).filter(([slot, id]) => PARTS[slot][id].roll || id === 'none').length * 10 + (taken.has(parts.engines) ? SAME : 0) + (raced && parts.engines === sold.engines ? 50 : 0)
+        + Object.entries(parts).filter(([slot, id]) => id !== sold[slot] && never(PARTS, slot, id)).length * 10 + (taken.has(parts.engines) ? SAME : 0) + (raced && parts.engines === sold.engines ? 50 : 0)
         + misfit(gridSpec({ model, prep, parts, cond: 1 }), target, 1);
       const parts = improve(sold, cost);
       taken.add(parts.engines);
@@ -114,8 +116,9 @@ async function sheets(ids, notes, flags) {
       shots[id] = [];
       for (const { race: raced, view } of VIEWS) shots[id].push(await shoot(raced ? racer : road, { ...view, w: W, h: H }));
     }
-    const sheet = await page.context().newPage();
+    const sheet = await /** @type {import('playwright-core').Browser} */ (page.context().browser()).newPage();
     const print = async (name, html) => {
+      await sheet.setViewportSize({ width: 600, height: 400 });
       await sheet.setContent(`<style>${css}</style>${html}`);
       const box = await sheet.locator('body').boundingBox();
       await sheet.setViewportSize({ width: Math.ceil(box?.width ?? 1200), height: Math.ceil(box?.height ?? 800) });
