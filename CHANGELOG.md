@@ -5,6 +5,15 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.103.0] - 2026-12-26
+
+### Added
+- **Standby Field, a new track.** An old airfield on standby for a sea that never came back: wide runways, three slow bends and room to pass at every one, between parked airliners, hangars and a control tower. The road is edged with oil drums. It is a Yard League track, in practice, single races and the career
+- Tracks can have landmarks beside the road and runway markings on it, set in the track's own data
+
+### Fixed
+- The ground no longer shows through the road in the far distance
+
 ## [0.102.0] - 2026-12-25
 
 ### Added

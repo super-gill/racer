@@ -69,7 +69,7 @@ export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id
 export const LEAGUES = [
   { id: 'yard', name: 'Yard League', title: 'Yard League Champion', bonus: 500, win: 180, limit: 515, says: 'Mostly learners in worn frames, but the front runners are flat out in frames close to the limit.',
     makers: ['garrison', 'backyard'], fees: [0, 0], base: 10, visit: 10,
-    tracks: ['desert', 'salt-mile', 'crossroads', 'gully'],
+    tracks: ['desert', 'salt-mile', 'crossroads', 'gully', 'standby'],
     season: { says: 'A pile of scrappy single races, and the Scrap Derby. Some seasons there are enough pilots for the Surplus Series too.',
       ranked: [5, 6], borrows: ['mirror', 'flats'], opens: [6, 7], sprints: 2,
       cups: [{ of: ['surplus-series'], chance: 0.5 }, { of: ['scrap-derby'] }] } },

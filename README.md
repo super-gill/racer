@@ -314,6 +314,7 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with cool engines. 4 laps, dry lap about 44 s. |
 | **Rockfall Pass** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
 | **Badlands Marathon** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
+| **Standby Field** | An old airfield, on standby for a sea that never came back, and the friendliest place to race: a very wide road (half width 34) round the old runways, edged by low concrete with oil drums on it. Two long straights, three slow bends and a quick kink, with room for two lines through each, so places change hands far more often than anywhere else. No jumps, rocks or shortcuts. Parked airliners, hangars and a control tower tell you where you are. 4 laps, dry lap about 34 s. |
 
 **Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
 
@@ -329,7 +330,7 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Dry River Grounds** | Badlands Marathon | Nothing |
 | **Switchback Dash** | Canyon Dash | Wide at the new start, and a longer run past the last bend to the finish |
 
-The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end.
+The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end. Standby Field hasn't been turned round yet.
 
 To turn round another one, add a `reversed(...)` entry to `src/shared/tracks.js` with a name, a blurb and a lap time; `src/shared/reverse.js` does the rest. A third argument changes whatever doesn't work backwards. `node tests/sim.test.js reversed` checks that it is still the same place.
 
@@ -672,7 +673,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
 | Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
 | Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
 | Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
@@ -1123,6 +1124,7 @@ racer/
     storage.js            where saves go: the browser, or the desktop app's file
     transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
+    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, a tower, tents, windsocks. Any track can have any of them
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Grounds)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks

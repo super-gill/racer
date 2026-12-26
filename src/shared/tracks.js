@@ -41,6 +41,10 @@
  *                          too dark to read without (client/trackMarks.js, looks only)
  *   look                   colours and set dressing for the client (see scene.js). wideScenery: spread the mesas over
  *                          the whole track's ground (a big circuit). lake: water inside the lap { color, inset }
+ *   landmarks              what stands beside the road, looks only (client/landmarks.js): { kind, at (lap fraction), side
+ *                          (1 or -1), out (from the wall to its middle), turn (degrees from the way the road runs) },
+ *                          and what else its kind takes
+ *   runways                straights painted as a runway, looks only: { from, to, number }
  *
  *   fuelLoad               fuel for the race, as a fraction of a full tank. Below 1 (a sprint): everyone starts part
  *                          full. Above 1 (a long race): everyone gets extra tanks strapped on, in proportion to
@@ -179,6 +183,24 @@ const SALT_SPRINT_LOOK = {
   dust: [0.95, 0.95, 0.93],
 };
 
+/** An airfield nobody lands at any more: grey concrete on the edge of the salt, under a big sky. */
+const AIRFIELD_LOOK = {
+  sky: 0xcadfeb, fogNear: 420, fogFar: 1700,
+  hemiSky: 0xffffff, hemiGround: 0xa8a48c, hemiIntensity: 1.05, sunColor: 0xfff3dc, sunIntensity: 2.3,
+  ground: { base: '#c9bf9c', speckles: [['#a79f74', 1000, 1.8], ['#dfd8bd', 600, 1.4], ['#8d8a5c', 260, 2.4]] },
+  surface: { base: '#8b8a86', streak: '#3a3937', band: '#6d6b66', speckles: [['#75736f', 700, 1.4], ['#a3a19b', 400, 1.1]] },
+  walls: 'drums',
+  wallLow: [0.56, 0.55, 0.52], wallHigh: [0.74, 0.73, 0.69], wallTop: [0.84, 0.83, 0.79],
+  scenery: 'mountains', sceneryColor: 0x8c97a6,
+  rock: 0xa9a59b,
+  dust: [0.80, 0.76, 0.64],
+};
+/** Standby Field: two runways and the perimeter road that joins them. */
+const STANDBY_LEGS = [
+  ['straight', 420], ['left', 120, 85], ['straight', 330], ['right', 60, 120], ['straight', 140], ['left', 150, 80], ['straight', 576.8],
+  ['left', 60, 150], ['straight', 260.9], ['left', 90, 85], ['straight', 200],
+];
+
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
 const MIRROR_LEGS = [
   ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
@@ -230,7 +252,7 @@ const BADLANDS_LEGS = [
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
 /** Track styles: how it is laid out and looks, whatever it tests. */
-export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point' };
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield' };
 
 export const TRACKS = [
   {
@@ -651,6 +673,43 @@ export const TRACKS = [
   },
 
   {
+    // A day out: nothing to hit, nothing to jump and room for seven machines side by side. Three slow bends at the end of long
+    // straights, so there is always somewhere to pass, and carrying weight costs more here than nearly anywhere.
+    id: 'standby',
+    kinds: ['all-rounder'],
+    style: 'airfield',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Standby Field',
+    blurb: 'An old airfield, on standby for a sea that never came back. Long runways, three slow bends and room to pass at every one.',
+    halfWidth: 34,
+    laps: 4,
+    dryLapSeconds: 34,
+    controlPoints: layout([-130, -420], 0, STANDBY_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    runways: [{ from: 0.945, to: 0.125, number: 9 }, { from: 0.55, to: 0.69, number: 21 }],
+    landmarks: [
+      // What is left of the concrete: the apron by the start, and the old main runway right across the middle.
+      { kind: 'slab', at: 0.05, side: 1, out: 52, long: 330, wide: 92 }, { kind: 'slab', at: 0.32, side: 1, out: 215, turn: 62, long: 400, wide: 46 },
+      // Down the start straight: hangars and tents outside, parked airliners inside.
+      { kind: 'hangar', at: 0.015, side: -1, out: 42, turn: 90, livery: 0 }, { kind: 'hangar', at: 0.032, side: -1, out: 42, turn: 90, livery: 1 }, { kind: 'hangar', at: 0.049, side: -1, out: 42, turn: 90, livery: 3 },
+      { kind: 'tents', at: 0.08, side: -1, out: 14 }, { kind: 'tents', at: 0.975, side: -1, out: 14 },
+      { kind: 'airliner', at: 0.02, side: 1, out: 52, turn: -115, livery: 0 }, { kind: 'airliner', at: 0.05, side: 1, out: 52, turn: -115, livery: 1 }, { kind: 'airliner', at: 0.08, side: 1, out: 52, turn: -115, livery: 2 },
+      { kind: 'windsock', at: 0.155, side: -1, out: 18 },
+      // Round the back: one that never got to its gate, and one that nearly did.
+      { kind: 'airliner', at: 0.285, side: -1, out: 50, turn: 20, livery: 3 },
+      { kind: 'airliner', at: 0.475, side: -1, out: 56, turn: 100, livery: 1 }, { kind: 'windsock', at: 0.43, side: -1, out: 16 },
+      { kind: 'airliner', at: 0.62, side: -1, out: 52, turn: 160, livery: 0 },
+      { kind: 'tower', at: 0.754, side: 1, out: 40, turn: 90 }, { kind: 'tents', at: 0.72, side: 1, out: 14 },
+      { kind: 'hangar', at: 0.84, side: -1, out: 42, turn: 90, livery: 2 }, { kind: 'windsock', at: 0.905, side: -1, out: 18 },
+    ],
+    look: AIRFIELD_LOOK,
+  },
+
+  {
     // The Sprint: a long run down the lake bed, a lane each, with a few gentle kinks where the course
     // follows the firm salt. Flat out the whole way, if the engines and the fuel will stand it.
     id: 'salt-mile',
@@ -885,5 +944,5 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
 /** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
-export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon)$/, '')} Trial`;
+export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);
