@@ -23,6 +23,9 @@ function curve(xs, ys) {
   };
 }
 
+/** A smooth hump: 1 in the middle, nothing from 1 away. */
+const bump = (t) => (Math.abs(t) < 1 ? (1 - t * t) ** 2 : 0);
+
 /** A grid of points, [u][v], as a skin. */
 export function grid(nu, nv, at) {
   const pos = [], index = [];
@@ -43,14 +46,16 @@ export class Shell {
   /**
    * stations: [x, floor, top, half width at the floor, half width at the top, shoulder radius, hem radius, crown, belly], from back to front.
    * bow: how far the [back, front] ends are bowed out in the middle. lean(x, y): moves a point along x, for a raked nose.
+   * swells: haunches, pressed out of the same panels: [x, y, half length, half height, how far out, how far up].
    */
-  constructor(stations, { bow = [0.05, 0.05], lean = null } = {}) {
+  constructor(stations, { bow = [0.05, 0.05], lean = null, swells = [] } = {}) {
     const xs = stations.map((s) => s[0]);
-    this.x0 = xs[0]; this.x1 = xs[xs.length - 1]; this.bow = bow; this.lean = lean;
+    this.x0 = xs[0]; this.x1 = xs[xs.length - 1]; this.bow = bow; this.lean = lean; this.swells = swells;
     this.curves = DEFAULTS.map((d, k) => (k ? curve(xs, stations.map((s) => s[k] ?? d)) : null));
   }
 
-  /** One point: v runs from -1 (the floor, left) over the top (0) to 1 (the floor, right). */
+  /** One point: v runs from -1 (the floor, left) over the top (0) to 1 (the floor, right).
+   * @returns {[number, number, number]} */
   raw(x, v) {
     const [y0, y1, w0, w1, r0, h0, crown, belly] = this.curves.slice(1).map((c) => c(x)), t = 1 - Math.abs(v), tall = y1 - y0;
     const r = Math.min(r0, tall * 0.8, w1 * 0.9), h = Math.min(h0, Math.max(0, tall - r) * 0.8, w0 * 0.9);
@@ -59,12 +64,20 @@ export class Shell {
     else if (t < SIDE) { const u = (t - HEM) / (SIDE - HEM); y = y0 + h + (tall - r - h) * u; z = w0 + (w1 - w0) * u + belly * 4 * u * (1 - u); }
     else if (t < SHOULDER) { const a = (t - SIDE) / (SHOULDER - SIDE) * Math.PI / 2; y = y1 - r + r * Math.sin(a); z = w1 - r + r * Math.cos(a); }
     else { const u = 1 - (t - SHOULDER) / (1 - SHOULDER); y = y1 + crown * (1 - u * u); z = (w1 - r) * u; }
+    for (const [sx, sy, long, tall, out, up] of this.swells) {
+      const b = bump((x - sx) / long);
+      if (!b) continue;
+      const lift = up * b * bump((z - (w1 - 0.14)) / 0.3);
+      z += out * b * bump((y - sy) / tall);
+      if (t >= SIDE) y += lift * Math.min(1, (t - SIDE) / (SHOULDER - SIDE));
+    }
     return [x, y, z * (v < 0 ? -1 : 1)];
   }
 
+  /** @returns {[number, number, number]} */
   bent([x, y, z]) { return [x + (this.lean ? this.lean(x, y) : 0), y, z]; }
 
-  /** The same, lifted off the skin. */
+  /** The same, lifted off the skin. @returns {[number, number, number]} */
   point(x, v, lift = 0) {
     const p = this.bent(this.raw(x, v));
     if (!lift) return p;
@@ -92,6 +105,8 @@ export class Shell {
   skin(x0, x1, v0, v1, lift = 0, nx = 40, nv = 24) { return grid(nx, nv, (u, v) => this.point(x0 + (x1 - x0) * u, v0 + (v1 - v0) * v, lift)); }
   /** Something on the side, by its corners [x, y]: back low, front low, front high, back high. */
   panel([a, b, c, d], side, lift = 0.008, n = 14) {
+    // Facing outwards on either side.
+    if (side > 0) [a, b, c, d] = [b, a, d, c];
     return grid(n, n, (u, v) => {
       const mix = (k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v, x = mix(0);
       return this.point(x, this.round(x, mix(1), side), lift);
@@ -106,18 +121,21 @@ export class Shell {
     });
     return out;
   }
+  /** How far an end is bowed out at a height: less at the chin and the brow, so that it has neither. */
+  bowed(way, y) {
+    const x = way > 0 ? this.x1 : this.x0, low = this.raw(x, 1)[1], high = this.raw(x, 1 - SHOULDER)[1], h = Math.min(1, Math.max(-1, 2 * (y - low) / (high - low) - 1));
+    return this.bow[way > 0 ? 1 : 0] * (1 - 0.8 * h ** 4);
+  }
   /** A piece of one end, front (1) or back (-1): between two heights, and two places across (-1 to 1). */
   end(way, y0, y1, k0 = -1, k1 = 1, lift = 0, n = 18) {
-    const x = way > 0 ? this.x1 : this.x0, bow = this.bow[way > 0 ? 1 : 0];
-    return grid(6, n, (u, v) => {
-      const y = y0 + (y1 - y0) * u, k = k0 + (k1 - k0) * v, p = this.bent([x + way * (bow * (1 - k * k) + lift), y, k * this.wide(x, y)]);
-      return p;
-    });
+    // Facing outwards whichever way it was asked for.
+    if ((k1 - k0) * way > 0) [k0, k1] = [k1, k0];
+    return grid(10, n, (u, v) => this.spot(way, y0 + (y1 - y0) * u, k0 + (k1 - k0) * v, lift));
   }
   /** A place on an end. */
   spot(way, y, k, lift = 0) {
     const x = way > 0 ? this.x1 : this.x0;
-    return this.bent([x + way * (this.bow[way > 0 ? 1 : 0] * (1 - k * k) + lift), y, k * this.wide(x, y)]);
+    return this.bent([x + way * (this.bowed(way, y) * (1 - k * k) + lift), y, k * this.wide(x, y)]);
   }
 
   /** The whole of it. low: { to: how far up from the floor (0 to 0.55, half way up the side is about 0.3), color, finish }, for a different skirt. */
@@ -130,7 +148,7 @@ export class Shell {
       kit.add(this.end(way, mid, high, -1, 1, 0, 24), color, finish);
       if (low) kit.add(this.end(way, floor, mid, -1, 1, 0, 24), low.color ?? PLASTIC, low.finish ?? true);
       // The crown of the top, closed.
-      kit.add(grid(2, 24, (u, v) => { const k = v * 2 - 1, edge = this.bent(this.raw(x, (1 - SHOULDER) * k)), flat = this.bent([x + way * this.bow[way > 0 ? 1 : 0] * (1 - k * k), high, edge[2]]); return flat.map((c, i) => c + (edge[i] - c) * u); }), color, finish);
+      kit.add(grid(2, 24, (u, v) => { const k = v * 2 - 1, edge = this.bent(this.raw(x, (1 - SHOULDER) * k)), flat = this.bent([x + way * this.bowed(way, high) * (1 - k * k), high, edge[2]]); return flat.map((c, i) => c + (edge[i] - c) * u); }), color, finish);
     }
     kit.add(grid(nx, 1, (u, v) => { const x = this.x0 + (this.x1 - this.x0) * u, p = this.point(x, 1); return [p[0], p[1], p[2] * (v * 2 - 1)]; }), PLASTIC, true);
   }
@@ -162,7 +180,10 @@ export function glasshouse(kit, house, { color, roof, rail = [house.x0, house.x1
   kit.add(house.skin(house.x0, house.x1, -1, 1, 0, 60, 48), glass, 'glass');
   if (roof) kit.add(house.skin(roof[0], roof[1], -(1 - 0.55), 1 - 0.55, 0.012, 40, 30), roofColor, finish);
   for (const s of BOTH) {
-    kit.add(house.skin(rail[0], rail[1], s * (1 - thin), s * (1 - 0.72), 0.011, 60, 8), color, finish);
+    // Broad over the doors, slimmer where it runs down past the screens.
+    const over = roof ?? rail;
+    kit.add(house.skin(over[0], over[1], s * (1 - thin), s * (1 - (roof ? 0.565 : 0.72)), 0.011, 40, 8), color, finish);
+    for (const [a, b] of [[rail[0], over[0]], [over[1], rail[1]]]) if (b - a > 0.02) kit.add(house.skin(a, b, s * (1 - thin), s * (1 - 0.655), 0.011, 30, 8), color, finish);
     for (const [a, b, c, d] of posts) {
       const y = (x) => [house.curves[1](x) + 0.004, house.raw(x, 1 - SIDE)[1]];
       kit.add(house.panel([[a, y(a)[0]], [b, y(b)[0]], [c, y(c)[1]], [d, y(d)[1]]], s, 0.01, 12), color, finish);

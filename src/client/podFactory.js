@@ -10,6 +10,7 @@ import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
 import { looksOf, engineLooks } from '../shared/makerLooks.js';
 import { isStripped } from '../shared/roadMachines.js';
+import { ROAD_MAKERS } from '../shared/roadRange.js';
 import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
@@ -810,7 +811,8 @@ export const PodFactory = (() => {
   /** Unpainted parts come in their maker's colour. */
   const MAKER_FINISH = Object.fromEntries(Object.entries({ stock: [0x9aa0a4, 0.7, 0.4], garrison: [0x5d6244, 0.35, 0.6],
     vellani: [0xa8231b, 0.4, 0.3], deepcut: [0xd9a21b, 0.3, 0.5], backyard: [0x8a4b2a, 0.4, 0.8],
-    shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], luxury: [0x1f3a34, 0.5, 0.25], lab: [0xe9ebe6, 0.2, 0.4], team: [0x5a2a7a, 0.4, 0.35] })
+    shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], luxury: [0x1f3a34, 0.5, 0.25], lab: [0xe9ebe6, 0.2, 0.4], team: [0x5a2a7a, 0.4, 0.35],
+    ...Object.fromEntries(Object.entries(ROAD_MAKERS).map(([maker, { paint }]) => [maker, paint])) })
     .map(([maker, [color, metalness, roughness]]) => [maker, new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide })]));
 
   /** Tanks racked as they look on the pod (engineDress.js TANKS), not as a plain capsule. */

@@ -3,7 +3,7 @@
  * as it was sold, and the stewards' inspection. Any machine at home can be worked on, on the stands or parked.
  * Rules only, no browser.
  */
-import { MODELS, STEPS, CLASSES, modelOf, cleanPrep, changedSlots, classOf } from './roadMachines.js';
+import { MODELS, STEPS, CLASSES, needsOf, modelOf, cleanPrep, changedSlots, classOf } from './roadMachines.js';
 import { addItem, garageSpec, newPrice, spareItems, fittedItem } from './garage.js';
 import { allPods, viewOf } from './podBays.js';
 import { onRoad } from './season.js';
@@ -24,8 +24,8 @@ export const stepPrice = (model, step) => MODELS[model].steps[step] ?? newPrice(
 
 /** What the stewards look at before they stamp the papers: [{ ok, text }]. */
 export function inspection(g, id) {
-  const { spec, model, done, fitted } = machine(g, id);
-  const needs = STEPS.papers.needs.map((step) => ({ ok: done.includes(step), text: STEPS[step].name }));
+  const { spec, model, name, done, fitted } = machine(g, id);
+  const needs = needsOf(name, 'papers').map((step) => ({ ok: done.includes(step), text: STEPS[step].name }));
   return [...needs, { ok: spec.parts.engines !== model.parts.engines, text: 'Racing engines, not the ones it was sold with' },
     { ok: Object.values(fitted).every((it) => it !== null), text: 'A part in every slot' }];
 }
@@ -37,7 +37,7 @@ export function inspection(g, id) {
 export function stepsFor(g, id) {
   const { model, name, done } = machine(g, id);
   return Object.keys(model.steps).map((step) => {
-    const def = STEPS[step], price = stepPrice(name, step), first = def.needs.find((need) => !done.includes(need));
+    const def = STEPS[step], price = stepPrice(name, step), first = needsOf(name, step).find((need) => !done.includes(need));
     const failed = def.papers ? inspection(g, id).filter(({ ok }) => !ok) : [];
     const later = done.some((other) => STEPS[other].needs.includes(step));
     return { id: step, step: def, price, done: done.includes(step), undo: def.undo && done.includes(step) && !later ? Math.round(price * def.undo) : null,
@@ -57,8 +57,9 @@ export function doStep(g, id, step) {
     const old = it.fitted.hull;
     it.fitted.hull = addItem(g, { slot: 'hull', part: it.model.hulls[1], cond: 1 }).id;
     g.items = g.items.filter((item) => item.id !== old);
-    if (it.pod.name === it.model.name) it.pod.name = it.model.racer;
   }
+  // A new name for the bodywork, or for the papers if it races in its own shell.
+  if ((todo.step.body || todo.step.papers) && it.pod.name === it.model.name) it.pod.name = it.model.racer;
   it.pod.prep = [...it.done, step];
   return { ok: true, text: todo.step.papers ? `${it.pod.name}: stamped, numbered, and a ${CLASSES[it.model.races].name} from today` : `${it.pod.name}: ${todo.step.name.toLowerCase()} done` };
 }

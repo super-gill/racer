@@ -45,6 +45,7 @@ import { SPEED_DISPLAY } from './config.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { legendDef } from './legends.js';
 import { prepStats } from './roadMachines.js';
+import { ROAD_MAKERS, rangeHulls, rangeEngines } from './roadRange.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
@@ -60,6 +61,8 @@ export const MAKERS = {
   lab: { name: 'The Lab', short: 'Lab' },
   // Sells whole road machines (roadMachines.js) and no loose parts, so there is no shop. The id says what sort of maker it is, so that the name is only here.
   luxury: { name: 'Wintermere', short: 'Wintermere' },
+  // The same goes for the rest of the road makers, who are with their machines.
+  ...ROAD_MAKERS,
   // Builds its own frame and nothing else, so there is no shop.
   team: { name: 'A team of its own', short: 'Independent' },
 };
@@ -127,6 +130,7 @@ export const PARTS = {
     concours: { name: 'Weekender Concours', maker: 'luxury', price: 3200, made: true, blurb: 'The same line from nose to tail with nobody in the back. Every panel is new, and every panel is thin.',
       look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
       stats: { draft: 0.6, toughness: -0.06, cockpitDamage: 1.25 } },
+    ...rangeHulls(),
     // The prototypes the makers lend (deals.js): their quirk, on something as light as a Teardrop.
     citadel: { name: 'Citadel', maker: 'garrison', price: 6000, made: true, blurb: 'What Garrison builds when nobody is asking for a receipt. All of the shove, none of the weight.',
       look: PROTOTYPE_LOOK,
@@ -223,6 +227,7 @@ export const PARTS = {
       flow: 110, look: { length: 6.2, bodyRadius: 0.58 }, stats: { thrust: 0.048, spool: 0.12, mass: 0.01, fuel: 0.05 } },
     landau: { name: 'Landau Six', maker: 'luxury', price: 450, made: true, blurb: 'Made for arriving, not for hurrying. Quiet enough to hear the clock, and it will outlast the paint.',
       flow: 92, look: { length: 5.4, bodyRadius: 0.58 }, stats: { thrust: -0.05, spool: -0.04, fuel: -0.1, heat: -0.05, wear: -0.4 } },
+    ...rangeEngines(),
     pulsejet: { name: 'Pulsejet', maker: 'lab', price: 4200, blurb: 'A row of explosions in a tube. Close to a Strada\'s push for a good deal less, and it eats itself.',
       flow: 120, look: { length: 5.9, bodyRadius: 0.52 }, stats: { thrust: 0.072, heat: 0.18, wear: 1, redLine: -0.04, fuel: 0.1 } },
   },
