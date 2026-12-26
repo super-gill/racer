@@ -753,7 +753,7 @@ const actions = {
   seasongo: () => handlers.seasonRace(pick.pod),
   joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) state.page = 'next'; changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
-  podsale: () => openPanel('pods', 'sale'),
+  podsale: () => { openPanel('pods', 'sale'); $('road-machines')?.scrollIntoView(); },
   putback: () => changed(restore(career, career.pod.id), true),
   skip: () => { state.skipping = true; renderPanel(); $('hangar-panel').querySelector('[data-do="skipno"]').focus(); },
   skipno: () => { state.skipping = false; renderPanel(); $('hangar-panel').querySelector('[data-do="skip"]').focus(); },

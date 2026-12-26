@@ -110,7 +110,7 @@ function podsForSale(career) {
     <h2>In the junk yard</h2><p class="about">One wreck at a time, sold as it lies. A new one comes with the yard's new ads, in ${n} race${n === 1 ? '' : 's'}.</p>${wreck}
     <h2>On the used lot</h2><p class="about">Bolted together out of whatever was going, so there is only one of each. They race as they stand. New ones come in through the season, and nobody holds one for you.</p>
     ${career.lot.length ? `<div class="goods">${career.lot.map((entry) => usedCard(career, entry, buy)).join('')}</div>` : '<p class="about">You have cleared them out. Another comes with the yard\'s new ads.</p>'}
-    <h2>Road machines</h2><p class="about">What people who don't race go about in, as the showroom sells it, carpets and all. Each one opens events of its own, and can be made into a racer step by step.</p>
+    <h2 id="road-machines">Road machines</h2><p class="about">What people who don't race go about in, as the showroom sells it, carpets and all. Each one opens events of its own, and can be made into a racer step by step.</p>
     <div class="goods">${ROAD_FRAMES.map(factory(false)).join('')}</div>
     <h2>From the makers</h2><p class="about">Whole frames, new, for a little less than their parts. Once it is yours you can change anything on it.</p>
     <div class="goods">${FACTORY.map(factory(false)).join('')}</div>
@@ -132,7 +132,7 @@ function usedCard(career, entry, buy) {
 function roadPage(career) {
   const mine = roadMachines(career);
   return `<p class="about">A road machine becomes a racer one step at a time, and you can stop at any of them: it is still welcome in open races, and in your league as long as it rates under the limit. Race bodywork is the point of no return. Up to there you can put it all back.</p>
-    ${mine.length ? mine.map((id) => machineCard(career, id)).join('') : '<div class="notice">You have no road machine. They are with the frames for sale.</div><button class="small" data-do="podtab" data-id="sale">See them</button>'}`;
+    ${mine.length ? mine.map((id) => machineCard(career, id)).join('') : '<div class="notice">You have no road machine. They are with the frames for sale.</div><button class="small" data-do="podsale">See them</button>'}`;
 }
 
 /** One road machine and everything that can be done to it, in order. */
@@ -145,7 +145,7 @@ function machineCard(career, id) {
         : sure ? `<div class="notice">There is no way back to the road after this: no more Sunday Cup for this machine. Go ahead?</div><div class="buttons"><button class="buy" data-do="step" data-id="${id}:${key}">Yes, do it · ${credits(price)}</button><button data-do="podno">Not yet</button></div>`
           : `<div class="buttons"><button class="buy" data-do="${step.body ? 'askstep' : 'step'}" data-id="${id}:${key}"${price > career.credits ? ' disabled' : ''}>Have it done · ${credits(price)}</button>${price > career.credits ? `<span class="sub"> ${credits(price - career.credits)} short</span>` : ''}</div>`;
     return `<div class="card-part${done ? ' fitted' : ''}"${done || why ? '' : ` data-preview="pod:${ask}"`}><div class="part-name">${i + 1}. ${escapeHtml(step.name)}</div><div class="blurb">${escapeHtml(step.says)}</div>
-      ${done ? '' : `<div class="gain">${escapeHtml(step.gives)}${gain ? `. Rating ${gain > 0 ? '+' : ''}${gain}` : ''}</div><div class="cost">Gives up: ${escapeHtml(step.takes[0].toLowerCase() + step.takes.slice(1))}</div>`}${button}</div>`;
+      ${done ? '' : `<div class="gain">${escapeHtml(step.gives)}${gain && !why ? `. Rating ${gain > 0 ? '+' : ''}${gain}` : ''}</div><div class="cost">Gives up: ${escapeHtml(step.takes[0].toLowerCase() + step.takes.slice(1))}</div>`}${button}</div>`;
   });
   return `<h2>${escapeHtml(view.pod.name)}</h2><div class="goods"><div class="card-part">${podPicture(spec)}<div class="have">${sort ? `${escapeHtml(CLASSES[sort].name)} class` : `Part way from road to ${escapeHtml(CLASSES[model.races].name)}`}</div>${figures(career, spec)}
       ${back === null ? '' : `<div>It can go back to how it was sold. Parts it came with that are on your rack go back on, and the rest are bought new.</div><button data-do="restore" data-id="${id}"${back > career.credits ? ' disabled' : ''}>Put it back · ${credits(back)}</button>`}</div>${steps.join('')}</div>`;

@@ -26,7 +26,7 @@ const weekender = (level, steps, parts = {}, cond = 1) => ({ level, model: 'week
 const ALL = RACED.length;
 
 export const SPECIALS = [
-  { id: 'sunday-cup', name: 'Sunday Cup', blurb: 'Two races for road machines, home before lunch. Come as you are, with the rugs in.',
+  { id: 'sunday-cup', name: 'Sunday Cup', blurb: 'Two races for road machines, home before lunch. Come as you are, with the carpets in.',
     opens: ['weekender'], rule: { class: 'road', text: 'A road machine exactly as it was sold.' }, limit: null,
     tracks: ['mirror', 'crossroads'], fee: 0, win: 120, prize: [200, 100, 50],
     grid: [weekender('hard', 0, {}, 0.95), weekender('pro', 0, {}, 0.92), weekender('normal', 0, {}, 0.92), weekender('normal', 0, {}, 0.86), weekender('club', 0, {}, 0.8)] },

@@ -23,7 +23,7 @@
  *   papers      the stewards look it over (inspection in roadWork.js), and it may race in the model's class
  */
 export const STEPS = {
-  strip: { name: 'Strip-down and cage', says: 'Seats, carpets, curtains and soundproofing out. A racing cage in.',
+  strip: { name: 'Strip-down and cage', says: 'Seats, carpets, walnut and soundproofing out. A racing cage in.',
     gives: 'Most of the weight off, and a stronger cabin', takes: 'Comfort, most of what it would sell for, and its place in the Sunday Cup until you put it back',
     needs: [], comfort: true, stats: { mass: 0.05, toughness: 0.06 }, undo: 1, resale: -0.6 },
   shell: { name: 'Race bodywork', says: 'Every panel replaced with the same shape in carbon, smoothed and sealed.',
