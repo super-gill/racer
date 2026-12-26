@@ -220,6 +220,24 @@ const LOW_TIDE_LEGS = [
   ['left', 60, 220], ['straight', 56.7], ['left', 75, 78], ['straight', 260],
 ];
 
+/** Garrison's testing yard: bare concrete in dusty scrub. */
+const YARD_LOOK = {
+  sky: 0xd9d6c0, fogNear: 400, fogFar: 1600,
+  hemiSky: 0xfffbe8, hemiGround: 0x8f8a68, hemiIntensity: 1.0, sunColor: 0xffecc8, sunIntensity: 2.3,
+  ground: { base: '#aa9d80', speckles: [['#827d5a', 1200, 2.2], ['#c6bb9c', 600, 1.4], ['#5f6238', 420, 2.8]] },
+  surface: { base: '#a19e94', streak: '#4a463c', band: '#7d7a70', speckles: [['#86837a', 700, 1.4], ['#bab7ac', 400, 1.1]] },
+  walls: 'traps',
+  wallLow: [0.52, 0.51, 0.46], wallHigh: [0.70, 0.69, 0.63], wallTop: [0.80, 0.79, 0.73],
+  scenery: 'mountains', sceneryColor: 0x9a937c,
+  rock: 0xa8a394,
+  dust: [0.72, 0.66, 0.48],
+};
+/** Proving Ground: slow bends and short straights, with a hairpin round Tank Turn at the far end. */
+const PROVING_LEGS = [
+  ['straight', 300], ['left', 90, 72], ['straight', 330], ['left', 90, 72], ['straight', 230], ['right', 90, 75], ['straight', 130],
+  ['left', 180, 70], ['straight', 604], ['left', 90, 75], ['straight', 70],
+];
+
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
 const MIRROR_LEGS = [
   ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
@@ -271,7 +289,7 @@ const BADLANDS_LEGS = [
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
 /** Track styles: how it is laid out and looks, whatever it tests. */
-export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour' };
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour', yard: 'Yard' };
 
 export const TRACKS = [
   {
@@ -765,6 +783,43 @@ export const TRACKS = [
       { kind: 'lighthouse', at: 0.885, side: -1, out: 30 }, { kind: 'crane', at: 0.955, side: -1, out: 24, turn: 0, livery: 3 },
     ],
     look: HARBOUR_LOOK,
+  },
+
+  {
+    // Nothing but slow bends, with only just time between them to get alongside. Wide enough for two lines through each, and
+    // slow enough that leaning on somebody costs a dent and not the machine.
+    id: 'proving',
+    kinds: ['technical'],
+    style: 'yard',
+    music: 'foundry',      // playlist in public/music/playlist.json
+    name: 'Proving Ground',
+    blurb: "Where Garrison finds out what its tanks can take. Five slow bends, five short straights, and nobody gets through a lap without leaning on somebody.",
+    halfWidth: 32,
+    laps: 5,
+    dryLapSeconds: 34,
+    controlPoints: layout([-114, -374], 0, PROVING_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      // Past the tank sheds at the start, with a few on parade across the way.
+      { kind: 'hangar', at: 0.02, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'hangar', at: 0.042, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'watchtower', at: 0.075, side: -1, out: 14 },
+      { kind: 'slab', at: 0.045, side: 1, out: 40, long: 200, wide: 64 },
+      ...[0.012, 0.028, 0.044, 0.06, 0.076].map((at) => ({ kind: 'tank', at, side: 1, out: 34, turn: -90 })),
+      { kind: 'bunker', at: 0.152, side: -1, out: 24, turn: 45 },
+      // The ranges down the east side.
+      { kind: 'targets', at: 0.225, side: -1, out: 50, turn: 90, count: 5 }, { kind: 'tank', at: 0.225, side: 1, out: 44, turn: -90, aim: 8 }, { kind: 'targets', at: 0.29, side: -1, out: 50, turn: 90 },
+      { kind: 'watchtower', at: 0.34, side: -1, out: 20 }, { kind: 'containers', at: 0.41, side: -1, out: 26, livery: 3 }, { kind: 'containers', at: 0.445, side: -1, out: 26, rows: 4, livery: 1 },
+      { kind: 'bunker', at: 0.54, side: -1, out: 24, turn: 90 },
+      // Tank Turn, round the one that never got any further.
+      { kind: 'tank', at: 0.615, side: -1, out: 22, turn: -100, aim: 25 }, { kind: 'watchtower', at: 0.585, side: -1, out: 16 }, { kind: 'tank', at: 0.65, side: -1, out: 26, turn: 60, aim: -30 },
+      // The long side, back past the depot.
+      { kind: 'tents', at: 0.72, side: -1, out: 12 }, { kind: 'hangar', at: 0.78, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'hangar', at: 0.802, side: -1, out: 42, turn: 90, livery: 0 },
+      { kind: 'bunker', at: 0.87, side: -1, out: 22, turn: 90 }, { kind: 'watchtower', at: 0.945, side: -1, out: 16 }, { kind: 'windsock', at: 0.985, side: -1, out: 16 },
+    ],
+    look: YARD_LOOK,
   },
 
   {

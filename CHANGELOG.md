@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.105.0] - 2026-12-26
+
+### Added
+- **Proving Ground, a new track.** Garrison's tank testing yard: five slow bends, short straights, and room for two lines through every bend, so nobody gets round without leaning on somebody. It is a Territory Series track, in practice, single races and the career
+
 ## [0.104.0] - 2026-12-26
 
 ### Added

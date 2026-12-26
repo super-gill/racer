@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { track, wallAt, wrapIndex, N } from '../shared/track.js';
 
-const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, concrete: 0xa9a59b, old: 0xb3ab93 };
+const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, olive: 0x6b6f47, khaki: 0x9a8f66, concrete: 0xa9a59b, old: 0xb3ab93 };
 /** Tail and stripe colours of the airlines that left their machines here, and the stripes on the tents. */
 const LIVERIES = ['red', 'blue', 'yellow', 'green'];
 
@@ -173,8 +173,52 @@ function seawall(p, { long = 200, high = 7 }) {
   for (let x = -long / 2 + 10; x < long / 2; x += 40) p.box('concrete', [2, high * 0.8, 3], [x, high * 0.4, -2.4]);
 }
 
+/** An old tank, its gun pointing up the way it faces. aim turns the turret (degrees). */
+function tank(p, { aim = 0 }) {
+  for (const s of [-1, 1]) {
+    p.box('dark', [17, 3.4, 2.8], [0, 1.9, s * 4.4]);
+    p.box('olive', [18, 0.6, 3.2], [0, 3.9, s * 4.4]);
+    for (let k = 0; k < 5; k++) p.put('rust', new THREE.CylinderGeometry(1.2, 1.2, 0.4, 8).rotateX(Math.PI / 2), [-6 + k * 3, 1.6, s * 5.9]);
+  }
+  p.plate('olive', [[-8.5, -3.2], [7, -3.2], [9.5, 0], [7, 3.2], [-8.5, 3.2]], 1.6, 3.4);
+  const a = aim * Math.PI / 180;
+  p.rod('olive', 4.2, 3.2, 2.8, [-0.5, 6.3, 0], false, 8);
+  p.put('khaki', new THREE.CylinderGeometry(0.45, 0.55, 14, 7).rotateZ(-Math.PI / 2).translate(9, 0, 0), [-0.5, 6.6, 0], [0, -a, 0]);
+  p.rod('khaki', 1.2, 1.1, 0.7, [-1.5, 8, 1], false, 8);
+}
+
+/** A watchtower on four legs, with a searchlight. */
+function watchtower(p) {
+  for (const x of [-3.5, 3.5]) for (const z of [-3.5, 3.5]) p.box('rust', [0.7, 22, 0.7], [x, 11, z]);
+  for (const y of [7, 14]) for (const s of [-1, 1]) { p.box('rust', [7.6, 0.5, 0.5], [0, y, s * 3.5]); p.box('rust', [0.5, 0.5, 7.6], [s * 3.5, y, 0]); }
+  p.box('khaki', [10, 3.6, 10], [0, 23.8, 0]);
+  p.box('glass', [8.6, 2.6, 8.6], [0, 26.9, 0]);
+  p.box('olive', [12, 0.9, 12], [0, 28.6, 0]);
+  p.rod('white', 1.3, 1.3, 1.6, [5.4, 26.2, 0], true, 8);
+}
+
+/** A concrete bunker, half sunk, with a slit to watch from on the +x side. */
+function bunker(p) {
+  p.plate('concrete', [[-11, -13], [8, -13], [12, -7], [12, 7], [8, 13], [-11, 13]], 0, 6);
+  p.box('dark', [0.6, 1.3, 11], [12, 4, 0]);
+  p.plate('old', [[-12.5, -14.5], [9, -14.5], [14, -8], [14, 8], [9, 14.5], [-12.5, 14.5]], 6, 1.4);
+  p.box('concrete', [6, 3, 6], [-4, 8.8, 0]);
+}
+
+/** A row of gunnery targets, facing +x, with the holes to show for it. */
+function targets(p, { count = 4 }) {
+  for (let k = 0; k < count; k++) {
+    const z = (k - (count - 1) / 2) * 13;
+    for (const s of [-1, 1]) p.box('rust', [0.5, 11, 0.5], [0, 5.5, z + s * 3.6]);
+    p.box('white', [0.5, 8, 8], [0.3, 8, z]);
+    p.put('red', new THREE.RingGeometry(2.3, 3.2, 16).rotateY(Math.PI / 2), [0.7, 8, z]);
+    p.put('red', new THREE.CircleGeometry(1, 12).rotateY(Math.PI / 2), [0.7, 8, z]);
+    for (let h = 0; h < 4; h++) p.put('dark', new THREE.CircleGeometry(0.45, 6).rotateY(Math.PI / 2), [0.8, 8 + Math.sin(k * 5 + h * 2.4) * 2.8, z + Math.cos(k * 3 + h * 1.9) * 2.8]);
+  }
+}
+
 /** Every kind there is. What a kind takes besides its place is in its own function. */
-export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall };
+export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall, tank, watchtower, bunker, targets };
 
 /** Where one stands: { x, z, angle }. at: lap fraction. out: how far its middle is outside the wall on that side. turn: degrees from the way the road runs. */
 export function placeOf({ at, side, out, turn = 0 }) {

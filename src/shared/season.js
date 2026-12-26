@@ -75,7 +75,7 @@ export const LEAGUES = [
       cups: [{ of: ['surplus-series'], chance: 0.5 }, { of: ['scrap-derby'] }] } },
   { id: 'territory', name: 'Territory Series', title: 'Territory Champion', bonus: 1000, win: 300, limit: 535, says: 'Tidy pilots in working frames. The front runners are flat out in quicker ones.',
     makers: ['garrison', 'deepcut'], fees: [50, 130], base: 20, visit: 20,
-    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash', 'tailings', 'crustbreak', 'switchback'],
+    tracks: ['flats', 'foundry', 'salt-dash', 'canyon-dash', 'tailings', 'crustbreak', 'switchback', 'proving'],
     season: { says: 'A travelling show: three championships, one of them a different one each season, and hardly a race that stands alone. The Canyon Cup closes it.',
       ranked: [1, 2], opens: [5, 6], sprints: [1, 3],
       cups: [{ of: ['prospectors-double', 'gorge-and-salt'] }, { of: ['dash-trophy'] }, { of: ['canyon-cup'], last: true }] } },

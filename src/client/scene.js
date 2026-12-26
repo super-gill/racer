@@ -762,6 +762,17 @@ function oilDrums(places, h) {
   add(mesh);
 }
 
+/** The edge of the tank yard: concrete, with the old tank traps standing on it. */
+const buildTraps = (route, options = {}) => buildBarriers(route, { ...options, h: 1.5, topped: tankTraps });
+function tankTraps(places, h) {
+  const traps = places.filter((_, k) => k % 3 === 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 1.5, 2.6, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), traps.length);
+  const paint = [0xb9b6aa, 0xd9a52e].map((c) => new THREE.Color(c));
+  traps.forEach((d, k) => { mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, h + 1.3, d.z), q.setFromAxisAngle(up, -d.angle), one)); mesh.setColorAt(k, paint[k % 4 ? 0 : 1]); });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
 /** The edge of the harbour: a stone quay, with an iron bollard here and an old tyre there. */
 const buildQuay = (route, options = {}) => buildBarriers(route, { ...options, h: 2, topped: bollards });
 function bollards(places, h) {
@@ -1246,7 +1257,7 @@ export function ensureWorld() {
   }
   buildCrust();
   buildJunctions();
-  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay }[look.walls] ?? buildCanyonWalls;
+  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps }[look.walls] ?? buildCanyonWalls;
   // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
   // so the pits can be seen from the track. Everything else gets the track's own walls.
   const byPits = (i, side) => {
