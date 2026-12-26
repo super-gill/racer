@@ -166,12 +166,15 @@ ${rows.map(([id, , raced]) => `  ${id}: ${list(raced)},\n`).join('')}};
 
 async function main() {
   const flags_ = process.argv.slice(2), only = ['--cups', '--fly', '--shoot'].filter((f) => flags_.includes(f)), does = (what) => !only.length || only.includes(what);
+  if (does('--cups')) {
+    // Before anything of the game's is read here, as it all goes by the shape cards.
+    console.log('Measuring the drawings');
+    execFileSync(process.execPath, [at('tools/shape-cards.mjs').pathname], { stdio: ['ignore', 'ignore', 'inherit'] });
+  }
   const { RANGE } = await import('../src/shared/roadRange.js'), named = flags_.filter((f) => !f.startsWith('--')), wrong = named.filter((id) => !RANGE[id]);
   if (wrong.length) throw new Error(`Not in the range: ${wrong.join(', ')}. There is: ${Object.keys(RANGE).join(', ')}`);
 
   if (does('--cups')) {
-    console.log('Measuring the drawings');
-    execFileSync(process.execPath, [at('tools/shape-cards.mjs').pathname], { stdio: ['ignore', 'ignore', 'inherit'] });
     console.log('Finding rivals');
     // specials.js needs a line for every model before it can be read.
     const blank = [...Object.keys(RANGE), 'weekender'].map((id) => [id, { limit: 500, grid: [{}, {}, {}, {}, {}] }, [{}, {}, {}]]);
