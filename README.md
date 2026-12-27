@@ -294,7 +294,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI frames. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them, and all with air brakes), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
+- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, one of the 18 road machines as the showroom sells them (section 5.8.7), one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them, and all with air brakes), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
 - **A frame's parts change how it handles** (see section 5.8): its hull, engines, intake, nozzle, fins and fuel tank among them. Walls and rocks meet every frame with the same collision shape; other frames meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
@@ -634,11 +634,11 @@ The keys in brackets go straight to a place:
 | Calendar (R) | The whole season in order: what is behind you and how it went, what is next, what is to come, and whether you are going up or down as it stands |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
-| Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
+| Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Bots (4) | Your pit crew: who you have and who you could hire |
 | Sponsors' cork board (5) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
-| Roller door to the bays (6) | Your other frames, whole frames for sale, and the legendary ones to race for (section 5.8.6) |
+| Roller door to the bays (6) | Your other frames, making a racer of a road machine, and the legendary ones to race for (section 5.8.6) |
 
 **What a part would do** is spelled out before you fit or buy it: for your frame as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your frame show the before and after. Fitting it says the same again.
 
@@ -648,9 +648,11 @@ The keys in brackets go straight to a place:
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-**The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
+**The computer** is an old web browser with everything there is to buy. It opens on the **makers**: a card for each, in its own colours. Behind the card is that maker's **showroom**, with a bar of categories along the top: everyday machines, sports and grand tourers, racing frames, formula frames, then each kind of part it makes. The front page has its machines and a tile for each kind of part. If every bay is full you can clear one out from there.
 
-- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
+Along the very top are **All machines** and **All parts**, which put every maker's side by side, cheapest first, **Used machines** (the used lot and the wreck), the **Junk yard** and your **Basket**. L1 and R1 go along these on a controller. A part shows a photo, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`.
+
+- **Eight makers sell parts:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second frame and a bay for it (section 5.8.6).
 - **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your frame would be with all of it on, then you order it for the frame or for the rack. It is emptied when you close the game.
@@ -1118,7 +1120,8 @@ racer/
     garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
     engineBuild.js        what an engine's two pieces do, airflow and settings
     oldSaves.js           turns saves from before hulls into ones with them
-    shops.js              the makers' mail order range, orders, and the junk yard's ad texts
+    showrooms.js          the makers' showrooms: who they are, and which machines and parts stand in each
+    shops.js              the makers' ranges of parts, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
@@ -1142,7 +1145,7 @@ racer/
     shapes.js             drag, weight and wall of air, worked out from what a frame looks like and is made of
     shapeCards.js         the shape of every cockpit, intake and tank, written by tools/shape-cards.mjs
     makerLooks.js         whose work each piece of a frame is, from its parts
-    tryOuts.js            prototypes, formula frames and kitbashes to pick in practice and the workshop
+    tryOuts.js            road machines, prototypes, formula frames and kitbashes to pick in practice and the workshop
     machines.js           who flies what in each league: kitbashes at the bottom, formula frames at the top
     rivalPods.js          the frames they fly: a ladder for each machine, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every frame's state 30 times a second, and what happened
@@ -1207,9 +1210,10 @@ racer/
     hangar.js             the hangar's panels, at home and on the road: parts, season board, calendar, packing, workbench, home track
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
-    shopPages.js          the parts shops' pages: index, makers, junk yard, basket
+    shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
+    machineCards.js       whole machines for sale, written up as cards
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
-    podPage.js            your frames, whole frames for sale and the legendary ones
+    podPage.js            your frames, road machines on their way to racers, and the legendary ones
     adverts.js            paints makers' names and sponsors' stickers on a frame
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of parts and whole frames for the hangar's pages, taken from their 3D models
@@ -1348,7 +1352,7 @@ Start the host (`npm start`) and open `/workshop.html` on its address, for examp
 
 | Control | Action |
 |---|---|
-| Preset | Load one of the 12 presets, or a kitbash, prototype or formula frame to try. The first six (Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead) are the AI pilots' frames. The salvage-yard six (Sharktooth, Cone Ranger, Scrapjack, Hazard Pay, Grey Ghost, Boneyard) show off the scrapped-warplane parts: shock cones, debris screens, shark's mouths, camouflage and hazard stripes |
+| Preset | Load one of the 12 presets, a road machine, or a kitbash, prototype or formula frame to try. The first six (Redline Special, Desert Surplus, Bluebird, Night Shift, Rustbucket, Copperhead) are the AI pilots' frames. The salvage-yard six (Sharktooth, Cone Ranger, Scrapjack, Hazard Pay, Grey Ghost, Boneyard) show off the scrapped-warplane parts: shock cones, debris screens, shark's mouths, camouflage and hazard stripes |
 | Hull and parts | One picker for the hull and one per slot, with the part's maker and a line on what it is. The stats panel lists every fitted part's gains and costs. A Backyard part rolls its stats when you pick it (shown as a gem, fair or a dud) |
 | Trim | Fin size and rigging length, plus or minus 10% |
 | Randomise | Random hull, parts, trims and paint |

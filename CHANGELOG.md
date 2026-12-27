@@ -5,6 +5,18 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.105.0] - 2026-12-27
+
+### Added
+- **Showrooms on the hangar's computer.** The mail order terminal opens on a page of all seventeen makers, each with a showroom in its own colours: its machines on the front page, and a bar of categories to get to one kind of machine or part
+- **All machines**, every new one from every maker, by kind and cheapest first
+- The eighteen road machines can be flown in a practice race or loaded in the workshop without buying them, as the showroom sells them. As always there, they earn nothing
+
+### Changed
+- Frames for sale have moved from the page with your frames to the computer: new ones to their makers' showrooms, the used lot and the wreck to a page of used machines
+- A showroom says when every bay is full, and can clear one out for you
+- The Redline Special stands in Redline's showroom. The Stock Parts Depot sells its parts
+
 ## [0.104.1] - 2026-12-27
 
 ### Fixed

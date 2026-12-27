@@ -3,8 +3,8 @@
  * everything a career does starts by using, or clicking, a thing in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
  * season board for the next race, the calendar for the whole season, the workbench for trims and paint, your home track's map, the
- * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the mail order terminal and the door to the junk yard, which open the parts
- * shops (shopPages.js). Results come back here.
+ * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the computer and the door to the junk yard, which open the
+ * makers' showrooms and the shops (shopPages.js). Results come back here.
  *
  * One panel at a time opens on the left (the engine bench takes the whole screen); your pod's stats stay on the right, and show before and after
  * whenever you point at a part you could fit, buy or repair. Close it and you are back on your feet. For anyone who would
@@ -37,7 +37,7 @@ import { SPEC_SCHEMA, clone } from '../shared/podPresets.js';
 import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, row, changeLines, partHead, changeFrom } from './partCards.js';
-import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
+import { shopPage, shopTitle, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isBodySlot } from '../shared/legends.js';
@@ -62,9 +62,9 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Mail order', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
+const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Computer', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
 /** The list of places says what each is for. */
-const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'The whole season, and how far you are through it', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New parts from every shop', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and more to buy or win', build: 'Build an engine of your own' };
+const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'The whole season, and how far you are through it', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New machines and parts, from every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
 /** What there is at the road garage. */
 const ROAD_PLACES = ['season', 'board', 'bench', 'leave'];
 /** Is a place there now? At home all but the engine bench while it is shut. */
@@ -238,7 +238,7 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'sponsors') openSponsors();
   if (panel === 'pods') openPods(slot ?? undefined);
   showOnStand();
-  if (panel === 'mail') openSite('index', slot ?? 'all');
+  if (panel === 'mail') openSite(slot ? 'index' : 'makers', slot ?? 'all');
   Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: panel === 'board' ? 'calendar' : 'next' });
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
@@ -358,8 +358,8 @@ const sponsorPanel = () => ['Sponsors', sponsorPage(career)];
 /** Your pods, and the ones to buy or win (podPage.js). */
 const podPanel = () => ['Frames', podPage(career)];
 
-/** The parts shops: the page open there (shopPages.js). */
-const shopPanel = () => ['Parts shops', shopPage(career)];
+/** The computer and the junk yard: the page open there (shopPages.js). */
+const shopPanel = () => [shopTitle(), shopPage(career)];
 
 /* ---------- The season board ---------- */
 
@@ -420,7 +420,7 @@ function packPage() {
     <div class="part-name">${escapeHtml(p.name)}</div><div class="sub">Rates ${podRating(garageSpec(view))} as it stands.</div>${why ? `<div class="cost">${escapeHtml(why)}</div>` : ''}
     <button data-do="packpod" data-id="${on ? '' : p.id}"${why ? ' disabled' : ''}>${on ? 'Leave it at home' : 'Bring it as the spare'}</button></div>`; }).join('');
   return `<div class="event-name">Pack for the ${escapeHtml(eventInfo(s.calendar[s.at]).name)}</div>
-    <h2>Spare parts: ${packed.length} of ${PACK_MAX}</h2>${parts || '<div class="sub">There is nothing on your rack. The junk yard and mail order sell parts.</div>'}
+    <h2>Spare parts: ${packed.length} of ${PACK_MAX}</h2>${parts || '<div class="sub">There is nothing on your rack. The junk yard sells parts, and so do the makers on the computer.</div>'}
     <h2>Spare frame</h2>${!allowed ? `<div class="sub">From the ${escapeHtml(LEAGUES[SPARE_FROM].name)} up you can bring a second frame of your own.</div>`
     : `<div class="sub">If yours is destroyed, this one can race the rest of the championship. It has to meet the same entry rules.</div>${pods || '<div class="sub">You have no other frame. The frames page sells them.</div>'}`}
     <button class="small" data-do="page" data-id="next">Back to the race</button>`;
@@ -488,7 +488,7 @@ function specialPage() {
   }).join('');
   const others = shut.map((e) => `<tr><td>${escapeHtml(e.name)}</td><td>For ${escapeHtml(keyTo(e))}</td><td>${credits(e.prize[0])}</td></tr>`).join('');
   return `<div class="sub">Outside the league: these pay, but score no ranking points and cost you none. A road machine of yours opens them, and each is held once a season, whenever it suits you.</div>
-    ${roadMachines(career).length ? '' : `<div class="notice">You have no road machine yet. They are on the frames page, with the frames for sale.</div><button class="small" data-do="podsale">See the road machines</button>`}${cards}
+    ${roadMachines(career).length ? '' : `<div class="notice">You have no road machine yet. The makers sell them, on the computer.</div><button class="small" data-do="podsale">See the showrooms</button>`}${cards}
     ${others ? `<h2>For other machines</h2><table class="league specials"><tr><th>Event</th><th>What it takes</th><th>First prize</th></tr>${others}</table>` : ''}`;
 }
 
@@ -756,7 +756,7 @@ const actions = {
   seasongo: () => handlers.seasonRace(pick.pod),
   joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) state.page = 'next'; changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
-  podsale: () => { openPanel('pods', 'sale'); $('road-machines')?.scrollIntoView(); },
+  podsale: () => openPanel('mail'),
   putback: () => changed(restore(career, career.pod.id), true),
   skip: () => { state.skipping = true; renderPanel(); $('hangar-panel').querySelector('[data-do="skipno"]').focus(); },
   skipno: () => { state.skipping = false; renderPanel(); $('hangar-panel').querySelector('[data-do="skip"]').focus(); },
@@ -783,8 +783,11 @@ for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ..
     if (result?.text) { changed(result, true); $('hangar-panel').scrollTop = at; return; }
     renderPanel();
     preview(null);
-    if (result === 'page') $('hangar-panel').scrollTop = 0;
-    else { $('hangar-panel').querySelector(`[data-do="add"][data-id="${id}"], [data-do="drop"][data-id="${id}"]`)?.focus({ preventScroll: true }); $('hangar-panel').scrollTop = at; }
+    if (result === 'page') {
+      // The button that turned the page may not be on the new one: on to its categories, or the row along the top.
+      if (focused() === document.body) ($('hangar-panel').querySelector('.categories .on') ?? $('hangar-panel').querySelector('.setting-row .on'))?.focus();
+      $('hangar-panel').scrollTop = 0;
+    } else { $('hangar-panel').querySelector(`[data-do="add"][data-id="${id}"], [data-do="drop"][data-id="${id}"]`)?.focus({ preventScroll: true }); $('hangar-panel').scrollTop = at; }
   };
 }
 // So does the engine bench: building, repairing and selling change the career, the rest only the plan.

@@ -971,11 +971,25 @@ const parts = {
 
     // The shops: every page opens with its pictures, and a part goes from a page to the basket to the pod.
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
-    for (const site of ['garrison', 'deepcut', 'vellani', 'yard', 'stock']) {
-      await click(`#hangar-panel [data-do="site"][data-id="${site}"]`);
-      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    const pictures = (within = '') => page.waitForFunction((w) => document.querySelectorAll(`${w} .photo`).length && !document.querySelector('img[data-photo]'), within);
+    const site = (id) => click(`#hangar-panel [data-do="site"][data-id="${id}"]`);
+    await pictures('.rooms');
+    check('the computer opens on every maker', await page.locator('#hangar-panel .room').count() === 17, `${await page.locator('#hangar-panel .room').count()}`);
+    const inside = () => page.locator('#hangar-panel .goods .card-part').count(), category = (id) => click(`#hangar-panel .categories [data-id="${id}"]`);
+    const seen = {};
+    for (const maker of ['nettle', 'eisling', 'garrison', 'stock']) {
+      await site('makers');
+      await site(maker);
+      await pictures();
+      seen[maker] = await inside();
     }
-    check('every shop shows its parts', true);
+    check('a showroom has its maker\'s machines, and tiles for its parts', seen.nettle === 2 && seen.eisling === 3 && seen.garrison === 3 && seen.stock === 0 && await page.locator('.tile').count() === 8, JSON.stringify(seen));
+    await site('makers'); await site('eisling'); await category('sports');
+    check('its categories show one kind at a time', await inside() === 2);
+    await site('machines'); await category('race'); await pictures('.goods');
+    check('and so does the list of every machine', await inside() === 9);
+    for (const id of ['index', 'used', 'yard']) { await site(id); await pictures(); }
+    await site('makers'); await site('stock'); await category('compressor');
     await click('[data-do="add"][data-id="new:compressor:stock"]');
     await click('[data-do="site"][data-id="basket"]');
     await click('[data-do="orderfit"]');
@@ -1264,10 +1278,13 @@ const parts = {
     await click('#hangar-panel [data-do="podsale"]');
     await shot('showroom');
     await place('pods');
+    await click('#hangar-panel [data-do="podsale"]');
+    await click('#hangar-panel [data-do="site"][data-id="luxury"]');
+    await shot('wintermere');
+    // The bay it needs can be cleared from the showroom.
     await click('#hangar-panel [data-do="buybay"]');
-    await click('#hangar-panel [data-do="podtab"][data-id="sale"]');
     await click('#hangar-panel [data-do="buypod"][data-id="weekender"]');
-    await click('#hangar-panel [data-do="podtab"][data-id="yours"]');
+    await place('pods');
     await click('#hangar-panel [data-do="usepod"]');
     const bought = await career();
     check('one is bought and put on the stands', bought.pod.name === 'Weekender', bought.pod.name);
@@ -1346,7 +1363,6 @@ const parts = {
     await step('askstep', 'systems');
     await step('step', 'systems');
     check('its racing systems are for good', await page.locator('#hangar-panel [data-do="restore"]').count() === 0);
-    if (process.env.ROAD_SHOT) { await click('#hangar-panel [data-do="podtab"][data-id="sale"]'); await page.evaluate(() => document.getElementById('road-machines').scrollIntoView()); await page.waitForTimeout(12000); await shot('range'); }
   },
 
   /** The hangar on foot: a controller first, then the keys and the mouse. */
@@ -1397,7 +1413,7 @@ const parts = {
     });
     check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
     const wrong = [];
-    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Mail order'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
+    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Computer'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
       await stand(kind);
       await offers(name).catch(() => wrong.push(kind));
     }
@@ -1447,9 +1463,9 @@ const parts = {
     await page.keyboard.down('w'); await page.waitForFunction((z) => __walker.z < z - 1, before.z); await page.keyboard.up('w');
     await page.mouse.move(480, 60); await page.mouse.down(); await page.mouse.move(300, 60, { steps: 4 }); await page.mouse.up(); await frames();
     check('W walks, and dragging the mouse looks round without a click', (await me()).yaw > before.yaw + 0.3 && await page.locator('#hangar-panel.show').count() === 0);
-    await stand('mail'); await page.keyboard.press('ArrowLeft'); await offers('EMail order');
+    await stand('mail'); await page.keyboard.press('ArrowLeft'); await offers('EComputer');
     await page.keyboard.press('e'); await shown('#hangar-panel');
-    check('E uses what is in front of you', (await text('#hangar-panel h1')) === 'Parts shops');
+    check('E uses what is in front of you', (await text('#hangar-panel h1')) === 'Computer');
     await page.keyboard.press('Escape'); await hidden('#hangar-panel');
     // The camera takes half a second of the game's time to come off the panel, which on a slow machine is far longer by the clock.
     await stand('shop'); for (let i = 0; i < 4; i++) await frames();
@@ -1475,13 +1491,21 @@ const parts = {
     });
     await go('?menu=hangar&autodrive');
     await shown('#hangar');
-    await openPods('sale');
-    check('with no bay free nothing can be bought', await page.locator('[data-do="buypod"]:not([disabled]), [data-do="buywreck"]:not([disabled])').count() === 0);
-    await click('#hangar-panel [data-do="podtab"][data-id="yours"]');
+    const openUsed = async () => {
+      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
+      await click('#hangar-panel [data-do="site"][data-id="used"]');
+      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+    };
+    await openUsed();
+    check('with no bay free nothing can be bought', await page.locator('[data-do="buyused"]:not([disabled]), [data-do="buywreck"]:not([disabled])').count() === 0);
+    await openPods('yours');
     await click('[data-do="buybay"]');
     await click('[data-do="buybay"]');
-    await openPods('sale');
+    await openUsed();
+    await click('[data-do="site"][data-id="makers"]');
+    await click('[data-do="site"][data-id="garrison"]');
     await click('[data-do="buypod"][data-id="sharktooth"]');
+    await openUsed();
     await click('[data-do="buywreck"]');
     const bought = await career();
     check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
