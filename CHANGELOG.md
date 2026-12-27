@@ -5,7 +5,7 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.105.0] - 2026-12-27
+## [0.104.2] - 2026-12-27
 
 ### Changed
 - **Turning on the engines with a controller is much calmer.** Easing a stick back now turns harder evenly all the way, on every frame

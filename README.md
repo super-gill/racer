@@ -244,7 +244,7 @@ In every layout: d-pad up / down is the heat target (for automatic vents), left 
 |---|---|---|---|---|
 | Steadied | 3 | 26 | 63 | 83 |
 | Raw | 10 | 35 | 68 | 224 |
-| Raw before 0.105.0 | 32 | 100 | 151 | 225 |
+| Raw before 0.104.2 | 32 | 100 | 151 | 225 |
 
 Raw used to put the sticks straight onto the levers, and an engine's push falls away steeply as its lever comes back. Now the easing engine is kept higher in its revs, where it also answers quicker. Making the engines slower to answer was tried on a simulated pilot (0.2 s to react, thumbs that wobble) and made it harder to hold a line, not easier.
 
