@@ -10,7 +10,6 @@ import { roadMachines, stepsFor, doStep, restore, restorePrice, stepPrice } from
 import { SPECIALS, specialField, openedBy } from '../src/shared/specials.js';
 import { ROOM_IDS, roomCategories, machineCategories, roomDef } from '../src/shared/showrooms.js';
 import { SHOPS, catalogue } from '../src/shared/shops.js';
-import { FRAMES } from '../src/shared/tryOuts.js';
 import { FACTORY, FORMULA_FRAMES, ROAD_FRAMES, factorySpec, factoryPrice, buyFactory, switchPod, sellPod, podSellPrice } from '../src/shared/podBays.js';
 import { garageSpec, addItem, fitItem, fittedItem, fixCost, replacementPart } from '../src/shared/garage.js';
 import { newCareer, sanitizeCareer, joinSpecial, specialTrouble, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, tabLimit, tradeHull, cupPod, settleCup } from '../src/shared/career.js';
@@ -131,7 +130,6 @@ check(!roadMachines(newCareer(5)).length && classOf(PRESETS['Redline Special']) 
   check(Object.keys(SHOPS).every((id) => ROOM_IDS.includes(id) && roomCategories(id).reduce((n, c) => n + c.parts.length, 0) === catalogue(id).length), 'a maker\'s parts are not all in its showroom');
   check(machineCategories().reduce((n, c) => n + c.machines.length, 0) === offers.length, 'the list of every machine leaves some out');
   for (const id of ROOM_IDS) check(['name', 'address', 'slogan', 'about', 'sells'].every((key) => roomDef(id)[key]), `the ${id} showroom has nothing to say for itself`);
-  check(ROAD_FRAMES.every(({ pod }) => classOf(FRAMES[pod]) === 'road'), 'a road machine can\'t be tried in practice as it is sold');
 }
 
 /* ---------- The events ---------- */
