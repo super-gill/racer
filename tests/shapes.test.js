@@ -8,6 +8,8 @@ import { dragArea, hullWeight, shapeStats } from '../src/shared/shapes.js';
 import { KITS } from '../src/shared/kitbash.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { PARTS, BASE_PARTS } from '../src/shared/parts.js';
+import { FRAME_GROUPS } from '../src/shared/tryOuts.js';
+import { podBuild } from '../src/shared/podBuild.js';
 import { LEGENDS } from '../src/shared/legends.js';
 import { hullOf } from '../src/shared/kitbash.js';
 
@@ -35,6 +37,12 @@ check(mass({ hull: 'turret' }) > mass({ hull: 'teardrop' }), 'an armoured cockpi
 // Two on the same hull with different cockpits are not the same to the air. Paint and whatever is bolted on for show are.
 const kit = KITS.homestead, bare = { ...kit, bits: [], paint: '#123456' };
 check(wall({ hull: 'tractor' }, kit) === wall({ hull: 'tractor' }, bare), 'paint or an ornament changes how a machine races');
+
+// Frames to try: without air brakes a machine can only be steered on its engines, and has no slide catch.
+for (const [group, frames] of Object.entries(FRAME_GROUPS)) {
+  if (frames === PRESETS) continue;      // these are what they are: two go without on purpose
+  for (const [name, spec] of Object.entries(frames)) check(podBuild(spec, 1).airBrake > 0, `${name} (${group}) has no air brakes`);
+}
 
 if (errors.length) { console.error(`FAIL: shapes\n  ${errors.join('\n  ')}`); process.exit(1); }
 console.log(`ok   ${machines.length} machines race as they look`);

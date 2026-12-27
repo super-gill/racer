@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.103.1] - 2026-12-27
+
+### Fixed
+- **Every kitbash, prototype and formula frame you can try without a career now has air brakes.** The Caravan, Dump Truck, Lorry, Mole, Sidecar, Box Kite, Lantern and Hearsay had none, so the air brake triggers and the slide catch did nothing and every bend had to be steered on the engines, which bite harder
+
 ## [0.103.0] - 2026-12-26
 
 ### Added
