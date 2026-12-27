@@ -44,6 +44,7 @@
 import { SPEED_DISPLAY } from './config.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { legendDef } from './legends.js';
+import { prepStats } from './roadMachines.js';
 import { PIECE_KINDS, PIECE_WEAR, pieceStats, tuningStats, asSold, airflow } from './engineBuild.js';
 
 export const MAKERS = {
@@ -57,6 +58,8 @@ export const MAKERS = {
   boneyard: { name: 'The Airfield', short: 'Airfield' },
   coach: { name: 'The Coachbuilder', short: 'Coachbuilder' },
   lab: { name: 'The Lab', short: 'Lab' },
+  // Sells whole road machines (roadMachines.js) and no loose parts, so there is no shop. The id says what sort of maker it is, so that the name is only here.
+  luxury: { name: 'Wintermere', short: 'Wintermere' },
   // Builds its own frame and nothing else, so there is no shop.
   team: { name: 'A team of its own', short: 'Independent' },
 };
@@ -117,6 +120,13 @@ export const PARTS = {
     faithful: { name: 'Old Faithful', maker: 'stock', price: 900, made: true, blurb: 'It came with the hangar. Heavy, steady, and it forgives a great deal.',
       look: { spacing: 1.9, distance: 8.2, tether: 'struts', coupling: 'bar', shape: 'tub', length: 3.2, width: 1.25 },
       stats: { turn: -0.05, damping: 0.1, toughness: 0.08, cockpitDamage: 0.85 } },
+    // Road machines (roadMachines.js): the hull each is sold with, and its race bodywork.
+    weekender: { name: 'Weekender', maker: 'luxury', price: 900, made: true, blurb: 'Steel, walnut and leather, by people who used to build sleeping cars. The clock is the loudest thing in it.',
+      look: { spacing: 1.9, distance: 7.2, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
+      stats: { draft: 0.3, damping: 0.03 } },
+    concours: { name: 'Weekender Concours', maker: 'luxury', price: 3200, made: true, blurb: 'The same line from nose to tail with nobody in the back. Every panel is new, and every panel is thin.',
+      look: { spacing: 1.9, distance: 7.0, tether: 'cables', coupling: 'cable', shape: 'needle', length: 4.4, width: 0.8 },
+      stats: { draft: 0.6, toughness: -0.06, cockpitDamage: 1.25 } },
     // The prototypes the makers lend (deals.js): their quirk, on something as light as a Teardrop.
     citadel: { name: 'Citadel', maker: 'garrison', price: 6000, made: true, blurb: 'What Garrison builds when nobody is asking for a receipt. All of the shove, none of the weight.',
       look: PROTOTYPE_LOOK,
@@ -211,6 +221,8 @@ export const PARTS = {
       flow: 106, look: { length: 5.1, bodyRadius: 0.72 }, stats: { thrust: 0.055, spool: -0.1, fuel: -0.12, heat: -0.08 } },
     straight8: { name: 'Straight Eight', maker: 'coach', price: 2700, blurb: 'Eight cylinders\' worth of manners. Answers the lever at once and pushes evenly all the way.',
       flow: 110, look: { length: 6.2, bodyRadius: 0.58 }, stats: { thrust: 0.048, spool: 0.12, mass: 0.01, fuel: 0.05 } },
+    landau: { name: 'Landau Six', maker: 'luxury', price: 450, made: true, blurb: 'Made for arriving, not for hurrying. Quiet enough to hear the clock, and it will outlast the paint.',
+      flow: 92, look: { length: 5.4, bodyRadius: 0.58 }, stats: { thrust: -0.05, spool: -0.04, fuel: -0.1, heat: -0.05, wear: -0.4 } },
     pulsejet: { name: 'Pulsejet', maker: 'lab', price: 4200, blurb: 'A row of explosions in a tube. Close to a Strada\'s push for a good deal less, and it eats itself.',
       flow: 120, look: { length: 5.9, bodyRadius: 0.52 }, stats: { thrust: 0.072, heat: 0.18, wear: 1, redLine: -0.04, fuel: 0.1 } },
   },
@@ -619,7 +631,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /**
  * Every stat change on a spec: one entry per part (rolled where it is a Backyard part, worn where it
  * is used, two pieces and their airflow for a built engine), then the trims.
- * A legendary pod (spec.body, legends.js) adds its own.
+ * A legendary pod (spec.body, legends.js) adds its own, and a road machine its trim and what has been done to it (roadMachines.js).
  * podBuild.js adds these up into the build multipliers.
  */
 export function specStats(spec) {
@@ -629,6 +641,7 @@ export function specStats(spec) {
   if (air) list.push(air.stats);
   const legend = legendDef(spec?.body);
   if (legend) list.push(legend.stats);
+  list.push(...prepStats(spec));
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
   // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;

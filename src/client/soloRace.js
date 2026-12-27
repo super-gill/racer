@@ -17,7 +17,7 @@ import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace, enterEvent, payVisit } from '../shared/career.js';
-import { YOU, leagueOf, LEAGUES } from '../shared/season.js';
+import { YOU, eventPay } from '../shared/season.js';
 import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
@@ -133,7 +133,7 @@ export function startTournamentRace() {
     saveCareer(c);
     client.tournament = run.t;
     client.drivers = eventDrivers(c);
-    client.league = LEAGUES[leagueOf(c.season)];
+    client.league = eventPay(c.season);
   }
   loadTrack(nextTrack(client.tournament));
   rebuildSoloRace();

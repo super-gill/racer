@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { makerOfBody } from '../shared/kitbash.js';
 import { looksOf } from '../shared/makerLooks.js';
+import { isStripped } from '../shared/roadMachines.js';
 import { placeBits } from './kitBits.js';
 import { Kit, DRESS_MATERIALS, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, rivet, tube } from './podKit.js';
 
@@ -113,6 +114,37 @@ const PALE = { face: '#e6d9b8', ink: '#2b1a0e', dim: '#7a5c3a', ok: '#256b1e', b
  * paint. dress(kit, colours): what is on the cowl and the panel. frame(kit, colours): what is round the window.
  */
 const TRIMS = {
+  // A drawing room at speed: veneer from door to door, cream dials, and stitched leather over the top.
+  luxury: {
+    panel: ['veneer', '#5a2e16'], metal: 0.05, bezel: 0xdfe3e8, padding: 0x8a4a2a, case: '#4a2a18', tone: PALE,
+    gloves: { leather: 0x3a2418, trim: 0xd8b45a, cloth: 0x3a4048 },
+    dress(kit) {
+      const stitched = [];
+      alongEdge(45, 0.96, 0.0, (x, y, z, i) => { if (i % 2) stitched.push([x, y, z]); });
+      for (const [x, y, z] of stitched) kit.put([x, y + 0.005, z + 0.02], rounded(0.02, 0.003, 0.003).rotateZ(-x * 0.6), CREAM, true);
+      onCowl(kit, 0, 0.17, () => { kit.put([0, 0.03, 0], hoop(0.034, 0.006), CHROME); kit.put([0, 0.03, -0.004], facing(0.033, 0.012), CREAM, true); kit.rod([0, 0.03, 0.004], [0, 0.052, 0.004], 0.0025, BLACK, true, 4); kit.rod([0, 0.03, 0.004], [0.014, 0.024, 0.004], 0.0025, BLACK, true, 4); });
+    },
+    frame(kit) {
+      for (const s of BOTH) tube(kit, [[s * 1.2, -0.5, FRAME_Z], [s * 1.02, 0.2, FRAME_Z], [s * 0.86, 0.56, FRAME_Z], [s * 0.6, 0.66, FRAME_Z], [0, 0.68, FRAME_Z]], 0.018, CHROME, false, 8);
+    },
+  },
+  // Not a maker's: any road machine once its trim is out (shared/roadMachines.js). Bare panel, tape, and the cage.
+  stripped: {
+    panel: ['plate', '#3a3d40', 'rgba(190, 196, 200, 0.4)'], bezel: 0x2a2c2f, padding: 0x15171a, case: '#2c2f33',
+    gloves: { leather: 0x2a2c2f, trim: 0xc23a2a, cloth: 0x3a3d40 },
+    dress(kit) {
+      switches(kit, 0.8, -0.44, PANEL_Z + 0.012, 5, 0x22252a);
+      switches(kit, -0.8, -0.44, PANEL_Z + 0.012, 4, 0x22252a);
+      for (const s of BOTH) onCowl(kit, s * 0.4, 0.3, () => { kit.put([0, 0.006, 0], rounded(0.14, 0.01, 0.02), 0xc23a2a, true); kit.put([0, 0.006, 0.05], rounded(0.1, 0.01, 0.02), 0xe8e4d8, true); });
+    },
+    frame(kit) {
+      for (const s of BOTH) {
+        tube(kit, [[s * 1.16, -0.6, FRAME_Z], [s * 1.08, 0.2, FRAME_Z], [s * 0.98, 0.48, FRAME_Z], [s * 0.8, 0.6, FRAME_Z], [0, 0.64, FRAME_Z]], 0.026, 0xd8dcdf, true, 8);
+        bar(kit, [s * 1.09, 0.12], [s * 0.86, 0.57], 0.034, 0.034, 0xd8dcdf);
+        kit.put([s * 1.1, 0.02, FRAME_Z], hoop(0.03, 0.008, 12), STEEL);
+      }
+    },
+  },
   garrison: {
     panel: ['plate', '#4a4e38', 'rgba(170, 165, 140, 0.55)'], bezel: 0x2a2b26, padding: 0x5a5236, case: '#454b34',
     tone: { ...STOCK.tone, face: '#10120e', ink: '#d8e0a8', dim: '#8a9068', needle: 0xe8f0c0, unlit: '#1c1f16', unlitInk: '#5f654a' },
@@ -385,8 +417,9 @@ const TRIMS = {
 
 /** Teams that build their own frames (kitbash.js FORMULA) had the inside done by somebody else: whose it is, by cockpit. */
 const TEAM_INSIDES = { sidecar: 'vellani', boxkite: 'backyard', lantern: 'coach' };
-/** Whose trim a spec's cockpit has: a maker, or 'stock'. */
+/** Whose trim a spec's cockpit has: a maker, 'stripped' for a road machine without any, or 'stock'. */
 export function trimOf(spec) {
+  if (isStripped(spec)) return 'stripped';
   const body = spec.body ?? looksOf(spec)?.body, maker = TEAM_INSIDES[body] ?? makerOfBody(body);
   return Object.hasOwn(TRIMS, maker ?? '') ? maker : 'stock';
 }

@@ -12,6 +12,8 @@
  * free, nothing on it is yours to repair, but the dealer keeps half the prize money. A pod destroyed in a
  * cup sits out the rest of it, and you carry on in your spare pod or the loaner, unless you repair it fully (cupPod).
  *
+ * Road machines: what can be done to one is in roadWork.js, and the events it opens (specials.js) go on the calendar here (joinSpecial).
+ *
  * On the road: between a championship's races (season.js onRoad) you have the road garage. You can repair, and change what
  * is on the pod for the few spare parts you packed, as long as it still meets the entry rules (canFit). From the
  * SPARE_FROM league up you can bring one of your other pods as well, and race it if the first is destroyed. The prize
@@ -42,13 +44,16 @@ import { PARTS, SLOT_KEYS, COND_MIN, ROLL_MAX, ZONES, isSold, startCondition } f
 import { sanitizeSpec, PRESETS } from './podPresets.js';
 import { trackDef, isTrackId, KINDS } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
+import { specialDef } from './specials.js';
+import { hasModel } from './roadWork.js';
+import { MODELS, modelOf } from './roadMachines.js';
 import { WORKS_PODS, legendDriver } from './racers.js';
 import { LEGENDS, isBodySlot } from './legends.js';
 import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js';
 import { entryFaults, entryProblems } from './entry.js';
 import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
-import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, LEAGUES } from './season.js';
+import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, withdraw, LEAGUES } from './season.js';
 import { CREWS, crewDef } from './crew.js';
 import { loadLot, openLot, turnLot } from './usedLot.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
@@ -113,7 +118,7 @@ export function sanitizeCareer(raw) {
   /** @type {any} */
   const record = { ...tally(raw.record), kinds: {}, cups: {} };
   for (const [kind, t] of Object.entries(isObject(raw.record?.kinds) ? raw.record.kinds : {})) if (Object.hasOwn(KINDS, kind)) record.kinds[kind] = tally(t);
-  for (const [id, t] of Object.entries(isObject(raw.record?.cups) ? raw.record.cups : {})) if (isCupId(id)) record.cups[id] = tally(t);
+  for (const [id, t] of Object.entries(isObject(raw.record?.cups) ? raw.record.cups : {})) if (isCupId(id) || specialDef(id)) record.cups[id] = tally(t);
   const times = {};
   for (const [id, t] of Object.entries(isObject(raw.times) ? raw.times : {})) {
     if (isTrackId(id) && isTime(t?.best) && isTime(t?.last)) times[id] = { best: Math.min(t.best, t.last), last: t.last };
@@ -180,8 +185,8 @@ function payCosts(c) {
 /** What the crew will put on the tab in all: what coming third in every race and in the championship would pay. 0 at home. */
 export function tabLimit(c) {
   if (!isAway(c.season)) return 0;
-  const { tracks, prize } = cupDef(c.season.calendar[c.season.at].cup);
-  return tracks.length * prizeFor(3, false, null, LEAGUES[leagueOf(c.season)].win) + prize[2];
+  const { tracks, prize } = eventInfo(c.season.calendar[c.season.at]);
+  return tracks.length * prizeFor(3, false, null, eventPay(c.season).win) + prize[2];
 }
 /** What you can spend on repairs and wages now: your credits, and at a championship what the crew will still put on the tab. */
 export const budget = (c) => c.credits + Math.max(0, tabLimit(c) - c.tab);
@@ -336,9 +341,9 @@ export function settleRace(c, { loaner = false, abandoned = false, season = fals
   return { prize, held, restocked, damage, fee, tab, sponsors, costs: payCosts(c) };
 }
 
-/** Records a finished cup and pays its prize for your final place. loaner: any round was in the loaner. */
-export function settleCup(c, cupId, place, loaner = false) {
-  const cup = cupDef(cupId);
+/** Records a finished cup, or an event your machine opened, and pays its prize for your final place. loaner: any round was in the loaner. */
+export function settleCup(c, id, place, loaner = false) {
+  const cup = specialDef(id) ?? cupDef(id);
   const prize = Math.round((cup.prize[place - 1] ?? 0) * (loaner ? LOANER_SHARE : 1));
   c.credits += prize;
   c.earned += prize;
@@ -359,8 +364,9 @@ export function scoreLeagueRace(c, order, rand) {
   return done && payEvent(c, done, pay, rand, run);
 }
 
-/** Lets the next season event go by. Returns the same as scoreLeagueRace. */
+/** Lets the next season event go by. Returns the same as scoreLeagueRace. One your machine opened is only taken off the calendar, for later: null. */
 export function skipLeagueEvent(c, rand) {
+  if (withdraw(c.season)) return null;
   const pay = podiumBonus(c);
   return payEvent(c, skipEvent(c.season, rand), pay, rand);
 }
@@ -371,11 +377,11 @@ const PART_CHANCE = 3;
 /** podium: what a maker pays for one, in the league the event was in (deals.js). */
 function payEvent(c, done, podium, rand = Math.random, run = null) {
   if (run?.spared) makeActive(c, run.spared);               // the pod you came in goes back on the stands
-  const prize = done.cup && done.place ? settleCup(c, done.cup, done.place, done.loaner) : 0;
+  const series = done.cup ?? done.special, prize = series && done.place ? settleCup(c, series, done.place, done.loaner) : 0;
   const bonus = done.season?.bonus ?? 0, purse = run?.purse ?? 0;
   c.credits += bonus + purse;
   c.earned += bonus + purse;
-  const fee = takeFee(c, run, prize + bonus + purse), tab = done.cup && run ? payTab(c, Infinity) : 0;
+  const fee = takeFee(c, run, prize + bonus + purse), tab = series && run ? payTab(c, Infinity) : 0;
   let gift = grantPrizes(c);
   if (!done.cup && done.place === 1 && done.points && rand() < 1 / PART_CHANCE) {
     // done.season: the event ended the season, so the league you won it in is the one before.
@@ -520,6 +526,7 @@ export function fitPart(c, slot, id) {
 export function tradeHull(c, id) {
   const offer = findOffer(c, id), old = fittedItem(c, 'hull');
   if (offer?.slot !== 'hull') return { ok: false, text: 'That hull has gone' };
+  if (modelOf(old?.part)) return { ok: false, text: 'A road machine is its hull. Its race bodywork is on the frames page' };
   if (!old || old.loan || onRoad(c.season) || !canFit(c, 'hull', offer)) return { ok: false, text: 'This frame has to keep its hull for now' };
   const price = tradePrice(c, offer);
   if (price > c.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr with yours traded in` };
@@ -532,6 +539,24 @@ export function tradeHull(c, id) {
 }
 /** What a hull for sale costs with the garage pod's traded in. Below nothing, they pay you. */
 export const tradePrice = (c, offer) => offer.price - sellPrice(fittedItem(c, 'hull'));
+
+/* ---------- Events your machines open ---------- */
+
+/** Why you can't enter one of these events (specials.js) now, or null if you can. Whether your frame may race in it is another matter: entry.js. */
+export function specialTrouble(c, id) {
+  const { opens } = specialDef(id), names = opens.map((model) => MODELS[model].name).join(' or a ');
+  if (!hasModel(c, opens)) return `You need a ${names} to be let in.`;
+  const state = specialState(c.season, id);
+  if (state === 'done') return 'Raced this season. It is held again next season.';
+  return state === 'next' ? 'It is your next event.' : c.season.run ? 'Finish the event you are in first.' : null;
+}
+
+/** Enters one: it goes on the calendar as your next event. { ok, text }. */
+export function joinSpecial(c, id) {
+  const why = specialTrouble(c, id);
+  if (why || !enterSpecial(c.season, id)) return { ok: false, text: why ?? 'Not now' };
+  return { ok: true, text: `The ${specialDef(id).name} is your next event` };
+}
 
 /* ---------- Racing the legendary pods ---------- */
 

@@ -41,6 +41,7 @@ import { podRating, STOCK_RATING } from './podBuild.js';
 import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
 import { legendDef, isBodySlot } from './legends.js';
+import { MODELS, STEPS, modelOf, isRaceBody } from './roadMachines.js';
 import { withHulls } from './oldSaves.js';
 
 export const STARTING_CREDITS = 600;
@@ -248,7 +249,7 @@ export function fittedItem(g, slot) {
  * An empty slot shows as a worn-out stock part: the pod can be looked at but not raced (canRace, career.js).
  */
 export function garageSpec(g) {
-  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body, kit: g.pod?.kit ?? prototypeOf(g.pod?.works) };
+  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body, kit: g.pod?.kit ?? prototypeOf(g.pod?.works), prep: g.pod?.prep };
   for (const slot of SLOT_KEYS) {
     const item = fittedItem(g, slot);
     putOn(spec, item ?? { slot, part: g.fitted[slot] === 'none' ? 'none' : BASE_PARTS[slot], cond: g.fitted[slot] === 'none' ? 1 : COND_MIN });
@@ -423,16 +424,21 @@ export function sellPiece(g, id) {
   return { ok: true, text: `Sold ${itemTitle(piece)} for ${price} cr` };
 }
 
-const replacementItem = (slot) => ({ slot, part: BASE_PARTS[slot], cond: REPLACEMENT_COND });
-export const replacementPrice = (slot) => priceAt(slot, BASE_PARTS[slot], REPLACEMENT_COND);
+/** The part a slot's replacement is: the stock one, or a road machine's own until it has its race bodywork. */
+export function replacementPart(g, slot) {
+  const hull = fittedItem(g, 'hull')?.part;
+  return (isRaceBody(hull) ? null : MODELS[modelOf(hull)]?.parts[slot]) ?? BASE_PARTS[slot];
+}
+const replacementItem = (g, slot) => ({ slot, part: replacementPart(g, slot), cond: REPLACEMENT_COND });
+export const replacementPrice = (g, slot) => priceAt(slot, replacementPart(g, slot), REPLACEMENT_COND);
 
-/** Buys and fits a reconditioned stock part in a slot that has nothing in it. { ok, text }. */
+/** Buys and fits a reconditioned part (replacementPart) in a slot that has nothing in it. { ok, text }. */
 export function buyReplacement(g, slot) {
   if (g.fitted[slot] !== null) return { ok: false, text: 'That slot already has a part' };
-  const price = replacementPrice(slot), name = PARTS[slot][BASE_PARTS[slot]].name;
+  const price = replacementPrice(g, slot), name = PARTS[slot][replacementPart(g, slot)].name;
   if (price > g.credits) return { ok: false, text: `Not enough credits: a ${name} costs ${price} cr` };
   g.credits -= price;
-  g.fitted[slot] = addItem(g, replacementItem(slot)).id;
+  g.fitted[slot] = addItem(g, replacementItem(g, slot)).id;
   return { ok: true, text: `Fitted a reconditioned ${name} for ${price} cr` };
 }
 
@@ -441,7 +447,7 @@ const fittedItems = (g) => SLOT_KEYS.map((slot) => fittedItem(g, slot)).filter(B
 
 /** What it costs to fill every empty slot and repair every fitted part to 100%. 0 if the pod is perfect. */
 export function fixCost(g) {
-  return emptySlots(g).reduce((sum, slot) => sum + replacementPrice(slot) + repairCost(replacementItem(slot)), 0)
+  return emptySlots(g).reduce((sum, slot) => sum + replacementPrice(g, slot) + repairCost(replacementItem(g, slot)), 0)
     + fittedItems(g).reduce((sum, it) => sum + repairCost(it), 0);
 }
 
@@ -561,7 +567,8 @@ function validPod(p) {
   if (!p || typeof p.id !== 'string' || !/^k\d{1,12}$/.test(p.id)) return null;
   const body = legendDef(p.body) ? p.body : null;
   const kit = body ? null : cleanRecipe(p.kit), story = typeof p.story === 'string' ? p.story.slice(0, STORY_MAX) : '';
-  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Frame', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null, ...(kit ? { kit } : {}), ...(story ? { story } : {}) };
+  const prep = body ? [] : Object.keys(STEPS).filter((step) => Array.isArray(p.prep) && p.prep.includes(step));     // which of them its hull can have had: cleanPrep (garageSpec)
+  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Frame', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null, ...(kit ? { kit } : {}), ...(story ? { story } : {}), ...(prep.length ? { prep } : {}) };
 }
 
 /** What is in each slot of a saved pod. other(slot): what goes in one whose part isn't there. A legendary pod always gets its own parts back. */
