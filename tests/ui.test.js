@@ -1325,6 +1325,28 @@ const parts = {
     check('and papers make it a GT', (await text('#hangar-panel')).includes('GT class'), (await career()).pod.prep.join(', '));
     await event('gt-trophy');
     check('it races in the GT Trophy', (await career()).season.at === after.season.at + 1);
+
+    // A touring machine keeps its own shell: its racing systems are what can't be undone, and other machines' cups stay shut.
+    await page.evaluate(async () => {
+      const [C, B, store] = await Promise.all(['shared/career.js', 'shared/podBays.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = Object.assign(C.newCareer(3), { credits: 30000, bays: 3 });
+      B.buyFactory(c, 'doorstep');
+      B.switchPod(c, c.parked[0].id);
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await cups();
+    check('its own cups are open, and the rest are listed', await page.locator('#hangar-panel [data-do="joinspecial"]').count() === 3 && await page.locator('#hangar-panel .specials').count() === 1);
+    await shot('van-cups');
+    await place('pods');
+    await click('#hangar-panel [data-do="podtab"][data-id="road"]');
+    await step('step', 'strip');
+    check('no race bodywork for a touring machine', await page.locator('#hangar-panel [data-id$=":shell"]').count() === 0);
+    await step('askstep', 'systems');
+    await step('step', 'systems');
+    check('its racing systems are for good', await page.locator('#hangar-panel [data-do="restore"]').count() === 0);
+    if (process.env.ROAD_SHOT) { await click('#hangar-panel [data-do="podtab"][data-id="sale"]'); await page.evaluate(() => document.getElementById('road-machines').scrollIntoView()); await page.waitForTimeout(12000); await shot('range'); }
   },
 
   /** The hangar on foot: a controller first, then the keys and the mouse. */

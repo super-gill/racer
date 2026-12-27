@@ -10,7 +10,7 @@ import { PARTS, SLOT_KEYS, BASE_PARTS, MAKERS } from './parts.js';
 import { ratingAsNew } from './podBuild.js';
 import { sanitizeSpec } from './podPresets.js';
 import { legendDef } from './legends.js';
-import { CLASSES, MODELS, STEPS, modelOf, classOf, changedSlots, prepOf } from './roadMachines.js';
+import { CLASSES, MODELS, STEPS, modelOf, aModel, classOf, changedSlots, prepOf } from './roadMachines.js';
 
 const barred = (rule, slot, id) => !!rule?.bar && PARTS[slot][id].maker === rule.bar && id !== BASE_PARTS[slot];
 /** The parts in a slot: one, or both engines a built engine's pieces came from. */
@@ -44,8 +44,7 @@ export function entryChecks(spec, { limit, rule }) {
   }
   const mine = modelOf(spec.parts.hull);
   if (rule?.model) {
-    const { name: wanted } = MODELS[rule.model];
-    out.push({ ok: mine === rule.model, rule: said, yours: `yours is ${mine ? `a ${MODELS[mine].name}` : 'not one'}`, slots: [], road: 'model', text: `It has to be a ${wanted}.` });
+    out.push({ ok: mine === rule.model, rule: said, yours: `yours is ${mine ? aModel(mine) : 'not one'}`, slots: [], road: 'model', text: `It has to be ${aModel(rule.model)}.` });
   }
   if (rule?.class) out.push(classCheck(spec, rule.class, mine));
   if (rule?.bar) {
@@ -60,7 +59,7 @@ export function entryChecks(spec, { limit, rule }) {
 function classCheck(spec, wanted, mine) {
   const { name, entered } = CLASSES[wanted], ok = classOf(spec) === wanted, check = { ok, rule: entered, slots: [] };
   if (!mine) return { ...check, yours: 'yours was never a road machine', road: 'model', text: 'It was never a road machine.' };
-  if (ok) return { ...check, yours: `yours is a ${MODELS[mine].name}`, text: '' };
+  if (ok) return { ...check, yours: `yours is ${aModel(mine)}`, text: '' };
   if (wanted !== 'road') return MODELS[mine].races === wanted ? { ...check, yours: 'yours has none', road: 'papers', text: `It has no ${name} papers.` } : { ...check, yours: `yours can only have them for ${CLASSES[MODELS[mine].races].name}`, road: 'model', text: `It can't have ${name} papers.` };
   const done = prepOf(spec), changed = changedSlots(spec), what = [...done.map((step) => STEPS[step].name.toLowerCase()), ...changed.map((slot) => PARTS[slot][spec.parts[slot]].name)].join(', ');
   return { ...check, yours: `yours has: ${what}`, road: done.some((step) => STEPS[step].undo === undefined) ? 'model' : 'restore', text: `It isn't as it was sold: ${what}.` };
