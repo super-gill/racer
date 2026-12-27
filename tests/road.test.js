@@ -15,6 +15,7 @@ import { YOU, eventEntry, eventInfo, isOpen, isAway, onRoad, rivals, specialStat
 import { entryFaults, entryProblems } from '../src/shared/entry.js';
 import { podBuild, ratingAsNew } from '../src/shared/podBuild.js';
 import { sanitizeSpec, PRESETS } from '../src/shared/podPresets.js';
+import { FRAME_GROUPS, FRAMES } from '../src/shared/tryOuts.js';
 import { isTrackId } from '../src/shared/tracks.js';
 
 let bad = 0;
@@ -170,6 +171,14 @@ for (const e of SPECIALS) {
   c.season.run.t.round = 1;
   check(onRoad(c.season) && fixCost(c) > 0 && stepsFor(c, c.pod.id).every((s) => s.why) && !doStep(c, c.pod.id, 'strip').ok, 'work is done on the road');
   check(settleCup(c, 'sunday-cup', 2) === SPECIALS[0].prize[1], 'second in the Sunday Cup');
+}
+
+// The list to try without a career: every model as it is sold and as a racer its class would let in, and no name twice.
+{
+  const [road, race] = ['Road machines, as sold', 'Road machines, in race trim'].map((group) => Object.values(FRAME_GROUPS[group]).map(classOf)), models = Object.values(MODELS);
+  check(road.length === models.length && road.every((c) => c === 'road'), 'a machine to try is not as it is sold');
+  check(same(race, models.map(({ races }) => races)), 'a machine to try in race trim could not race in its class');
+  check(Object.keys(FRAMES).length === Object.values(FRAME_GROUPS).reduce((sum, frames) => sum + Object.keys(frames).length, 0), 'two frames to try have one name');
 }
 
 console.log(bad ? `${bad} failed` : `ok   ${Object.keys(MODELS).length} road machine${Object.keys(MODELS).length === 1 ? '' : 's'}, ${SPECIALS.length} events: from the showroom to the papers`);
