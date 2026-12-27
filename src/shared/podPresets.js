@@ -6,6 +6,7 @@
  * 1 unit is roughly 1 metre.
  */
 import { KITS } from './kitbash.js';
+import { cleanRecipe } from './kitPieces.js';
 import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts, hullFor } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
@@ -159,7 +160,9 @@ export function sanitizeSpec(input) {
   const { brand, banner, ads } = input?.livery ?? {}, stickers = cleanAds(ads);
   if (typeof brand === 'string' && Object.hasOwn(BRANDS, brand)) Object.assign(out.livery, { brand }, banner === true ? { banner } : {});
   if (stickers.length) out.livery.ads = stickers;
-  if (!legend && typeof input?.kit === 'string' && Object.hasOwn(KITS, input.kit)) out.kit = input.kit;      // drawn as a kitbash
+  // Drawn as a kitbash: one of the list, by id, or put together from a recipe of its own (kitPieces.js).
+  const kit = legend ? null : typeof input?.kit === 'string' ? (Object.hasOwn(KITS, input.kit) ? input.kit : null) : cleanRecipe(input?.kit);
+  if (kit) out.kit = kit;
   return applyParts(out);
 }
 

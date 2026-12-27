@@ -21,7 +21,7 @@ export const row = (name, options, current) => `<div class="menu-tabs setting-ro
 export function changeLines({ better, worse, rating }, none = 'Drives the same.') {
   const line = (cls, mark, rows) => (rows.length ? `<div class="${cls}">${mark} ${rows.map((r) => escapeHtml(r.text ?? r)).join(', ')}</div>` : '');
   const [was, is] = rating ?? [0, 0];
-  return (was === is ? '' : `<div class="rating ${is > was ? 'gain' : 'cost'}">Pod rating ${was} to ${is}</div>`)
+  return (was === is ? '' : `<div class="rating ${is > was ? 'gain' : 'cost'}">Frame rating ${was} to ${is}</div>`)
     + (line('gain', '&#9650;', better) + line('cost', '&#9660;', worse) || `<div class="even">${none}</div>`);
 }
 

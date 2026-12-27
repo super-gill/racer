@@ -271,7 +271,7 @@ body:has(:is(#pause-screen, #help-screen, #results-screen, #lesson-screen).show)
 @keyframes lesson-look { to { outline-color: transparent; } }
 
 /* Watching a replay (replay.js): the race display makes way for one bar, and H puts that away too, for filming. */
-#replay-bar { display: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); box-sizing: border-box; width: min(900px, 94vw); padding: 10px 14px;
+#replay-bar { display: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); box-sizing: border-box; width: min(1140px, 94vw); padding: 10px 14px;
   background: rgba(24, 16, 10, 0.82); border: 1px solid var(--hud-line); font-family: var(--mono); font-size: 12px; color: var(--hud-fg); }
 body.replaying #replay-bar { display: block; }
 body.replaying > .hud, body.replaying > #minimap { display: none !important; }   /* over the display each of them sets for itself */
@@ -284,6 +284,7 @@ body.replaying.replay-clean #replay-bar { display: none; }
 #replay-buttons button:hover { background: rgba(255, 207, 138, 0.15); }
 #replay-play { min-width: 5.5em; }
 #replay-camera { min-width: 11.5em; }
+#replay-lens { min-width: 7em; }
 #replay-time { min-width: 11.5em; text-align: center; }
 #replay-speed { min-width: 3em; text-align: center; }
 #replay-keys { margin-top: 7px; font-size: 11px; color: var(--hud-dim); }

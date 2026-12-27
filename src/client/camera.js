@@ -25,6 +25,7 @@ export const CHASE_VIEWS = [
   { name: 'Cockpit', up: 0.24, back: 0.46, ahead: 0.14, fov: 60, cockpit: true },
 ];
 const NORTH_FOV = 50;
+const LOWEST = 1.2;                // a wide lens brings the camera down this near the ground, no nearer
 const MODE_KEY = 'pod-proto.camera-mode';
 const CHASE_VIEW_KEY = 'pod-proto.chase-view';
 
@@ -73,14 +74,28 @@ export function setCameraView(choice) {
 }
 
 let target = null;
+let lens = null;                 // a replay's own lens: gives the angle to use in place of a view's, or null
+
+/** A replay's lens (replayLens.js), or null: the views' own. */
+export function useLens(angle) { lens = angle; }
 
 /** Sets which pod the camera follows. */
 export function followPod(pod) { target = pod; }
 
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-let camHeading = 0, camLift = 0;
+let camHeading = 0, camLift = 0, ownFov = 50;      // ownFov: the view's lens angle, on its way from the last view's
 
 function targetFov() { return view.cameraMode === 'north' ? NORTH_FOV : CHASE_VIEWS[view.chaseView].fov; }
+
+const _pod = new THREE.Vector3();
+/** Another lens on the camera, which moves in or out until the pod is as big, and where it was, in the picture. */
+function changeLens() {
+  const own = camera.fov, fov = lens(own);
+  setFov(fov);
+  _pod.set(target.x, target.z ?? 0, target.y);
+  camera.position.sub(_pod).multiplyScalar(Math.tan(THREE.MathUtils.degToRad(own / 2)) / Math.tan(THREE.MathUtils.degToRad(fov / 2))).add(_pod);
+  camera.position.y = Math.max(LOWEST, camera.position.y);
+}
 
 function cameraTargets(out, lookOut) {
   if (!target) return;
@@ -110,7 +125,8 @@ export function snapCamera() {
   camHeading = target.heading;
   camLift = target.z ?? 0;
   cameraTargets(camPos, camLook);
-  setFov(targetFov());
+  ownFov = targetFov();
+  setFov(ownFov);
 }
 
 const _desiredPos = new THREE.Vector3(), _desiredLook = new THREE.Vector3();
@@ -128,8 +144,10 @@ export function updateCamera(dt, seat = null) {
   camPos.lerp(_desiredPos, 1 - Math.exp(-5 * dt));
   camLook.lerp(_desiredLook, 1 - Math.exp(-8 * dt));
   const fov = targetFov();
-  setFov(Math.abs(camera.fov - fov) < 0.05 ? fov : camera.fov + (fov - camera.fov) * (1 - Math.exp(-5 * dt)));
+  ownFov = Math.abs(ownFov - fov) < 0.05 ? fov : ownFov + (fov - ownFov) * (1 - Math.exp(-5 * dt));
+  setFov(ownFov);
   camera.position.copy(camPos);
+  if (lens && !inside) changeLens();
   camera.lookAt(camLook);
   if (inside) {
     setFov(COCKPIT_FOV);

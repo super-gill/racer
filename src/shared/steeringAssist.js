@@ -24,7 +24,8 @@
  */
 import { tuning } from './tuning.js';
 import { buildOf } from './podBuild.js';
-import { podMass, brakeSpin, burnerSpin, turningPull } from './physics.js';
+import { brakeSpin, burnerSpin, turningPull } from './physics.js';
+import { podMass } from './podMass.js';
 import { clamp, wrapAngle } from './utils.js';
 
 /**

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pod Workshop</title>
+<title>Frame Workshop</title>
 <!--
   Pod Workshop: design how pods look, preview them close up and at race camera distance.
   Served by the Node host at /workshop.html. See README.md.
@@ -29,8 +29,8 @@
     <button id="btn-random">Randomise</button>
     <button id="btn-copy">Copy JSON</button>
     <button id="btn-paste">Paste JSON</button>
-    <button id="btn-mine">Race this pod</button>
-    <button id="btn-load-mine">Load my pod</button>
+    <button id="btn-mine">Race this frame</button>
+    <button id="btn-load-mine">Load my frame</button>
   </div>
   <div class="sub" style="margin-top:6px">Picked for your next race: <span id="my-pod" style="color:#fff2dc"></span></div>
   <div id="controls"></div>
@@ -48,7 +48,7 @@
   <button id="btn-spin" class="on">Auto-rotate</button>
   <button id="btn-music">Music</button>
 </div>
-<div id="hint">Drag to orbit, scroll to zoom</div>
+<div id="hint"><span id="hint-view">Drag to orbit, scroll to zoom.</span><span id="hint-pad">Left stick: move, left and right change &nbsp; Right stick: turn the frame &nbsp; L2 R2: zoom &nbsp; Cross: pick &nbsp; R1: view buttons &nbsp; Circle: back</span></div>
 <div id="toast"></div>
 
 

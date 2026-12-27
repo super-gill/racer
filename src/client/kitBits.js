@@ -2,8 +2,9 @@
  * Kit: the big things bolted on that make an outline: funnels, jibs, tail fins, gun barrels, tyres. A bit is drawn
  * standing on its own origin (Y up, X forward) and put on an engine or a cockpit by kitbash.js. Looks only.
  *
- * placeBits(kit, bits): each bit is [name, where, options]. where is [x, angle] on an engine (angle in degrees from
- * its top towards its outer side), or [x, y, z] on a cockpit. options: size (times), turn (degrees about its own up),
+ * placeBits(kit, bits, colors, clear): each bit is [name, where, options]. where is [x, angle] on an engine (angle in degrees from
+ * its top towards its outer side), or { along, round } on one: somewhere in the clear stretch on top (clear: [from, to]), 0 its
+ * back end and 1 its front; or [x, y, z] on a cockpit. options: size (times), turn (degrees about its own up),
  * tilt (degrees, nose up), lean (degrees, towards +Z), color, both (cockpit: one each side, mirrored).
  */
 import * as THREE from 'three';
@@ -188,11 +189,17 @@ const HEAVY = {
 
 const BITS = { ...HEAVY, ...LIGHT };
 
-export function placeBits(kit, bits, { base, accent }) {
+/** Room to leave at each end of the clear stretch for half of whatever stands there. */
+const HALF = 0.4;
+
+export function placeBits(kit, bits, { base, accent }, clear = [0, 0]) {
   for (const [name, where, { size = 1, turn = 0, tilt = 0, lean = 0, color = base, both = false } = {}] of bits) {
     const own = (flip) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(degToRad(lean * flip), degToRad(turn * flip), degToRad(tilt), 'YXZ')).scale(new THREE.Vector3(size, size, size));
     const draw = (flip) => () => kit.at(own(flip), () => BITS[name](kit, color, accent));
-    if (where.length === 2) kit.standing(where[1], where[0], draw(kit.side));
+    if (!Array.isArray(where)) {
+      const room = Math.max(0, clear[1] - clear[0] - 2 * HALF);
+      kit.standing(where.round, (clear[0] + clear[1] - room) / 2 + where.along * room, draw(kit.side));
+    } else if (where.length === 2) kit.standing(where[1], where[0], draw(kit.side));
     else for (const s of both ? BOTH : [1]) kit.at(new THREE.Matrix4().makeTranslation(where[0], where[1], where[2] * s), draw(s));
   }
 }

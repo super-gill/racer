@@ -69,6 +69,6 @@ Their licenses are in the folder the app is installed in: LICENSE.electron.txt
 and LICENSES.chromium.html.
 
 ------------------------------------------------------------------------------
-Node.js, in the single-file browser version (PodRacer.exe)
+Node.js, in the single-file browser version (the .exe)
 Its license, and those of the software inside it:
 https://github.com/nodejs/node/blob/main/LICENSE

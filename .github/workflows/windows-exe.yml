@@ -1,5 +1,5 @@
-# Builds the desktop app and its installer (job: app). Also builds PodRacer.exe on Windows, checks it runs (pages, Three.js, a LAN race), and keeps it as
-# a download on the workflow run (Actions tab > the run > Artifacts > PodRacer-windows).
+# Builds the desktop app and its installer (job: app). Also builds the single-file .exe on Windows, checks it runs (pages, Three.js, a LAN race), and keeps it as
+# a download on the workflow run (Actions tab > the run > Artifacts > game-windows).
 name: Windows .exe
 
 on:
@@ -25,7 +25,7 @@ jobs:
       - run: npm run test:ui
 
   # The desktop app: builds the installer, checks the app, installs it and checks that too.
-  # Download it from the run: Artifacts > PodRacer-app.
+  # Download it from the run: Artifacts > game-app.
   app:
     runs-on: windows-latest
     steps:
@@ -35,20 +35,22 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build:app
-      - run: npm run test:app -- "dist/app/win-unpacked/Pod Racer.exe"
+      - name: Check it
+        shell: pwsh
+        run: npm run test:app -- (Get-ChildItem dist/app/win-unpacked/*.exe | Select-Object -First 1).FullName
       - name: Install it, as a player would
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/app/PodRacer-Setup-*.exe
+          $setup = Get-ChildItem dist/app/*-Setup-*.exe
           Start-Process -Wait $setup.FullName -ArgumentList '/S'
-          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter "Pod Racer.exe" | Select-Object -First 1
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter (Get-ChildItem dist/app/win-unpacked/*.exe | Select-Object -First 1).Name | Select-Object -First 1
           if (-not $exe) { throw 'The installer did not install the app' }
           npm run test:app -- "$($exe.FullName)"
           if ($LASTEXITCODE) { throw 'The installed app failed its checks' }
       - uses: actions/upload-artifact@v7
         with:
-          name: PodRacer-app
-          path: dist/app/PodRacer-Setup-*.exe
+          name: game-app
+          path: dist/app/*-Setup-*.exe
           retention-days: 30
 
   build:
@@ -64,6 +66,6 @@ jobs:
       - run: node tools/smoke-exe.mjs
       - uses: actions/upload-artifact@v7
         with:
-          name: PodRacer-windows
-          path: dist/PodRacer.exe
+          name: game-windows
+          path: dist/*.exe
           retention-days: 30

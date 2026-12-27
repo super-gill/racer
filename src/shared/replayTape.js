@@ -8,6 +8,7 @@
  */
 import { packPod, unpackPod, blendPod, packRace, unpackRace, packEvent, unpackEvent } from './netState.js';
 import { FIXED_DT } from './config.js';
+import { clamp } from './utils.js';
 
 const STEPS_PER_ROW = 4;                       // simulation steps from one row to the next: 30 rows a second
 export const ROW_DT = STEPS_PER_ROW * FIXED_DT;
@@ -86,6 +87,11 @@ export class ReplayTape {
       unpackPod(pod, b);
       if (k < 1) blendPod(pod, this.read(before, from, this.podFields), b, k);
     });
+  }
+
+  /** One pod (by its place in the recorded order) as it was on a row, put into `pod`, any spare one. */
+  showPod(row, i, pod) {
+    unpackPod(pod, this.read(clamp(row, 0, this.rows - 1), RACE_FIELDS + i * this.podFields, this.podFields));
   }
 
   /** What happened after one row and up to another, in order, with the pods from podsById (id to pod). */

@@ -53,3 +53,10 @@ button:hover, button.on { background: rgba(255, 207, 138, 0.18); }
 .back-link { display: block; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line, rgba(255, 207, 138, 0.35));
   color: #ffcf8a; text-decoration: none; letter-spacing: 0.15em; text-transform: uppercase; font-size: 12px; }
 .back-link:hover { background: rgba(255, 207, 138, 0.12); }
+
+/* What a controller or the keyboard is on, and the controller's buttons once one is in use. */
+:is(a, button, select, input):focus-visible, .on-pad :is(a, button, select, input):focus { outline: 2px solid #fff2dc; outline-offset: 1px; }
+#hint-pad, .on-pad #hint-view { display: none; }
+.on-pad #hint-pad { display: inline; }
+.on-pad #hint { right: 296px; padding: 5px 8px; background: var(--bg); color: #e8d9c0; line-height: 1.5; }
+.on-pad #toast { bottom: 60px; }

@@ -19,8 +19,11 @@ import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES, sanitizeFuelMap } from '../shared/fuelMap.js';
 import { tuning } from '../shared/tuning.js';
 import { draftDrag } from '../shared/aero.js';
+import { kickHelps } from '../shared/tangle.js';
 import { $, escapeHtml } from './dom.js';
 import { storage } from './storage.js';
+import { client } from './state.js';
+import { slideCatchName } from './gamepad.js';
 
 const hudCache = {};
 /** Only touches the DOM when the text actually changes. */
@@ -404,7 +407,8 @@ export function updateHud(dt, modes) {
     const p = routePoint(me);
     const wrongWay = race.phase === 'racing' && me.speed > 10 && (me.vx * p.tx + me.vy * p.ty) < -5;
     let warning = '';
-    if (out.length) warning = `${out.join(' + ')} engine flameout`;
+    if (kickHelps(me)) warning = `Caught: tap ${client.controlMode === 'pad' ? slideCatchName() : 'G'} to kick free`;
+    else if (out.length) warning = `${out.join(' + ')} engine flameout`;
     else if (stallTimer > 0) warning = 'Compressor stall';
     else if (Math.max(engineL.heat, engineR.heat) > OVERHEAT) warning = 'Overheating';
     else if (Math.min(engineL.integrity, engineR.integrity, me.components.cockpit.integrity) < 0.2) warning = 'Critical damage';

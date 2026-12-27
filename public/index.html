@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Working Title - prototype</title>
+<title>Prototype</title>
 <!--
-  Working Title (placeholder name). Top-down twin-engine pod racer.
+  Top-down twin-engine jet racing. Its name is GAME_TITLE in src/shared/config.js, filled in by client/main.js.
   Served by the Node host: run "npm start" and open the address it prints. See README.md.
 -->
 <link rel="icon" href="favicon.svg">
@@ -64,7 +64,7 @@
     <div class="label"><span id="heat-flaps" title="Cooler">Vents shut</span> <span id="heat-bonus" title="Extra thrust from hot engines">+0%</span></div>
     <!-- Aero: the tow you are getting from the slipstream of a pod ahead (and the drag it saves), hot jet
          wash or smoke going into your intakes, and the air brakes. -->
-    <div class="label" id="aero-row"><span id="draft-tag" title="Slipstream: tuck in behind a pod ahead for less drag">No tow</span> <span id="wash-tag" title="Hot jet wash in your intakes: heats the engines, and right up close they stall">Hot wash</span> <span id="brake-tag" title="Air brakes open">Air brakes</span></div>
+    <div class="label" id="aero-row"><span id="draft-tag" title="Slipstream: tuck in behind a frame ahead for less drag">No tow</span> <span id="wash-tag" title="Hot jet wash in your intakes: heats the engines, and right up close they stall">Hot wash</span> <span id="brake-tag" title="Air brakes open">Air brakes</span></div>
   </div>
   </div>
   <div id="hud-levers" class="hud panel">
@@ -96,14 +96,14 @@
 <!-- Main menu: one small page at a time (menu.js). Arrow keys move between buttons, Enter picks, Esc goes back. -->
 <div id="title-screen" class="overlay show">
   <div class="card menu-card">
-    <h1 id="title-name">WORKING TITLE</h1>
+    <h1 id="title-name"></h1>
     <div class="sub" id="title-version">Prototype</div>
 
     <div class="menu-page show" data-page="home">
       <div class="menu-buttons">
         <button data-go="lesson" id="menu-lesson" class="primary" hidden>Flying lesson<span>New here? Start with this: a few minutes, then your first race</span></button>
-        <button data-action="hangar" id="menu-career">Career<span>Into your hangar: race your own pod for credits, fit parts, mend it</span></button>
-        <button data-go="practice">Practice<span>Any pod, any track, nothing at stake</span></button>
+        <button data-action="hangar" id="menu-career">Career<span>Into your hangar: race your own frame for credits, fit parts, mend it</span></button>
+        <button data-go="practice">Practice<span>Any frame, any track, nothing at stake</span></button>
         <button id="menu-multi" data-go="multi" hidden>Multiplayer<span>LAN race: up to 4 players on this network</span></button>
       </div>
       <div class="menu-small">
@@ -131,10 +131,10 @@
       <h2>Practice</h2>
       <div class="sub">Any preset or free build. Nothing at stake: no credits.</div>
       <div class="menu-buttons">
-        <button data-go="setup" data-mode="practice">Single race<span>One race on any circuit</span></button>
+        <button data-go="setup" data-mode="practice">Single race<span>One race at any of the grounds</span></button>
         <button data-go="setup" data-mode="sprint">Sprint<span>Point to point, flat out, a speed trap at the finish</span></button>
         <div data-cups></div>
-        <button data-href="workshop.html?mode=free">Free build workshop<span>Every part, no money: design a pod to try out</span></button>
+        <button data-href="workshop.html?mode=free">Free build workshop<span>Every part, no money: design a frame to try out</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -142,7 +142,7 @@
     <div class="menu-page" data-page="multi">
       <h2>Multiplayer</h2>
       <div class="menu-buttons">
-        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Single race or a cup, picked in the lobby. Your garage pod earns credits here too</span></button>
+        <button data-action="lan">LAN race<span>Up to 4 players on this network, AI fills the grid. Single race or a cup, picked in the lobby. Your garage frame earns credits here too</span></button>
         <button data-back class="back">Back</button>
       </div>
     </div>
@@ -164,11 +164,11 @@
         </div>
       </div>
       <div id="set-steer">
-        <h2>Steering amount, circuits [mouse: scroll wheel]</h2>
+        <h2>Steering amount, grounds [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-circuit"></div>
         <h2>Steering amount, sprints [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-sprint"></div>
-        <div class="sub">Lower turns the pod less for the same movement, higher gets to full steering sooner. Your pod's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the circuits setting.</div>
+        <div class="sub">Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting.</div>
       </div>
       <h2>Camera [C, V]</h2>
       <div class="menu-tabs setting-row" id="set-camera"></div>
@@ -201,9 +201,9 @@
       <h2 id="setup-title">Practice</h2>
       <div class="sub" id="setup-note"></div>
       <div class="menu-buttons track-list" id="setup-tracks"></div>
-      <h2>Your pod</h2>
+      <h2>Your frame</h2>
       <div class="title-pod"><select id="title-pod"></select> <span class="sub">Left / Right to switch</span></div>
-      <h2>AI drivers</h2>
+      <h2>AI pilots</h2>
       <div class="menu-tabs setting-row" id="setup-difficulty">
         <button data-difficulty="easy">Easy</button>
         <button data-difficulty="normal">Normal</button>
@@ -227,18 +227,18 @@
         <button data-tab="credits">Credits</button>
       </div>
       <div class="menu-tab show" data-tab-page="basics">
-        <div class="sub">Your pod has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
-        <div class="sub" style="margin-top:8px">Career races your garage pod, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the pod or a spare on the racks to see what fitting it would change, the season board for ranked events and championships, and the race board for any other race. Those season events are what move you up the ranking of 60 pod racers: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Each league you reach opens more tracks. Your home track, one of your open tracks, is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a pod from the Free build workshop, which has every part to try ideas out, but earns nothing.</div>
-        <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your pod from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed pod is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a pod for free and keeps half the prize.</div>
+        <div class="sub">Your frame has two afterburning jet engines, one lever each. Keys move the levers and they stay where you leave them. The engines take a moment to spool up to what the levers ask for. You turn by running one engine harder than the other, so turning always costs speed. Below idle a lever deploys that engine's thrust reverser: that is your brake. A running jet always pushes a little, so you never fully stop.</div>
+        <div class="sub" style="margin-top:8px">Career races your garage frame, the one you own: every race earns credits (more for a better place, more in a higher league), which you spend on parts from the makers' mail order pages or the junk yard, and fit in your hangar. Career on the main menu opens the hangar: click a part on the frame or a spare on the racks to see what fitting it would change, the season board for your next race, and the calendar for the whole season. Open races are for money; trials and championships also move you up the ranking of 60 pilots: finish a season in the top three of your league to be invited up, and stay out of the bottom three. Between a championship's races you are in a tent at the track: you can repair and fit the parts you packed, but there are no shops, and the winnings come at the end. Your home track is always there for test runs against the clock, free of damage and prizes. Practice takes any preset or a frame from the Free build workshop, which has every part to try ideas out, but earns nothing.</div>
+        <div class="sub" style="margin-top:8px">In Career, damage and wear stay on your frame from race to race, and repairs cost credits (click the part in the hangar, or Fix everything). A destroyed frame is towed home: a few parts are scrapped, the rest come back badly worn. If you can't afford to race it, the scrap dealer lends you a frame for free and keeps half the prize.</div>
       </div>
       <div class="menu-tab" data-tab-page="controls">
         <h2>Mouse: right hand drives, left hand runs the engines</h2>
         <table>
           <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
-          <tr><td>Point to steer (default)</td><td>Move the mouse towards where you want the nose to go. The pod turns there and straightens up by itself; keep moving it through a long bend</td></tr>
-          <tr><td>Steering wheel [M]</td><td>How far you turn it sets how fast the pod turns, and the assist catches the spin. It stays where you leave it, so you bring it back yourself</td></tr>
+          <tr><td>Point to steer (default)</td><td>Move the mouse towards where you want the nose to go. The frame turns there and straightens up by itself; keep moving it through a long bend</td></tr>
+          <tr><td>Steering wheel [M]</td><td>How far you turn it sets how fast the frame turns, and the assist catches the spin. It stays where you leave it, so you bring it back yourself</td></tr>
           <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right (hold): air brakes, which slow you without touching the steering or the engines. Middle (press the scroll wheel): stop turning. Sensitivity, and the wheel's dead zone and self-centre, in tuning [T]</td></tr>
-          <tr><td>Scroll wheel</td><td>More or less steering, 15% to 200%. Circuits and sprints each keep their own (also in Settings); sprints start at 30%, for small corrections at speed</td></tr>
+          <tr><td>Scroll wheel</td><td>More or less steering, 15% to 200%. Grounds and sprints each keep their own (also in Settings); sprints start at 30%, for small corrections at speed</td></tr>
           <tr><td>W / S</td><td>Push both levers forward / pull them back, past zero into reverse (they stay where you leave them)</td></tr>
           <tr><td>Q / E</td><td>Lower / raise the heat your cooler holds during the race, up to the cooler's own limit</td></tr>
           <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich (see Heat and fuel)</td></tr>
@@ -261,17 +261,18 @@
           <tr><td>Twin sticks</td><td>Each stick is an engine: forward is thrust, let go is idle, back is reverse. Ease one back to turn that way; the assist catches the spin. L2 and R2 open that engine's air brake: one swings you round it with both engines still at full, both slow you down. Hold R1 for the afterburner, L1 slide catch, press the right stick in for water</td></tr>
           <tr><td>Twin sticks, raw</td><td>The same, straight onto the engines with no help. Hardest to steer</td></tr>
           <tr><td>Twin triggers</td><td>L2 and R2 are the engines, L1 and R1 put that engine in reverse. Cross afterburner, Square air brakes, Circle slide catch, Triangle water</td></tr>
-          <tr><td>Twin sticks, all by hand</td><td>Twin sticks with more to do. Press a stick in to light that engine's afterburner: it stays lit until you press again or ease the stick back, and one alone turns the pod. Hold L1 or R1 to open that engine's cooling vents: shut, it only gets hotter (Square switches to automatic). Circle slide catch, Cross water on or off</td></tr>
+          <tr><td>Twin sticks, all by hand</td><td>Twin sticks with more to do. Press a stick in to light that engine's afterburner: it stays lit until you press again or ease the stick back, and one alone turns the frame. Hold L1 or R1 to open that engine's cooling vents: shut, it only gets hotter (Square switches to automatic). Circle slide catch, Cross water on or off</td></tr>
           <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Touchpad: next layout. Create: recover. Options: pause. Triangle (L3 on Twin triggers): camera view</td></tr>
+          <tr><td>In the hangar</td><td>Left stick: walk. Right stick: look round. Cross: use what is in front of you. Triangle: list of every place. Circle: close. L1 / R1: turn a panel's pages. Options: main menu</td></tr>
         </table>
         <h2>Every scheme</h2>
         <table>
           <tr><td>1 / 2 / 3, Q / E</td><td>Fuel map and heat target, as above</td></tr>
-          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding pod straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted</td></tr>
+          <tr><td>G (hold)</td><td>Slide catch: centres the mouse wheel, levels the levers and opens the air brakes to pull a sliding frame straight. The engines keep their thrust, but the brakes drag for as long as you hold it. You can't steer while it's held. Needs air brakes fitted. Caught in another frame, a tap kicks you free, for some engine heat</td></tr>
           <tr><td>Space</td><td>Both levers to full instantly</td></tr>
           <tr><td>X</td><td>Cut both levers to zero</td></tr>
           <tr><td>Shift</td><td>Afterburner: only with the lever at full and the engine spooled up</td></tr>
-          <tr><td>F (hold)</td><td>Water injection, on a pod with a kit fitted (a compressor part): more push and cooler engines while the afterburner is lit, until the tank is empty. It lasts seconds and there is no refill</td></tr>
+          <tr><td>F (hold)</td><td>Water injection, on a frame with a kit fitted (a compressor part): more push and cooler engines while the afterburner is lit, until the tank is empty. It lasts seconds and there is no refill</td></tr>
           <tr><td>U</td><td>HUD size: small, big, bigger or huge</td></tr>
           <tr><td>Backspace</td><td>Recover to the track if you get stuck</td></tr>
           <tr><td>N / B</td><td>Mute all sound / music volume (also on the main menu)</td></tr>
@@ -281,15 +282,15 @@
         </table>
       </div>
       <div class="menu-tab" data-tab-page="heat">
-        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so how hot you run them is a trade: near the red line they push harder, but there is less room for the afterburner. The cooler does the work for you: it opens and shuts its vents to hold one heat, shown by the green marker on the gauge, though it reacts late when the afterburner lights. Which cooler you fit decides how hot it runs, how long you can hold the afterburner and how fast the engines recover. Some have a reheat mode: extra cooling while the afterburner is lit, paid for in fuel or in engine wear. Q and E run it cooler, or back up to its limit, during a race. The engine parts set where the red line sits (lower on hot sprint engines, higher on tough ones). Aim for the green band on the heat gauge. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the pod heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the pod hits the ground hard.</div>
-        <div class="sub" style="margin-top:8px">Fuel map (1, 2, 3, shown next to the fuel bar): Rich gives a little more dry power but runs hotter and burns more, Lean is a little slower but cooler and thriftier. The afterburner is the same on every map. Go rich when you have fuel to spare, lean to stretch a short tank to the line. The AI drivers do the same.</div>
-        <div class="sub" style="margin-top:8px">Slipstream: tuck in behind a fast pod and your drag drops (the Tow tag under the fuel bar fills blue), so you close up and can slingshot past. Its engines blow a narrow core of hot wash straight back: intakes in it heat your engines (Hot wash), and right up close they can stall, coughing for a moment with a bang. Smoke from a damaged pod is worse. The best tow is a little to one side. Braking fans out the air brakes on your engines for a bit more stopping.</div>
+        <div class="sub">Revs heat the engines and the afterburner heats them fast. Past the red line an engine wears, and at full heat it flames out and has to relight. A hot engine makes more power, so how hot you run them is a trade: near the red line they push harder, but there is less room for the afterburner. The cooler does the work for you: it opens and shuts its vents to hold one heat, shown by the green marker on the gauge, though it reacts late when the afterburner lights. Which cooler you fit decides how hot it runs, how long you can hold the afterburner and how fast the engines recover. Some have a reheat mode: extra cooling while the afterburner is lit, paid for in fuel or in engine wear. Q and E run it cooler, or back up to its limit, during a race. The engine parts set where the red line sits (lower on hot sprint engines, higher on tough ones). Aim for the green band on the heat gauge. Everything burns fuel from one tank all the time, the afterburner about six times faster than full dry revs, and a full tank makes the frame heavier. The white tick on the fuel bar is what you need to finish without afterburner: everything above it is yours to burn. Run dry and everything shuts down: you are out, and at speed the frame hits the ground hard.</div>
+        <div class="sub" style="margin-top:8px">Fuel map (1, 2, 3, shown next to the fuel bar): Rich gives a little more dry power but runs hotter and burns more, Lean is a little slower but cooler and thriftier. The afterburner is the same on every map. Go rich when you have fuel to spare, lean to stretch a short tank to the line. The AI pilots do the same.</div>
+        <div class="sub" style="margin-top:8px">Slipstream: tuck in behind a fast frame and your drag drops (the Tow tag under the fuel bar fills blue), so you close up and can slingshot past. Its engines blow a narrow core of hot wash straight back: intakes in it heat your engines (Hot wash), and right up close they can stall, coughing for a moment with a bang. Smoke from a damaged frame is worse. The best tow is a little to one side. Braking fans out the air brakes on your engines for a bit more stopping.</div>
       </div>
       <div class="menu-tab" data-tab-page="damage">
-        <div class="sub">A crash ends your race: hit a wall or rock too hard and the pod is destroyed. Smaller hits on walls, rocks and other pods wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the pod still flies straight but needs more afterburner. No repairs during a race, except in a pit lane. In Career the damage is still there next race: repair it in the hangar.</div>
+        <div class="sub">A crash ends your race: hit a wall or rock too hard and the frame is destroyed. Smaller hits on walls, rocks and other frames wear the engine or cockpit that takes them, and running an engine past the red line wears it too. Wear lowers the impact speed that destroys you (shown under Condition), so every scrape makes the next big hit more likely to be your last. Worn engines smoke, run hotter and lose thrust evenly, so the frame still flies straight but needs more afterburner. No repairs during a race, except in a pit lane. In Career the damage is still there next race: repair it in the hangar.</div>
       </div>
       <div class="menu-tab" data-tab-page="sprint">
-        <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast. Most have a lane each and little steering to do; the Canyon Dash bends, and flat out is too fast for it. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank, which keeps the pod light but won't run the afterburner the whole way on the longer ones, so save some for the end if you want a big trap speed. A water injection kit (hold F with the afterburner lit) is made for this: spent off the line it gains the most time, saved for the finish it adds the most trap speed. The Slag Run's glowing stretches heat the engines faster: spend the afterburner in the gaps. Salt Week is a cup of all four sprints.</div>
+        <div class="sub">A Sprint is our drag race: one run from the start line to the finish, six abreast. Most have a lane each and little steering to do; the Canyon Dash bends, and flat out is too fast for it. The job is to get the most out of the engines all the way down without blowing them up: keep them hot for the heat bonus but under the red line, pick the right fuel map, and spend the afterburner where it pays. You start on a part-full tank, which keeps the frame light but won't run the afterburner the whole way on the longer ones, so save some for the end if you want a big trap speed. A water injection kit (hold F with the afterburner lit) is made for this: spent off the line it gains the most time, saved for the finish it adds the most trap speed. The Slag Run's glowing stretches heat the engines faster: spend the afterburner in the gaps. Salt Week is a cup of all four sprints.</div>
         <div class="sub" style="margin-top:8px">The finish line is a speed trap: your speed across it is shown as you cross, with your top speed, on the HUD and in the results. You win on time; the trap speed is for bragging. Past the finish the reversers bring you to a stop in the run-off. The AI keeps to its own lane and only pulls out to pass.</div>
       </div>
       <div class="menu-tab" data-tab-page="credits">
@@ -300,7 +301,7 @@
       <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
-    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back.</div>
+    <div class="menu-hint sub">Arrow keys and Enter, or click. Esc goes back. Controller: Cross and Circle.</div>
   </div>
 </div>
 
@@ -308,6 +309,9 @@
 <div id="hangar">
   <svg id="hangar-lines"><path d=""/></svg>
   <div id="hangar-tags"></div>
+  <div id="hangar-dot"></div>
+  <div id="hangar-use"></div>
+  <div id="hangar-help" class="sub"><span class="key-only">W A S D: walk &nbsp; Hold the mouse or use the arrow keys: look round &nbsp; Click or E: use &nbsp; Tab: every place</span><span class="pad-only">Left stick: walk &nbsp; Right stick: look round &nbsp; Cross: use &nbsp; Triangle: every place</span></div>
   <div id="hangar-panel"></div>
   <div id="hangar-stats"></div>
   <div id="hangar-bar"></div>
@@ -321,7 +325,7 @@
     <h2>You</h2>
     <div class="lobby-form">
       <label>Name <input id="lobby-name" maxlength="16" placeholder="Player" autocomplete="off"></label>
-      <label>Pod <select id="lobby-pod"></select></label>
+      <label>Frame <select id="lobby-pod"></select></label>
     </div>
     <h2>Race</h2>
     <div class="lobby-form">
@@ -334,7 +338,7 @@
       <span class="sub" id="lobby-track-blurb"></span>
     </div>
     <div class="lobby-form" style="margin-top:8px; align-items:center">
-      <span class="sub">AI drivers</span>
+      <span class="sub">AI pilots</span>
       <div class="menu-tabs" id="lobby-difficulty" style="margin:0">
         <button data-difficulty="easy">Easy</button>
         <button data-difficulty="normal">Normal</button>
@@ -353,7 +357,7 @@
       <button id="lobby-ready" disabled>Ready</button>
       <a href="./" class="sub">Main menu</a>
     </div>
-    <div class="sub">Enter: ready / not ready. While your window isn't focused the AI drives your pod.</div>
+    <div class="sub">Enter: ready / not ready. While your window isn't focused the AI drives your frame.</div>
   </div>
 </div>
 
@@ -364,14 +368,14 @@
     <h1>Controls</h1>
     <table>
 
-      <tr><td>Mouse</td><td>Click to capture it. Point to steer (default): move it towards where you want to go, and the pod straightens up by itself. Steering wheel: it stays where you leave it. W S throttle, left button afterburner, right button air brakes, middle button stops the turn. Esc frees the mouse (and pauses, solo)</td></tr>
-      <tr><td>Scroll wheel (mouse)</td><td>More or less steering, saved separately for circuits and sprints</td></tr>
+      <tr><td>Mouse</td><td>Click to capture it. Point to steer (default): move it towards where you want to go, and the frame straightens up by itself. Steering wheel: it stays where you leave it. W S throttle, left button afterburner, right button air brakes, middle button stops the turn. Esc frees the mouse (and pauses, solo)</td></tr>
+      <tr><td>Scroll wheel (mouse)</td><td>More or less steering, saved separately for grounds and sprints</td></tr>
       <tr><td>Keys, steadied</td><td>W and S move both levers. Tap A D to turn a little, hold for more, let go and the nose stays put. Down: air brakes</td></tr>
       <tr><td>Keys, linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
       <tr><td>Keys, manual levers</td><td>W S left lever, Up Down right lever</td></tr>
       <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
 
-      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding pod straight. Costs drag while held, not thrust</td></tr>
+      <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding frame straight. Costs drag while held, not thrust. Caught in another frame, a tap kicks you free</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
       <tr><td>Shift</td><td>Afterburner</td></tr>
       <tr><td>F (hold)</td><td>Water injection, if fitted: more push and cooler engines on the afterburner, until the tank is empty</td></tr>
@@ -382,7 +386,7 @@
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Camera view (chase high / mid / low, cockpit). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>
-      <tr><td>T</td><td>Tuning panel (changes apply live to every pod)</td></tr>
+      <tr><td>T</td><td>Tuning panel (changes apply live to every frame)</td></tr>
       <tr><td>P / Esc</td><td>Pause</td></tr>
       <tr><td>N</td><td>Mute all sound</td></tr>
       <tr><td>B</td><td>Music volume (off / 20% ... 100%)</td></tr>
@@ -430,11 +434,14 @@
     <span id="replay-speed"></span>
     <button data-key="ArrowUp">Faster</button>
     <button data-key="KeyC" id="replay-camera"></button>
-    <button data-key="Tab">Next pod</button>
+    <button data-key="BracketLeft">Wider</button>
+    <button data-key="KeyL" id="replay-lens" title="Back to the camera's own lens"></button>
+    <button data-key="BracketRight">Longer</button>
+    <button data-key="Tab">Next frame</button>
     <button data-key="KeyH">Hide [H]</button>
     <button data-key="Escape">Leave</button>
   </div>
-  <div id="replay-keys">Space: pause &nbsp; Left Right: skip &nbsp; Up Down: speed &nbsp; C: camera &nbsp; Tab: pod &nbsp; Home: start &nbsp; H: hide or show this &nbsp; Esc: leave</div>
+  <div id="replay-keys">Space: pause &nbsp; Left Right: skip &nbsp; Up Down: speed &nbsp; C: camera &nbsp; [ ]: lens (L: auto) &nbsp; Tab: frame &nbsp; Home: start &nbsp; H: hide or show this &nbsp; Esc: leave</div>
 </div>
 
 <div id="standings-screen" class="overlay">

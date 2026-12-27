@@ -11,6 +11,8 @@ import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCen
 import { tuning } from './tuning.js';
 import { Levers } from './levers.js';
 import { emit } from './events.js';
+import { newGive } from './podGive.js';
+import { newKick } from './tangle.js';
 import { randRange } from './utils.js';
 
 /** Fresh state for one jet engine. */
@@ -63,6 +65,8 @@ export class Pod {
     this.heading = p.angle;
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;            // height above the ground and climb rate: only off the ground after a jump
+    this.give = newGive();           // how far each part is out of its place, shoved by another pod (podGive.js)
+    this.kick = newKick();           // the way out of a tangle (tangle.js)
     this.forwardAccel = 0;
     this.lastForwardSpeed = 0;
     this.components = {
@@ -161,6 +165,8 @@ export class Pod {
     this.heading = p.angle;
     this.vx = this.vy = this.angVel = 0;
     this.z = this.vz = 0;
+    this.give = newGive();
+    this.kick = newKick();
     this.state = 'racing';
     this.airBrake = 0;
     this.waterFlow = 0;

@@ -15,6 +15,7 @@
  * How well they do all that is the race's difficulty (DIFFICULTIES below): Easy, Normal or Hard.
  * Each driver also has a little personality from config.js (AI_DRIVERS).
  */
+import { aiKicks } from './tangle.js';
 import { podShape } from './podShape.js';
 import { LANE_WIDTH_REFERENCE, SAMPLE_SPACING } from './config.js';
 import { raceLaps, lapSamples, routes, shortcuts, routePoint, pathAhead, nearestOnRoute, indexDelta, avoidRocks, ramps, vents, roadAt, pitLane, startIndex, faults, trackInfo } from './track.js';
@@ -46,13 +47,14 @@ import { ventAt } from './hazards.js';
  *   draft       tucks into the slipstream of a pod ahead on a straight (aero.js)
  *   dodgeVents  steers round a furnace vent that will be blasting when it gets there (hazards.js)
  *   pitEager    stops for fuel to race hard rather than stretching it on the lean map (pits.js, planPit)
+ *   reaction    how long it is caught in another pod before it kicks free (seconds, tangle.js)
  *   draftSide   how far to one side of the leader it sits: far enough keeps its intakes out of the hot
  *               jet core (cooler engines, no stalls), at the cost of some of the tow
  */
 export const DIFFICULTIES = {
-  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, richMaps: false, shortcuts: 'chance', pass: false, shove: 0, draft: false, draftSide: 5, pitEager: false, dodgeVents: false },
-  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, pitEager: true, dodgeVents: true },
-  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, pitEager: true, dodgeVents: true },
+  easy:   { cruise: 0.85, corner: 0.85, brake: 16, line: 0.35, wander: 3,   boostHeat: 0.60, fuelSpare: 0.12, richMaps: false, shortcuts: 'chance', pass: false, shove: 0, draft: false, draftSide: 5, reaction: 0.9, pitEager: false, dodgeVents: false },
+  normal: { cruise: 0.96, corner: 1.10, brake: 20, line: 0.85, wander: 1.5, boostHeat: 0.70, fuelSpare: 0.07, richMaps: true, shortcuts: 'smart', pass: true, shove: 0.6, draft: true, draftSide: 3.5, reaction: 0.6, pitEager: true, dodgeVents: true },
+  hard:   { cruise: 1, corner: 1.25, brake: 22, line: 1,    wander: 0.5, boostHeat: 0.80, fuelSpare: 0.04, richMaps: true, shortcuts: 'smart', pass: true, shove: 1, draft: true, draftSide: 3, reaction: 0.4, pitEager: true, dodgeVents: true },
 };
 /** A level part way between two others (0 to 1); what isn't a number comes from the better one. */
 const between = (a, b, f) => Object.fromEntries(Object.keys(a).map((k) => [k, typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : b[k]]));
@@ -94,7 +96,7 @@ export function aiDrive(pod, time, dt, throttleCap = 1, field = []) {
   levers.base += clamp(target.throttle - levers.base, -step, step);
   levers.moveSplit(dt, assistedSplit(levers, pod, target.steer, dt, true));
   levers.applySplit();
-  return { left: levers.left, right: levers.right, boost: target.boost, water: target.boost };   // water injection, if it has any: with the first reheats, where it gains most time
+  return { left: levers.left, right: levers.right, boost: target.boost, water: target.boost, slideCatch: aiKicks(pod, skill.reaction) };   // slideCatch only to kick free of a tangle (tangle.js).   water injection, if it has any: with the first reheats, where it gains most time
 }
 
 /** A fixed pseudo-random number (0 to 1) for this pod, shortcut and lap, so a choice holds for the whole lap. */
@@ -253,11 +255,13 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   const tow = skill.draft && straight && free && !traffic.passing ? draftLane(pod, aim.p, field, skill, aimRoad) : null;
   if (tow != null) lane = tow;
   if (free) lane = traffic.keepClear(lane, aimRoad);
-  lane = faultRamp ? lineOf(aim.route).offset[aim.index] : dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
+  lane = faultRamp ? rampLane(faultRamp, aim) : dodgeRocks(path.slice(0, k + 20), lane, speed, aimRoad);
   if (skill.dodgeVents && !faultRamp) lane = dodgeVents(path, k, lane, time, speed);
   const tp = aim.p;
   const tx = tp.x + tp.nx * lane, ty = tp.y + tp.ny * lane;
-  const dx = tx - pod.x, dy = ty - pod.y;
+  // Lining up on a fault's ramp, it steers from where its slide is taking it, or a quick frame runs wide.
+  const slide = faultRamp ? (pod.vy * Math.cos(pod.heading) - pod.vx * Math.sin(pod.heading)) * RAMP_SLIDE : 0;
+  const dx = tx - pod.x + slide * Math.sin(pod.heading), dy = ty - pod.y - slide * Math.cos(pod.heading);
   const error = wrapAngle(Math.atan2(dy, dx) - pod.heading);
   const dist = Math.max(8, Math.hypot(dx, dy));
   let want = (2 * Math.max(speed, 15) * Math.sin(error)) / dist;   // spin rate (rad/s) that arcs onto the aim point
@@ -300,7 +304,8 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
   let throttle = over < 0 ? 1 : over < 3 ? 0.7 : over < 8 ? 0.2 : -1;
   if (speed > easeSpeed) throttle = Math.min(throttle, 0.4);
   if (Math.abs(error) > 1.2) throttle = Math.min(throttle, 0.4);
-  throttle = Math.min(throttle, throttleCap);
+  // (A pod cruising after its finish still takes the ramp at full power, or it would land in the rubble.)
+  throttle = Math.min(throttle, rampAhead && throttleCap > 0 ? 1 : throttleCap);
 
   // Afterburner: room ahead, engines below its heat limit, and fuel to spare for the rest of the race.
   const hottest = Math.max(pod.components.engineL.heat, pod.components.engineR.heat);
@@ -313,10 +318,15 @@ export function aiTargets(pod, time, throttleCap = 1, skill = skillOf(pod), fiel
 
 /** How far ahead (samples) the AI starts lining up on a fault's ramp. */
 const FAULT_LINE_UP = 32;
+/** How far on (s) it reckons with its own sideways slide while it lines up on a ramp. */
+const RAMP_SLIDE = 0.15;
+/** How far on (s) it looks at its drift off the line when it picks a ramp. */
+const RAMP_DRIFT = 0.5;
 
 /**
  * The ramp an AI pod is lining up on to jump a fault, or null. Chosen once per fault, from the ramps on
- * the marked course: the one nearest its own lateral position when it first sees the fault coming.
+ * the marked course: the one its place on the road leads to when it first sees the fault coming (the racing
+ * line's own ramp, unless it has been pushed well off that line).
  */
 function rampForFault(pod, from, path) {
   const ai = pod.ai;
@@ -325,12 +335,34 @@ function rampForFault(pod, from, path) {
   if (ai.faultRamp?.route === fault.route && ai.faultRamp.index === fault.index) return ai.faultRamp;
   const road = roadAt(fault.route, fault.index);
   const choices = ramps.filter((r) => r.fault && r.route === fault.route && r.index === fault.index
-    && r.centre - r.halfWidth >= road.lo - 1 && r.centre + r.halfWidth <= road.hi + 1);
+    && r.centre >= road.lo + 4 && r.centre <= road.hi - 4);
   const options = choices.length ? choices : ramps.filter((r) => r.fault && r.route === fault.route && r.index === fault.index);
-  const p = routes[fault.route].pts[from.index];
-  const lateral = (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
+  const line = lineOf(fault.route).offset;
+  // How far it is off the line, and is about to be: cutting back across would take it over the edge sideways.
+  const p = routes[from.route].pts[from.index], n = line.length;
+  const next = (from.index + 1) % n, along = pod.vx * p.tx + pod.vy * p.ty;
+  const drift = pod.vx * p.nx + pod.vy * p.ny - ((line[next] - line[from.index]) / SAMPLE_SPACING) * along;
+  const lateral = line[fault.index] + lateralAt(pod, from) - line[from.index] + drift * RAMP_DRIFT;
   ai.faultRamp = options.reduce((best, r) => (Math.abs(r.centre - lateral) < Math.abs(best.centre - lateral) ? r : best));
   return ai.faultRamp;
+}
+
+/**
+ * The lane that leads to a fault's ramp, at a step on the way there: the racing line if it goes over that
+ * ramp, or a line beside it that does.
+ */
+function rampLane(ramp, step) {
+  if (step.route !== ramp.route) return lineOf(step.route).offset[step.index];
+  const line = lineOf(ramp.route).offset;
+  const beside = Math.abs(line[ramp.index] - ramp.centre) < ramp.halfWidth ? 0 : ramp.centre - line[ramp.index];
+  const road = roadAt(step.route, step.index);
+  return clamp(line[step.index] + beside, road.lo + 4, road.hi - 4);
+}
+
+/** How far across the road a pod is at a step of the way (0: the middle, like a lane). */
+function lateralAt(pod, step) {
+  const p = routes[step.route].pts[step.index];
+  return (pod.x - p.x) * p.nx + (pod.y - p.y) * p.ny;
 }
 
 /**

@@ -16,8 +16,8 @@ import { takePressed, resetSystems } from './input.js';
 import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
-import { canRace, cupPod, enterEvent, payVisit } from '../shared/career.js';
-import { YOU, rivals, leagueOf, leagueEntry, LEAGUES } from '../shared/season.js';
+import { canRace, enterEvent, payVisit } from '../shared/career.js';
+import { YOU, leagueOf, LEAGUES } from '../shared/season.js';
 import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
@@ -29,21 +29,18 @@ import { $, showLines } from './dom.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
 import {
-  nextCupPod, settleAbandoned, settleSeasonRace, scoreSeason, tableRows, eventLines, seasonTitles, showCupRepairs,
-  leagueRivals,
+  nextCupPod, settleAbandoned, settleSeasonRace, scoreSeason, tableRows, eventLines, seasonTitles,
+  eventDrivers,
 } from './careerRace.js';
 
 /**
- * R, or Enter on the results of a practice race: the race again. A career pod comes to the grid as the last
- * race left it. With parts missing, or a spare fitted that puts it over the league's limit, it can't, so that
- * goes to the hangar instead.
+ * R, or Enter on the results of a practice race: the race again, or another test run. The career's other races are on
+ * the season's calendar, once each.
  */
 export function raceAgain() {
   settleAbandoned();
   if (client.lesson === 'flight') { startLesson(); return; }
-  if (client.challenge) { goHangar(); return; }    // another try is another fee
-  const c = loadCareer();
-  if (client.myPod.garage && !(client.test ? canRace(c) : cupPod(c, { entry: leagueEntry(c.season) }) === 'garage')) { goHangar(); return; }
+  if (client.challenge || (client.myPod.garage && !canRace(loadCareer()))) { goHangar(); return; }    // another try is another fee
   if (careerPod()) { refreshCareerPod(); rebuildSoloRace(); }
   restart();
 }
@@ -74,11 +71,14 @@ export function startRace() {
   client.screen = 'race';
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
-  $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
+  $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
   $('pause-quit').textContent = client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
   restart();
 }
+
+/** Is this an open race of the season: no points, and so no table to show after it? */
+const openRace = () => client.season && client.tournament.cup === 'open';
 
 /** The flying lesson (flightLesson.js), alone at the flying school in a stock pod. */
 export function startLesson() {
@@ -132,7 +132,7 @@ export function startTournamentRace() {
     client.myPod = nextCupPod(c) === 'loaner' ? loanerPod() : loadGaragePod();
     saveCareer(c);
     client.tournament = run.t;
-    client.drivers = rivals(c.season);
+    client.drivers = eventDrivers(c);
     client.league = LEAGUES[leagueOf(c.season)];
   }
   loadTrack(nextTrack(client.tournament));
@@ -151,6 +151,7 @@ export function scoreTournamentRace() {
   let done = null;
   if (client.season) done = scoreSeason(standings());
   else scoreRace(client.tournament, tableRows(standings()));
+  if (openRace()) { leaveRace(); return; }
   $('results-screen').classList.remove('show');
   client.resultsTimer = 0;
   showStandings(standingsView(client.tournament), done ? eventLines(done) : []);
@@ -162,9 +163,8 @@ function showStandings(view, lines = []) {
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
   $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY, seasonTitles());
-  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}${client.season ? '   Esc: hangar' : ''}`;
+  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : client.season ? 'Enter: to the road garage' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
   showLines($('standings-pay'), lines);
-  if (!view.over) showCupRepairs();
   $('standings-screen').classList.add('show');
 }
 
@@ -195,18 +195,16 @@ export function goHangar() {
   enterHangar(from);
 }
 
-/** Out of the hangar onto the grid, in your own pod or the loaner. A test run away from home pays for the visit; running it again there is free. */
-export function raceFromHangar({ track: id, pod }, test = false) {
-  takePressed();                                   // the Enter that pressed Go
-  if (test) {
-    const c = loadCareer();
-    if (!payVisit(c, id)) return;
-    saveCareer(c);
-  }
+/** A test run, in your own pod or the loaner. Away from home it pays for the visit; running it again there is free. */
+export function startTestRun(id, pod) {
+  takePressed();                                   // the Enter that pressed the button
+  const c = loadCareer();
+  if (!payVisit(c, id)) return;
+  saveCareer(c);
   client.careerPod = pod;
-  client.test = test;
+  client.test = true;
   leaveHangar();
-  client.drivers = test ? null : leagueRivals(id);
+  client.drivers = null;
   refreshCareerPod();
   loadTrack(id);
   rebuildSoloRace();

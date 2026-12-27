@@ -21,7 +21,8 @@
  *             New ads come every SHOP_RESTOCK_RACES paid races. New parts are sold by mail order (shops.js).
  *   look      the garage pod's trims, cooler setting and livery (free to change)
  *   pod       which pod that is: { id, name, body, works }. body is a legendary pod's id (legends.js), works the maker
- *             whose works pod it is (deals.js), both null for any other
+ *             whose works pod it is (deals.js), both null for any other. One off the used lot (usedLot.js) also has kit, the
+ *             recipe for its looks (kitPieces.js), and story, its past in a few words
  *   parked    your other pods, each { id, name, body, works, fitted, look }. Everything here is about the garage pod, the
  *             one you race: podBays.js buys, sells and swaps them. The rack is shared, but not what is on a parked pod
  *   bays      how many ordinary pods there is room for
@@ -33,6 +34,7 @@
  * Data only, no browser storage (client/careerStore.js keeps it), so the tests can run it.
  */
 import { prototypeOf } from './kitbash.js';
+import { cleanRecipe } from './kitPieces.js';
 import { PARTS, MAKERS, SLOT_KEYS, BASE_PARTS, ROLL_MAX, isSold, COND_MIN, MULTIPLY_STATS, partStats, engineStats } from './parts.js';
 import { ENGINE_BENCH, PIECES, PIECE_KINDS, WEAR_SHARE, cleanTuning, noTuning, asSold } from './engineBuild.js';
 import { podRating, STOCK_RATING } from './podBuild.js';
@@ -246,7 +248,7 @@ export function fittedItem(g, slot) {
  * An empty slot shows as a worn-out stock part: the pod can be looked at but not raced (canRace, career.js).
  */
 export function garageSpec(g) {
-  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body, kit: prototypeOf(g.pod?.works) };
+  const spec = { ...clone(g.look), parts: {}, rolls: {}, cond: {}, body: g.pod?.body, kit: g.pod?.kit ?? prototypeOf(g.pod?.works) };
   for (const slot of SLOT_KEYS) {
     const item = fittedItem(g, slot);
     putOn(spec, item ?? { slot, part: g.fitted[slot] === 'none' ? 'none' : BASE_PARTS[slot], cond: g.fitted[slot] === 'none' ? 1 : COND_MIN });
@@ -317,7 +319,7 @@ export function sellItem(g, itemId) {
   if (!item) return { ok: false, text: 'You don\'t own that part' };
   if (item.loan) return { ok: false, text: 'That part is on loan. It isn\'t yours to sell' };
   if (g.fitted[item.slot] === item.id) return { ok: false, text: 'Fit something else in that slot first' };
-  if (onParked(g, item)) return { ok: false, text: 'That part is on another of your pods' };
+  if (onParked(g, item)) return { ok: false, text: 'That part is on another of your frames' };
   const price = sellPrice(item);
   g.credits += price;
   g.items = g.items.filter((it) => it !== item);
@@ -407,7 +409,7 @@ export function buildEngine(g, plan) {
     for (const key of ['build', 'roll', 'name']) delete own[key];
     Object.assign(own, clone(made));
   } else item = addItem(g, made);
-  return { ok: true, item, text: `${itemTitle(item)}: ${own && g.fitted.engines === own.id ? 'on the pod' : 'on the rack'}${left.length ? `. ${left.map(itemTitle).join(' and ')} on the shelf` : ''}` };
+  return { ok: true, item, text: `${itemTitle(item)}: ${own && g.fitted.engines === own.id ? 'on the frame' : 'on the rack'}${left.length ? `. ${left.map(itemTitle).join(' and ')} on the shelf` : ''}` };
 }
 const PIECE_ID = 'q';
 
@@ -460,13 +462,13 @@ export function prizeFor(place, out, difficulty, win = null) {
 }
 
 /**
- * Pays a career race and counts it towards the junk yard's new ads. share: how much of the prize is yours.
+ * Pays a career race and counts it towards the junk yard's new ads. share: how much of the prize is yours. hold: it is
+ * worked out but not paid yet (a championship pays when it is over, career.js).
  * Returns { prize, restocked }.
  */
-export function awardRace(g, { place, out, difficulty, win = null, share = 1 }, shopSeed = newShopSeed()) {
+export function awardRace(g, { place, out, difficulty, win = null, share = 1, hold = false }, shopSeed = newShopSeed()) {
   const prize = round10(prizeFor(place, out, difficulty, win) * share);
-  g.credits += prize;
-  g.earned += prize;
+  if (!hold) { g.credits += prize; g.earned += prize; }
   g.races += 1;
   g.shop.racesLeft -= 1;
   const restocked = g.shop.racesLeft <= 0;
@@ -552,11 +554,14 @@ function validLook(raw) {
   return { trim: look.trim, flaps: { ease: look.flaps.ease }, livery: look.livery };
 }
 
+/** The longest past a pod can have. */
+const STORY_MAX = 300;
 /** Who a saved pod is, made safe, or null. */
 function validPod(p) {
   if (!p || typeof p.id !== 'string' || !/^k\d{1,12}$/.test(p.id)) return null;
   const body = legendDef(p.body) ? p.body : null;
-  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Pod', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null };
+  const kit = body ? null : cleanRecipe(p.kit), story = typeof p.story === 'string' ? p.story.slice(0, STORY_MAX) : '';
+  return { id: p.id, name: body ? legendDef(body).name : cleanName(p.name) || 'Frame', body, works: typeof p.works === 'string' && Object.hasOwn(MAKERS, p.works) ? p.works : null, ...(kit ? { kit } : {}), ...(story ? { story } : {}) };
 }
 
 /** What is in each slot of a saved pod. other(slot): what goes in one whose part isn't there. A legendary pod always gets its own parts back. */

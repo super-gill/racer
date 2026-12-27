@@ -27,7 +27,7 @@ const key = (name) => `<kbd>${name}</kbd>`;
 const HOW = {
   point: {
     full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
-    turn: `Move the mouse towards where you want to go, like looking round in a shooter. The pod turns that way and straightens up by itself. In a long bend, keep moving it.`,
+    turn: `Move the mouse towards where you want to go, like looking round in a shooter. The frame turns that way and straightens up by itself. In a long bend, keep moving it.`,
     slow: `Hold ${key('right mouse')} for the air brakes. For more, ${key('S')} pulls the levers back, and past the middle the engines push backwards.`,
     burn: `Levers at full (${key('W')}), then hold ${key('left mouse')}.`,
     again: `${key('W')} takes the levers back to full.`,
@@ -48,7 +48,7 @@ const HOW = {
   },
   linked: {
     full: `Hold ${key('W')} to push both engine levers to full. They stay where you leave them, so you can let go.`,
-    turn: `Hold ${key('A')} or ${key('D')} to turn, in short presses. The engines take a moment to answer, so let go before the pod points where you want it.`,
+    turn: `Hold ${key('A')} or ${key('D')} to turn, in short presses. The engines take a moment to answer, so let go before the frame points where you want it.`,
     slow: `Hold ${key('Down')} for the air brakes. For more, ${key('S')} pulls the levers back, and past the middle the engines push backwards.`,
     burn: `Levers at full (${key('W')}), then hold ${key('Shift')}.`,
     again: `${key('W')} takes the levers back to full.`,
@@ -109,13 +109,13 @@ const STEPS = [
   },
   {
     title: 'Two engines, two levers', grid: true, read: 3, look: ['hud-levers'],
-    says: () => `Your pod is a seat towed by two jet engines, each with a lever. ${how().full}`,
+    says: () => `Your frame is a seat towed by two jet engines, each with a lever. ${how().full}`,
     goal: () => 'Both levers to full, and you are off.',
     done: (me) => clamp(me.levers.base, 0, 1),
   },
   {
     title: 'Steering', read: 6, look: ['hud-balance'],
-    says: () => `One engine pushing harder than the other turns the pod. ${how().turn}`,
+    says: () => `One engine pushing harder than the other turns the frame. ${how().turn}`,
     goal: () => 'Follow the road, as far as the bend to the right.',
     done: (me, dt, s) => {
       s.gone = (s.gone ?? 0) + Math.max(0, indexDelta(s.at ?? me.trackIndex, me.trackIndex));
@@ -141,7 +141,7 @@ const STEPS = [
   {
     title: 'Engine heat', read: 6, look: ['hud-heat'],
     says: (s) => (s.hot
-      ? 'The vents on the engines open by themselves and cool them. A pod is quickest with its engines hot, but not past the red line.'
+      ? 'The vents on the engines open by themselves and cool them. A frame is quickest with its engines hot, but not past the red line.'
       : `The afterburner heats the engines fast. Past the red line they wear out, and at the very top they cut out.${ventsByHand() && onPad() ? ` You work the vents: hold ${key('L1')} and ${key('R1')} to cool them.` : ''}`),
     goal: (s) => (s.hot ? 'Afterburner off. Let them cool to the green marker.' : 'Hold the afterburner until the heat reaches the red line, then let go.'),
     done: (me, dt, s) => {
@@ -160,7 +160,7 @@ const STEPS = [
   },
   {
     title: 'Crashing', read: 9, look: ['hud-damage'],
-    says: () => 'Hit something hard in a race and your race is over. Scrapes and red-hot engines wear the pod, and a worn pod breaks more easily. Here you are just put back on the track.',
+    says: () => 'Hit something hard in a race and your race is over. Scrapes and red-hot engines wear the frame, and a worn frame breaks more easily. Here you are just put back on the track.',
     goal: () => 'Keep it off the walls for a moment longer.',
     done: () => 1,
   },
@@ -169,7 +169,7 @@ const STEPS = [
 /** Said during the race that follows: from when (seconds into it, or 'grid') and for how long. */
 const TIPS = [
   { from: 'grid', title: 'Your first race', says: () => `Two laps against five others. Get the engines up to full before the start: ${how().full}` },
-  { from: 9, title: 'Slipstream', says: () => 'Tuck in behind another pod and the air drags at you less. Use it to catch up, then pull out and pass.' },
+  { from: 9, title: 'Slipstream', says: () => 'Tuck in behind another frame and the air drags at you less. Use it to catch up, then pull out and pass.' },
   { lap: 1, title: 'Last lap', says: () => `Fuel past the white tick is no use after the finish. Burn it on the straights. ${how().burn}` },
 ];
 const TIP_FOR = 9;

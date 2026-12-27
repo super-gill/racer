@@ -12,6 +12,8 @@
  * finds a track tighter than another does.
  */
 
+import { mostGive, offsetOf } from './podGive.js';
+
 /** Engines are drawn this much further out than spec.engine.spacing, which the race uses for handling and jet wash. */
 export const EXTRA_GAP = 0.45;
 /** What stands out all round an engine's body: tanks, pipes and clamps. */
@@ -20,6 +22,10 @@ const DRESSING = 0.25;
 const INTAKE = 0.6, NOZZLE = 0.3;
 /** Half the width of a cockpit. They are all about as wide. */
 const COCKPIT_HALF = 1.05;
+/** A pod this far above another is clear of it. */
+const CLEAR_HEIGHT = 1.6;
+/** This far inside another pod's outline (units), a part is in amongst its parts. Less is only leaning on it. */
+const IN_AMONGST = 0.8;
 /** What ties the two engines together, halfway along them. */
 const COUPLING = 0.5;
 
@@ -52,9 +58,10 @@ export function podShape(spec) {
 /** A pod's bars where they are now: middle line from (ax, ay) to (bx, by). */
 export function podBars(pod) {
   const fx = Math.cos(pod.heading), fy = Math.sin(pod.heading);
-  return podShape(pod.spec).bars.map(({ part, side, from, to, r, across = 0 }) => ({
-    part, r, ax: pod.x + fx * from - fy * (side - across), ay: pod.y + fy * from + fx * (side - across), bx: pod.x + fx * to - fy * (side + across), by: pod.y + fy * to + fx * (side + across),
-  }));
+  return podShape(pod.spec).bars.map(({ part, side: rest, from, to, r, across = 0 }) => {
+    const side = rest + offsetOf(pod, part);
+    return { part, r, ax: pod.x + fx * from - fy * (side - across), ay: pod.y + fy * from + fx * (side - across), bx: pod.x + fx * to - fy * (side + across), by: pod.y + fy * to + fx * (side + across) };
+  });
 }
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -79,6 +86,29 @@ export function barGap(p, q) {
   return Math.hypot(px - qx, py - qy) - p.r - q.r;
 }
 
+/** Close enough that they could touch, with their parts as far out of place as they go. */
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < podShape(a.spec).reach + podShape(b.spec).reach + 2 * mostGive();
+
+/** Is a part of one pod in amongst the other's: an engine behind its engines, a cockpit between them? */
+export function tangled(a, b) {
+  if (Math.abs(a.z - b.z) >= CLEAR_HEIGHT || !near(a, b)) return false;
+  const within = (p, q) => {
+    const { front, back, half } = podShape(q.spec), fx = Math.cos(q.heading), fy = Math.sin(q.heading);
+    return podBars(p).some(({ part, ax, ay, bx, by }) => part !== 'coupling' && [[ax - q.x, ay - q.y], [bx - q.x, by - q.y]].some(([dx, dy]) => {
+      const ahead = dx * fx + dy * fy, side = dy * fx - dx * fy;
+      return ahead < front - IN_AMONGST && ahead > -back + IN_AMONGST && Math.abs(side) < half - IN_AMONGST;
+    }));
+  };
+  return within(a, b) || within(b, a);
+}
+
+/** Is one pod over the other, seen from above, however high it is? */
+export function podsOverlap(a, b) {
+  if (!near(a, b)) return false;
+  const theirs = podBars(b);
+  return podBars(a).some((p) => theirs.some((q) => barGap(p, q) < 0));
+}
+
 /** The coupling only keeps engines out from between the engines. A cockpit there goes through it, or it could never drop back out. */
 const passes = (p, q) => p.part === 'coupling' && !q.part.startsWith('engine');
 
@@ -88,7 +118,7 @@ const passes = (p, q) => p.part === 'coupling' && !q.part.startsWith('engine');
  */
 export function podContact(a, b) {
   const up = a.z - b.z;
-  if (Math.hypot(a.x - b.x, a.y - b.y) >= podShape(a.spec).reach + podShape(b.spec).reach) return null;
+  if (!near(a, b)) return null;
   const theirs = podBars(b);
   let hit = null;
   for (const p of podBars(a)) for (const q of theirs) {
@@ -99,7 +129,7 @@ export function podContact(a, b) {
     if (depth <= (hit?.depth ?? 0)) continue;
     if (Math.hypot(dx, dy, up) < 1e-6) { dx = a.x - b.x || 1e-6; dy = a.y - b.y; }   // middle line on middle line: apart the way the pods' middles are
     const dist = Math.hypot(dx, dy, up);
-    hit = { depth, nx: dx / dist, ny: dy / dist, nz: up / dist, x: qx + dx / dist * q.r, y: qy + dy / dist * q.r, parts: `${p.part} ${q.part}` };
+    hit = { depth, nx: dx / dist, ny: dy / dist, nz: up / dist, x: qx + dx / dist * q.r, y: qy + dy / dist * q.r, parts: `${p.part} ${q.part}`, partA: p.part, partB: q.part };
   }
   return hit;
 }

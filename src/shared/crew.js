@@ -10,9 +10,9 @@
  * One crew for each league, bottom first: a league's racers bring the crew of the same place in this list.
  */
 export const CREWS = [
-  { id: 'droids', name: 'Basic droids', wage: 0, mends: 0, pace: 1, says: 'Three rebuilt pit droids. Free to run, in no hurry.' },
-  { id: 'tuned', name: 'Tuned droids', wage: 10, mends: 0.2, pace: 1.15, says: 'Newer droids that patch the worst of it before you ask.' },
-  { id: 'mechanics', name: 'Two mechanics and droids', wage: 25, mends: 0.35, pace: 1.35, says: 'Your first humans, telling the droids what to do.' },
+  { id: 'droids', name: 'Basic bots', wage: 0, mends: 0, pace: 1, says: 'Three rebuilt pit bots. Free to run, in no hurry.' },
+  { id: 'tuned', name: 'Tuned bots', wage: 10, mends: 0.2, pace: 1.15, says: 'Newer bots that patch the worst of it before you ask.' },
+  { id: 'mechanics', name: 'Two mechanics and bots', wage: 25, mends: 0.35, pace: 1.35, says: 'Your first humans, telling the bots what to do.' },
   { id: 'full', name: 'Full human crew', wage: 55, mends: 0.5, pace: 1.6, says: 'Six people who have done this before.' },
   { id: 'top', name: 'Top crew', wage: 100, mends: 0.65, pace: 1.9, says: 'The best hands in the pit lane, and they know it.' },
 ];

@@ -20,6 +20,7 @@
  *                          of [samples past the lip, [lateral offsets]]. Each leaves a narrow way round.
  *                          launch: how much harder than a normal ramp it throws a pod up (the stadium's big
  *                          ramps, built taller and steeper to match)
+ *                          back: samples to put the lip before that (reverse.js; a fault's near edge too)
  *   faults                 cracks across the whole open ground that no pod can drive over: { route, at, span,
  *                          ramps }. at: fraction along the route where the near edge is; span: how wide the
  *                          crack is (units). ramps: [lateral, half width] the race organisers have laid across it,
@@ -74,7 +75,10 @@
  *
  * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
  * across them: no walls, and pods can drive straight over. Ramps just before one let pods jump it.
+ *
+ * reversed() (reverse.js) turns a track round to make another one: they are below the list of TRACKS.
  */
+import { reversed } from './reverse.js';
 
 /** Rubble rows that leave the left side open; mirror the laterals to leave the right side open. */
 const RUBBLE_LEFT_OPEN = [[5, [-11, -5.5, 0, 5.5, 11, 16.5]], [6, [-12.5, -7, -1.5, 4, 9.5, 15]]];
@@ -234,7 +238,7 @@ export const TRACKS = [
     kinds: ['all-rounder'],
     style: 'canyon',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Desert Canyon',
+    name: 'Desert Grounds',
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
     halfWidth: 24,
     dryLapSeconds: 45,
@@ -265,7 +269,7 @@ export const TRACKS = [
     kinds: ['technical', 'heat'],
     style: 'canyon',
     music: 'foundry',      // playlist in public/music/playlist.json
-    name: 'Foundry Canyon',
+    name: 'Foundry Grounds',
     blurb: 'Mining gorge: tight bends, two jumps, an old mine tunnel, and slag pools that cook your engines.',
     halfWidth: 18,
     // Opened out where six pods bunch up: the start and first bend, both jumps and the bends after the first of
@@ -308,7 +312,7 @@ export const TRACKS = [
     kinds: ['speed', 'long-haul'],
     style: 'berms',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Salt Flats',
+    name: 'Salt Flats Grounds',
     blurb: 'Wide open lake bed: long straights and fast sweepers. Speed is cheap, fuel is not.',
     halfWidth: 26,
     dryLapSeconds: 64,
@@ -375,7 +379,7 @@ export const TRACKS = [
     style: 'stadium',
     music: 'stadium',      // playlist in public/music/playlist.json
     name: 'Leapfrog Stadium',
-    blurb: 'The circuit crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
+    blurb: 'The course crosses itself three times. Big ramps throw you over the traffic; come up short and you land in it.',
     halfWidth: 18,
     dryLapSeconds: 56,
     controlPoints: layout([80, -75.1], 0, [
@@ -403,7 +407,7 @@ export const TRACKS = [
     kinds: ['endurance', 'hazard'],
     style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
-    name: 'Wreckers Basin',
+    name: 'Wreckers Grounds',
     blurb: 'Open course across a wide basin: follow the road, cut the corners at your peril. Pit lane, two jumps, the Rattler Ravine.',
     halfWidth: 24,
     laps: 4,
@@ -602,7 +606,7 @@ export const TRACKS = [
     style: 'open-course',
     music: 'desert',      // playlist in public/music/playlist.json
     name: 'Badlands Marathon',
-    blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the pod down, so what you save is what gets you home.',
+    blurb: 'Four huge laps of open badlands on one load of fuel, with no pits. The ground wears the frame down, so what you save is what gets you home.',
     halfWidth: 28,
     laps: 4,
     fuelLoad: 2.5,
@@ -653,7 +657,7 @@ export const TRACKS = [
     kinds: ['sprint'],
     style: 'point-to-point',
     music: 'flats',      // playlist in public/music/playlist.json
-    name: 'Salt Flat Sprint',
+    name: 'Salt Flat Bolt',
     blurb: 'Point to point down the lake bed, six abreast. A few gentle kinks, a speed trap at the finish.',
     open: true,
     laps: 1,
@@ -770,6 +774,84 @@ export const TRACKS = [
   },
 ];
 
+/** The entries of a turned track's list, without those at these lap fractions. */
+const without = (list, ...fractions) => list.filter(([f]) => !fractions.some((x) => Math.abs(f - x) < 0.002));
+/** A ramp moved to somewhere else along its route. */
+const moved = (ramp, at) => ({ ...ramp, at, back: 0 });
+
+/**
+ * Tracks run the other way round (reverse.js), each a track in its own right with its own name, times and records.
+ * reverseOf is the track it was made from. Only those that are a different race that way are here:
+ *   The two stadiums are symmetrical, so backwards they are the same laps in a mirror
+ *   Mirror Lake is flat out either way round
+ *   Salt Dash is a straight line, and Salt Flat Bolt and the Slag Run have the same few gentle bends from either end
+ *
+ * What had to change on the ground is given with each: a jump that would now land in a bend, a rock on the new way out of one.
+ */
+TRACKS.push(...[
+  reversed(trackDef('desert'), {
+    id: 'gully', name: 'Gully Grounds', dryLapSeconds: 45,
+    blurb: 'Up the canyon instead of down it. The Gully is now a climb out of a long bend, and the first jump comes before you have settled in.',
+  }, (t) => ({
+    // The far jump moved up the straight, so that pods are down before the long bend round to the Gully, and no pillar where the first one lands.
+    ramps: t.ramps.map((r, i) => (i === 0 ? moved(r, 0.508) : r)),
+    obstacles: without(t.obstacles, 0.14),
+  })),
+  reversed(trackDef('foundry'), {
+    id: 'tailings', name: 'Tailings Grounds', dryLapSeconds: 49,
+    blurb: 'The foundry gorge from the tailings end. A jump down the opening straight, slag pools in the middle of the lap, and the old mine tunnel to skip the last of the twists.',
+  }, (t) => ({
+    // Both jumps moved back up their straights, and the pillar on the way out of the bends after the first one is gone.
+    ramps: t.ramps.map((r, i) => moved(r, [0.502, 0.086][i])),
+    obstacles: without(t.obstacles, 0.215),
+  })),
+  reversed(trackDef('flats'), {
+    id: 'crustbreak', name: 'Crustbreak Grounds', dryLapSeconds: 64,
+    blurb: 'Round the lake bed against the wind. The pressure ridge comes at full speed, and the Crust Cut is right after it.',
+  }),
+  reversed(trackDef('basin'), {
+    id: 'rattler', name: 'Rattler Grounds', dryLapSeconds: 62,
+    blurb: 'Open course, ravine first: go for the Rattler while the field is still bunched up, then find a ramp over the fault. Pit lane at the end of the lap.',
+  }, (t) => ({
+    // The weave between the spires crossed the mouth of the ravine, so it is a plain run here, without the three spires in it.
+    course: [[0, 0, 22]],
+    obstacles: without(t.obstacles, 0.155, 0.205).filter(([f, lateral]) => !(Math.abs(f - 0.18) < 0.002 && lateral === 3))
+      // One that stood at the edge of the way out of the jump, moved back from it.
+      .map(([f, lateral, radius]) => (Math.abs(f - 0.51) < 0.002 ? [f, 38, radius] : [f, lateral, radius])),
+    wrecks: without(t.wrecks, 0.14),
+    // The ravine has a mouth of its own at this end, that peels off along the course instead of turning sharply out of it.
+    shortcuts: t.shortcuts.map((s) => ({ ...s, from: 0.0973, via: [[-532, -282], [-566, -212], [-588, -125], ...s.via.slice(1)],
+      walls: [[0, 14, 14], [0.16, 14, 16], [0.24, 14, 26], [0.36, 14, 26], [0.44, 14, 14], [0.58, 14, 14], [0.66, 14, 20], [0.74, 14, 20], [0.8, 14, 14], [1, 14, 14]] })),
+    // The same crack in the ground, but further along a longer ravine.
+    faults: t.faults.map((f) => (f.route ? { ...f, at: 0.5585, back: 0 } : f)),
+  })),
+  reversed(trackDef('mesa'), {
+    id: 'smugglers', name: "Smuggler's Grounds", dryLapSeconds: 104,
+    blurb: "Three long laps home through mesa country on one load of fuel. The Smuggler's Cut is at the end of the lap now, when you know if you need it.",
+  }),
+  reversed(trackDef('smelter'), {
+    id: 'backdraft', name: 'Backdraft Grounds', dryLapSeconds: 44,
+    blurb: 'The old smelters from the far side. The hot stretches come in a new order, and the furnace vents wait past bends you have to learn again.',
+  }),
+  reversed(trackDef('rockfall'), {
+    id: 'landslide', name: 'Landslide Grounds', dryLapSeconds: 60,
+    blurb: 'Back down the pass: falling rock first, a jump straight after it, and rock gardens where you want to run wide out of the bends.',
+  }),
+  reversed(trackDef('badlands'), {
+    id: 'dry-river', name: 'Dry River Grounds', dryLapSeconds: 119,
+    blurb: 'Four huge laps of the badlands from the other side, on one load of fuel. The last jump over the river bed is close to the line, when you have the least left to give.',
+  }),
+  reversed(trackDef('canyon-dash'), {
+    id: 'switchback', name: 'Switchback Dash', dryLapSeconds: 46,
+    blurb: 'Six abreast down a long straight, then a canyon that hardly stops bending until the line is in sight. Get there first.',
+    // Wide where the grid is, which is at the other end now.
+    walls: [[0, 29, 29], [0.07, 29, 29], [0.11, 22, 22], [1, 22, 22]],
+  }, (t) => ({
+    // The last straight runs on past where the grid used to be, so that the finish isn't in the last bend.
+    controlPoints: [...t.controlPoints, [-1600, 0], [-1700, 0], [-1800, 0]],
+  })),
+]);
+
 /**
  * The flying school: where the flying lesson and its first race are (client/flightLesson.js). Wide and smooth, with a long
  * straight, bends both ways and nothing to hit. It is not one of the TRACKS, so no menu, cup or season has it.
@@ -780,7 +862,7 @@ export const SCHOOL_TRACK = {
   style: 'berms',
   music: 'desert',      // playlist in public/music/playlist.json
   name: 'Flying School',
-  blurb: 'A wide, easy circuit to learn on.',
+  blurb: 'A wide, easy course to learn on.',
   halfWidth: 32,
   laps: 2,
   dryLapSeconds: 40,
@@ -799,7 +881,9 @@ export const SCHOOL_TRACK = {
 export const DEFAULT_TRACK = 'desert';
 /** Is this a sprint (point to point, one run) rather than a circuit? */
 export const isSprint = (def) => !!def?.kinds?.includes('sprint');
-/** A track's tags in words, e.g. 'Technical + Heat · Canyon'. */
-export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}`;
-export const trackDef = (id) => TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK);
+/** A track's tags in words, e.g. 'Technical + Heat · Canyon', and the track it is the reverse of. */
+export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
+export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
+/** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
+export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

@@ -40,7 +40,8 @@ export class CrashLanding {
     if (!this.pieces) this.begin(pod, heights);
     if (pod.coasting) this.touch = pod.touchSpeed;
     const touch = Math.min(this.touch ?? pod.speed, this.from - 0.01);
-    const way = (this.from - pod.speed) / Math.max(0.01, this.from - touch);     // 0 as the engines die, 1 at touchdown
+    // 0 as the engines die, 1 at touchdown. One that dies standing still has no way to go: it drops at once.
+    const way = this.from - touch < 0.5 && !pod.coasting ? 2 : (this.from - pod.speed) / Math.max(0.01, this.from - touch);
     this.pieces.forEach((p, i) => {
       const rest = this.rest[i];
       if (!p.down) {

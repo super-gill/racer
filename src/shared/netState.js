@@ -44,6 +44,7 @@ const PHASES = ['countdown', 'racing', 'finished'];
 const ENGINE_FIELDS = ['heat', 'flameout', 'spool', 'power', 'reverser', 'afterburner', 'thrust', 'integrity'];
 const FLAP_FIELDS = ['flapPos', 'flapSensed'];   // per engine, packed last so the older fields keep their places
 const AERO_FIELDS = ['wash', 'smoke', 'stall', 'airBrake'];   // per engine (aero.js), packed after everything older
+const GIVE_PARTS = ['engineL', 'engineR', 'cockpit'];   // pod.give (podGive.js)
 const PIT_PHASES = ['stopping', 'service', 'done'];   // pod.pit.phase (pits.js)
 
 /** Rounds to 3 decimals, enough for drawing, and keeps the JSON short. Infinity (crash timers) becomes null. */
@@ -80,6 +81,7 @@ export function packPod(pod) {
     r3(pod.rough ?? 0), r3(pod.penalty ?? 0), pod.gatesMissed ?? 0, pod.pitStops ?? 0,
     pod.pit ? PIT_PHASES.indexOf(pod.pit.phase) : -1, r3(pod.pit?.time ?? 0), r3(pod.pit?.total ?? 0),
     r3(pod.water), r3(pod.waterFlow), r3(pod.touchSpeed), r3(pod.fuelLean),
+    ...GIVE_PARTS.map((p) => r3(pod.give[p].y)), r3(pod.kick.caught), r3(pod.kick.rest), pod.kick.among ? 1 : 0,
   ];
 }
 
@@ -120,7 +122,12 @@ export function unpackPod(pod, a) {
   pod.water = a[i++] ?? 0; pod.waterFlow = a[i++] ?? 0;
   pod.touchSpeed = a[i++] ?? Infinity;
   pod.fuelLean = a[i++] ?? 0;
+  for (const p of GIVE_PARTS) pod.give[p].y = a[i++] ?? 0;
+  pod.kick.caught = a[i++] ?? 0; pod.kick.rest = a[i++] ?? 0; pod.kick.among = a[i++] === 1;
 }
+
+/** Where pod.give starts in a packed pod, counted from its end. */
+const GIVE_FROM_END = 6;
 
 /** Between two packed states a pod slides, but not across a jump this big (units): that is a respawn. */
 const TELEPORT = 25;
@@ -134,6 +141,7 @@ export function blendPod(pod, a, b, k) {
   // Velocity, spin and acceleration too: the bank, pitch and pod rig read them every frame.
   pod.vx = mix(4); pod.vy = mix(5); pod.angVel = mix(6); pod.forwardAccel = mix(7);
   pod.z = mix(8);                                     // height in a jump
+  GIVE_PARTS.forEach((p, i) => { pod.give[p].y = mix(a.length - GIVE_FROM_END + i); });
 }
 
 /** A simulation event with pod references replaced by pod ids. */

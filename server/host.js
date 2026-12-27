@@ -1,5 +1,5 @@
 /**
- * The pod racer host: a small, dependency-free web server that serves the game and the Pod
+ * The game's host: a small, dependency-free web server that serves the game and the Pod
  * Workshop to this computer's browser. With lan it answers the whole local network, and runs the LAN
  * race room (lanRace.js) at /ws.
  *

@@ -9,7 +9,7 @@
  * Visual only, like podRig.js: it reads the pod and its model, and never changes the race.
  */
 import * as THREE from 'three';
-import { camera } from './scene.js';
+import { camera, drawFrom } from './scene.js';
 import { particles } from './effects.js';
 import { tuning } from '../shared/tuning.js';
 import { audio } from './audio.js';
@@ -18,7 +18,6 @@ import { dash, dressDash, updateDash } from './dashboard.js';
 
 export const COCKPIT_FOV = 70;
 const NEAR = 0.3;                // the lens sits this close to the dashboard; the other cameras use OUTSIDE_NEAR
-const OUTSIDE_NEAR = camera.near;
 const SWAY = 0.35;               // share of the cockpit's swing the view turns and leans with
 const MAX_LEAN = 0.35;           // radians: the view's lean eases off towards this, so a hard turn doesn't tip the horizon right over
 const DASH_SWAY = 0.25;          // share of the rest the dashboard leans with, so it stirs in front of you
@@ -46,8 +45,7 @@ function sitIn(podView) {
   dash.visible = !!inside;
   audio.openAir = false;                   // the dashboard says so while you are in it, if the window is out
   document.body.classList.toggle('in-cockpit', !!inside);   // game.css: the race display on the page makes way
-  camera.near = inside ? NEAR : OUTSIDE_NEAR;
-  camera.updateProjectionMatrix();
+  drawFrom(inside ? NEAR : null);
   particles.setView(inside ? COCKPIT_FOV : null, inside ? CLEAR_AIR : 0);
 }
 

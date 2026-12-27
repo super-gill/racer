@@ -9,14 +9,11 @@ import { alarms } from './alarms.js';
 import { music } from './music.js';
 import { takePressed } from './input.js';
 import { toggleReady } from './lobby.js';
-import { loadCareer, saveCareer } from './careerStore.js';
-import { fixEverything } from '../shared/garage.js';
 import { menuKeys, menuPage } from './menu.js';
 import { hangarKeys } from './hangar.js';
 import { $ } from './dom.js';
 import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
-import { showCupRepairs } from './careerRace.js';
 import { raceAgain, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
 import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
@@ -42,13 +39,9 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
-    if (pressed.has('KeyR') && !isOver(client.tournament) && client.season && client.careerPod !== 'loaner') {
-      const c = loadCareer(), result = fixEverything(c);
-      if (result.ok) saveCareer(c);
-      showCupRepairs(result.text);
-    }
     if (pressed.has('Escape') && client.season) { leaveRace(); return; }
-    if (pressed.has('Enter')) { if (isOver(client.tournament)) leaveRace(); else startTournamentRace(); }
+    // Between a championship's races you go by the road garage. A practice cup goes straight on.
+    if (pressed.has('Enter')) { if (isOver(client.tournament) || client.season) leaveRace(); else startTournamentRace(); }
     return;
   }
   if (lessonAsking()) {
@@ -60,7 +53,7 @@ export function handleCommands() {
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
-    if (pressed.has('KeyR')) toast(client.season ? 'No restarts in a ranked race' : 'No restarts in a tournament');
+    if (pressed.has('KeyR')) toast(client.season ? 'No restarts in a career race' : 'No restarts in a tournament');
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
