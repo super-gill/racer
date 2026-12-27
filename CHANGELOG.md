@@ -5,6 +5,18 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.105.0] - 2026-12-27
+
+### Changed
+- **Turning on the engines with a controller is much calmer.** Easing a stick back now turns harder evenly all the way, on every frame
+- Twin sticks, raw: a stick eased 20% turned the stock frame at 32 degrees a second and now turns it at 10; halfway was 100 and is 35. The easing engine is kept higher in its revs, so it answers quicker when you straighten up
+- Steadied layouts: the turn starts sooner and no longer bunches up at the end of the travel. One stick in the middle is three quarters of full steering
+- Pull a stick past the middle (or hold its bumper on Twin triggers) to turn harder, for a hairpin
+- The computer pilots, the engines and the other controls are as they were
+
+### Added
+- Two sliders in the tuning panel under Controller, for how hard one stick in the middle turns: one for the steadied layouts, one for raw
+
 ## [0.104.1] - 2026-12-27
 
 ### Fixed

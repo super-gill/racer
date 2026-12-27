@@ -114,7 +114,7 @@ function stepSimulation(dt) {
 /** The steering panel for a controller: the same one as the mouse's, showing how far apart the engines' levers are. */
 function padPanel() {
   const wheel = padWheel(mouse.rate);
-  return wheel && { ...wheel, rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: tuning.padMatchBand, locked: true, paused: client.paused };
+  return wheel && { ...wheel, rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), locked: true, paused: client.paused };
 }
 
 function frame(now) {

@@ -3,17 +3,18 @@
  *
  * Four layouts, on the touchpad during a race or on the Settings page:
  *   sticks    each stick is an engine's lever. The assist works the engines to turn as hard as the sticks are apart
- *   raw       the same sticks straight onto the levers, with no help at all
+ *   raw       the sticks work the levers with nothing catching the spin: only the difference in push is evened out (rawLevers)
  *   triggers  L2 and R2 are the engines, L1 and R1 throw one into reverse. Steadied, like sticks
  *   hands     sticks, with an afterburner and cooling vents for each engine to work by hand
  *
- * Unlike the keys, a stick or trigger IS the lever: let go and it goes back to idle. The input it makes is
+ * Unlike the keys, a stick or trigger IS the lever: let go and it goes back. The input it makes is
  * read in shared/levers.js ('sticks' and 'sticksRaw'), so it works the same solo and in a LAN race.
  *
  * Browsers only let a page read a pad, once a frame (pollPad); there are no button events.
  */
 import { tuning } from '../shared/tuning.js';
-import { clamp } from '../shared/utils.js';
+import { pushAt, leverFor } from '../shared/physics.js';
+import { clamp, lerp } from '../shared/utils.js';
 import { storage } from './storage.js';
 import { steerLimit, steerTravel } from './steerRate.js';
 
@@ -28,9 +29,9 @@ export const PAD_LAYOUTS = ['sticks', 'raw', 'triggers', 'hands'];
 export const PAD_LAYOUT_NAMES = { sticks: 'Twin sticks', raw: 'Twin sticks, raw', triggers: 'Twin triggers', hands: 'Twin sticks, all by hand' };
 const STICK_BUTTONS = 'L2 and R2 open that engine\'s air brake: one swings you round it with both engines still at full, both slow you down. Hold R1 for the afterburner, L1 slide catch, press R3 for water.';
 export const PAD_LAYOUT_NOTES = {
-  sticks: `Each stick is one engine: forward is thrust, back is reverse. Ease one back to turn that way, and the assist catches the spin. ${STICK_BUTTONS}`,
-  raw: `Each stick is one engine with nothing in between: you catch every spin yourself. Hardest to steer. ${STICK_BUTTONS}`,
-  triggers: 'L2 and R2 are the engines: ease one off to turn that way, and the assist catches the spin. L1 and R1 put that engine in reverse, both to brake. Cross afterburner, Square air brakes, Circle slide catch, Triangle water.',
+  sticks: `Each stick is one engine: forward is thrust, back is reverse. Ease one back to turn that way, pull it past the middle to turn harder, and the assist catches the spin. ${STICK_BUTTONS}`,
+  raw: `Each stick is one engine and nothing catches the spin for you: ease one back to turn that way, and pull it past the middle to turn harder. Hardest to steer. ${STICK_BUTTONS}`,
+  triggers: 'L2 and R2 are the engines: ease one off to turn that way, and the assist catches the spin. L1 and R1 put that engine in reverse: one to turn harder, both to brake. Cross afterburner, Square air brakes, Circle slide catch, Triangle water.',
   hands: 'Twin sticks, and you work each engine\'s afterburner and cooling vents yourself: a lot to do at once. Press a stick in to light that engine\'s afterburner; press again or ease it back to put it out. L1 and R1 hold that engine\'s vents open, L2 and R2 its air brake. Circle slide catch, Cross water on or off, Square vents by hand or automatic.',
 };
 /** The button that does each job, by layout. The thumbs stay on the sticks, so what is needed while steering is on the
@@ -129,15 +130,37 @@ export function stickLever(y) {
   return far <= dead ? 0 : -Math.sign(y) * Math.min(1, (far - dead) / (1 - dead - STICK_EDGE));
 }
 
+/** How far apart the levers are for all the turn there is, steadied: one at full, the other this much less 1 into reverse. */
+const FULL_TURN = 1.6;
+
 /**
  * How hard to turn, -1 to 1, for two levers this far apart: right if the left one is ahead. Two thumbs never match
- * exactly, so a small difference (padMatchBand) counts as straight on; from there a lever at full and the other at idle
- * is full steering. rate: the steering amount (steerRate.js).
+ * exactly, so a small difference (padMatchBand) counts as straight on. A lever at full and the other at idle is most of
+ * full steering (padIdleTurn), spread over the whole of the stick's travel so that no part of it bites; the rest comes
+ * from pulling that one into reverse, all of it by FULL_TURN apart. rate: the steering amount (steerRate.js).
  */
 export function padSteer(left, right, rate = 1) {
   const band = clamp(tuning.padMatchBand, 0, 0.9), apart = left - right;
-  const amount = clamp((Math.abs(apart) - band) / (1 - band), 0, 1);
-  return Math.sign(apart) * steerLimit(rate) * Math.min(1, amount ** tuning.padCurve * steerTravel(rate));
+  const amount = clamp((Math.abs(apart) - band) / (1 - band), 0, 1) ** tuning.padCurve;
+  const past = clamp((Math.abs(apart) - 1) / (FULL_TURN - 1), 0, 1);
+  return Math.sign(apart) * steerLimit(rate) * Math.min(1, lerp(tuning.padIdleTurn * amount, 1, past) * steerTravel(rate));
+}
+
+/**
+ * Two sticks as levers for the raw layout, [left, right]. The further forward is its engine's lever as it stands. An engine's
+ * push falls away steeply as its lever comes back, so straight onto the levers the first fifth of the travel already turned a
+ * frame hard, and there was no holding it. So the other lever is set to make the difference in PUSH grow evenly with how far
+ * apart the sticks are: padRawTurn of one engine's by the time it is in the middle. That also keeps its revs up, where it
+ * answers quickest. Past the middle the rest of the push comes off just as evenly, then it goes into reverse, for a hairpin.
+ * With neither stick forward they are the levers.
+ */
+export function rawLevers(left, right) {
+  const top = Math.max(left, right), low = Math.min(left, right);
+  if (top <= 0 || left === right) return [left, right];
+  const push = Math.max(0, pushAt(top) - tuning.padRawTurn * (top - Math.max(0, low)));
+  const idleAt = (FULL_TURN - 1) * top;       // how far past the middle its push has all come off
+  const lever = low >= 0 ? Math.max(low, leverFor(push)) : -low < idleAt ? leverFor(push * (1 + low / idleAt)) : (low + idleAt) / (1 - idleAt);
+  return left > right ? [left, lever] : [lever, right];
 }
 
 /** A trigger from 0 to 1, with a little slack at both ends. */
@@ -154,7 +177,7 @@ const tidy = (v) => Math.round(v * 100) / 100;
 
 /** The driving part of the raw input (input.js), all idle with no pad connected. */
 export function readPad(rate) {
-  const [left, right] = levers(), jobs = JOBS[layout], raw = layout === 'raw', sticks = layout !== 'triggers', hands = layout === 'hands', byHand = ventsByHand();
+  const raw = layout === 'raw', [left, right] = raw ? rawLevers(...levers()) : levers(), jobs = JOBS[layout], sticks = layout !== 'triggers', hands = layout === 'hands', byHand = ventsByHand();
   return {
     mode: raw ? 'sticksRaw' : 'sticks',
     leverL: tidy(left), leverR: tidy(right),
@@ -168,11 +191,11 @@ export function readPad(rate) {
   };
 }
 
-/** For the steering panel over the speed: how far apart the levers are, and the turn that asks for. null: raw has none. */
+/** For the steering panel over the speed: how far apart the levers are, the turn that asks for and the straight-on band. null: raw has none. */
 export function padWheel(rate) {
   if (layout === 'raw') return null;
   const [left, right] = levers();
-  return { wheel: clamp(left - right, -1, 1), balance: padSteer(left, right, rate) };
+  return { wheel: clamp((left - right) / FULL_TURN, -1, 1), balance: padSteer(left, right, rate), dead: tuning.padMatchBand / FULL_TURN };
 }
 
 /** Both sticks for getting about on foot and scrolling: -1 to 1 each way, gentle near the middle. Up is positive. */

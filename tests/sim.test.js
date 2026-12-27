@@ -12,6 +12,7 @@ import { FIXED_DT, LAPS, SAMPLE_SPACING } from '../src/shared/config.js';
 import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
+import { FRAMES } from '../src/shared/tryOuts.js';
 import { formatTime, seededRandom } from '../src/shared/utils.js';
 import { Pod } from '../src/shared/pod.js';
 import { podMass } from '../src/shared/podMass.js';
@@ -34,7 +35,7 @@ import { shapeStats } from '../src/shared/shapes.js';
 import { KITS, KITBASHES, PROTOTYPES, FORMULA, hullOf, makerOfBody } from '../src/shared/kitbash.js';
 import { MIX, kindOf, machinesIn } from '../src/shared/machines.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
-import { stickLever, padSteer } from '../src/client/gamepad.js';
+import { stickLever, padSteer, rawLevers } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { PointSteer, pointBalance, KeySteer } from '../src/client/steadySteer.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
@@ -244,11 +245,11 @@ function steeringChecks() {
 
   // Controller: sticks as a thumb holds them (never quite matched, never quite to the end), y up being -1.
   const padIn = (mode, ly, ry, more = {}) => {
-    const leverL = stickLever(ly), leverR = stickLever(ry);
+    const sticks = [stickLever(ly), stickLever(ry)], [leverL, leverR] = mode === 'sticksRaw' ? rawLevers(...sticks) : sticks;
     return { ...keys(mode, 0), leverL, leverR, balance: mode === 'sticks' ? padSteer(leverL, leverR) : 0, ...more };
   };
-  const padDrive = (mode, phases) => {
-    const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} });
+  const padDrive = (mode, phases, spec = PRESETS['Redline Special']) => {
+    const pod = new Pod({ id: 0, name: 'test', spec, color: 0, ai: {} });
     return phases.map(([seconds, ly, ry, more]) => {
       let turned = 0, lit = 0;
       for (let t = 0; t < seconds; t += FIXED_DT) {
@@ -266,7 +267,7 @@ function steeringChecks() {
   const [, right, after] = padDrive('sticks', [[4, -1, -1], [0.4, -1, 0], [3, -1, -1]]);
   const [, rawRight, rawAfter] = padDrive('sticksRaw', [[4, -1, -1], [0.4, -1, 0], [3, -1, -1]]);
   console.log(`  controller: right stick back for 0.4 s, steadied turns ${deg(right.turned)} then ${deg(after.turned)} more, raw ${deg(rawRight.turned)} then ${deg(rawAfter.turned)}`);
-  if (!(right.turned > 0.1 && rawRight.turned > 0.1)) errors.push('controller: easing the right stick back does not turn right');
+  if (!(right.turned > 0.1 && rawRight.turned > 0.05)) errors.push('controller: easing the right stick back does not turn right');
   if (!(Math.abs(after.turned) < 0.45 && Math.abs(after.turned) < Math.abs(rawAfter.turned))) errors.push(`controller: steadied sticks turn on ${deg(after.turned)}, raw ${deg(rawAfter.turned)}`);
   for (const mode of ['sticks', 'sticksRaw']) {
     const [fast, braked] = padDrive(mode, [[5, -1, -1], [1.5, 1, 1]]);
@@ -274,6 +275,21 @@ function steeringChecks() {
     const [, loose] = padDrive(mode, [[4, -1, -1], [2, 0, 0]]), [, caught] = padDrive(mode, [[4, -1, -1], [1, -1, 0, { slideCatch: true }]]);
     if (!(loose.speed < fast.speed)) errors.push(`controller, ${mode}: letting go does not drop to idle`);
     if (!(Math.abs(caught.turned) < 0.05)) errors.push(`controller, ${mode}: slide catch still steers (${deg(caught.turned)})`);
+  }
+  // Turning on the engines: easing a stick back turns harder evenly all the way, on light frames and heavy ones, so no part of
+  // the travel bites. Pulled right back it still turns hard enough for a hairpin.
+  for (const name of ['Redline Special', 'Caravan', 'Citadel', 'Stiletto']) for (const mode of ['sticks', 'sticksRaw']) {
+    const turn = (ry) => padDrive(mode, [[4, -1, -1], [2, -1, ry]], FRAMES[name])[1].rate * 180 / Math.PI;
+    const [little, half, middle, back] = [-0.8, -0.5, 0, 1].map(turn), steps = [-0.9, -0.7, -0.5, -0.3, -0.1].map(turn);
+    console.log(`  ${name}, ${mode}: right stick eased 20% turns ${little.toFixed(0)} deg/s, 50% ${half.toFixed(0)}, in the middle ${middle.toFixed(0)}, right back ${back.toFixed(0)}`);
+    if (!(little < 15 && half > 12 && half < 50 && middle > 45 && middle < 100)) errors.push(`controller, ${name}, ${mode}: turns ${little.toFixed(0)}, ${half.toFixed(0)} and ${middle.toFixed(0)} deg/s at 20%, 50% and all of the way to the middle`);
+    if (!(back > 78 && back > middle)) errors.push(`controller, ${name}, ${mode}: pulled right back only turns ${back.toFixed(0)} deg/s, in the middle ${middle.toFixed(0)}`);
+    for (let i = 1; i < steps.length; i++) if (!(steps[i] - steps[i - 1] > 0 && steps[i] - steps[i - 1] < 25)) errors.push(`controller, ${name}, ${mode}: one fifth of the stick adds ${(steps[i] - steps[i - 1]).toFixed(0)} deg/s`);
+  }
+  // Raw: the leading stick is its engine's lever, the other never jumps, both back is reverse, and mirrored it is the same.
+  for (let l = -1; l <= 1; l += 0.05) for (let r = -1; r <= 1; r += 0.05) {
+    const [a, b] = rawLevers(l, r), [c, d] = rawLevers(r, l), [, near] = rawLevers(l, r - 0.001);
+    if (Math.abs(a - d) > 1e-9 || Math.abs(b - c) > 1e-9 || Math.abs(Math.max(a, b) - Math.max(l, r)) > 1e-9 || Math.min(a, b) < Math.min(l, r) - 1e-9 || (l > r && Math.abs(near - b) > 0.03)) { errors.push(`raw sticks at ${l.toFixed(2)}, ${r.toFixed(2)} give levers ${a.toFixed(2)}, ${b.toFixed(2)}`); break; }
   }
   // One engine's air brake: a turn towards that side with the afterburner still lit and both levers at full, that
   // stops when it is let go. Both at once only slow the pod, and a pod with none fitted doesn't turn.
