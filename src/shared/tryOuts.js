@@ -14,7 +14,15 @@ const RUNG = 570;
 /** The kitbashes, from the bluntest to the roundest, and what they are called here. */
 const ROUGH = { homestead: 'Caravan', bunker: 'Gun Bunker', avalanche: 'Dump Truck', convoy: 'Lorry', jumbo: 'Jumbo Jet' };
 
-const build = (/** @type {string} */ kit) => sanitizeSpec({ kit, parts: rivalParts(kit, RUNG), rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED])),
+/**
+ * A rival's build, with air brakes whatever the rival does. Some rivals race without, as they are lightest: but then
+ * the triggers do nothing, there is no slide catch, and every bend has to be steered on the engines alone.
+ */
+const partsFor = (/** @type {string} */ kit) => {
+  const parts = rivalParts(kit, RUNG);
+  return parts.airBrakes === 'none' ? { ...parts, airBrakes: 'petals' } : parts;
+};
+const build = (/** @type {string} */ kit) => sanitizeSpec({ kit, parts: partsFor(kit), rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED])),
   livery: KITS[kit].livery ?? RACERS.find((r) => r.kit === kit)?.paint });
 const group = (/** @type {Record<string, string>} */ names) => Object.fromEntries(Object.entries(names).map(([kit, name]) => [name, build(kit)]));
 const names = (/** @type {Record<string, any>} */ list) => Object.fromEntries(Object.entries(list).map(([id, { name }]) => [id, name]));
