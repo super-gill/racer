@@ -5,10 +5,25 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.103.1] - 2026-12-27
+## [0.104.1] - 2026-12-27
 
 ### Fixed
 - **Every kitbash, prototype and formula frame you can try without a career now has air brakes.** The Caravan, Dump Truck, Lorry, Mole, Sidecar, Box Kite, Lantern and Hearsay had none, so the air brake triggers and the slide catch did nothing and every bend had to be steered on the engines, which bite harder
+
+## [0.104.0] - 2026-12-26
+
+### Added
+- **Seventeen more road machines, from eight makers.** Mabbott's Regular and Half Day, Redline's Bonus and Alibi, Wintermere's Weekday, Nettle's Fidget and Elope, Sixpenny's Errand and Ticket, Tuckwell & Daughter's Doorstep and Outing, Eisling's Sabbatical, Verdict and Quorum, and Fairweather's Odd Job, Seaside and Detour. They cost from 1,740 to 4,720 cr, and their engines come in their makers' own cowls
+- They are cabins on tethers, not cars: no grilles, indicators, number plates, exhausts, bumpers or steering wheels. They have a lid over the luggage in the nose, eyes for the tethers, skids to stand on and a lever for each engine. Only the engines have intakes
+- **Touring,** a class for the ones that race in their own shell: no race bodywork, so racing systems are where there is no way back
+- A cup for every machine, Sunday Sport for the quicker road machines, and the Touring Trophy
+- `node tools/new-machines.mjs` makes a road machine from one short description: its bodies, weight, drag, price, cup and rivals. Computer pilots then fly every version, anything that isn't as quick as it rates is flagged, and it makes picture sheets to approve it by
+
+### Changed
+- The Sunday Cup has a limit of 476, so nobody turns up in an Alibi
+- The GT Trophy is for every GT, not only Weekenders
+- The Weekender loses its grille, bumpers, exhausts and wheel to match, and gains skids and a luggage lid
+- The road cups page shows the events your machines open, and lists the rest below
 
 ## [0.103.0] - 2026-12-26
 

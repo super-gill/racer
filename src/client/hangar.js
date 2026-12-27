@@ -41,9 +41,9 @@ import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopP
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isBodySlot } from '../shared/legends.js';
-import { MODELS, modelOf } from '../shared/roadMachines.js';
+import { modelOf } from '../shared/roadMachines.js';
 import { roadMachines, hasModel, restorePrice, restore } from '../shared/roadWork.js';
-import { SPECIALS } from '../shared/specials.js';
+import { SPECIALS, keyTo } from '../shared/specials.js';
 import { benchPage, benchActions, benchDraft, benchHead, benchPieces, benchSound, openBench, nameEngine } from './engineBench.js';
 import * as benchView from './benchView.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
@@ -475,18 +475,21 @@ function calendarPage() {
 /** The events that road machines open (specials.js): what each lets in, what it pays, and the way in. */
 function specialPage() {
   const s = career.season;
-  const cards = SPECIALS.map(({ id, name, blurb, opens, rule, limit, tracks, fee, win, prize }) => {
-    const open = hasModel(career, opens), state = specialState(s, id), why = specialTrouble(career, id);
-    const checks = open && state === 'open' ? entryChecks(garageSpec(career), specialEntry(id)) : [], can = checks.length && checks.every(({ ok }) => ok);
+  const [yours, shut] = [true, false].map((open) => SPECIALS.filter((e) => hasModel(career, e.opens) === open));
+  const cards = yours.map(({ id, name, blurb, rule, limit, tracks, fee, win, prize }) => {
+    const state = specialState(s, id), why = specialTrouble(career, id);
+    const checks = state === 'open' ? entryChecks(garageSpec(career), specialEntry(id)) : [], can = checks.length && checks.every(({ ok }) => ok);
     return `<div class="card-part${state === 'next' ? ' fitted' : ''}"><div class="part-name">${escapeHtml(name)}</div><div class="sub">${escapeHtml(blurb)}</div>
       <div><b>${escapeHtml(rule.text)}</b>${limit ? ` Rating ${limit} or less.` : ''}</div>
       <div class="sub">${escapeHtml(tracks.map((t) => trackDef(t).name).join(', '))}</div>
       <div>A win pays ${credits(win)}, and the top three at the end get ${prize.join(', ')} cr. ${fee ? `Entry ${credits(fee)}.` : 'No entry fee.'}</div>
       ${checks.length ? `<div class="${can ? 'gain' : 'cost'}">${can ? 'The frame on your stands can enter.' : `The frame on your stands can't enter yet. ${escapeHtml(checks.filter(({ ok }) => !ok).map(({ text }) => text).join(' '))}`}</div>` : ''}
-      ${why ? `<div class="${open ? 'even' : 'cost'}">${escapeHtml(why)}</div>` : `<button data-do="joinspecial" data-id="${id}">Make it your next event</button>`}</div>`;
+      ${why ? `<div class="even">${escapeHtml(why)}</div>` : `<button data-do="joinspecial" data-id="${id}">Make it your next event</button>`}</div>`;
   }).join('');
+  const others = shut.map((e) => `<tr><td>${escapeHtml(e.name)}</td><td>For ${escapeHtml(keyTo(e))}</td><td>${credits(e.prize[0])}</td></tr>`).join('');
   return `<div class="sub">Outside the league: these pay, but score no ranking points and cost you none. A road machine of yours opens them, and each is held once a season, whenever it suits you.</div>
-    ${roadMachines(career).length ? '' : `<div class="notice">You have no road machine yet. The ${escapeHtml(Object.values(MODELS)[0].name)} is on the frames page, with the frames for sale.</div><button class="small" data-do="podsale">See the road machines</button>`}${cards}`;
+    ${roadMachines(career).length ? '' : `<div class="notice">You have no road machine yet. They are on the frames page, with the frames for sale.</div><button class="small" data-do="podsale">See the road machines</button>`}${cards}
+    ${others ? `<h2>For other machines</h2><table class="league specials"><tr><th>Event</th><th>What it takes</th><th>First prize</th></tr>${others}</table>` : ''}`;
 }
 
 /** Where you would go if the season ended now, and by how many points. */

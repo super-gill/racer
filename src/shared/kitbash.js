@@ -16,6 +16,7 @@
  *              bits                   what is bolted on, see client/kitBits.js
  *   bits     the same, on the cockpit
  */
+import { rangeFamily } from './roadRange.js';
 /** @type {Record<string, any>} */
 export const KITBASHES = {
   /* ---------- Yard League ---------- */
@@ -462,7 +463,7 @@ const FAMILY = Object.fromEntries(Object.entries({
   garrison: ['scout', 'lorry', 'casemate', 'citadel', 'halberd'], vellani: ['barchetta', 'needle', 'halo', 'manta', 'heron', 'stiletto'], deepcut: ['skip', 'dumper', 'roller', 'mole', 'corebit'],
   backyard: ['pickup', 'caravan', 'milkfloat', 'combine', 'champion', 'candle', 'dragonfly'], lab: ['capsule', 'probe', 'torus', 'gyro', 'nightglass', 'trapeze'], coach: ['record', 'towncar', 'zephyr', 'comet', 'meridian', 'swallow'], luxury: ['weekender', 'concours'],
   shipyard: ['bell', 'wheelhouse', 'lifeboat', 'submarine', 'hovercraft', 'launch', 'kettle', 'bathtub', 'skimmer'], boneyard: ['chopper', 'airliner', 'trainer', 'dart', 'swordfish'],
-}).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])));
+}).flatMap(([maker, bodies]) => bodies.map((body) => [body, maker])).concat(Object.entries(rangeFamily())));
 /** The maker a cockpit (a kit's body) is one of. */
 export const makerOfBody = (/** @type {string} */ body) => FAMILY[body] ?? body;
 /** The hull each maker sells, so the one a cockpit of theirs stands for. */

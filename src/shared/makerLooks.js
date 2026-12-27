@@ -15,13 +15,15 @@
 import { PARTS } from './parts.js';
 import { KITS, FORMULA } from './kitbash.js';
 import { ROOFS } from './kitPieces.js';
+import { RANGE_BODIES, cowled } from './roadRange.js';
 
 const OWN = 'engine';                       // whatever the engine's maker does
 const INTAKES = { bellmouth: OWN, scoop: OWN, screen: OWN, cone: 'vellani', ram: 'vellani', aria: 'vellani', snorkel: 'deepcut', trumpets: 'backyard',
   polished: OWN, ventilator: 'cowls', nacelle: 'turbofan', grille: 'coach', comb: 'comb' };
 /** By hull. The Redline and a legendary pod's own are plain, whatever their engines. */
 const BODIES = { tractor: 'backyard', turret: 'garrison', tug: 'wheelhouse', digger: 'deepcut', chopper: 'chopper', tourer: 'coach', bubble: 'lab', teardrop: 'vellani',
-  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta', champion: 'champion', launch: 'launch', dart: 'dart', gyro: 'gyro', comet: 'comet', weekender: 'weekender', concours: 'concours' };
+  faithful: 'deepcut', citadel: 'citadel', mole: 'mole', manta: 'manta', champion: 'champion', launch: 'launch', dart: 'dart', gyro: 'gyro', comet: 'comet', weekender: 'weekender', concours: 'concours',
+  ...Object.fromEntries(Object.keys(RANGE_BODIES).map((hull) => [hull, hull])) };
 const TANKS = { jerry: 'backyard', bunker: 'boiler', wing: 'droptank', pressed: 'coach', foam: 'lab' };
 /** What an engine from these makers brings, where it isn't a look of the maker's own name: from the kit (kitEngines.js). */
 const INTAKE_BY = { shipyard: 'prop', boneyard: 'turbofan', coach: 'grille' };
@@ -46,7 +48,7 @@ export function looksOf(spec, maker = null) {
     return look === OWN ? by[engine] ?? engine : look;
   };
   const plain = (/** @type {string} */ look) => (look === 'stock' ? null : look);
-  return { body: BODIES[parts.hull] ?? null, intake: plain(pick(INTAKES, parts.intakes, INTAKE_BY)), tank: pick(TANKS, parts.tank, TANK_BY), detail: engine, screen };
+  return { body: BODIES[parts.hull] ?? null, intake: plain(pick(INTAKES, parts.intakes, INTAKE_BY)), tank: pick(TANKS, parts.tank, cowled(engine) ? { [engine]: 'luxury' } : TANK_BY), detail: engine, screen };
 }
 
 /** The looks of a machine with a recipe: its pieces, or whatever is on it now, in the colours it came in unless it has been painted since. */

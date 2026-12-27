@@ -14,6 +14,7 @@
 import { BODIES, ENGINES, TANKS, LEGENDARY } from './shapeCards.js';
 import { looksOf, engineLooks } from './makerLooks.js';
 import { PARTS, BASE_PARTS, applyParts } from './parts.js';
+import { rangeMetal } from './roadRange.js';
 
 /** The engine the cards are for. A bigger one has a bigger everything. */
 export const REFERENCE_ENGINE = { bodyRadius: 0.6, intakeRadius: 0.72, length: 5 };
@@ -39,7 +40,7 @@ const MADE_OF = {
   carbon: ['vellani', 'needle', 'halo', 'citadel', 'manta', 'nightglass', 'stiletto', 'halberd', 'trapeze', 'swallow', 'swordfish', 'skimmer', 'corebit', 'sidecar', 'lantern', 'concours'],
   linen: ['dragonfly', 'boxkite'],
 };
-const MATERIAL = Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material])));
+const MATERIAL = { ...Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material]))), ...rangeMetal() };
 
 const plate = (/** @type {number[]} */ [face, lee]) => FACE * face + LEE * lee;
 

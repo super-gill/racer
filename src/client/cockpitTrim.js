@@ -14,6 +14,7 @@ import { makerOfBody } from '../shared/kitbash.js';
 import { looksOf } from '../shared/makerLooks.js';
 import { isStripped } from '../shared/roadMachines.js';
 import { placeBits } from './kitBits.js';
+import { CUES } from './roadCues.js';
 import { Kit, DRESS_MATERIALS, STEEL, DARK, BLACK, RUBBER, CHROME, BRASS, COPPER, LAMP, rounded, rivet, tube } from './podKit.js';
 
 const BOTH = [-1, 1];
@@ -414,6 +415,9 @@ const TRIMS = {
     },
   },
 };
+
+// The road makers' insides differ in what they are covered with, and that is with the rest of what makes a machine theirs (roadCues.js).
+for (const [maker, { inside }] of Object.entries(CUES)) if (inside) TRIMS[maker] = { panel: ['veneer', inside[0]], metal: 0.05, bezel: inside[2], padding: inside[1], tone: PALE, gloves: { leather: 0x3a3028, trim: inside[2], cloth: 0x3a4048 } };
 
 /** Teams that build their own frames (kitbash.js FORMULA) had the inside done by somebody else: whose it is, by cockpit. */
 const TEAM_INSIDES = { sidecar: 'vellani', boxkite: 'backyard', lantern: 'coach' };
