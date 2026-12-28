@@ -42,13 +42,13 @@ async function launch() {
   return null;
 }
 
-/** From the season board: lets the open races before the next event that scores go by. How many there are is drawn with the season. */
-async function skipOpens({ career, click, use }) {
+/** From the calendar: lets the open races before the next event that scores go by, and signs up for that. How many there are is drawn with the season. */
+async function skipOpens({ career, click }) {
   for (let i = 0; i < 40; i++) {
     const { season } = await career(), next = season.calendar.slice(season.at).find((e) => !e.duel);   // a rival's offer isn't raced until you take it
-    if (!next.open) { await click('#hangar-panel .list-row[data-id="go"]'); return; }
-    await use('skip', 'skip');
-    await click('#hangar-panel .ask [data-do="skipyes"]');
+    if (!next.open) return;
+    await click('#hangar-panel [data-do="calskip"]');
+    await click('#hangar-panel .cal-ask [data-do="calyes"]');
   }
 }
 
@@ -1006,7 +1006,7 @@ const parts = {
     const downTo = (id) => page.evaluate((i) => /** @type {any} */ (document.querySelector(`#hangar-panel .list-row[data-id="${i}"]`)).focus(), id);
     await openPlace('sponsors'); await listed('letters', CROSS); await downTo(await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel .list-row[data-id^="sponsor:"]')).dataset.id)); await listed('stick', CROSS);
     await openPlace('sponsors'); await listed('sponsortab', R1);
-    await openPlace('season'); await downTo('skip'); await listed('skip', CROSS); await listed('keepit', CIRCLE); await listed('rivals', R1);
+    await openPlace('board'); await press(12); await listed('skip', CROSS); await listed('keepit', CIRCLE); await listed('standings', R1);
     await openPlace('crew'); await press(DOWN); await listed('hire', CROSS);
     await openPlace('home'); await press(DOWN); await listed('loaner', CROSS); await press(DOWN); await listed('sethome', SQUARE);
     await openPlace('engines'); await listed('repair', CROSS); await listed('slot', R1); await listed('more', TRIANGLE);
@@ -1017,10 +1017,9 @@ const parts = {
     await openPlace('mail'); await listed('goin', CROSS); await listed('back', CIRCLE);
     await openPlace('board'); await listed('month', R2); await listed('year', TRIANGLE); await listed('open', CROSS); await listed('event', DOWN);
     check('whatever Cross presses, a button in view is lit after it', !wrong.length, wrong.join(', '));
-    check('and a question lights the answer that changes nothing', went.askrid === 'podno' && went.podno === 'pick' && went.skip === 'skipno', JSON.stringify(went));
+    check('and a question lights the answer that changes nothing', went.askrid === 'podno' && went.podno === 'pick' && went.skip === 'calno', JSON.stringify(went));
 
     await openPlace('season');
-    for (let i = 0; i < 2; i++) await press(R1);
     await press(R2);
     const table = () => page.evaluate(() => ({ on: /** @type {any} */ (document.activeElement).dataset.id, top: document.querySelector('#hangar-panel .list-rows').scrollTop }));
     const you = await table();
@@ -1116,10 +1115,10 @@ const parts = {
     await past('#hangar-tour');
     check('then the hangar, with nothing touched in the career', (await career()).record.races === 0);
     for (let i = 0; i < 6; i++) await page.keyboard.press('Enter');
-    check('the tour ends on the season board', (await text('#hangar-tour h2')) === 'Your first event' && (await text('#hangar-panel h1')).startsWith('Season'), await text('#hangar-tour h2'));
+    check('the tour ends on the calendar', (await text('#hangar-tour h2')) === 'Your first event' && (await text('#hangar-panel h1')).startsWith('Season'), await text('#hangar-tour h2'));
     await page.keyboard.press('Enter');
     await hidden('#hangar-tour');
-    check('with the first race ready to go', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.id === 'go' && !!document.querySelector('#hangar-panel .list-foot [data-do="seasongo"]')));
+    check('with the first race ready to go', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.line === 'sign' && !!document.querySelector('#hangar-panel .cal-act[data-do="calgo"]')));
     await go('');
     check('after that it is one of the small buttons', !await page.locator('#menu-lesson').isVisible() && await page.locator('#menu-lesson-again').isVisible());
     // Someone who skips it still gets shown round the first time.
@@ -1298,9 +1297,9 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
     await use('tuned', 'hire');
     await click('#hangar-panel [data-do="close"]');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    check('a season starts with an open race', /Open (race|sprint)/.test(await text('#hangar-panel')));
-    await click('#hangar-panel [data-do="seasongo"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    check('a season starts with an open race, which says it scores nothing', /No league points: money only/.test(await text('#hangar-panel')));
+    await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
     await finish();
     const paid = await career();
@@ -1310,9 +1309,9 @@ const parts = {
     const opened = await career();
     check('and goes back to the hangar, scoring nothing and moving the calendar on', opened.season.at > 0 && opened.season.day > 0 && !opened.season.points.you, JSON.stringify(opened.season.results));
 
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    await skipOpens({ career, click, use });
-    await click('#hangar-panel [data-do="seasongo"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    await skipOpens({ career, click });
+    await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
     await ready();
     await page.evaluate(() => __dev.fastForward(8));
@@ -1325,8 +1324,8 @@ const parts = {
 
     // Leaving part way through a race: the damage and the result count.
     await go('?menu=hangar&autodrive');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    await click('#hangar-panel [data-do="seasongo"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    await click('#hangar-panel [data-do="calgo"]');
     await ready();
     await page.evaluate(() => __dev.fastForward(8));
     const before = (await career()).season;
@@ -1352,20 +1351,20 @@ const parts = {
       store.saveCareer(c);
     });
     await go('?menu=hangar&autodrive');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    check('the season board says why a pod is kept out', (await text('.lit-card')).includes('No air brakes') && (await text('.list-row[data-id="go"]')).includes('loaner'), await text('.lit-card'));
-    await use('fix:0', 'fit');
-    await page.locator('.list-row[data-id="fix:0"]').waitFor({ state: 'detached' });
-    await line('go');
-    check('and one press lets it in', (await text('.lit-card')).includes('Your frame can enter') && !(await text('[data-do="seasongo"]')).includes('loaner'), await text('.lit-card'));
-    await click('[data-do="seasongo"]');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    await click('#hangar-panel [data-do="calsign"]');
+    check('the calendar says why a pod is kept out', (await text('.cal-side')).includes('No air brakes') && (await text('.cal-act[data-line="go"]')).includes('loaner'), await text('.cal-side'));
+    await click('#hangar-panel .cal-act.fix');
+    await page.locator('.cal-act.fix').waitFor({ state: 'detached' });
+    check('and one press lets it in', (await text('.cal-side')).includes('Your frame can enter') && !(await text('[data-line="go"]')).includes('loaner'), await text('.cal-side'));
+    await click('[data-do="calgo"]');
     await hidden('#hangar');
     await finish();
     await past('#standings-screen');
     await page.keyboard.press('Escape');
     await shown('#hangar');
     const { run } = (await career()).season;
-    check('Esc between races goes to the road garage, with the championship under way', run.t.round === 1 && !run.loaner && (await text('[data-do="seasongo"]')).includes('Race 2 of 3'));
+    check('Esc between races goes to the road garage, with the championship under way', run.t.round === 1 && !run.loaner && (await text('[data-line="go"]')).includes('Race 2 of 3'));
 
     await go('?menu=settings');
     await click('[data-go="reset"]');
@@ -1401,7 +1400,7 @@ const parts = {
     const mine = async () => (await career()).season.calendar.filter((e) => e.in).map((e) => e.cup ?? e.track ?? e.open).join();
     await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="board"]')).click());
     await shown('#hangar-panel');
-    check('the calendar opens on the event you signed up for', (await lit()).includes('Salt Flats') && (await foot()).includes('Race it'), await lit());
+    check('the calendar opens on the event you signed up for', (await lit()).includes('Salt Flats') && (await foot()).includes('Get ready') && (await side()).includes('League points: 25 for the win'), await lit());
     await shot('month');
 
     await press(RIGHT);
@@ -1413,6 +1412,7 @@ const parts = {
     check('and that answer changes nothing', await mine() === 'flats' && await page.locator('.cal-ask').count() === 0);
     await press(RIGHT);
     check('and on to the next month', (await lit()).startsWith('Rockfall') && (await text('.cal-strip .on')).startsWith('May'), await lit());
+    check('one for money says so, and which is the next to score', (await side()).includes('No league points: money only') && (await side()).includes('The next to score is the Salt Flats Trial'), await side());
     await press(CROSS);
     check('Cross signs up', await mine() === 'flats,rockfall', await mine());
     await press(SQUARE);
@@ -1442,10 +1442,18 @@ const parts = {
     const swapped = await career(), missed = swapped.season.calendar.find((e) => e.track === 'flats');
     check('a late swap is a DNS, and the fee is gone', missed.dns && swapped.credits < 5000 && (await mine()).startsWith('foundry'), `${swapped.credits} cr, ${await mine()}`);
     // Straight to a race further on: it says what goes by, and then you are there.
-    for (let i = 0; i < 20 && !(await foot()).includes('Race it'); i++) await press(RIGHT);
-    await press(RIGHT); while (!(await foot()).includes('Race it')) await press(RIGHT);
-    const far = await lit();
+    for (let i = 0; i < 20 && !(await foot()).includes('Get ready'); i++) await press(RIGHT);
+    await press(RIGHT); while (!(await foot()).includes('Get ready')) await press(RIGHT);
+    const far = await lit(), on = () => page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.line);
     await press(CROSS);
+    check('Cross goes in to what you can do about it, with the race lit', await on() === 'go' && (await foot()).includes('Race it'), await foot());
+    await press(DOWN);
+    check('down is what you fly, and right picks the loaner', await on() === 'fly', await on());
+    await press(RIGHT);
+    check('for half the prize, which the race says', (await side()).includes('Race it, in the loaner') && await on() === 'fly', await side());
+    await press(RIGHT); await press(CIRCLE);
+    check('Circle goes back to the month', await on() === undefined && await lit() === far, await lit());
+    await press(CROSS); await press(CROSS);
     check('racing one further on says what goes by first, with not yet lit', (await side()).includes('goes by without you') && (await side()).includes('Foundry Grounds') && await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'calno'), await side());
     await shot('go');
     await press(CROSS);
@@ -1455,13 +1463,33 @@ const parts = {
     for (let i = 0; i < 20 && !(await lit()).startsWith('Foundry'); i++) await press(RIGHT);
     await press(LEFT);
     check('which the calendar shows', (await side()).includes('DNS. You signed up'), await side());
-    await press(L1);
-    check('and the next race is the one you swapped to', (await text('.lit-card .part-name')).includes('Foundry'), await text('.lit-card .part-name'));
-    await page.evaluate(() => { /** @type {any} */ (document.querySelector('#hangar-panel [data-do="page"][data-id="calendar"]')).click(); });
-    await press(CROSS);
+    // An empty slot: the line for it leads to that slot, and closing that comes back to the event.
+    const whole = await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer(), was = JSON.stringify(c);
+      c.fitted.compressor = null;
+      store.saveCareer(c);
+      return was;
+    });
+    await go('?menu=hangar'); await shown('#hangar');
+    const pad = await madeUpPad(page), openBoard = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="board"]')).click());
+    await openBoard();
+    await pad.press(CROSS);
+    const event = await lit(), why = await side();
+    await pad.press(CROSS);
+    const there = await text('#hangar-panel h1'), back = await foot();
+    await pad.press(CIRCLE);
+    check('what keeps your frame out is a press away, and closing it comes back to the event', why.includes('Fill the empty slot') && await page.locator('#hangar-panel.show .cal-page.inside').count() === 1 && back.includes('Back to the event') && await lit() === event, `${there}: ${back}`);
+    await page.evaluate(async (was) => { const store = await import(new URL('client/careerStore.js', document.baseURI).href); store.saveCareer(JSON.parse(was)); }, whole);
+    await go('?menu=hangar'); await shown('#hangar');
+    const last = await madeUpPad(page);
+    await openBoard();
+    await last.press(L1); await last.press(5);
+    check('and coming back to it lights the one you swapped to', (await lit()).startsWith('Foundry') && (await foot()).includes('Get ready'), await lit());
+    await last.press(CROSS);
+    await last.press(CROSS);
     await hidden('#hangar'); await shown('#ready-screen');
     check('Cross on the calendar goes straight to the race', (await career()).season.run?.t.tracks.join() === 'foundry');
-    await frames();
+    await last.frames();
   },
 
   /** A rival's showdown on the day of a trial, taken on and raced with a controller, and an invitation. CALLOUT_SHOT=path saves pictures. */
@@ -1487,12 +1515,6 @@ const parts = {
     const shot = async (name) => { if (process.env.CALLOUT_SHOT) await page.screenshot({ path: `${process.env.CALLOUT_SHOT}-${name}.png` }); };
     const place = (name) => page.evaluate((p) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${p}"]`)).click(), name);
     const side = () => text('#hangar-panel .cal-side'), foot = () => text('#hangar-panel .list-foot');
-    await place('season');
-    check('the season board has it, with the invitation', await page.locator('#hangar-panel .list-row[data-id^="call:"]').count() === 2 && (await text('.lit-card .part-name')).includes('Salt Flats Trial'));
-    await shot('next');
-    await page.locator('#hangar-panel .list-row[data-id^="call:"]').nth(1).click();
-    check('an invitation says what it is for', (await side()).includes('Winners\' Table') && (await side()).includes('invited for winning three times') && (await foot()).includes('Sign up'), await side());
-    await shot('invite');
     await place('board');
     check('the calendar opens on the showdown', (await side()).includes('You put up400 cr') && (await side()).includes('Winner takes800 cr') && (await foot()).includes('Turn it down'), await side());
     await shot('offer');
@@ -1502,7 +1524,7 @@ const parts = {
     await press(DOWN); await press(CROSS);
     const taken = await career();
     check('and then your stake is down, and the trial and its fee are gone', taken.credits === 980 - 400 - 50 && taken.season.calendar[1].dns && taken.season.calendar[2].in, `${taken.credits} cr`);
-    await press(CROSS);                             // straight to it, from the calendar
+    await press(CROSS); await press(CROSS);         // in to it, and straight to the race
     await hidden('#hangar');
     await finish();
     check('it is a race for two', await page.evaluate(() => __dev.pods.length) === 2);
@@ -1514,6 +1536,12 @@ const parts = {
     await shown('#hangar');
     const after = await career(), { how } = after.season.calendar[2];
     check('and the winner takes it all', (how === 'won' && pay.includes('800 cr is yours')) || (how === 'lost' && /takes your 400 cr|Your 400 cr is/.test(pay)) || how === 'drawn', `${how}: ${pay}`);
+
+    await place('board');
+    await page.locator('#hangar-panel .cal-strip [data-id="4"]').click();
+    await page.locator('#hangar-panel .cal-event.call:not(.past)').first().click();
+    check('an invitation says what it is for', (await side()).includes('Winners\' Table') && (await side()).includes('invited for winning three times') && (await foot()).includes('Sign up'), await side());
+    await shot('invite');
 
     // Another one, turned down.
     await page.evaluate(async () => {
@@ -1563,11 +1591,11 @@ const parts = {
     check('and there is no strip over them', !await strip());
     await press(CIRCLE);
     check('read but not answered, the showdown still says so', (await strip()).includes('Waiting for your answer'), await strip());
-    await place('season');
-    await press(CROSS);
-    check('a race it would run out behind waits for an answer', (await lit()).includes('is waiting for an answer') && await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'msgback') && await page.locator('#hangar.show').count() === 1, await lit());
-    await press(CROSS);
-    check('and answering it first is one press', (await foot()).includes('Take it on for 400 cr'), await foot());
+    await place('board');
+    await page.locator('#hangar-panel .cal-event.points:not(.past)').first().click();
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-do="calgo"]')).click());
+    check('racing the trial on its day says first that the answer is no', (await text('#hangar-panel .cal-side')).includes('your answer is no') && await page.locator('#hangar.show').count() === 1, await text('#hangar-panel .cal-side'));
+    await press(TOUCHPAD);
     await at('invite:');
     await press(SQUARE);
     check('an invitation opens on the calendar', (await text('#hangar-panel .cal-side')).includes('Winners\' Table'));
@@ -1621,8 +1649,8 @@ const parts = {
     await place('board');
     check('the calendar opens on the championship', (await text('#hangar-panel .cal-side .cal-name')) === 'Canyon Cup' && await page.locator('#hangar-panel .cal-event.on').count() === 1, await text('#hangar-panel .cal-when'));
     await shot('calendar');
-    await place('season');
-    await line('pack');
+    await click('#hangar-panel [data-do="calsign"]');
+    await click('#hangar-panel [data-line="pack"]');
     await shot('pack');
     await click('#hangar-panel .list-foot [data-do="pack"]');
     await line('^=pod:');
@@ -1630,9 +1658,9 @@ const parts = {
     const packed = (await career()).season.pack;
     check('a part and a spare pod are packed', packed.parts.length === 1 && !!packed.spare, JSON.stringify(packed));
     await click('#hangar-panel .list-foot .back');
-    await line('go');
+    check('Back from packing goes to the event it is for', (await text('#hangar-panel [data-line="pack"]')).includes('2 things'), await text('#hangar-panel .cal-side'));
     await shot('next');
-    await click('#hangar-panel [data-do="seasongo"]');
+    await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
     const had = (await career()).credits;
     await finish();
@@ -1656,11 +1684,10 @@ const parts = {
     });
     await go('?menu=hangar&autodrive');
     await shown('#hangar');
-    await place('season');
+    await place('board');
     await shot('wrecked');
     const own = (await career()).pod.name;
-    await page.locator('#hangar-panel .list-row', { hasText: 'Race your spare' }).click();
-    await click('#hangar-panel .list-foot [data-do="usespare"]');
+    await click('#hangar-panel .cal-act[data-do="usespare"]');
     const swapped = await career();
     check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
     await click('#hangar-panel [data-do="close"]');
@@ -1689,19 +1716,19 @@ const parts = {
         const { x, z } = walk.walker;
         if (!clear(x, z) || ![0, 1].some((a) => [0, 1].some((b) => seen.has(`${Math.floor(x * 2) + a},${Math.floor(z * 2) + b}`)))) out.push(kind);
       }
-      room.stand('season');
+      room.stand('board');
       return out;
     });
     check('you can walk to every place in the tent', !wrong.length, wrong.join(', '));
-    await page.waitForFunction(() => document.getElementById('hangar-use').textContent.includes('Season'));
+    await page.waitForFunction(() => document.getElementById('hangar-use').textContent.includes('Calendar'));
     await press(0); await shown('#hangar-panel');
-    check('and Cross on the season board has the next race ready', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.id === 'go' && !!document.querySelector('#hangar-panel .list-foot [data-do="seasongo"]')), await text('#hangar-panel .list-foot'));
+    check('and Cross on the calendar has the next race ready', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.line === 'go' && !!document.querySelector('#hangar-panel .cal-act[data-do="calgo"]')), await text('#hangar-panel .list-foot'));
 
     // To the end of it: paid then, with the tab taken out, and home again with your own pod.
     const rounds = await page.evaluate(async () => (await import(new URL('shared/season.js', document.baseURI).href)).eventInfo(JSON.parse(localStorage.getItem('pod-proto.career.v2')).season.calendar.find((e) => e.cup)).tracks.length);
     for (let i = 1; i < rounds; i++) {
-      await place('season');
-      await click('#hangar-panel [data-do="seasongo"]');
+      await place('board');
+      await click('#hangar-panel [data-do="calgo"]');
       await hidden('#hangar');
       await finish();
       await past('#standings-screen');
@@ -1753,9 +1780,9 @@ const parts = {
       const rounds = await page.evaluate(async (which) => (await import(new URL('shared/specials.js', document.baseURI).href)).specialDef(which).tracks.length, id);
       await page.locator('#hangar-panel .cal-event.road.in.on').first().waitFor();
       for (let i = 0; i < rounds; i++) {
-        if (i || !(await page.locator('#hangar-panel [data-do="seasongo"]').count())) await place('season');
+        if (i || !(await page.locator('#hangar-panel [data-do="calgo"]').count())) await place('board');
         if (!i) await shot(`entry-${id}`);
-        await click('#hangar-panel [data-do="seasongo"]');
+        await click('#hangar-panel [data-do="calgo"]');
         await hidden('#hangar');
         await finish();
         await past('#standings-screen');
@@ -1870,7 +1897,7 @@ const parts = {
     });
     check('you can walk to every place, round every pod', !shut.length, shut.slice(0, 6).join(', '));
     const wrong = [];
-    for (const [kind, name] of [['season', 'Season'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Computer'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
+    for (const [kind, name] of [['season', 'Standings'], ['board', 'Calendar'], ['home', 'Home track'], ['shop', 'Junk yard'], ['bench', 'Workbench'], ['mail', 'Computer'], ['crew', 'Crew'], ['sponsors', 'Sponsors'], ['pods', 'Frames'], ['leave', 'Main menu']]) {
       await stand(kind);
       await offers(name).catch(() => wrong.push(kind));
     }
@@ -1907,13 +1934,13 @@ const parts = {
     await press(CROSS);
     await page.waitForFunction(() => document.querySelector('#hangar-panel h1')?.textContent.startsWith('Season'));
     await press(R1);
-    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'Calendar');
-    await press(R1);                                // to the standings: the calendar fits on the screen
+    check('R1 turns the page', (await text('#hangar-panel .setting-row .on')) === 'Road cups');
+    await press(4);                                 // L1, back to the standings: they are longer than the screen
     await page.evaluate(() => { document.querySelector('#hangar-panel .list-rows').scrollTop = 0; });
     await stick(3, 1); await page.waitForFunction(() => document.querySelector('#hangar-panel .list-rows').scrollTop > 40); await stick(3, 0);
     check('and the right stick scrolls one that is too long', true);
     await press(CIRCLE); await hidden('#hangar-panel');
-    await offers('CrossSeason');
+    await offers('CrossStandings');
     check('closing it leaves you in front of the season board', true);
 
     // The keys and the mouse.
@@ -2081,11 +2108,11 @@ const parts = {
       await go('?menu=hangar&autodrive');
       await shown('#hangar');
       press = await onPad();
-      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
     };
     const shot = async (name) => { if (process.env.PODIUM_SHOT) await page.screenshot({ path: `${process.env.PODIUM_SHOT}-${name}.png` }); };
     await lastRace('Canyon Cup');
-    await page.evaluate(() => document.querySelector('#hangar-panel [data-do="seasongo"]').click());
+    await page.evaluate(() => document.querySelector('#hangar-panel [data-do="calgo"]').click());
     await hidden('#hangar');
     await win();
     await press(CIRCLE); await shown('#podium-screen');
@@ -2104,7 +2131,7 @@ const parts = {
     for (const quit of [false, true]) {
       await lastRace('Canyon Cup');
       if (quit) {
-        await page.evaluate(() => document.querySelector('#hangar-panel [data-do="seasongo"]').click());
+        await page.evaluate(() => document.querySelector('#hangar-panel [data-do="calgo"]').click());
         await hidden('#hangar');
         await ready();
         await page.evaluate(() => __dev.fastForward(8));
@@ -2114,12 +2141,13 @@ const parts = {
         await page.evaluate(async () => {
           const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
           c.season.run = null;
+          delete c.season.calendar.at(-1).in;                // and not signed up for any more
           store.saveCareer(c);
         });
         await go('?menu=hangar');
         await shown('#hangar');
         press = await onPad();
-        await page.evaluate(() => { for (const at of ['#hangar-tags [data-tag="season"]', '#hangar-panel .list-row[data-id="skip"]', '#hangar-panel .ask [data-do="skipyes"]']) document.querySelector(at).click(); });
+        await page.evaluate(() => { for (const at of ['#hangar-tags [data-tag="board"]', '#hangar-panel [data-do="calskip"]', '#hangar-panel .cal-ask [data-do="calyes"]']) document.querySelector(at).click(); });
       }
       await shown('#podium-screen');
       check(`going up is celebrated ${quit ? 'when you retire from the last race' : 'when you skip the last race'}`, (await text('#podium-title')).startsWith('Welcome to the Homeworld'));
@@ -2142,8 +2170,8 @@ const parts = {
       store.saveCareer(c);
     });
     const race = async () => {
-      await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="season"]')).click());
-      await click('#hangar-panel [data-do="seasongo"]');
+      await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="board"]')).click());
+      await click('#hangar-panel [data-do="calgo"]');
       await shown('#ready-screen'); await click('#ready-go');
     };
     await go('?menu=hangar&autodrive');
@@ -2218,10 +2246,10 @@ const parts = {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
     const { page, text, shown, hidden, click, career, ready, past, use, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
-    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
-    await skipOpens({ career, click, use });
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="board"]').click());
+    await skipOpens({ career, click });
     const before = await career();
-    await click('#hangar-panel [data-do="seasongo"]');
+    await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
     await ready();
     await page.evaluate(async () => {

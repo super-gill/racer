@@ -1,6 +1,6 @@
 /**
- * The hangar tour: a card that goes round the room one place at a time, for a career's first visit. It ends on the season
- * board, with the first race ready to go. hangar.js draws the room and opens the panels; everything in it still works meanwhile.
+ * The hangar tour: a card that goes round the room one place at a time, for a career's first visit. It ends on the
+ * calendar, with the first race ready to go. hangar.js draws the room and opens the panels; everything in it still works meanwhile.
  */
 import { SLOT_KEYS } from '../shared/parts.js';
 import { ranking, standingOf } from '../shared/season.js';
@@ -19,9 +19,9 @@ const STOPS = [
   { title: 'Parts', says: () => 'Your frame is a hull with eight parts in it. Each label shows one and the condition it is in. Go up to one to repair it, or to swap it for a spare. Worn parts make a frame slower, and easier to destroy.', tags: SLOT_KEYS },
   { title: 'Frame rating', says: () => 'These bars compare your frame with one on new stock parts, and the rating sums them up. Each league has a limit on it, so there is such a thing as too good a frame.', el: '#hangar-stats' },
   { title: 'Shops', says: () => 'The computer has every maker\'s showroom, with new machines and parts. The junk yard sells used parts: cheaper, worn, and now and then a bargain. Rivals, makers and sponsors write to you on the computer too, and a line along the top says when there is something new.', view: 'shops', tags: ['shop', 'mail'] },
-  { title: 'The season', says: (c) => `The calendar has a whole year of events: ${c.season.calendar.length} of them, some for money and some for ranking points. Sign up for the ones you want. You can only do one at a time, and no time passes until you race. To practise for nothing, take a test run at your home track.`, view: 'races', tags: ['board', 'home'] },
-  { title: 'Race for the ranking', says: (c) => `The season board has your next race, and shows how you move up. There are ${ranking(c.season).length} pilots, and you are ${ordinal(standingOf(c.season).rank)}. Finish a season in the top three of your league and you go up to the next one.`, view: 'season', tags: ['season'] },
-  { title: 'Your first event', says: () => 'An open race: no points, and every place pays something. Damage stays on your frame after a race, so come back here to mend it. That is all there is to it. Good luck.', open: 'season', last: true },
+  { title: 'The season', says: (c) => `The calendar has a whole year of events: ${c.season.calendar.length} of them, some for money and some for league points. Sign up for the ones you want, and race them from there. You can only do one at a time, and no time passes until you race. To practise for nothing, take a test run at your home track.`, view: 'races', tags: ['board', 'home'] },
+  { title: 'Race for the ranking', says: (c) => `The standings show how you move up. Championships and trials give league points, and the calendar says which events do. There are ${ranking(c.season).length} pilots, and you are ${ordinal(standingOf(c.season).rank)}. Finish a season in the top three of your league and you go up to the next one.`, view: 'season', tags: ['season'] },
+  { title: 'Your first event', says: () => 'An open race: no points, and every place pays something. Damage stays on your frame after a race, so come back here to mend it. That is all there is to it. Good luck.', open: 'board', last: true },
 ];
 
 let at = -1;

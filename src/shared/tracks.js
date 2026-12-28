@@ -75,7 +75,7 @@
  *   pit                    a pit lane, built like a shortcut (from, to, halfWidth, via). box / limiter: fractions
  *                          along the lane of the crew's box and the speed-limited stretch. The crew works on its own
  *                          spare: the race needs no stop, so the AI only comes in badly damaged
- *   look.rough             colours of the rough ground
+ *   look.rough             colours of the rough ground.
  *
  * A track may cross itself (the stadium tracks). track.js finds the crossroads, and the road stays open
  * across them: no walls, and pods can drive straight over. Ramps just before one let pods jump it.
@@ -254,6 +254,88 @@ const EVENING_LOOK = {
 const LONG_WAY_LEGS = [
   ['straight', 380], ['left', 70, 150], ['straight', 260], ['right', 60, 180], ['straight', 180], ['left', 130, 130], ['straight', 300],
   ['right', 70, 170], ['straight', 160], ['left', 120, 140], ['straight', 380.8], ['left', 60, 220], ['straight', 1120.5], ['left', 110, 130], ['straight', 200],
+];
+
+/** Early morning in the suburbs. */
+const MORNING_LOOK = {
+  sky: 0xd3dcec, fogNear: 450, fogFar: 1900,
+  hemiSky: 0xf4f4ff, hemiGround: 0x8f9180, hemiIntensity: 1.05, sunColor: 0xffe6c8, sunIntensity: 2.1,
+  ground: { base: '#a9a683', speckles: [['#7d8158', 1200, 2.2], ['#c6c19e', 600, 1.4], ['#5f7046', 460, 2.8]] },
+  surface: { base: '#83838a', streak: '#37373d', band: '#ecebe4', speckles: [['#6d6d74', 700, 1.4], ['#9d9da4', 400, 1.1]] },
+  walls: 'hedge',
+  wallLow: [0.52, 0.52, 0.52], wallHigh: [0.72, 0.71, 0.69], wallTop: [0.82, 0.81, 0.79],
+  scenery: 'mountains', sceneryColor: 0x8f95ad,
+  rock: 0xa5a49a,
+  dust: [0.74, 0.73, 0.66],
+};
+/** The stewards' park: mown grass, white lines, and stones along the edge to keep people off it. */
+const PARK_LOOK = {
+  sky: 0xc4dff0, fogNear: 420, fogFar: 1700,
+  hemiSky: 0xffffff, hemiGround: 0x8a9a6c, hemiIntensity: 1.05, sunColor: 0xfff4e0, sunIntensity: 2.2,
+  ground: { base: '#93a368', speckles: [['#7c8f54', 1000, 2.2], ['#aab980', 600, 1.4], ['#6c7f48', 300, 2.6]] },
+  surface: { base: '#7d7f84', streak: '#36383c', band: '#f2f0ea', speckles: [['#696b70', 700, 1.4], ['#95979c', 400, 1.1]] },
+  rough: { base: '#8fa562', speckles: [['#7a914f', 1400, 2.4], ['#a7bb7a', 700, 1.8], ['#c9bf97', 200, 2.4]] },
+  walls: 'stadium',
+  wallLow: [0.60, 0.60, 0.60], wallHigh: [0.80, 0.80, 0.79], wallTop: [0.90, 0.90, 0.88],
+  scenery: 'mountains', sceneryColor: 0x8fa3ab,
+  rock: 0xb0aca0,
+  dust: [0.70, 0.72, 0.56],
+};
+/** Vellani's own hills, at noon. */
+const VELLANI_LOOK = {
+  sky: 0xb9d7ec, fogNear: 420, fogFar: 1900,
+  hemiSky: 0xffffff, hemiGround: 0xa08e66, hemiIntensity: 1.05, sunColor: 0xfff0d2, sunIntensity: 2.4,
+  ground: { base: '#bfa873', speckles: [['#8f8f55', 1200, 2.4], ['#d8c592', 600, 1.4], ['#71803f', 460, 2.8]] },
+  surface: { base: '#8a8682', streak: '#3b3734', band: '#efeae0', speckles: [['#75716d', 700, 1.4], ['#a3a09b', 400, 1.1]] },
+  walls: 'kerbs',
+  wallLow: [0.62, 0.55, 0.46], wallHigh: [0.82, 0.74, 0.62], wallTop: [0.90, 0.84, 0.74],
+  scenery: 'mountains', sceneryColor: 0x8a9b8d,
+  rock: 0xb09f80,
+  dust: [0.80, 0.72, 0.54],
+};
+/** A farm at harvest time. */
+const FARM_LOOK = {
+  sky: 0xcfe0e4, fogNear: 420, fogFar: 1700,
+  hemiSky: 0xfffdf0, hemiGround: 0x9c8a52, hemiIntensity: 1.05, sunColor: 0xffeac0, sunIntensity: 2.4,
+  ground: { base: '#c2a95e', speckles: [['#a08a45', 1400, 2.2], ['#dcc67f', 800, 1.6], ['#7f7f3d', 380, 2.6]] },
+  surface: { base: '#94785a', streak: '#4a3626', band: '#6f553c', speckles: [['#7a6048', 800, 1.6], ['#b09472', 400, 1.2]] },
+  walls: 'bales',
+  wallLow: [0.42, 0.34, 0.22], wallHigh: [0.56, 0.46, 0.30], wallTop: [0.62, 0.52, 0.34],
+  scenery: 'mountains', sceneryColor: 0x97a08c,
+  rock: 0x9c8a68,
+  dust: [0.76, 0.64, 0.44],
+};
+/** The old state highway: a wide dry plain with nothing on it for miles. */
+const HIGHWAY_LOOK = {
+  sky: 0xe4d2b4, fogNear: 500, fogFar: 2200,
+  hemiSky: 0xfff4e0, hemiGround: 0x9a7a54, hemiIntensity: 1.0, sunColor: 0xffe4b8, sunIntensity: 2.4,
+  ground: { base: '#bd9a6c', speckles: [['#957347', 1100, 2.0], ['#d8bb8e', 600, 1.4], ['#7d7443', 260, 2.8]] },
+  surface: { base: '#77736e', streak: '#2f2c29', band: '#e8d9a8', speckles: [['#625e59', 700, 1.4], ['#918d86', 400, 1.1]] },
+  walls: 'rails',
+  wallLow: [0.46, 0.44, 0.40], wallHigh: [0.62, 0.60, 0.55], wallTop: [0.72, 0.70, 0.64],
+  scenery: 'mountains', sceneryColor: 0xa88a74,
+  rock: 0x9a7a5a,
+  dust: [0.80, 0.66, 0.46],
+};
+const PLINTH_LEGS = [
+  ['straight', 420], ['right', 40, 220], ['straight', 200], ['left', 110, 82], ['straight', 360], ['left', 70, 160], ['straight', 120],
+  ['right', 100, 80], ['straight', 130], ['left', 150, 90], ['straight', 670.7], ['right', 40, 200], ['straight', 180], ['left', 110, 85],
+  ['straight', 665.8], ['left', 100, 80], ['straight', 260],
+];
+/** The Brothers: the first half never lets you lift, the second never lets you settle. */
+const BROTHERS_LEGS = [
+  ['straight', 380], ['left', 80, 240], ['straight', 300], ['right', 50, 260], ['straight', 260], ['left', 120, 200], ['straight', 385.2],
+  ['left', 100, 75], ['straight', 120], ['right', 140, 72], ['straight', 110], ['left', 150, 72], ['straight', 140], ['right', 90, 75],
+  ['straight', 100], ['left', 90, 72], ['straight', 957], ['left', 100, 85], ['straight', 150],
+];
+const TULLY_LEGS = [
+  ['straight', 620], ['left', 100, 110], ['straight', 300], ['right', 120, 85], ['straight', 260], ['left', 170, 90], ['straight', 99],
+  ['right', 50, 150], ['straight', 260], ['left', 120, 100], ['straight', 1349.1], ['left', 140, 110], ['straight', 220],
+];
+const MERIDIAN_LEGS = [
+  ['straight', 700], ['left', 50, 200], ['straight', 140], ['right', 80, 110], ['straight', 120], ['left', 75, 120], ['straight', 1250],
+  ['left', 135, 90], ['straight', 1500], ['right', 35, 320], ['straight', 700], ['left', 110, 85], ['straight', 300], ['right', 95, 95],
+  ['straight', 260], ['left', 110, 130], ['straight', 915.6], ['left', 40, 300], ['straight', 80.8], ['left', 50, 150], ['straight', 620],
 ];
 
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
@@ -877,6 +959,137 @@ export const TRACKS = [
   },
 
   {
+    // The stewards' own circuit: every size of bend there is, on a road just wide enough, with mown grass outside it instead
+    // of a wall. Running wide costs time and not the machine, so it is all about being exact.
+    id: 'plinth',
+    kinds: ['technical'],
+    style: 'stadium',
+    music: 'stadium',      // playlist in public/music/playlist.json
+    name: 'Plinth Park',
+    blurb: 'The stewards laid it out themselves, with every size of bend and grass to run wide on. The first Redline Special looks down on the last one.',
+    halfWidth: 40,
+    laps: 4,
+    dryLapSeconds: 53,
+    controlPoints: layout([-301, -353], 0, PLINTH_LEGS),
+    walls: [[0, 40, 40], [0.06, 40, 40], [0.1, 54, 54], [0.9, 54, 54], [0.95, 40, 40]],
+    course: [[0, 0, 32]],
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'flags', at: 0.03, side: -1, out: 30, count: 12 }, { kind: 'flags', at: 0.985, side: -1, out: 30, count: 8 },
+      { kind: 'cypresses', at: 0.235, side: -1, out: 34, count: 12 }, { kind: 'flags', at: 0.41, side: -1, out: 34, count: 6 },
+      { kind: 'cypresses', at: 0.55, side: -1, out: 34, count: 20 }, { kind: 'cypresses', at: 0.82, side: -1, out: 34, count: 20 },
+      { kind: 'villa', at: 0.29, side: -1, out: 48, turn: 30, livery: 1 }, { kind: 'chapel', at: 0.68, side: -1, out: 60, turn: 160 },
+      // The last bend goes round it, so it is in front of you all the way down the long straight.
+      { kind: 'plinth', at: 0.922, side: -1, out: 40, turn: 180 }, { kind: 'flags', at: 0.955, side: -1, out: 32, count: 5 },
+    ],
+    look: PARK_LOOK,
+  },
+
+  {
+    // Vellani's test track. The brothers weren't speaking, so each designed half: long sweeps up to the far end, then one
+    // tight bend after another all the way home.
+    id: 'brothers',
+    kinds: ['technical', 'speed'],
+    style: 'road',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'The Brothers',
+    blurb: "Vellani's test track. The brothers weren't speaking, so they built half each. One never lets you lift, the other never lets you settle.",
+    halfWidth: 32,
+    laps: 3,
+    dryLapSeconds: 62,
+    controlPoints: layout([-443, -676], 0, BROTHERS_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'works', at: 0.03, side: -1, out: 32, turn: 0, livery: 0 }, { kind: 'flags', at: 0.065, side: -1, out: 14, count: 6 }, { kind: 'billboard', at: 0.99, side: -1, out: 20, turn: -120, livery: 0 },
+      { kind: 'cypresses', at: 0.19, side: -1, out: 14, count: 14 }, { kind: 'villa', at: 0.24, side: 1, out: 40, turn: 15, livery: 0 }, { kind: 'cypresses', at: 0.29, side: -1, out: 14, count: 10 },
+      { kind: 'villa', at: 0.36, side: -1, out: 44, turn: 90, livery: 2 }, { kind: 'cypresses', at: 0.44, side: -1, out: 14, count: 16 },
+      // Where one brother's half ends and the other's begins.
+      { kind: 'brothers', at: 0.5, side: -1, out: 28, turn: 45 }, { kind: 'flags', at: 0.525, side: -1, out: 14, count: 5 },
+      { kind: 'billboard', at: 0.556, side: 1, out: 26, turn: 100, livery: 2 }, { kind: 'windsock', at: 0.585, side: -1, out: 18 }, { kind: 'billboard', at: 0.618, side: -1, out: 26, turn: -100, livery: 1 },
+      { kind: 'works', at: 0.725, side: -1, out: 44, turn: 0, livery: 1 }, { kind: 'cypresses', at: 0.8, side: -1, out: 14, count: 18 }, { kind: 'villa', at: 0.87, side: 1, out: 40, turn: -10, livery: 1 }, { kind: 'cypresses', at: 0.895, side: 1, out: 14, count: 8 },
+      { kind: 'tents', at: 0.945, side: -1, out: 20 },
+    ],
+    look: VELLANI_LOOK,
+  },
+
+  {
+    // Across the farm where it all started. Two ramps down the long field, and a way through the barn that is shorter than the
+    // road round it and a good deal narrower.
+    id: 'tully',
+    kinds: ['all-rounder', 'hazard'],
+    style: 'road',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: "Tully's Yard",
+    blurb: 'Three laps of the farm where it all started. Two jumps down the long field, and a short cut through the barn, if the doors are wide enough.',
+    halfWidth: 40,
+    laps: 3,
+    dryLapSeconds: 53,
+    controlPoints: layout([-412, -542], 0, TULLY_LEGS),
+    obstacles: [],
+    shortcuts: [
+      { name: 'Through the Barn', from: 0.475, to: 0.635, halfWidth: 16, covered: true, via: [[496, 328], [442, 385], [383, 415], [316, 426], [236, 414]] },
+    ],
+    ramps: [
+      { route: 0, at: 0.7, rubble: rubbleRows(40, 1) },
+      { route: 0, at: 0.82, rubble: rubbleRows(40, -1) },
+    ],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'barn', at: 0.02, side: -1, out: 32, turn: 90, livery: 0 }, { kind: 'silo', at: 0.036, side: -1, out: 22 }, { kind: 'tractor', at: 0.055, side: -1, out: 16, turn: 25 }, { kind: 'tents', at: 0.08, side: -1, out: 14 },
+      { kind: 'windpump', at: 0.12, side: 1, out: 26, turn: 180 }, { kind: 'bales', at: 0.05, side: 1, out: 40 }, { kind: 'villa', at: 0.165, side: -1, out: 32, turn: 60, livery: 1 },
+      { kind: 'bales', at: 0.225, side: -1, out: 26 }, { kind: 'tractor', at: 0.27, side: -1, out: 24, turn: 200, livery: 0 }, { kind: 'bales', at: 0.325, side: -1, out: 28, count: 5 },
+      { kind: 'windpump', at: 0.388, side: -1, out: 26, turn: 180 }, { kind: 'silo', at: 0.45, side: 1, out: 26 },
+      { kind: 'barn', at: 0.52, side: -1, out: 36, turn: 90, livery: 1 }, { kind: 'bales', at: 0.585, side: -1, out: 30, count: 6 },
+      { kind: 'poles', at: 0.75, side: -1, out: 22, count: 14 }, { kind: 'bales', at: 0.69, side: 1, out: 34 }, { kind: 'tractor', at: 0.745, side: 1, out: 26, turn: 160, livery: 2 }, { kind: 'bales', at: 0.8, side: 1, out: 44, count: 9 },
+      { kind: 'windpump', at: 0.87, side: 1, out: 28 }, { kind: 'barn', at: 0.92, side: -1, out: 40, turn: 90, livery: 0 }, { kind: 'silo', at: 0.965, side: -1, out: 24 },
+    ],
+    look: FARM_LOOK,
+  },
+
+  {
+    // The long one: over six minutes on the old highway, much of it flat out. Nobody gets round on one tank, so when to come in
+    // is half the race.
+    id: 'meridian',
+    kinds: ['endurance', 'speed'],
+    style: 'road',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'The Meridian Road',
+    blurb: 'Four long laps of the old state highway, where the Meridian lost to a farm truck. Nobody does it on one tank, so choose when to stop.',
+    halfWidth: 38,
+    laps: 4,
+    fuelLoad: 1.75,
+    dryLapSeconds: 100,
+    dryPower: 0.88,
+    controlPoints: layout([-690, -837], 0, MERIDIAN_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    // Down the outside of the start straight. The lane leaves gently: a machine at speed that is asked to turn in sharply misses it.
+    pit: { from: 0.9428, to: 0.055, halfWidth: 9, via: [[-980, -884], [-920, -894], [-790, -895], [-440, -895], [-380, -887]], box: [0.42, 0.55], limiter: [0.24, 0.78] },
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'station', at: 0.075, side: -1, out: 40, turn: 180, livery: 0 }, { kind: 'billboard', at: 0.068, side: 1, out: 22, turn: 160, livery: 1 },
+      { kind: 'poles', at: 0.245, side: -1, out: 20, count: 26 }, { kind: 'billboard', at: 0.2, side: 1, out: 24, turn: 200, livery: 2 }, { kind: 'windpump', at: 0.27, side: 1, out: 60 }, { kind: 'billboard', at: 0.305, side: -1, out: 40, turn: 160, livery: 0 },
+      { kind: 'station', at: 0.36, side: -1, out: 40, turn: 180, livery: 2 }, { kind: 'poles', at: 0.44, side: -1, out: 20, count: 28 }, { kind: 'barn', at: 0.41, side: 1, out: 90, turn: 30, livery: 1 }, { kind: 'villa', at: 0.47, side: 1, out: 60, turn: 5, livery: 3 }, { kind: 'billboard', at: 0.505, side: 1, out: 24, turn: 200, livery: 3 },
+      { kind: 'silo', at: 0.565, side: -1, out: 50 }, { kind: 'poles', at: 0.59, side: 1, out: 20, count: 12 }, { kind: 'billboard', at: 0.62, side: -1, out: 24, turn: 160, livery: 2 },
+      // Where the Meridian lost.
+      { kind: 'truck', at: 0.672, side: -1, out: 28 }, { kind: 'flags', at: 0.685, side: -1, out: 20, count: 5 },
+      { kind: 'windpump', at: 0.75, side: -1, out: 34 }, { kind: 'poles', at: 0.82, side: -1, out: 20, count: 18 }, { kind: 'station', at: 0.8, side: 1, out: 44, livery: 3 }, { kind: 'billboard', at: 0.855, side: 1, out: 24, turn: 200, livery: 0 },
+    ],
+    look: HIGHWAY_LOOK,
+  },
+
+  {
     // The Sprint: a long run down the lake bed, a lane each, with a few gentle kinks where the course
     // follows the firm salt. Flat out the whole way, if the engines and the fuel will stand it.
     id: 'salt-mile',
@@ -933,6 +1146,46 @@ export const TRACKS = [
     hotZones: [],
     crust: [[0.22, 0.32], [0.5, 0.58]],
     look: SALT_SPRINT_LOOK,
+  },
+
+  {
+    // A sprint for road machines: half a minute from the suburbs to the office, six abreast. The bends are gentle, but there is
+    // one at every place somebody would like to go past.
+    id: 'commuter-dash',
+    kinds: ['sprint'],
+    style: 'point-to-point',
+    music: 'stadium',      // playlist in public/music/playlist.json
+    name: 'Commuter Dash',
+    blurb: 'From the suburbs to the office in half a minute, six abreast, against everybody else who is late.',
+    open: true,
+    laps: 1,
+    startAt: 120,
+    runOff: 400,
+    halfWidth: 30,
+    grid: [[-6, -25], [-6, -15], [-6, -5], [-6, 5], [-6, 15], [-6, 25]],
+    fuelLoad: 0.4,
+    dryLapSeconds: 32,
+    dryPower: 1,
+    controlPoints: layout([-1540, -178], 0, [
+      ['straight', 500], ['left', 35, 200], ['straight', 300], ['right', 70, 120], ['straight', 280], ['left', 60, 130], ['straight', 420],
+      ['right', 40, 220], ['straight', 300], ['left', 30, 260], ['straight', 800],
+    ], { open: true }),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      // Leaving home,
+      ...[0.03, 0.055, 0.08, 0.105, 0.13].flatMap((at, k) => [{ kind: 'villa', at, side: -1, out: 26, turn: 0, livery: k }, { kind: 'villa', at: at + 0.012, side: 1, out: 26, turn: 180, livery: k + 1 }]),
+      { kind: 'cypresses', at: 0.21, side: -1, out: 12, count: 10 }, { kind: 'chapel', at: 0.3, side: 1, out: 46, turn: 200 }, { kind: 'billboard', at: 0.265, side: -1, out: 22, turn: 160, livery: 0 },
+      { kind: 'villa', at: 0.345, side: 1, out: 26, turn: 180, livery: 2 }, { kind: 'villa', at: 0.36, side: -1, out: 28, turn: 0, livery: 3 }, { kind: 'station', at: 0.405, side: 1, out: 40, livery: 1 },
+      { kind: 'billboard', at: 0.45, side: -1, out: 24, turn: 160, livery: 2 }, { kind: 'cypresses', at: 0.515, side: -1, out: 12, count: 12 }, { kind: 'billboard', at: 0.55, side: 1, out: 22, turn: 200, livery: 1 },
+      // and into town.
+      ...[0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88].flatMap((at, k) => [{ kind: 'offices', at, side: -1, out: 30, high: 6 + (k * 5) % 8, livery: k }, { kind: 'offices', at: at + 0.018, side: 1, out: 32, high: 7 + (k * 3) % 9, livery: k + 2 }]),
+      { kind: 'offices', at: 0.94, side: -1, out: 34, high: 17, livery: 0 }, { kind: 'flags', at: 0.93, side: 1, out: 16, count: 8 },
+    ],
+    look: MORNING_LOOK,
   },
 
   {
@@ -1111,5 +1364,5 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
 /** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
-export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field)$/, '')} Trial`;
+export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field|Park|Yard|Road)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

@@ -2,7 +2,7 @@
  * The hangar: the career's home. You walk about in it (hangarWalk.js), with a controller, the keys or the mouse, and
  * everything a career does starts by using, or clicking, a thing in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
- * season board for the next race, the calendar to plan the season and sign up (calendarPage.js), the workbench for trims and paint, your home track's map, the
+ * calendar for the season's events and everything about racing one (calendarPage.js), the standings, the workbench for trims and paint, your home track's map, the
  * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the computer and the door to the junk yard, which open the
  * makers' showrooms and the shops (shopPages.js). Results come back here.
  *
@@ -32,14 +32,15 @@ import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, changeFrom } from './partCards.js';
 import { shopPage, shopActions, openSite, isSite, resetShops, basketSpec } from './shopPages.js';
-import { INBOX, inboxActions, mailStrip, newCount, openInbox, askBeforeRace } from './inboxPage.js';
-import { runsOut, waiting } from '../shared/inbox.js';
+import { INBOX, inboxActions, mailStrip, newCount, openInbox } from './inboxPage.js';
+import { waiting } from '../shared/inbox.js';
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
-import { isList, lightRow, listKeys, listPlace, listStops, litPreview, litView, lightNext, forget, overRoom, pressRow, scrollerOf, settle, showValue, toggleNumbers } from './listPage.js';
+import { isList, lightRow, listKeys, listPlace, listStops, litPreview, litView, lightNext, closesTo, overRoom, pressRow, scrollerOf, settle, showValue, toggleNumbers } from './listPage.js';
 import { goToPage, partsPage, crewPage, homePage, workbenchPage, benchValue, isColour, fixLabel, podSummary, repaired, slotNote } from './garagePages.js';
-import { seasonPage, seasonTabs, racerName } from './seasonPages.js';
-import { calendarPage, calendarActions, calendarKeys, isCalendar, openCalendar, settleCalendar, shortName, whenText, todayText, resultText } from './calendarPage.js';
+import { seasonPage, seasonTabs } from './seasonPages.js';
+import { calendarPage, calendarActions, calendarKeys, isCalendar, litEvent, openCalendar, settleCalendar, resultText } from './calendarPage.js';
+import { racerName, shortName, whenText, todayText } from './eventWords.js';
 import { dateOf, monthOf, nextEvent, isLate, MONTHS } from '../shared/calendar.js';
 import { restore } from '../shared/roadWork.js';
 import { benchPage, benchActions, benchDraft, benchHead, benchPieces, benchSound, openBench, nameEngine } from './engineBench.js';
@@ -60,9 +61,9 @@ import { storage } from './storage.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 
-const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Computer', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
+const PLACES = { season: ['Standings', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Computer', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
 /** The list of places says what each is for. */
-const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'Every event of the season, and what you are signed up for', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'Your messages, and every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
+const PLACE_NOTES = { season: 'Your league, the ranking and the titles', board: 'Every event of the season: sign up, get ready and race', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'Your messages, and every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
 /** What there is at the road garage. */
 const ROAD_PLACES = ['season', 'board', 'bench', 'leave'];
 /** Is a place there now? At home all but the engine bench while it is shut. */
@@ -71,10 +72,10 @@ const PLACE_KEYS = { KeyR: 'board', KeyH: 'home', Digit1: 'shop', Digit2: 'bench
 
 const state = {
   open: false,
-  panel: null,            // 'slot' | 'season' | 'board' (the season again, from its calendar) | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | 'build' (the engine bench) | 'sponsors' | 'pods' | 'list' (every place and part) | null (on foot)
+  panel: null,            // 'slot' | 'season' (the standings) | 'board' (the season again, from its calendar) | 'shop' (the junk yard) | 'mail' | 'bench' | 'home' | 'crew' | 'build' (the engine bench) | 'sponsors' | 'pods' | 'list' (every place and part) | null (on foot)
   slot: null,             // the slot the page of your frame is on, or null for all of it
-  page: 'next',           // the season panel: 'next' | 'event' (more on the next event) | 'pack' (what to take to a championship) | 'calendar' | 'special' (events your road machines open) | 'league', 'ranking' and 'titles' (the standings) | 'prize' (choosing one you are owed)
-  skipping: false,        // the season panel: asked to skip, not yet sure
+  page: 'league',         // the season panel: 'calendar' and behind it 'event' (who you race next), 'pack' (what to take to a championship) and 'prize' (choosing one you are owed) | 'special' (events your road machines open) | 'league', 'ranking' and 'titles' (the standings)
+  detour: null,           // the event whose line on the calendar sent you to the open panel, to mend or change something: closing it goes back there
   aiming: true,           // on foot: is it what you face that counts, or what the mouse is on?
   shownCredits: null,     // what the sign says: counts up to what you have
 };
@@ -234,8 +235,8 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'mail' && slot === INBOX) readMail();
   else if (panel === 'mail') { if (!slot && waiting(career).length) readMail(); else openSite(slot ? 'index' : 'makers', slot ?? ''); }
   if (panel === 'slot') lightNext(`parts:${slot ?? ''}`, item ?? 'on');
-  if (panel === 'season') forget('season:next');                            // on the race, whatever was lit the last time
-  Object.assign(state, { panel, slot, skipping: false, page: panel === 'board' ? 'calendar' : 'next' });
+  if (!state.panel || !panel) takeDetour(null);
+  Object.assign(state, { panel, slot, page: panel === 'board' ? 'calendar' : 'league' });
   if (panel === 'board') openCalendar(career);
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
@@ -252,14 +253,23 @@ function openPanel(panel, slot = null, item = null) {
 /** Closes the open panel and puts you back on your feet. Returns false if none was open. */
 function closePanel() {
   if (!state.panel) return false;
+  const event = state.detour;
+  if (event && career.season.calendar.includes(event)) { takeDetour(null); openPanel('board'); showEvent(event, true); return true; }
   openPanel(null);
   feet();
   return true;
 }
 
+/** Off to another panel from an event's line, or no longer (null). */
+function takeDetour(event) { state.detour = event; closesTo(event ? 'Back to the event' : 'Close'); }
+
+/** The calendar, on this event. inside: with the highlight on its lines. */
+function showEvent(event, inside = false) { state.page = 'calendar'; openCalendar(career, event, inside); renderPanel(); }
+
 function focusFirst() {
   const panel = $('hangar-panel');
   if (isList(panel)) { settle(panel, listPlace(panel)); return; }
+  if (isCalendar(panel)) { settleCalendar(panel); return; }
   (panel.querySelector('.picked button:not(:disabled)') ?? panel.querySelector('button.primary:not(:disabled)')
     ?? panel.querySelector('button:not(:disabled):not([data-do="close"])') ?? panel.querySelector('button'))?.focus();
 }
@@ -292,7 +302,7 @@ function renderPanel() {
   showMail();
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  if (['season', 'board'].includes(state.panel) && state.page === 'calendar') { panel.innerHTML = calendarPage(career, seasonTabs(state.page)); settleCalendar(panel); return; }
+  if (['season', 'board'].includes(state.panel) && state.page === 'calendar') { panel.innerHTML = calendarPage(career, seasonTabs(state.page), pick.pod); settleCalendar(panel); return; }
   const list = LISTS[state.panel], was = listPlace(panel);
   if (list) { panel.innerHTML = list(career); settle(panel, was); lookAtLit(); return; }
   const [title, body, head] = enginePanel();
@@ -302,9 +312,9 @@ function renderPanel() {
 
 /** The panels that are lists, and fill the screen (listPage.js). */
 const LISTS = { shop: shopPage, mail: shopPage, pods: podPage, sponsors: sponsorPage, crew: crewPage, bench: workbenchPage, slot: (c) => partsPage(c, state.slot), home: (c) => homePage(c, pick.pod),
-  season: (c) => seasonPage(c, { page: state.page, skipping: state.skipping, pod: pick.pod }), board: (c) => LISTS.season(c), list: (c) => goToPage(c, placesNow()) };
+  season: (c) => seasonPage(c, { page: state.page }), board: (c) => LISTS.season(c), list: (c) => goToPage(c, placesNow()) };
 /** What the right stick scrolls, and where the highlight has to be in view. */
-export const hangarScroller = () => $('hangar-panel').querySelector('.cal-side') ?? scrollerOf($('hangar-panel'));
+export const hangarScroller = () => $('hangar-panel').querySelector('.cal-about') ?? scrollerOf($('hangar-panel'));
 
 /** The messages are opened, so they are no longer new. */
 function readMail() {
@@ -402,27 +412,22 @@ const actions = {
   shopfor: (id) => openPanel('mail', id),
   pod: (id) => { pick.pod = id; savePick(); renderPanel(); preview(null); },
   table: (id) => actions.page(id),
-  callout: (id) => { actions.page('calendar'); openCalendar(career, career.season.calendar[Number(id)]); renderPanel(); },
-  page: (id) => { state.page = id; if (id === 'calendar') openCalendar(career); state.skipping = false; renderPanel(); $('hangar-panel').scrollTop = 0; },
-  prize: (id) => { state.page = 'next'; changed(choosePrize(career, career.prizes.owed[0], ...id.split(':')), true); $('hangar-panel').scrollTop = 0; },
+  callout: (id) => showEvent(career.season.calendar[Number(id)]),
+  desk: () => showEvent(litEvent() ?? nextEvent(career.season), true),
+  page: (id) => { state.page = id; if (id === 'calendar') openCalendar(career); renderPanel(); $('hangar-panel').scrollTop = 0; },
+  prize: (id) => { state.page = 'calendar'; changed(choosePrize(career, career.prizes.owed[0], ...id.split(':')), true); $('hangar-panel').scrollTop = 0; },
   wear: (id) => { wearTitle(career.season, id || null); changed({ ok: true, text: id ? `You go by ${TITLES.find((t) => t.key === id).name}` : 'No title worn' }); },
-  // A showdown that wants an answer doesn't run out without a word: the race waits for one, unless you have said you know ('anyway').
-  seasongo: (id) => {
-    if (id !== 'anyway' && !onRoad(career.season) && runsOut(career.season, nextEvent(career.season))) { openPanel('mail', INBOX); askBeforeRace(career); renderPanel(); return; }
-    handlers.seasonRace(pick.pod);
-  },
+  seasongo: () => handlers.seasonRace(pick.pod),
   mail: () => openPanel('mail', INBOX),
-  msgcal: (id) => { openPanel('board'); openCalendar(career, career.season.calendar[Number(id)]); renderPanel(); },
+  msgcal: (id) => { openPanel('board'); showEvent(career.season.calendar[Number(id)]); },
   msgterms: (id) => { openPanel('sponsors'); openSponsors('makers'); lightNext('sponsors:makers', `${id}:cash`); renderPanel(); preview(null); },
   joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) { state.page = 'calendar'; openCalendar(career, result.event); } changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
   podsale: () => openPanel('mail'),
   putback: () => changed(restore(career, career.pod.id), true),
-  skip: () => { state.skipping = true; renderPanel(); },
-  skipno: () => { state.skipping = false; renderPanel(); },
   skipyes: () => {
-    state.skipping = false;
     const event = nextEvent(career.season), { name } = eventInfo(event), dns = isLate(career.season, event), done = skipLeagueEvent(career);
+    openCalendar(career);
     if (!done) { changed({ ok: true, text: dns ? `${name}: DNS` : `You are out of the ${name}` }); $('hangar-panel').scrollTop = 0; return; }
     const { season, deal, open } = done;
     changed({ ok: true, text: [season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : dns ? `${name}: DNS` : open ? 'Skipped' : 'Skipped: the league raced without you', ...deal].join('. ').replaceAll('..', '.') });
@@ -461,8 +466,7 @@ for (const [name, act] of Object.entries(calendarActions)) {
     else if (result?.go) {
       if (result.text) toast(result.text);
       saveCareer(career);
-      // The loaner is worth a second look: it takes half the prize.
-      if (result.go === 'race' && pick.pod === 'garage') actions.seasongo('anyway'); else { refresh(); actions.page('next'); focusFirst(); }
+      if (result.go === 'race') actions.seasongo(); else { refresh(); showEvent(litEvent(), true); }
     } else if (result?.text) changed(result);
     else renderPanel();
   };
@@ -490,7 +494,9 @@ function onClick(e) {
   if (!button || button.disabled) return;
   if (button.dataset.do === 'pick') { pressRow($('hangar-panel'), button, e.detail > 0); return; }
   const { ...what } = button.dataset, was = button.getBoundingClientRect(), inPanel = $('hangar-panel').contains(button);
+  const event = inPanel && button.closest('.cal-acts') ? litEvent() : null;
   actions[what.do]?.(what.id, e.detail > 0);
+  if (event && state.open && state.panel && !['season', 'board'].includes(state.panel)) { takeDetour(event); renderPanel(); }
   if (inPanel) keepPlace(was);
 }
 

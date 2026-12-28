@@ -5,6 +5,41 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.122.0] - 2026-12-28
+
+### Added
+- **Messages, on the hangar's computer.** Rivals who want a showdown, invitations, makers who would sign you and small sponsors all write to you there, and you answer from the letter: take it on or turn it down, sign up, sign the deal, stick the sticker on. Each says what it is worth and when it runs out
+- **You can't miss a new one.** A line along the top of the hangar says who has written, over every page, and stays until you have read it. For a showdown it stays until you have answered. M opens it, or the touchpad on a controller (or Create). The computer in the room blinks too
+
+### Changed
+- The sponsors board keeps the stickers you have on and all the makers' terms. The small sponsors' letters are with your messages
+
+### Fixed
+- A showdown on the same day as another event ran out without a word when you raced that one. Now you are told first that your answer would be no
+
+## [0.121.0] - 2026-12-28
+
+### Changed
+- **The calendar is now the one place for a race.** Light an event and everything about it is beside the month: sign up, race it, pick your own frame or the loaner, fix everything, pack for a championship, see who you race, or pull out. The separate Next race page is gone, and the season has three pages: Calendar, Standings and Road cups
+- On a controller, Cross signs you up, Cross again goes in to the event with the race lit, and once more takes you to the race
+- What keeps your frame out of an event is at the top of it, with the button that puts it right. If that takes you to another page, closing it brings you back to the event
+- Between a championship's races the calendar opens on the next one, with how it is going and your winnings so far
+- The board on the wall that was the season's now opens the standings
+
+### Added
+- **Every event says whether it scores.** A filled gold bar means league points, and how many for the win. An outlined one means money only, and names the next event that does score. In the month, events that score have their points written on them
+
+## [0.119.0] - 2026-12-28
+
+### Added
+- **Five new tracks**, which makes 33:
+  - **Commuter Dash** (Yard League), a sprint from the suburbs to the office in half a minute, with no lanes
+  - **Tully's Yard** (Territory Series), a farm with straw bales for walls, two jumps and a shortcut through the barn
+  - **The Brothers** (Homeworld Championship), half of it flat out and half of it never straight
+  - **Plinth Park** (Sector Tour), one of every size of bend, with grandstands all the way round
+  - **The Meridian Road** (Sector Tour), four long laps of the old highway, with a pit lane. Nobody does it flat out on one tank
+- Straw bales, steel rails and low kerbs as walls, and offices, barns, silos, tractors, billboards, trucks, telegraph poles and more beside the road, for any track to use
+
 ## [0.118.0] - 2026-12-28
 
 ### Added

@@ -30,6 +30,7 @@ function career(league) {
   const c = career(1), s = c.season, [, duel, invite] = s.calendar;
   check(messages(c)[0].event === duel && messages(c)[1].event === invite && messages(c).some((m) => m.kind === 'sponsor'), `who has written: ${kinds(messages(c))}`);
   check(unread(c).length === messages(c).length, 'not all of it is new at first');
+  check(waiting(c).length === messages(c).length, 'what is new is not waiting');
   const fresh = readAll(c);
   check(fresh.length === messages(c).length && !unread(c).length && !readAll(c).length, 'it is still new once it is read');
   check(kinds(waiting(c)) === 'duel', `a showdown should be waiting until it is answered: ${kinds(waiting(c))}`);

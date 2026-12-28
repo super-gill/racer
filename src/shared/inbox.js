@@ -41,7 +41,7 @@ export function messages(c) {
 export const unread = (c) => messages(c).filter((m) => !c.mail.read.includes(m.id) && (m.kind !== 'sponsor' || freeSpots(c) > 0));
 
 /** What the hangar should tell you about: anything you haven't opened, and a showdown until you have answered it. */
-export const waiting = (c) => { const fresh = unread(c); return messages(c).filter((m) => m.kind === 'duel' || fresh.includes(m)); };
+export const waiting = (c) => { const fresh = unread(c).map((m) => m.id); return messages(c).filter((m) => m.kind === 'duel' || fresh.includes(m.id)); };
 
 /** You have opened the computer's messages, so they are read. Returns the ids of those that were new. */
 export function readAll(c) {

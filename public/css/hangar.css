@@ -384,7 +384,22 @@
 .cal-page .list-foot { border-top: 1px solid var(--hud-line); }
 .cal-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 21fr) minmax(0, 10fr); }
 .cal-main { min-height: 0; display: flex; flex-direction: column; padding: 0 32px 16px; background: #140d07; }
-.cal-side { min-height: 0; overflow-y: auto; padding: 24px 32px; border-left: 1px solid var(--hud-line); font-size: 17px; line-height: 1.4; }
+.cal-side { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--hud-line); font-size: 17px; line-height: 1.4; }
+.cal-about { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 32px; }
+/* What you can do about the lit event: always in view, whatever the text above needs. */
+.cal-acts, .cal-ask { flex: none; max-height: 62%; overflow-y: auto; padding: 12px 24px 16px; border-top: 1px solid var(--hud-line); background: #140d07; }
+#hangar .cal-act { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 5px; padding: 7px 14px; border: 1px solid transparent; background: none; color: #e8d9c0; font-size: 17px; line-height: 1.3; text-align: left; outline: none; }
+#hangar .cal-act:hover:not(:disabled) { background: #2a1c10; }
+#hangar .cal-act.main { border-color: #e8d9c0; } #hangar .cal-act.fix { border-color: #ff7a55; color: #ff9a7a; }
+#hangar .cal-act.on, #hangar .cal-act.on:hover { background: #fff2dc; border-color: #fff2dc; color: #1a1008; }
+#hangar .cal-act:disabled { opacity: 0.5; }
+.cal-act span { flex: 1; min-width: 0; } .cal-act small { display: block; font-size: 14px; color: var(--hud-dim); } .cal-act.on small { color: #5a4630; }
+.cal-act em { flex: none; font-style: normal; }
+/* In to the event's lines, the month steps back. */
+.inside .cal-main { opacity: 0.55; } .inside .cal-side { background: #20150c; }
+.cal-score { margin: 10px 0; padding: 7px 14px; border: 2px solid var(--open); color: var(--open); font-size: 18px; }
+.cal-score.points { background: var(--points); border-color: var(--points); color: #1a1008; font-weight: bold; }
+.cal-score small { display: block; font-size: 14px; color: var(--hud-dim); }
 .cal-strip { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 0; }
 .cal-strip .sign { margin: 0; color: var(--hud-dim); }
 #hangar .cal-strip button { flex: 1; min-width: 0; height: 52px; padding: 5px 0 0; font-size: 16px; line-height: 1.3; text-align: center; background: none; border: 0; outline: none; color: var(--hud-dim); }
@@ -414,6 +429,7 @@
 .cal-when { color: var(--hud-dim); }
 .cal-name { margin: 6px 0 8px; font-size: 28px; line-height: 1.2; color: #fff2dc; }
 .cal-side p { margin: 8px 0; }
+.cal-maps .at { border-color: var(--points); }
 .cal-side .even { color: var(--hud-dim); }
 .cal-maps { display: flex; gap: 8px; margin: 14px 0; }
 .cal-maps.many { flex-wrap: wrap; } .cal-maps.many > div { flex: 1 1 21%; } .cal-maps.many svg { height: 46px; }
@@ -442,10 +458,14 @@
 .cal-year u.first { border-right: 0; border-radius: 10px 0 0 10px; } .cal-year u.middle { border-left: 0; border-right: 0; border-radius: 0; } .cal-year u.last { border-left: 0; border-radius: 0 10px 10px 0; }
 .cal-line { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hud-line); color: #fff2dc; }
 .cal-line b { min-width: 58px; font-weight: normal; color: var(--hud-dim); } .cal-line em { margin-left: auto; font-style: normal; font-size: 14px; color: var(--hud-dim); white-space: nowrap; }
+.cal-main .cal-key { flex: none; display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 12px; }
 .cal-key { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; margin-top: 24px; font-size: 14px; color: var(--hud-dim); } .cal-key span { display: flex; align-items: center; gap: 9px; }
 @media (max-width: 1250px), (max-height: 680px) {
   .cal-main { padding: 0 14px 8px; }
-  .cal-side { padding: 12px 16px; font-size: 14px; }
+  .cal-side { font-size: 14px; } .cal-about { padding: 8px 16px; } .cal-acts, .cal-ask { padding: 6px 10px; }
+  #hangar .cal-act { padding: 2px 8px; margin-bottom: 1px; font-size: 14px; } .cal-act small { font-size: 11px; }
+  .cal-score { margin: 4px 0; padding: 2px 8px; font-size: 14px; border-width: 1px; } .cal-score small { font-size: 11px; }
+  .cal-main .cal-key { gap: 0 14px; margin-top: 4px; }
   .cal-strip { padding: 4px 0; }
   #hangar .cal-strip button { height: 36px; padding-top: 2px; font-size: 13px; }
   .cal-strip span { margin-top: 2px; }

@@ -17,7 +17,7 @@ import { entryFaults } from '../shared/entry.js';
 import { garageSpec } from '../shared/garage.js';
 import { racerDef } from '../shared/racers.js';
 import { trackDef } from '../shared/tracks.js';
-import { awayText, shortName, whenText } from './calendarPage.js';
+import { awayText, shortName, whenText } from './eventWords.js';
 import { cashWords } from './sponsorPage.js';
 import { lightNext } from './listPage.js';
 import { credits } from './partCards.js';
@@ -33,7 +33,7 @@ export const INBOX = 'messages';
 const page = {
   /** @type {string[]} */
   fresh: [],                             // new when you opened it: marked until you open it again
-  /** @type {{ what: 'swap' | 'sign' | 'race', id: string } | null} */
+  /** @type {{ what: 'swap' | 'sign', id: string } | null} */
   ask: null,                             // the question open, and the message it is about
 };
 
@@ -43,8 +43,6 @@ export function openInbox(career) {
   const [first] = messages(career);
   if (first) lightNext(`${INBOX}:all`, first.id);
 }
-/** You were off to a race that a showdown won't wait for: it is open now, with the question over it. */
-export function askBeforeRace(career) { page.ask = { what: 'race', id: messages(career)[0].id }; }
 
 /** For the tab, the list of places and the sign on the computer: how many to look at. */
 export const newCount = (career) => waiting(career).length;
@@ -96,7 +94,7 @@ const ITEMS = {
     return { id, name, note: 'Would like to sign you', group: GROUPS.maker,
       acts: [{ do: 'msgsign', id, label: one ? { cash: 'Sign for cash', parts: 'Sign for the parts', works: 'Take the works drive' }[kinds[0]] : 'Sign with them', off }, { do: 'msgterms', id: maker, label: 'See all the terms' }],
       why: off ? 'Its parts don\'t go on a legendary frame. Put another one on the stands first.' : '',
-      details: () => ({ name: `${name} would like to sign you`, says: `"${says}"`, facts: [...kinds.map((kind) => /** @type {Fact} */ ([what[kind][0], what[kind][1], 'gain'])), ['For', 'The rest of the season. One maker at a time'], ...(end ? [/** @type {Fact} */ (['Answer by', `${whenText(career.season, end)}, when the ${shortName(end)} begins`])] : [])] }) };
+      details: () => ({ name: `${name} would like to sign you`, says: `"${says}"`, facts: [...kinds.map((kind) => /** @type {Fact} */ ([what[kind][0], what[kind][1], 'gain'])), ['For', 'The rest of the season. One maker at a time'], ...(end ? [/** @type {Fact} */ (['Open until', `The ${shortName(end)} begins, ${whenText(career.season, end)}`])] : [])] }) };
   },
   sponsor(career, { id, sponsor }) {
     const { name, says, pays } = sponsorDef(sponsor), { when } = SPONSOR_PAY[pays], fee = pays === 'fee', worth = credits(sponsorPay(career, sponsor)), free = freeSpots(career), n = career.shop.racesLeft;
@@ -113,9 +111,6 @@ function question(career, m) {
   if (page.ask?.what === 'sign') {
     const label = { cash: 'Cash', parts: 'Parts, on loan', works: 'Works drive' };
     return { text: `What do you want from ${BRANDS[m.maker].name}?`, acts: [...m.kinds.map((kind) => ({ do: 'sign', id: `${m.maker}:${kind}`, label: label[kind], off: kind === 'parts' && !!career.pod.body })), { do: 'msgback', label: 'Not yet' }] };
-  }
-  if (page.ask?.what === 'race') {
-    return { text: `${racerDef(m.event.duel).name} is waiting for an answer to a showdown for ${credits(m.event.stake)}. Race the ${eventInfo(nextEvent(s)).name} now and it is a no.`, acts: [{ do: 'seasongo', id: 'anyway', label: 'Race anyway' }, { do: 'msgback', label: 'Answer it first' }] };
   }
   const other = clash(s, m.event), cost = other ? dnsCost(career, other) : 0;
   return { text: `Leaving the ${eventInfo(other).name} now is a DNS: ${cost ? `you lose ${credits(cost)}, and` : ''} you can't go back in.`, acts: [{ do: 'msgyes', id: m.id, label: m.kind === 'duel' ? `Take it on for ${credits(m.event.stake)}` : 'Swap to this one' }, { do: 'msgback', label: 'Not yet' }] };

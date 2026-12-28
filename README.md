@@ -72,7 +72,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Frame Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the season board, the calendar, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the calendar, the standings, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -338,6 +338,10 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Low Tide** | The bed of a harbour, ninety years after the sea left. Quick bends in a rhythm, with heavy braking for the harbour mouth, the dry dock and the last bend, then a long run flat out along the old sea wall. A very wide road (half width 40) edged by a low stone quay, with no jumps, rocks or shortcuts, between stranded ferries, fishing boats and cranes. 4 laps, dry lap about 56 s; a dry race needs about three quarters of the tank. |
 | **Proving Ground** | Garrison's tank testing yard, and the place for elbows: five slow bends, one of them a hairpin called Tank Turn, with short straights between. Bare concrete (half width 32) edged with tank traps, so there is room for two lines through every bend, and nobody is going fast enough there for a knock to cost more than a dent. No jumps, rocks or shortcuts. 5 laps, dry lap about 34 s. |
 | **The Long Way Home** | The road from the chapel to the hotel on a warm evening, between stone walls, hedges and cypresses. Quick, flowing bends and nothing to brake hard for, so a heavy machine is hardly slower than a light one. Half width 38, no jumps, rocks or shortcuts. 3 laps, dry lap about 54 s. |
+| **Plinth Park** | The park the stewards laid out themselves, for the quickest machines: one of every size of bend, from a slow, tight one to a sweeper that is nearly flat out. It has grass to run wide on, between the white lines and the wall, but it is slower out there and the stones wear the engines. Grandstands and floodlights all the way round, and the first Redline Special on a plinth at the last bend. No jumps, rocks or shortcuts. 4 laps, dry lap about 53 s. |
+| **The Brothers** | Vellani's test track, built by two brothers who weren't speaking. One half is long, fast sweepers where you never lift; the other is a run of tight bends, left and right, where you never settle. Half width 32, red and white kerbs, the works at the start and the brothers' statues facing away from each other. No jumps, rocks or shortcuts. 3 laps, dry lap about 62 s. |
+| **Tully's Yard** | The farm where it all started: a wide dirt road (half width 40) between straw bales. Two jumps down the long field, each with a row of stones behind it, and a shortcut, **Through the Barn** (half width 16, covered), which saves about a second if you fit. Barns, silos, tractors and a windpump stand about. 3 laps, dry lap about 53 s. |
+| **The Meridian Road** | The long one: about 16 km of the old state highway a lap (half width 38), much of it flat out, between steel rails, telegraph poles, filling stations and parked trucks. It has a **pit lane** along the start (as at Wreckers Grounds), and nobody gets round on one tank without saving fuel the whole way: AI pilots stop once or twice. No jumps, rocks or shortcuts. 4 laps on 1.75 times the usual fuel, dry lap about 100 s, so a race takes over six minutes. |
 
 **Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
 
@@ -387,20 +391,21 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 
 ### 5.1.2.1 Sprint
 Our drag race. In a career some of the season's events are sprints. Otherwise it is under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
-Four courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
+Five courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
 
 | Sprint | Length | Tank | Normal AI | What it's like |
 |---|---|---|---|---|
 | **Salt Dash** | 3.5 km | 40% | 17 s | Dead straight, a painted lane each. All launch and red line: the engines give out before the fuel does. |
 | **Canyon Dash** | 6.7 km | 50% | 42 s | Down a bending canyon (half width 22), no lanes: everyone funnels onto the same line, and flat out is too fast for the bends. |
 | **Slag Run** | 7.8 km | 50% | 41 s | Fast sweepers with a lane each. About half the course is slag heat (engines heat 1.4x faster), with cool gaps between to spend the afterburner in. |
+| **Commuter Dash** | 5.4 km | 40% | 29 s | From the suburbs to the offices through the morning, half width 30 and no lanes: five quick bends, six abreast, and everybody wants the same bit of road. |
 | **Salt Flat Bolt** | 9 km | 60% | 46 s | The original: a lane each down the lake bed, a few gentle kinks. |
 
 - Everyone starts **part full** (fuel is weight, and on the longer ones it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
 - Past the finish both reversers deploy and the frame stops in the run-off.
 - AI pilots keep to their own lane, where there are lanes, and pull out only to pass. On the Canyon Dash they spread from the grid onto their racing line.
-- All four make up the Salt Week cup (section 5.1.2).
+- All but the Commuter Dash make up the Salt Week cup (section 5.1.2).
 
 ### 5.1.3 AI pilots and difficulty
 Pick how well the AI drives on the race setup page (Practice), under **AI pilots**: Easy, Normal (the default) or Hard. The pick is remembered. In a career your league sets it (section 5.8.3). In a LAN race it is picked in the lobby (section 3.4). Your own frame, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
@@ -683,8 +688,8 @@ The keys in brackets go straight to a place:
 |---|---|
 | A part on the frame | That slot's page of your frame: what is fitted and its condition, repair it, the spares you own, and the way to every shop's parts for it. Its first page has every part and fixes the lot |
 | A spare on the racks | The same page, on that spare, ready to fit |
-| Season board (7) | The next race, whether your frame can enter it, its rivals and prizes and what to pack for a championship. Its other pages are the calendar, the standings (your league, the ranking of 60 and the titles) and the road cups (section 5.8.3) |
-| Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and signing up for the ones to come (section 5.8.3) |
+| Standings (7) | Your league, the ranking of 60 and the titles. Beside them are the calendar and the road cups (section 5.8.3) |
+| Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and for the ones to come everything from signing up to the race itself (section 5.8.3) |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
 | Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
@@ -737,10 +742,10 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, The Long Way Home, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
-| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash, Proving Ground | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval, Low Tide | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
-| Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, The Long Way Home, Salt Flat Bolt, Commuter Dash | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash, Proving Ground, Tully's Yard | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval, Low Tide, The Brothers | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds, Plinth Park, The Meridian Road | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
 - **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. Days pass only when you race an event or skip it. Between events, repair, shop and test as much as you like.
@@ -756,11 +761,14 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
   Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its trials and the open races by itself. A track and its reverse don't both turn up among a season's trials, or its open races, while there are other places to go.
 - **The calendar** is a year, January to November, with 29 to 40 events on it in any league. Besides the trials and championships there are open races on most race weekends, usually two on one day, so you can't do everything. A championship takes a day for each race and ends on a Sunday. The dates are in `src/shared/calendar.js`.
 - **Signing up:** pick the events you want, as far ahead as you like, one at a time on any day. The next race is the first one you signed up for, and the events before it go by. With nothing signed up it is the next one there is, and racing it signs you up.
-- **Going to a race:** Cross on an event you signed up for goes straight to it from the calendar. If anything would go by on the way, it lists that first: what becomes a DNS and its cost, what scores, and how many others. A championship you could pack spares for, or a frame that can't enter, takes you to the next race's page instead.
+- **An event is one place.** Beside the month is the lit event: whether it scores league points, what it pays and costs, its tracks, whether your frame can enter, and under that every line of what you can do about it. Sign up, or for one you are in: race it, pick your own frame or the loaner, fix everything, pack for a championship, see who you race, pull out. What keeps your frame out comes first, with a line that puts it right. If that takes you to another page, closing it comes back to the event. Between a championship's races the same place shows how it is going and has the next race. The lines are in `src/client/eventDesk.js`.
+- **What scores** is said first, in a filled bar for league points and an outlined one for money only, which also names the next event that does score. In the month, events that score have their points on them.
+- **Going to a race** further on lists what would go by on the way first: what becomes a DNS and its cost, what scores, and how many others. If you have spares to pack for a championship, it is made your next event so that you can.
+- **Letting an event go by:** with nothing signed up for, the next event there is has a line for that.
 - **A DNS:** pulling out is free until a week before (and on the day you signed up). After that it is a DNS: no points, the entry fee is gone, and you can't go back in. The same goes for swapping to something else on that day. The game says so and asks first.
 - **Showdowns:** now and then a rival near you in the league calls you out. One race, just the two of you, for a stake of one to two race wins and never more than half of what you have. The offer says what it costs before you say yes, and turning it down is free. Take it on and your stake is handed over; the winner takes both, and if neither gets home you both have your money back. Half of them come three days before your next event, on its day, so taking one can mean a DNS there. Not turning up loses the stake.
 - **Invitations** aren't on the calendar until you have earned one, and the game doesn't say how. There are four, each once a season at most, and they pay two to four times an ordinary race. They come at least ten days ahead and never on the day of something that scores. How they are earned is in `INVITES` in `src/shared/callouts.js`, with the chances and stakes of showdowns.
-- **On a controller,** the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year. On the keyboard: the arrows, [ and ], Enter, B and G. The page is `src/client/calendarPage.js`.
+- **On a controller,** the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year. On an event you signed up for Cross goes in to its lines, with the race lit first; Square does on one you haven't. In there up and down go through the lines, Cross does the lit one, left and right change frame, and Circle goes back to the month. On the keyboard: the arrows, [ and ], Enter, B and G. The page is `src/client/calendarPage.js`.
 - **Open races** are for money: the same prize for a win as a trial, no entry fee and no points. Skipping one costs nothing. Their tracks come from your league, those below and up to two above it, and they are where a legendary frame may turn up.
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a trial. Short championships of two races (Prospectors' Double, Gorge and Salt, Rockhopper Trophy) are worth 60 for the win, the Long Road 150 and the Grand Championship 200, with the other places in proportion (`worth` in `src/shared/cups.js`). Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN. Level on points with a rival, you lead.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid is settled by each racer's skill and some luck. So are the other leagues, which race their own seasons alongside yours.
@@ -771,7 +779,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **The spare frame** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own frame goes back on the stands when you are home. A spare can't be used while you race a maker's frame or parts.
 - **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
 - **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: from 375 cr for a Yard League championship to about 3,700 cr for the Grand Championship. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
-- **If your frame can't enter,** the season board lists each rule and what your frame has, with what puts it right at the top of the list. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the calendar says it of every event to come. Racing the loaner instead is a line of its own. Enter on a championship's standings goes to the road garage.
+- **If your frame can't enter,** the event on the calendar says which rule it breaks, with what puts it right at the top of its lines. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the calendar says it of every event to come. The race line then says that you race the loaner. Enter on a championship's standings goes to the road garage.
 - **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
 
@@ -819,8 +827,8 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **Rivals race on the hull they look like,** and fit its maker's parts first (`KITS` in `src/shared/racers.js`, `hullOf` in `src/shared/kitbash.js`). Each machine has a ladder of up to ten builds from 472 to 608, in `src/shared/rivalPods.js`, and a racer's league decides the rung. Two machines on the same hull need different parts, as they are not the same to the air. To change how quick a league is, change its rungs in `LEAGUE_FIELDS`. After changing a part's numbers, or to add a rung, run `node tools/rival-pods.mjs`, which works the ladders out again (about three minutes).
 - **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. In the Homeworld Championship it goes on the frame one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
-- **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole frame. The season board shows it. Later wins pay the money only. One trial win in three brings a used part.
-- **The loaner** earns full ranking points, but still half the prize money.
+- **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole frame. The event on the calendar shows it. Later wins pay the money only. One trial win in three brings a used part.
+- **The loaner** earns full league points, but still half the prize money.
 - Quitting after the start, or closing the page, retires you from that race only. A championship under way is saved after each race.
 
 The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
@@ -922,7 +930,7 @@ Coupés, two-seaters and grand tourers become GTs that way. Everything else race
 
 Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
 
-**Road cups** (the season board) open when you own a road machine. Each is held once a season and scores no ranking points. Sign up for one and it goes on the calendar, on the next free weekend.
+**Road cups** (a page beside the calendar) open when you own a road machine. Each is held once a season and scores no league points. Sign up for one and it goes on the calendar, on the next free weekend.
 
 | Event | Lets in | Races | Entry | A win pays | Prizes |
 |---|---|---|---|---|---|
@@ -1257,7 +1265,7 @@ racer/
     storage.js            where saves go: the browser, or the desktop app's file
     transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
-    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, ferries, cranes, tanks, houses, trees. Any track can have any of them
+    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, ferries, cranes, tanks, houses, offices, barns, trees. Any track can have any of them
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Grounds)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
@@ -1292,12 +1300,14 @@ racer/
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels, at home and on the road: which page is open, and what the buttons on it do
     garagePages.js        the hangar's own pages: every place there is, your frame part by part, the crew, the test tracks, the workbench
-    seasonPages.js        the season's pages: the next race and what goes with it, the standings, the road cups
+    seasonPages.js        the season's lists: the standings, the road cups, and what the calendar leads to (rivals, packing, prizes)
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
     machineCards.js       whole machines for sale, as lines for those lists
-    calendarPage.js       the season's calendar: a month, the full year, signing up and pulling out
+    calendarPage.js       the season's calendar: a month, the full year, and the lit event beside it
+    eventDesk.js          everything you can do about an event: sign up, get ready, race, pull out
+    eventWords.js         how events and their dates are said
     trackMap.js           a track's shape as a small map
     listPage.js           a list and the lit thing on it: drawing it, its buttons and getting about in it
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
