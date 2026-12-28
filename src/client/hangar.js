@@ -850,7 +850,12 @@ for (const [name, act] of Object.entries(calendarActions)) {
   actions[name] = (id, mouse) => {
     const result = act(career, id, mouse);
     if (result?.do) actions[result.do](result.id);
-    else if (result?.text) changed(result);
+    else if (result?.go) {
+      if (result.text) toast(result.text);
+      saveCareer(career);
+      // The loaner is worth a second look: it takes half the prize.
+      if (result.go === 'race' && pick.pod === 'garage') actions.seasongo(); else { refresh(); actions.page('next'); focusFirst(); }
+    } else if (result?.text) changed(result);
     else renderPanel();
   };
 }

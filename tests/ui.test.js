@@ -1373,13 +1373,13 @@ const parts = {
     await go('?menu=hangar');
     await shown('#hangar');
     const { press, frames } = await madeUpPad(page);
-    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, R2 = 7, DOWN = 13, LEFT = 14, RIGHT = 15;
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, L2 = 6, R2 = 7, DOWN = 13, LEFT = 14, RIGHT = 15;
     const shot = async (name) => { if (process.env.CALENDAR_SHOT) await page.screenshot({ path: `${process.env.CALENDAR_SHOT}-${name}.png` }); };
     const lit = () => text('#hangar-panel .cal-side .cal-name'), side = () => text('#hangar-panel .cal-side'), foot = () => text('#hangar-panel .list-foot');
     const mine = async () => (await career()).season.calendar.filter((e) => e.in).map((e) => e.cup ?? e.track ?? e.open).join();
     await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="board"]')).click());
     await shown('#hangar-panel');
-    check('the calendar opens on the event you signed up for', (await lit()).includes('Salt Flats') && (await foot()).includes('To the race'), await lit());
+    check('the calendar opens on the event you signed up for', (await lit()).includes('Salt Flats') && (await foot()).includes('Race it'), await lit());
     await shot('month');
 
     await press(RIGHT);
@@ -1419,10 +1419,26 @@ const parts = {
     await press(RIGHT); await press(CROSS); await press(LEFT); await press(CROSS);
     const swapped = await career(), missed = swapped.season.calendar.find((e) => e.track === 'flats');
     check('a late swap is a DNS, and the fee is gone', missed.dns && swapped.credits < 5000 && (await mine()).startsWith('foundry'), `${swapped.credits} cr, ${await mine()}`);
+    // Straight to a race further on: it says what goes by, and then you are there.
+    for (let i = 0; i < 20 && !(await foot()).includes('Race it'); i++) await press(RIGHT);
+    await press(RIGHT); while (!(await foot()).includes('Race it')) await press(RIGHT);
+    const far = await lit();
+    await press(CROSS);
+    check('racing one further on says what goes by first, with not yet lit', (await side()).includes('goes by without you') && (await side()).includes('Foundry Grounds') && await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'calno'), await side());
+    await shot('go');
+    await press(CROSS);
+    check('and not yet changes nothing', (await mine()).startsWith('foundry') && await lit() === far, await mine());
+    for (let i = 0; i < 2; i++) await press(L2);
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('.cal-event.past, .cal-event.dns') ?? document.querySelector('.cal-strip [data-id="3"]')).click());
+    for (let i = 0; i < 20 && !(await lit()).startsWith('Foundry'); i++) await press(RIGHT);
     await press(LEFT);
     check('which the calendar shows', (await side()).includes('DNS. You signed up'), await side());
     await press(L1);
     check('and the next race is the one you swapped to', (await text('.event-name')).includes('Foundry'), await text('.event-name'));
+    await page.evaluate(() => { /** @type {any} */ (document.querySelector('#hangar-panel [data-do="page"][data-id="calendar"]')).click(); });
+    await press(CROSS);
+    await hidden('#hangar'); await shown('#ready-screen');
+    check('Cross on the calendar goes straight to the race', (await career()).season.run?.t.tracks.join() === 'foundry');
     await frames();
   },
 
@@ -1465,8 +1481,7 @@ const parts = {
     await press(DOWN); await press(CROSS);
     const taken = await career();
     check('and then your stake is down, and the trial and its fee are gone', taken.credits === 980 - 400 - 50 && taken.season.calendar[1].dns && taken.season.calendar[2].in, `${taken.credits} cr`);
-    await press(CROSS);
-    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-do="seasongo"]')).click());
+    await press(CROSS);                             // straight to it, from the calendar
     await hidden('#hangar');
     await finish();
     check('it is a race for two', await page.evaluate(() => __dev.pods.length) === 2);

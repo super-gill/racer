@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.116.0] - 2026-12-28
+
+### Added
+- **Race an event straight from the calendar.** Sign up, press the same button again and you are off to it, however far ahead it is. If anything goes by on the way, the calendar lists it first: what becomes a DNS and what it costs, what scores points, and how many races for money
+
 ## [0.115.0] - 2026-12-28
 
 ### Added

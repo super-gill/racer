@@ -15,9 +15,9 @@
 import { MONTHS, monthOf, dateOf, weekday, lastDay, nextEvent, clash, sharing, canSign, isLate, meets } from '../shared/calendar.js';
 import { isCallout, inviteDef, openDuel } from '../shared/callouts.js';
 import { YOU, LEAGUES, leagueOf, leagueTable, eventInfo, eventEntry, eventPay, entryFee, isOpen, isSeries } from '../shared/season.js';
-import { joinEvent, leaveEvent, declineDuel, stakeTrouble, dnsCost, missingSlots } from '../shared/career.js';
+import { joinEvent, leaveEvent, declineDuel, stakeTrouble, dnsCost, goesBy, goToEvent, missingSlots } from '../shared/career.js';
 import { feePayer } from '../shared/deals.js';
-import { garageSpec } from '../shared/garage.js';
+import { fixCost, garageSpec, spareItems } from '../shared/garage.js';
 import { entryFaults } from '../shared/entry.js';
 import { racerDef } from '../shared/racers.js';
 import { trackDef, isSprint } from '../shared/tracks.js';
@@ -27,7 +27,7 @@ import { button, sign } from './listPage.js';
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** What is open: the month, the lit event (or null in an empty month), the whole year or not, and the question asked: 'swap' or 'leave'. */
+/** What is open: the month, the lit event (or null in an empty month), the whole year or not, and the question asked: 'swap', 'leave' or 'go'. */
 const view = { month: 0, event: null, year: false, ask: null };
 
 /* ---------- In words ---------- */
@@ -173,9 +173,29 @@ const clashHtml = (c, event, other) => `<div class="cal-clash"><b>Clashes with $
   ? `You're signed up for that. ${isLate(c.season, other) ? `${event.duel ? 'Taking this on' : 'Swapping'} now is a DNS there: ${feeGone(c, other)}.` : 'You can still swap for free.'}` : 'You are in the middle of that.'}</div>`;
 
 /** One you signed up for: until when you can change your mind. */
-const ownNote = (c, event) => (!event.in ? '' : `<p class="even">${c.season.run && event === nextEvent(c.season) ? 'You are in the middle of it.' : isLate(c.season, event) ? `You're signed up. Pulling out now is a DNS: ${feeGone(c, event)}.` : 'You\'re signed up. You can still pull out for free.'}</p>`);
+const ownNote = (c, event) => (!event.in ? '' : `<p class="even">${c.season.run && event === nextEvent(c.season) ? 'You are in the middle of it.' : isLate(c.season, event) ? `You're signed up. Pulling out now is a DNS: ${feeGone(c, event)}.` : 'You\'re signed up. You can still pull out for free.'}${!c.season.run && fixCost(c) ? ` Fixing everything on your frame costs ${credits(fixCost(c))}.` : ''}</p>`);
+
+/** Can you go straight into it? Not with a frame that can't enter, with spares you could pack for a championship, or in the middle of one: the next race's page sees to those. */
+function isReady(c, event) {
+  return !c.season.run && !missingSlots(c).length && !entryFaults(garageSpec(c), eventEntry(c.season, event)).length && !(isSeries(event) && spareItems(c).length);
+}
+const goLabel = (c, event) => (isReady(c, event) ? 'Race it' : 'Get ready to race');
+
+/** What goes by without you on the way to an event, before you go: what you signed up for, what scores, and how many others. */
+function goHtml(c, event) {
+  const by = goesBy(c, event), money = by.filter((e) => e.how === 'missed' && isOpen(e.event) && !e.event.invite).length;
+  const says = by.flatMap(({ event: e, how }) => {
+    const what = `${shortName(e)}, ${plain(e.day)}`;
+    return how === 'dns' ? [['cost', `${what}: a DNS, ${feeGone(c, e)}`]] : how === 'free' ? [['', `${what}: you pull out for free`]] : how === 'offer' ? [['', `${what}: your answer is no`]]
+      : e.invite ? [['', `${what}: your invitation`]] : isOpen(e) ? [] : [['cost', `${what}: ${eventInfo(e).points[0]} points for a win`]];
+  });
+  if (money) says.push(['', `${money} ${money === 1 ? 'race' : 'races'} for money`]);
+  return `<div class="cal-ask"><p class="even">Go now and it is ${plain(event.day)}. This goes by without you:</p><ul>${says.map(([cls, text]) => `<li class="${cls}">${escapeHtml(text)}</li>`).join('')}</ul>
+    <button data-do="calyes">${goLabel(c, event)}</button><button data-do="calno">Not yet</button></div>`;
+}
 
 function askHtml(c, event, other) {
+  if (view.ask === 'go') return goHtml(c, event);
   const lost = view.ask === 'swap' ? other : event;
   return `<div class="cal-ask"><p>${view.ask === 'swap' ? (event.duel ? 'Take it on' : 'Swap') : 'Pull out'} now and ${escapeHtml(the(lost))} is a DNS: ${feeGone(c, lost)}.</p>
     <button data-do="calyes">${view.ask === 'swap' ? event.duel ? `Take the showdown, for ${credits(event.stake)}` : `Race at ${escapeHtml(shortName(event))} instead` : 'Pull out'}</button><button data-do="calno">Keep ${escapeHtml(the(lost))}</button></div>`;
@@ -189,21 +209,22 @@ export function openCalendar(c, event = openDuel(c.season) ?? nextEvent(c.season
 }
 
 /** What Cross and Square do with the lit event. */
-function acts(s) {
-  const { event } = view;
+function acts(c) {
+  const s = c.season, { event } = view;
   if (view.year) return [{ do: 'calopen', id: String(view.month), label: `Open ${MONTHS[view.month].name}` }];
   if (!event || s.calendar.indexOf(event) < s.at) return [];
   if (event.duel && canSign(s, event)) return [{ do: 'calsign', label: `Take it on for ${credits(event.stake)}` }, { do: 'calrefuse', label: 'Turn it down' }];
   if (canSign(s, event)) return [{ do: 'calsign', label: clash(s, event) ? 'Swap to this one' : 'Sign up' }];
   if (!event.in) return [];
-  const next = event === nextEvent(s);
-  return [next ? { do: 'page', id: 'next', label: 'To the race' } : null, next && s.run ? null : { do: 'calleave', label: 'Pull out' }];
+  // In the middle of one there is nothing else to go to.
+  if (s.run) return event === nextEvent(s) ? [{ do: 'page', id: 'next', label: 'To the race' }] : [null, { do: 'calleave', label: 'Pull out' }];
+  return [{ do: 'calgo', label: goLabel(c, event) }, { do: 'calleave', label: 'Pull out' }];
 }
 
 export function calendarPage(c, tabs) {
   const s = c.season;
   if (view.event && !s.calendar.includes(view.event)) openCalendar(c);       // another season, or the career was loaded again
-  const [main, second] = acts(s);
+  const [main, second] = acts(c);
   const foot = view.ask ? `<span class="hint">${sign('main')}Choose</span>${button({ do: 'calno', label: 'Back' }, 'back')}`
     : `${main ? button(main, 'main') : ''}${second ? button(second, 'second') : ''}${button({ do: 'calyear', label: view.year ? 'Back to the month' : 'Full year' }, 'numbers')}${button(view.year ? { do: 'calyear', label: 'Back' } : { do: 'close', label: 'Close' }, 'back')}`;
   return `<div class="cal-page"><div class="list-top"><h1>Season ${s.n}</h1><i class="sign pad-only">L1</i>${row(...tabs)}<i class="sign pad-only">R1</i><b class="purse">${credits(c.credits)}</b></div>
@@ -263,13 +284,16 @@ export function calendarKeys(panel, pressed, s) {
   return 'draw';
 }
 
+/** Off to an event: { ok, text, go }, where go is whether it is ready to be raced or needs the next race's page. */
+const go = (c, event) => ({ ...goToEvent(c, event), go: isReady(c, event) ? 'race' : 'page' });
+
 /** Its buttons. One that changes the career returns { ok, text }. @type {Record<string, (c: any, id?: string, mouse?: boolean) => any>} */
 export const calendarActions = {
   // Pressed with Enter or Cross it does what the first button along the bottom does. With the mouse it only lights up.
   calpick: (c, id, mouse) => {
     const event = c.season.calendar[Number(id)], again = event === view.event;
     light(c.season, event);
-    const [main] = acts(c.season);
+    const [main] = acts(c);
     return !mouse && again && main ? main : null;
   },
   calmonth: (c, id) => { toMonth(c.season, Number(id)); },
@@ -279,6 +303,11 @@ export const calendarActions = {
     const other = clash(c.season, view.event);
     if (other && !stakeTrouble(c, view.event) && isLate(c.season, other)) { view.ask = 'swap'; return null; }
     return joinEvent(c, view.event);
+  },
+  // Straight to the race, or to the page that gets you ready for it. Asks first if anything goes by.
+  calgo: (c) => {
+    if (goesBy(c, view.event).length) { view.ask = 'go'; return null; }
+    return go(c, view.event);
   },
   calleave: (c) => {
     if (isLate(c.season, view.event)) { view.ask = 'leave'; return null; }
@@ -293,6 +322,6 @@ export const calendarActions = {
   calyes: (c) => {
     const { ask, event } = view;
     view.ask = null;
-    return ask === 'swap' ? joinEvent(c, event) : leaveEvent(c, event);
+    return ask === 'go' ? go(c, event) : ask === 'swap' ? joinEvent(c, event) : leaveEvent(c, event);
   },
 };
