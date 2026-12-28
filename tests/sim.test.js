@@ -37,6 +37,8 @@ import { MIX, kindOf, machinesIn } from '../src/shared/machines.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
 import { stickLever, padSteer, rawLevers, triggerSide, TRIGGER_JOBS } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
+import { Box3 } from 'three';
+import { KINDS as LANDMARKS, buildLandmark, placeOf } from '../src/client/landmarks.js';
 import { PointSteer, pointBalance, KeySteer } from '../src/client/steadySteer.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
 import { wrapAngle } from '../src/shared/utils.js';
@@ -3410,6 +3412,38 @@ for (const def of TRACKS.filter((t) => wanted(t.id))) {
   failures.push(...runRace('4 humans on salvage-yard pods', LAN_FIELD.map((name, i) => ({ name, spec: Object.values(PRESETS)[6 + i] }))));
 }
 
+/** What stands beside a track (landmarks.js) is only there to be seen, so nobody may ever reach it. */
+function landmarkChecks() {
+  const fails = [];
+  for (const def of TRACKS.filter((t) => t.landmarks)) {
+    loadTrack(def.id);
+    for (const mark of def.landmarks) {
+      const where = `${def.name}: the ${mark.kind} at ${mark.at}`;
+      if (!LANDMARKS[mark.kind]) { fails.push(`${where} is not a kind there is`); continue; }
+      // Walk round the ground it stands on, as big as it is drawn.
+      const { min, max } = new Box3().setFromObject(buildLandmark(mark)), { x, z, angle } = placeOf(mark), c = Math.cos(angle), s = Math.sin(angle), spots = [];
+      for (let k = 0; k <= 20; k++) {
+        const u = min.x + (max.x - min.x) * k / 20, v = min.z + (max.z - min.z) * k / 20;
+        for (const [a, b] of [[u, min.z], [u, max.z], [min.x, v], [max.x, v]]) spots.push([x + a * c - b * s, z + a * s + b * c]);
+      }
+      let clear = Infinity;
+      for (const route of routes) route.pts.forEach((p, i) => { for (const [a, b] of spots) clear = Math.min(clear, Math.hypot(a - p.x, b - p.y) - Math.max(wallAt(route, i, -1), wallAt(route, i, 1))); });
+      if (clear < 2) fails.push(`${where} is ${clear.toFixed(1)} from the wall`);
+    }
+    // Turned round, everything stands where it stood.
+    const stood = def.landmarks.map(placeOf), back = reversed(def, { id: 'x' });
+    TRACKS.push(back);
+    loadTrack('x');
+    back.landmarks.forEach((m, k) => {
+      const a = stood[k], b = placeOf(m);
+      if (Math.hypot(a.x - b.x, a.z - b.z) > 6 || Math.cos(a.angle - b.angle) < 0.99) fails.push(`${def.name} turned round: the ${m.kind} at ${m.at.toFixed(3)} has moved`);
+    });
+    TRACKS.pop();
+    console.log(`  ${def.name}: ${def.landmarks.length} landmarks${fails.length ? '' : ', all clear of the road, either way round'}`);
+  }
+  return fails;
+}
+
 /**
  * A reversed track is the same place driven the other way (reverse.js): what stands there stands where it did, but for
  * what its own data changes, and you come at everything from the far side.
@@ -3487,6 +3521,7 @@ function schoolChecks() {
   drainEvents();
   return fails;
 }
+if (wanted('general')) failures.push(...landmarkChecks());
 if (wanted('reversed')) failures.push(...reversedChecks());
 if (wanted('school')) failures.push(...schoolChecks());
 
