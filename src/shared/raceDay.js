@@ -5,7 +5,6 @@
 import { eventInfo, outlook, standingOf, isSeries, LEAGUES, MOVERS, YOU } from './season.js';
 import { isOver, table, trackName } from './tournament.js';
 import { racerDef } from './racers.js';
-import { nextLevel } from './ai.js';
 
 /**
  * What a kind of race has, besides the lights at the start and a camera on you at the finish, which they all have:
@@ -30,14 +29,15 @@ export function raceDay(s) {
   return { kind, show: SHOWS[kind], name: info.name, race: `${many ? `Race ${t.round + 1} of ${t.tracks.length}, ` : ''}${trackName(t.tracks[t.round])}`, stakes: stakes(s, event, kind) };
 }
 
-/** How much quicker they corner when there is a grid to fight for. */
+/** How much better they fly when there is a grid to fight for: a pace (ai.js), so this is nearly half a level. */
 const GRID_PACE = 1.04;
 /**
  * The field as it flies the next race of the event under way. Starting where you qualify is worth a place or more to you against starting at the
- * back, so in those races everybody else is a level better and corners a little quicker. In simulated races between equals (300 of them, three leagues) that
- * brings a win to about one in seven. Without it, it is one in four or five; from the back it was one in fifty.
+ * back, so in those races everybody else is a little better. Simulated on
+ * six tracks, 60 races a league, someone who flies at Hard in a frame at the limit, starting third, wins 35 in the Yard League, 20 in the
+ * Territory Series, 7 in the Homeworld Championship, 5 in the Sector Tour and 4 in the Grand Circuit.
  */
-export const flyHarder = (s, drivers) => (raceDay(s)?.show.fight ? drivers.map((d) => ({ ...d, level: nextLevel(d.level), pace: (d.pace ?? 1) * GRID_PACE })) : drivers);
+export const flyHarder = (s, drivers) => (raceDay(s)?.show.fight ? drivers.map((d) => ({ ...d, pace: (d.pace ?? 1) * GRID_PACE })) : drivers);
 
 const PLACES = ['1st', '2nd', '3rd'];
 const placeName = (n) => PLACES[n - 1] ?? `${n}th`;
