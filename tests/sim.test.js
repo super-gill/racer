@@ -2815,11 +2815,19 @@ function presetChecks() {
  */
 function aiChecks() {
   const errors = [];
+  /** How far past the road's edge the line is at a sample (less than 0: inside). The mouth of a shortcut is as wide as the main track it opens into. */
+  const pastEdge = (route, i, o) => {
+    const past = (road, at) => Math.max(at - road.hi, road.lo - at), own = past(roadAt(route.id, i), o);
+    const s = shortcuts.find((r) => r.id === route.id), p = route.pts[i];
+    if (!s) return own;
+    const q = nearestOnRoute(track, p.x + p.nx * o, p.y + p.ny * o, i < route.count / 2 ? s.entry : s.exit, 60);
+    return Math.min(own, past(roadAt(0, q.index), q.lateral));
+  };
   for (const route of routes) {
     const line = lineOf(route.id);
     // Inside the road at every sample: wall to wall, or an open course's marked course (roadAt).
     let worst = -Infinity, at = 0;
-    line.offset.forEach((o, i) => { const road = roadAt(route.id, i); const over = Math.max(o - road.hi, road.lo - o); if (over > worst) { worst = over; at = i; } });
+    line.offset.forEach((o, i) => { const over = pastEdge(route, i, o); if (over > worst) { worst = over; at = i; } });
     if (worst > -2) errors.push(`${route.name}: racing line within ${(-worst).toFixed(1)} of the road's edge at sample ${at}`);
     for (const o of [...obstacles, ...rockfalls].filter((r) => r.route === route.id && !r.jumpable)) {
       if (Math.abs(line.offset[o.index] - o.lateral) < o.radius + 3) errors.push(`${route.name}: racing line runs into a rock`);
@@ -3112,11 +3120,31 @@ ${FUEL_MAPS.map((m) => `  ${m}: 20 s full dry speed ${r[m].speed.toFixed(1)} (ve
   return errors;
 }
 
-/** AI fuel maps: with fuel to spare (Desert Canyon) Normal and Hard run rich some of the way; Easy never does. */
+/** Every step of the AI's skill is quicker than the one below on a twisty track, and only those good enough turn on the inside engine's air brakes. */
+function aiSkillChecks() {
+  const errors = [], laps = [], turned = {};
+  for (const level of ['easy', 'club', 'normal', 'pro', 'hard', 'expert', 'ace']) {
+    const [pod] = setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], 'foundry', level);
+    pods.splice(0, pods.length, pod);
+    pod.ai = { ...pod.ai, difficulty: level };
+    pod.autodrive = true;
+    let wide = 0;
+    while (pod.active && race.time < 400) { simStep(FIXED_DT); wide = Math.max(wide, Math.abs(pod.components.engineL.airBrake - pod.components.engineR.airBrake)); }
+    drainEvents();
+    if (!pod.finished) errors.push(`${level} AI didn't finish alone (${pod.dnf ?? 'timed out'})`);
+    laps.push([level, pod.finishTime]); turned[level] = wide;
+  }
+  console.log(`  AI skill, Foundry alone: ${laps.map(([level, t]) => `${level} ${t?.toFixed(1)}`).join(', ')}`);
+  for (let i = 1; i < laps.length; i++) if (!(laps[i][1] < laps[i - 1][1])) errors.push(`${laps[i][0]} AI is no quicker than ${laps[i - 1][0]}`);
+  if (turned.easy > 0.05 || !(turned.hard > 0.5 && turned.ace > turned.hard)) errors.push(`AI turns on its air brakes wrongly: easy ${turned.easy.toFixed(2)}, hard ${turned.hard.toFixed(2)}, ace ${turned.ace.toFixed(2)}`);
+  return errors;
+}
+
+/** AI fuel maps: with fuel to spare (Desert Canyon) the best run rich some of the way; Easy never does. */
 function aiFuelMapChecks() {
   const errors = [];
   const share = {};
-  for (const difficulty of ['easy', 'hard']) {
+  for (const difficulty of ['easy', 'ace']) {
     const [pod] = setupRace([{ name: 'Solo', spec: PRESETS['Redline Special'] }], 'desert', difficulty);
     pods.splice(0, pods.length, pod);
     pod.ai = { ...pod.ai, difficulty };
@@ -3127,9 +3155,9 @@ function aiFuelMapChecks() {
     share[difficulty] = rich / race.time;
     if (!pod.finished) errors.push(`${difficulty} AI didn't finish alone with fuel maps (${pod.dnf ?? 'timed out'})`);
   }
-  console.log(`  AI time on rich, Desert Canyon alone: easy ${(share.easy * 100).toFixed(0)}%, hard ${(share.hard * 100).toFixed(0)}%`);
+  console.log(`  AI time on rich, Desert Canyon alone: easy ${(share.easy * 100).toFixed(0)}%, the best ${(share.ace * 100).toFixed(0)}%`);
   if (share.easy > 0) errors.push('Easy AI ran rich');
-  if (share.hard < 0.2) errors.push('Hard AI hardly runs rich with fuel to spare');
+  if (share.ace < 0.2) errors.push('the best AI hardly runs rich with fuel to spare');
   return errors;
 }
 
@@ -3143,6 +3171,7 @@ const LAN_FIELD = ['P1', 'P2', 'P3', 'P4'];
 const failures = !general ? [] : [
   ...contactChecks(),
   ...systemsChecks(),
+  ...aiSkillChecks(),
   ...aiFuelMapChecks(),
   ...presetChecks(),
   ...garageChecks(), ...engineChecks(),

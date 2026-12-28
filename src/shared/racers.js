@@ -119,14 +119,16 @@ export const WORKS_PODS = {
  * water injection kit (water.js), to the pod at this rung so that it stays under the league's limit.
  * The front runners are there to give a good driver in a pod at the league's rating limit a race; the back markers
  * are there for someone new to beat. A league's front runners would hold their own in the middle of the next league up.
+ * Hard flies about as well as a good player, so a league with somebody better than that at the front could hardly be won. What climbs is
+ * the rest of the field, and each racer's own pace. How often a good player wins in each: flyHarder (raceDay.js).
  * The top league has no limit, and its front runners fly about the best pod its prize money can build.
  */
 const LEAGUE_FIELDS = /** @type {{ level: string, rung: number, cond: number[], water?: number }[][]} */ ([
   [{ level: 'hard', rung: 507, cond: [0.9, 0.95] }, { level: 'normal', rung: 497, cond: [0.77, 0.86] }, { level: 'club', rung: 472, cond: [0.66, 0.78] }],
-  [{ level: 'hard', rung: 530, cond: [0.95, 0.99] }, { level: 'pro', rung: 507, cond: [0.92, 0.97] }, { level: 'normal', rung: 507, cond: [0.88, 0.95] }],
-  [{ level: 'hard', rung: 550, cond: [1, 1], water: 530 }, { level: 'hard', rung: 540, cond: [0.95, 1] }, { level: 'pro', rung: 507, cond: [1, 1] }],
-  [{ level: 'hard', rung: 570, cond: [1, 1] }, { level: 'hard', rung: 550, cond: [1, 1] }, { level: 'hard', rung: 530, cond: [1, 1] }],
-  [{ level: 'hard', rung: 608, cond: [1, 1], water: 608 }, { level: 'hard', rung: 597, cond: [1, 1] }, { level: 'hard', rung: 585, cond: [1, 1] }],
+  [{ level: 'hard', rung: 530, cond: [0.95, 0.99] }, { level: 'normal', rung: 507, cond: [0.92, 0.97] }, { level: 'normal', rung: 507, cond: [0.88, 0.95] }],
+  [{ level: 'hard', rung: 550, cond: [1, 1], water: 530 }, { level: 'pro', rung: 540, cond: [0.95, 1] }, { level: 'normal', rung: 507, cond: [1, 1] }],
+  [{ level: 'hard', rung: 570, cond: [1, 1] }, { level: 'pro', rung: 550, cond: [1, 1] }, { level: 'pro', rung: 530, cond: [1, 1] }],
+  [{ level: 'hard', rung: 608, cond: [1, 1], water: 608 }, { level: 'hard', rung: 597, cond: [1, 1] }, { level: 'pro', rung: 585, cond: [1, 1] }],
 ]);
 /**
  * The names on a racer's pod: more adverts the higher the league, and from the Homeworld Championship on some fly
