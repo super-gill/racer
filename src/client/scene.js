@@ -9,6 +9,7 @@ import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherR
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 import { buildHazards } from './hazardView.js';
 import { buildTrackMarks } from './trackMarks.js';
+import { buildLandmarks, buildRunways } from './landmarks.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.domElement.id = 'view';
@@ -110,7 +111,8 @@ function buildGround() {
   const tex = makeSpeckleTexture({ ...look.ground, repeat: 300 * size / 4000 });
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    // Pushed back in depth as well as down, or it shows through the road in the distance.
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 40 }));
   mesh.position.set((minX + maxX) / 2, -0.02, (minY + maxY) / 2);
   mesh.receiveShadow = true;
   add(mesh);
@@ -288,9 +290,11 @@ function buildScenery() {
     return;
   }
   if (look.scenery === 'mountains') {
+    // Beyond the furthest corner of a big circuit, so no foothill lands on the road.
+    const from = Math.max(1250, Math.max(...track.pts.map((p) => Math.hypot(p.x, p.y))) + 400);
     for (let k = 0; k < 46; k++) {
       const a = (k / 46) * Math.PI * 2 + worldRange(-0.04, 0.04);
-      const d = worldRange(1250, 1550);
+      const d = worldRange(from, from + 300);
       const radius = worldRange(120, 260), height = worldRange(90, 260);
       const mesh = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 6, 1), material);
       mesh.position.set(Math.cos(a) * d, height / 2 - 4, Math.sin(a) * d);
@@ -705,10 +709,11 @@ function buildCrust() {
 /**
  * Stadium edges: a concrete barrier with red and white kerb blocks along the top, instead of canyon
  * walls. It stops where another branch of the track crosses. Still just a wall to the physics.
- * @param {any} route @param {{ keep?: (i: number, side: number) => boolean, colours?: any }} [options]
+ * h: how high. topped: what goes along the top of it.
+ * @param {any} route @param {{ keep?: (i: number, side: number) => boolean, colours?: any, h?: number, topped?: (places: any[], h: number) => void }} [options]
  */
-function buildBarriers(route, { keep = () => true, colours = look } = {}) {
-  const h = 2.4, thick = 1.1;
+function buildBarriers(route, { keep = () => true, colours = look, h = 2.4, topped = kerbBlocks } = {}) {
+  const thick = 1.1;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide });
   const shade = (v, col, out) => out.setRGB(...(col === 0 || col === 3 ? colours.wallLow : col === 1 ? colours.wallHigh : colours.wallTop), THREE.SRGBColorSpace);
   const kerbs = [];
@@ -730,7 +735,12 @@ function buildBarriers(route, { keep = () => true, colours = look } = {}) {
     }
     flush();
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.05, 0.5, thick + 0.2), new THREE.MeshStandardMaterial({ roughness: 0.6 }), kerbs.length);
+  topped(kerbs, h);
+}
+
+/** Red and white kerb blocks along the top of a barrier h high, one a sample. */
+function kerbBlocks(kerbs, h) {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.05, 0.5, 1.3), new THREE.MeshStandardMaterial({ roughness: 0.6 }), kerbs.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   const red = new THREE.Color(0xc8321e), white = new THREE.Color(0xf4f1ea);
   kerbs.forEach((k, j) => {
@@ -739,6 +749,64 @@ function buildBarriers(route, { keep = () => true, colours = look } = {}) {
   });
   mesh.castShadow = true;
   add(mesh);
+}
+
+/** The edge of the airfield: low concrete blocks, with an oil drum standing on them every few units, in whatever paint was left. */
+const buildDrums = (route, options = {}) => buildBarriers(route, { ...options, h: 1.3, topped: oilDrums });
+function oilDrums(places, h) {
+  const drums = places.filter((_, k) => k % 2 === 0);
+  const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 0.95, 2.6, 8), new THREE.MeshStandardMaterial({ roughness: 0.7, flatShading: true }), drums.length);
+  const m = new THREE.Matrix4(), paint = [0xc8402a, 0xf0ece0, 0xc8402a, 0xf0ece0, 0x8a4a2c, 0xf0ece0].map((c) => new THREE.Color(c));
+  drums.forEach((d, k) => { mesh.setMatrixAt(k, m.makeTranslation(d.x, h + 1.3, d.z)); mesh.setColorAt(k, paint[k % paint.length]); });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
+/** The edge of a country road: a dry stone wall with a clipped hedge behind the top of it, and a lamp here and there. */
+const buildHedges = (route, options = {}) => buildBarriers(route, { ...options, h: 1.6, topped: hedges });
+function hedges(places, h) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x4f6a45, roughness: 1, flatShading: true });
+  const lamps = places.filter((_, k) => k % 14 === 0);
+  const rows = [
+    [places, new THREE.BoxGeometry(4.3, 1.3, 1.5), leaf, h + 0.6],
+    [lamps, new THREE.CylinderGeometry(0.16, 0.22, 7, 5), new THREE.MeshStandardMaterial({ color: 0x33302c, roughness: 0.7 }), h + 3.5],
+    [lamps, new THREE.SphereGeometry(0.75, 7, 5), new THREE.MeshBasicMaterial({ color: 0xffdf9a }), h + 7.2],
+  ];
+  for (const [list, shape, material, y] of rows) {
+    const mesh = new THREE.InstancedMesh(shape, material, list.length);
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    mesh.castShadow = shape.type === 'BoxGeometry';
+    add(mesh);
+  }
+}
+
+/** The edge of the tank yard: concrete, with the old tank traps standing on it. */
+const buildTraps = (route, options = {}) => buildBarriers(route, { ...options, h: 1.5, topped: tankTraps });
+function tankTraps(places, h) {
+  const traps = places.filter((_, k) => k % 3 === 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 1.5, 2.6, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), traps.length);
+  const paint = [0xb9b6aa, 0xd9a52e].map((c) => new THREE.Color(c));
+  traps.forEach((d, k) => { mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, h + 1.3, d.z), q.setFromAxisAngle(up, -d.angle), one)); mesh.setColorAt(k, paint[k % 4 ? 0 : 1]); });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
+/** The edge of the harbour: a stone quay, with an iron bollard here and an old tyre there. */
+const buildQuay = (route, options = {}) => buildBarriers(route, { ...options, h: 2, topped: bollards });
+function bollards(places, h) {
+  const posts = places.filter((_, k) => k % 6 === 0), tyres = places.filter((_, k) => k % 6 === 3);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const rows = [
+    [posts, new THREE.CylinderGeometry(1, 0.7, 1.8, 8), 0xd9a52e, h + 0.9],
+    [tyres, new THREE.TorusGeometry(1, 0.42, 5, 10), 0x2b2a2a, h + 0.7],
+  ];
+  for (const [list, shape, color, y] of rows) {
+    const mesh = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true }), list.length);
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    mesh.castShadow = true;
+    add(mesh);
+  }
 }
 
 /** A canvas of crowd: rows of little heads and shirts in every colour, for the stands. */
@@ -1208,7 +1276,7 @@ export function ensureWorld() {
   }
   buildCrust();
   buildJunctions();
-  const walls = { berm: buildBerms, stadium: buildBarriers }[look.walls] ?? buildCanyonWalls;
+  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps, hedge: buildHedges }[look.walls] ?? buildCanyonWalls;
   // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
   // so the pits can be seen from the track. Everything else gets the track's own walls.
   const byPits = (i, side) => {
@@ -1231,6 +1299,8 @@ export function ensureWorld() {
   buildHotZones();
   if (openCourse) { buildCheckpointGates(); buildArches(); }
   if (trackInfo.marked) buildTrackMarks({ add });
+  if (trackInfo.landmarks) buildLandmarks({ add, list: trackInfo.landmarks });
+  if (trackInfo.runways) buildRunways({ add, list: trackInfo.runways });
   buildFaults();
   buildPits();
   buildHazards({ look, add, range: worldRange,

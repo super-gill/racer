@@ -57,6 +57,9 @@ export function reversed(def, changes, rework) {
       crust: def.crust.map(zone),
       bridges: def.bridges?.map(at),
       arches: def.arches?.map(at),
+      landmarks: def.landmarks?.map((m) => ({ ...m, at: at(m.at), side: flip(m.side), turn: (m.turn ?? 0) + 180 })),
+      // A runway is numbered by the way you come at it: 9 from one end is 27 from the other.
+      runways: def.runways?.map((r) => ({ from: at(r.to), to: at(r.from), number: (r.number + 17) % 36 + 1 })),
     }),
     ...changes,
     reverseOf: def.id,
