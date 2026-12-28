@@ -14,7 +14,8 @@ import { hangarKeys } from './hangar.js';
 import { $ } from './dom.js';
 import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
-import { raceAgain, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
+import { podiumKeys } from './celebration.js';
+import { raceAgain, leaveResults, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
 import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
 import { systemsKeys, controlName, setPaused, escFreedMouse } from './controls.js';
@@ -41,6 +42,7 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'hangar') { hangarKeys(pressed); return; }
+  if (client.screen === 'podium') { podiumKeys(pressed); return; }
   if (client.screen === 'ready') {
     // Enter is the browser's own: it presses the button the keyboard is on, which is Start until you move.
     if (pressed.has('Escape') || pressed.has('Backspace')) leaveRace();
@@ -66,7 +68,8 @@ export function handleCommands() {
   // Esc or Circle on the results goes back to where the race was picked. In a cup or a season they are counted first, as with Enter.
   if (client.mode === 'solo' && pressed.has('Escape') && resultsAt) {
     if (escFreedMouse() || performance.now() - resultsAt < RESULTS_HOLD) return;
-    if (client.tournament) scoreTournamentRace(); else if (client.lesson) finishLesson(); else leaveRace();
+    // It also goes past the podium of a single race, but not of a championship.
+    if (client.tournament) scoreTournamentRace({ podium: false }); else if (client.lesson) finishLesson(); else leaveRace();
     return;
   }
   if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }
@@ -77,7 +80,7 @@ export function handleCommands() {
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
-    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { if (client.lesson) finishLesson(); else if (careerPod()) goHangar(); else raceAgain(); return; }
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { leaveResults(client.lesson ? finishLesson : careerPod() ? goHangar : raceAgain); return; }
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyR') && !(client.challenge && !client.paid)) { setPaused(false); raceAgain(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);

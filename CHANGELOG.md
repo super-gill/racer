@@ -5,6 +5,15 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.110.0] - 2026-12-28
+
+### Added
+- **A podium.** Finish a race in the top three and Enter on the results takes you to it: the three pilots on the steps, their machines behind them, the winner's trophy, a grandstand and confetti
+- **The end of a championship** has a podium of its own, for the final standings, wherever you finished. Win it and there are fireworks
+- **Going up a league** is celebrated, with your machine alone on the stage, and so is winning your league. That goes for a season that ends because you skipped or retired from its last race too
+- Beating a legendary frame puts you on the stage with it
+- One press of Enter or Esc (Cross or Circle) leaves any of them. Esc on the results of a single race goes past its podium
+
 ## [0.109.1] - 2026-12-28
 
 ### Fixed
