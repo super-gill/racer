@@ -21,6 +21,7 @@ const SITE = process.argv.includes('--site');       // the built website, instea
 const HOME = `http://localhost:${PORT}/${SITE ? 'racer/' : ''}`;
 const only = process.argv.slice(2).filter((a) => a !== '--site');   // names of the parts to run, or all of them
 const LONGEST = ['pods', 'career', 'lesson'];        // the last of these starts first
+const ALONE = ['lan'];                              // these wait until the rest are done: the host's race goes on in real time, whether or not its pages are being drawn
 const AT_ONCE = 3;                                  // parts running side by side
 const FPS = 15;                                     // of each page. Dropping under 10 slows the game's clock
 // How long a page may take over one thing, in ms. All pages share one drawing process, and on GitHub's Windows machines it can hold every one of them up
@@ -2233,8 +2234,10 @@ const parts = {
     for (const { hidden } of [a, b]) await hidden('#lobby-screen');
     await a.page.waitForFunction(() => __dev.race.phase !== 'countdown');
     check('and race once both are ready', await b.page.evaluate(() => __dev.pods.length === 6));
-    // Watching before the key goes down: the race's next message takes its place.
-    await Promise.all([a.toast('No pausing'), a.page.keyboard.press('p')]);
+    // The race's next message takes its place, maybe before anybody looks, so the key goes down until it is seen.
+    let seen = false;
+    const watching = a.toast('No pausing').then(() => { seen = true; });
+    while (!seen) { await a.page.keyboard.press('p'); await Promise.race([watching, a.page.waitForTimeout(1000)]); }
     check('there is no pausing on a LAN', true);
   },
 
@@ -2427,7 +2430,8 @@ try {
   // can use up the network buffers on Windows (ERR_NO_BUFFER_SPACE; five still did, now and then). The longest go first.
   const queue = Object.entries(parts).filter(([name]) => (!only.length || only.includes(name)) && !(SITE && name === 'lan'))
     .sort(([a], [b]) => LONGEST.indexOf(b) - LONGEST.indexOf(a));
-  const runNext = async () => {
+  const alone = queue.filter(([name]) => ALONE.includes(name)), together = queue.filter(([name]) => !ALONE.includes(name));
+  const runAll = async (queue) => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;
       const errors = [], opened = [], began = Date.now();
@@ -2445,7 +2449,8 @@ try {
       console.log(`  (${name} took ${((Date.now() - began) / 1000).toFixed(0)} s)`);
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, runNext));
+  await Promise.all(Array.from({ length: AT_ONCE }, () => runAll(together)));
+  await runAll(alone);
 } finally {
   await browser.close();
   server.kill();
