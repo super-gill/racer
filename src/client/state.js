@@ -11,6 +11,16 @@ import { storage } from './storage.js';
 // dropped from the choices (December 2026); steadied keys took its place.
 export const CONTROL_MODE_NAMES = { point: 'Mouse: point to steer', mouse: 'Mouse: steering wheel', steady: 'Keys: steadied', linked: 'Keys: linked levers', manual: 'Keys: manual levers', pad: 'Controller' };
 
+/** What each is like, for the settings. */
+export const CONTROL_MODE_NOTES = {
+  point: 'The easier mouse. Move it to where you want the nose to go: the frame turns there and straightens up by itself. Left hand runs the engines.',
+  mouse: 'The mouse is a steering wheel that stays where you leave it, so you bring it back yourself. Left hand runs the engines.',
+  steady: 'The easier keyboard. W S move both levers, A D turn: a tap for a little, hold for more. Let go and the nose stays where it is pointing.',
+  linked: 'Keyboard only: W S move both levers, A D pull the inside lever back. You catch the spin yourself.',
+  manual: 'Keyboard only: W S left lever, Up Down right lever. Full control, hardest to drive.',
+  pad: 'One hand per engine on a PS5 or other controller.',
+};
+
 /** Schemes that capture the mouse. */
 export const usesMouse = (mode) => mode === 'point' || mode === 'mouse';
 
@@ -32,7 +42,7 @@ const savedControlMode = () => {
 export const client = {
   mode: 'solo',              // 'solo' | 'lan'
   controlMode: savedControlMode(), // 'point' (default) | 'mouse' | 'steady' | 'linked' | 'manual' | 'pad', saved in this browser
-  screen: 'title',           // 'title' | 'hangar' | 'race' | 'standings' | 'lobby' (LAN only)
+  screen: 'title',           // 'title' | 'hangar' | 'ready' (the setup page before a race) | 'race' | 'standings' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
