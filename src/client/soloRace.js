@@ -78,11 +78,14 @@ export function startRace({ ask = !client.lesson } = {}) {
   $('standings-screen').classList.remove('show');
   showKeys($('results-prompt'), client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Enter: the standings' : careerPod() ? 'Enter: back to the hangar   R: race again' : 'Enter: race again   Esc: main menu');
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  showKeys($('pause-quit'), client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu');
+  $('pause-leave').textContent = client.lesson === 'flight' ? 'Leave the lesson' : client.challenge ? 'Give up, back to the hangar' : client.season ? 'Retire from this race' : client.tournament ? `Quit the ${client.tournament.name}` : careerPod() ? 'Back to the hangar' : 'Main menu';
+  $('pause-restart').hidden = !!client.tournament || !!client.challenge;      // there the result stands
   restart();
   if (!ask) { beginRace(); return; }
   client.screen = 'ready';
-  $('ready-track').textContent = `${client.tournament ? `${client.tournament.name}: ` : client.test ? 'Test run: ' : ''}${trackInfo.name}. Everything is as you left it.`;
+  $('ready-kind').textContent = client.challenge ? 'A race for a legendary frame' : client.tournament ? client.tournament.name : client.test ? 'Test run' : 'Practice';
+  $('ready-track').textContent = trackInfo.name;
+  showKeys($('ready-keys'), 'Enter: pick   Left / Right: change   Esc: back');
   // Nothing has been raced yet, so leaving costs only what was paid to get here.
   $('ready-leave').textContent = client.challenge ? 'Give up the challenge (the fee is spent)' : careerPod() ? 'Back to the hangar' : 'Main menu';
   $('ready-screen').classList.add('show');

@@ -123,6 +123,15 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   const career = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
   /** Past the setup page that comes before a race, as it stands. */
   const ready = async () => { await shown('#ready-screen'); await click('#ready-go'); await hidden('#ready-screen'); };
+  /** Sets a setting, wherever its panel is: only the picked value shows on its line, so the rest can't be clicked on. */
+  const setTo = (setting, value) => page.evaluate(([s, v]) => {
+    const button = /** @type {any} */ (document.querySelector(`#settings-panel [data-setting="${s}"][data-value="${v}"]`));
+    if (!button.classList.contains('on')) button.click();
+  }, [setting, String(value)]);
+  /** On a list in the hangar: clicks a line, which lights it, or goes there if it leads somewhere. id can be an ending: '$=:strip'. */
+  const line = (id) => click(`#hangar-panel .list-row[data-id${id.startsWith('$=') ? `$="${id.slice(2)}` : `="${id}`}"]`);
+  /** And does something with it, by the button along the bottom. */
+  const use = async (id, action) => { await line(id); await click(`#hangar-panel .list-foot [data-do="${action}"]`); };
   /** Runs the race on until the results are up. */
   const finish = async () => {
     if (await page.locator('#ready-screen.show').count()) await ready();
@@ -131,7 +140,7 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
     }
     await shown('#results-screen');
   };
-  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish };
+  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish, setTo, line, use };
 }
 
 /**
@@ -183,7 +192,7 @@ async function madeUpPad(page) {
 
 const parts = {
   async menus(browser, errors) {
-    const { page, go, text, click, menuPage } = await open(browser, '', errors);
+    const { page, go, text, click, menuPage, setTo } = await open(browser, '', errors);
     await menuPage('home');
     check('the title page opens', (await text('#title-version')).includes('Prototype v'));
     check('there is no Multiplayer button', !await page.locator('#menu-multi').isVisible());
@@ -197,7 +206,7 @@ const parts = {
 
     await click('[data-page="home"] [data-go="settings"]');
     const picks = { control: 'linked', camera: 'north', hud: '0', alarms: '1', music: '0' };
-    for (const [setting, value] of Object.entries(picks)) await click(`[data-setting="${setting}"][data-value="${value}"]`);
+    for (const [setting, value] of Object.entries(picks)) await setTo(setting, value);
     const lit = () => page.evaluate((names) => Object.fromEntries(names.map((n) => [n, document.querySelector(`[data-setting="${n}"].on`)?.dataset.value])), Object.keys(picks));
     check('a setting lights up when picked', JSON.stringify(await lit()) === JSON.stringify(picks), JSON.stringify(await lit()));
     await go('?menu=settings');
@@ -329,46 +338,58 @@ const parts = {
 
   /** The setup page before a race: what it offers, that it holds the race, and that it remembers. */
   async ready(browser, errors) {
-    const { page, go, text, shown, hidden, click, menuPage } = await open(browser, '', errors);
+    const { page, go, text, shown, hidden, click, menuPage, setTo } = await open(browser, '', errors);
     const toReady = async (mode, track) => {
       await click('[data-go="practice"]'); await click(`[data-mode="${mode}"]`); await menuPage('setup');
       await click(`[data-track="${track}"]`); await click('#setup-start'); await shown('#ready-screen');
     };
     const lit = (setting) => page.evaluate((s) => /** @type {any} */ (document.querySelector(`[data-setting="${s}"].on`))?.dataset.value, setting);
-    const pick = (setting, value) => click(`#ready-screen [data-setting="${setting}"][data-value="${value}"]`);
     await toReady('practice', 'flats');
     check('a race asks for its setup first, on Start', await page.evaluate(() => document.activeElement.id === 'ready-go'), await text('#ready-track'));
     await page.waitForTimeout(500);
     check('and waits for it', await page.evaluate(() => __dev.race.phase === 'countdown' && __dev.race.time === 0));
     check('the race display stays out of the way', !await page.locator('#hud-speed').isVisible());
+    check('with a few lines to look over, and the rest out of the way', await page.locator('#ready-screen button.on:visible').count() === 2 && !await page.locator('#set-steer-circuit').isVisible(), String(await page.locator('#ready-screen button.on:visible').count()));
+    await click('#set-more-open');
     check('only the steering amount for this track is there', await page.locator('#set-steer-circuit').isVisible() && !await page.locator('#set-steer-sprint').isVisible());
-    await pick('control', 'mouse'); await pick('mouseDeadZone', '0.05'); await pick('mouseSensitivity', '1.5');
+    await setTo('control', 'mouse'); await setTo('mouseDeadZone', '0.05'); await setTo('mouseSensitivity', '1.5');
     check('a dead zone and a sensitivity can be set', await page.evaluate(() => __dev.tuning.mouseDeadZone === 0.05 && __dev.tuning.mouseSensitivity === 1.5));
-    await pick('control', 'pad'); await pick('pad-layout', 'sticks'); await pick('padDeadZone', '0.2'); await pick('padIdleTurn', '0.6');
+    await setTo('control', 'pad'); await setTo('pad-layout', 'sticks'); await setTo('padDeadZone', '0.2'); await setTo('padIdleTurn', '0.6');
     check('and the controller\'s, connected or not', await page.evaluate(() => __dev.tuning.padDeadZone === 0.2) && (await text('#set-control-note')).includes('No controller found'));
     if (process.env.READY_SHOT) await page.screenshot({ path: process.env.READY_SHOT });
+    await page.keyboard.press('Escape'); await page.locator('#set-more-open').waitFor();
+    check('Esc goes back from More settings, then to the menu', await page.locator('#ready-screen.show').count() === 1);
     await page.keyboard.press('Escape'); await menuPage('home');
     await go('');
     await toReady('sprint', 'salt-dash');
     check('all remembered next time', String(await Promise.all(['control', 'pad-layout', 'padDeadZone', 'padIdleTurn'].map(lit))) === 'pad,sticks,0.2,0.6');
+    await click('#set-more-open');
     check('a sprint shows the sprint amount', !await page.locator('#set-steer-circuit').isVisible() && await page.locator('#set-steer-sprint').isVisible());
     await page.evaluate(() => { __dev.tuning.padDeadZone = 0.13; });
-    await pick('hud', '1');
+    await setTo('hud', '0');
     check('a value set with the tuning slider is shown as it is', (await lit('padDeadZone')) === '0.13');
-    const stops = [];
+    /** Down from here until it is back where it began: the lines it stops at. */
+    const round = async () => {
+      const at = () => page.evaluate(() => { const e = /** @type {any} */ (document.activeElement); return e.id || e.dataset.setting; }), first = await at(), stops = [];
+      for (let i = 0; i < 25 && stops.at(-1) !== first; i++) {
+        await page.keyboard.press('ArrowDown');
+        await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+        if (await at() !== stops.at(-1)) stops.push(await at());
+      }
+      return stops;
+    };
+    const rest = await round();
+    check('Down goes through every line of More settings', rest.includes('padCurve') && rest.includes('music') && rest.includes('set-more-back') && new Set(rest).size === rest.length, rest.join(' '));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.id === 'set-more-open');
+    const few = await round();
+    check('and through the few before it, round to Start', few.join(' ') === 'ready-leave ready-go control pad-layout camera set-more-open', few.join(' '));
     await page.evaluate(() => document.getElementById('ready-go').focus());
-    for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('ArrowDown');
-      await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-      stops.push(await page.evaluate(() => { const e = /** @type {any} */ (document.activeElement); return e.id || e.dataset.setting; }));
-      if (stops.at(-1) === 'ready-go') break;
-    }
-    check('Down goes through every row and round to Start', stops.at(-1) === 'ready-go' && stops.includes('padCurve') && stops.includes('music') && new Set(stops).size === stops.length, stops.join(' '));
     await page.keyboard.press('Enter'); await hidden('#ready-screen');
     await page.waitForFunction(() => __dev.race.phase === 'racing');
     check('Enter starts the race', true);
     await page.keyboard.press('p'); await shown('#pause-screen');
-    check('the pause screen has the same settings', await page.locator('#pause-screen [data-setting="padDeadZone"]').first().isVisible());
+    check('the pause screen has the same settings', await page.locator('#pause-screen [data-setting="padDeadZone"]').count() > 0 && await page.evaluate(() => document.activeElement.id === 'pause-go'));
     if (process.env.PAUSE_SHOT) await page.screenshot({ path: process.env.PAUSE_SHOT });
     await page.keyboard.press('r');
     await page.waitForFunction(() => __dev.race.phase === 'countdown');
@@ -414,7 +435,7 @@ const parts = {
     check('M pauses with the controls to pick from', (await focusedSetting()) === 'control:point', await focusedSetting());
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.activeElement.dataset.value === 'mouse');
-    check('the wheel has a dead zone to set', await page.locator('#pause-screen [data-setting="mouseDeadZone"]').first().isVisible());
+    check('the wheel has a dead zone to set', await page.locator('#pause-screen [data-setting="mouseDeadZone"]').count() > 0);
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.activeElement.dataset.value === 'steady');
     check('Right goes on to the wheel and the steadied keys, which have none', await page.locator('[data-setting="mouseDeadZone"]').count() === 0);
@@ -432,13 +453,13 @@ const parts = {
   },
 
   async cockpit(browser, errors) {
-    const { page, go, text, shown, hidden, click, menuPage, toast, ready } = await open(browser, '?menu=settings', errors);
+    const { page, go, text, shown, hidden, click, menuPage, toast, ready, setTo } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
-    await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).click();
+    await setTo('camera', await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).getAttribute('data-value'));
     const headOf = () => page.evaluate(() => __dev.tuning.headMovement);
-    await click('[data-setting="head"][data-value="0"]');
+    await setTo('head', 0);
     check('head movement can be turned off on the Settings page', await headOf() === 0);
-    await click('[data-setting="head"][data-value="1"]');
+    await setTo('head', 1);
     await go('?autodrive');
     // Your own cockpit isn't drawn while you are sitting in it.
     const inside = (is) => page.waitForFunction((want) => {
@@ -722,13 +743,13 @@ const parts = {
   },
 
   async padReplay(browser, errors) {
-    const { page, text, shown, hidden, toast, ready, finish } = await open(browser, '?solo&autodrive', errors);
+    const { page, text, shown, hidden, toast, ready, finish, setTo } = await open(browser, '?solo&autodrive', errors);
     const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, R1 = 5, OPTIONS = 9, R3 = 11, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
     await toast('Controller found');
     await press(TOUCHPAD); await shown('#pause-screen');
-    await page.locator('#pause-screen [data-setting="control"][data-value="pad"]').click();
+    await setTo('control', 'pad');
     await press(TOUCHPAD); await hidden('#pause-screen');       // so that losing the controller matters
     await finish();
     const wrong = [];
@@ -780,7 +801,7 @@ const parts = {
     check('and they come once you carry on', !await pauseShown());
   },
   async pad(browser, errors) {
-    const { page, text, shown, hidden, click, menuPage, toast, ready } = await open(browser, '', errors);
+    const { page, text, shown, hidden, click, menuPage, toast, ready, setTo } = await open(browser, '', errors);
     const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
@@ -791,7 +812,7 @@ const parts = {
     await click('[data-track="flats"]');
     await press(CROSS);
     await hidden('#title-screen'); await shown('#ready-screen');
-    await click('#ready-screen [data-setting="control"][data-value="pad"]');
+    await setTo('control', 'pad');
     await press(DOWN);
     check('the d-pad moves round the setup page', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.value) === 'sticks');
     await press(OPTIONS); await hidden('#ready-screen');
@@ -799,7 +820,7 @@ const parts = {
     /** Another layout, from the pause screen. */
     const layout = async (name) => {
       await press(TOUCHPAD); await shown('#pause-screen');
-      await click(`#pause-screen [data-setting="pad-layout"][data-value="${name}"]`);
+      await setTo('pad-layout', name);
       await press(TOUCHPAD); await hidden('#pause-screen');
     };
     const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { l: p.levers.left, r: p.levers.right, base: p.levers.base, map: p.fuelMap, turn: p.angVel, speed: p.speed }; });
@@ -895,8 +916,9 @@ const parts = {
     const behind = await holdFor(CIRCLE, 1.5);
     check('and pressed again goes into reverse', behind < -0.5, String(behind));
     await press(OPTIONS); await shown('#pause-screen');
-    check('the pause screen says what L2 and R2 can do', await page.locator('#set-pad-triggers button').count() === 3 && await page.locator('#set-pad-triggers').isVisible());
-    await click('#pause-screen [data-setting="pad-triggers"][data-value="brake"]');
+    check('the pause screen says what L2 and R2 can do', await page.locator('#set-pad-triggers [data-value]').count() === 3 && await page.locator('#set-pad-triggers-row').getAttribute('style') !== 'display: none;');
+    await setTo('pad-triggers', 'brake');
+    await page.evaluate(() => document.getElementById('pause-go').focus());
     check('with the brakes alone there is no turning strength to set', await page.locator('[data-setting="padIdleTurn"]').count() === 0 && (await text('#set-pad-triggers-note')).includes('no air brakes'));
     if (process.env.SET_SHOT) await page.screenshot({ path: process.env.SET_SHOT });
     const before = (await me()).base;
@@ -914,10 +936,10 @@ const parts = {
     await frames();
     await press(SQUARE); await menuPage('home');
     await click('[data-page="home"] [data-go="settings"]'); await menuPage('settings');
-    await click('[data-setting="pad-layout"][data-value="raw"]');
+    await setTo('pad-layout', 'raw');
     const ventsShown = () => page.locator('#set-pad-vents').isVisible();
     check('Settings has the layouts', (await text('#set-pad-note')).includes('Hardest') && !await ventsShown());
-    await click('[data-setting="pad-layout"][data-value="hands"]');
+    await setTo('pad-layout', 'hands');
     check('and the choice of vents only where they are by hand', await ventsShown());
     if (process.env.PAD_SHOT) await page.screenshot({ path: process.env.PAD_SHOT });
   },
@@ -947,20 +969,23 @@ const parts = {
     });
     const openPlace = async (kind) => { await page.evaluate((k) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${k}"]`)).click(), kind); await shown('#hangar-panel'); };
     const wrong = [], went = {};
-    const cross = async (place, action, page_) => {
+    const cross = async (place, action) => {
       await openPlace(place);
-      if (page_) await page.evaluate((q) => /** @type {any} */ (document.querySelector(`#hangar-panel ${q}`)).click(), page_);
       await page.evaluate((a) => /** @type {any} */ ([...document.querySelectorAll(`#hangar-panel [data-do="${a}"]:not(:disabled)`)].at(-1)).focus(), action);
       await press(CROSS);
       const now = await lit();
       went[action] = now.does;
       if (!now.ok) wrong.push(`${action}: ${now.does}`);
     };
-    for (const [place, action, page_] of [['pods', 'asksell'], ['pods', 'askstrip'], ['shop', 'sell'], ['shop', 'buyfit'], ['pods', 'step', '[data-id="road"]'], ['sponsors', 'stick'], ['mail', 'buyfit', '[data-id="index"]'], ['season', 'page'], ['season', 'skip']]) {
-      if (place === 'mail') await cross(place, 'shopslot', page_); else await cross(place, action, page_);
-    }
+    for (const [place, action] of [['sponsors', 'stick'], ['season', 'page'], ['season', 'skip']]) await cross(place, action);
+    // The lists: the lit line keeps the highlight, or the answer to a question that changes nothing.
+    const [SQUARE, TRIANGLE, R1, R2] = [2, 3, 5, 7];
+    const listed = async (name, button) => { await press(button); const now = await lit(); went[name] = now.does; if (!now.ok) wrong.push(`${name}: ${now.does}`); };
+    await openPlace('shop'); await listed('buyfit', CROSS); await listed('basket', SQUARE); await listed('numbers', TRIANGLE); await listed('kind', R2); await listed('sell', CROSS); await listed('site', R1);
+    await openPlace('pods'); await press(DOWN); await listed('askrid', SQUARE); await listed('podno', CIRCLE); await listed('podtab', R1); await listed('step', CROSS);
+    await openPlace('mail'); await listed('goin', CROSS); await listed('back', CIRCLE);
     check('whatever Cross presses, a button in view is lit after it', !wrong.length, wrong.join(', '));
-    check('and a question lights the answer that changes nothing', went.step !== 'restore' && went.asksell === 'podno' && went.askstrip === 'podno' && went.skip === 'skipno', JSON.stringify(went));
+    check('and a question lights the answer that changes nothing', went.askrid === 'podno' && went.podno === 'pick' && went.skip === 'skipno', JSON.stringify(went));
 
     const top = () => page.evaluate(() => document.getElementById('hangar-panel').scrollTop);
     await openPlace('season');
@@ -970,8 +995,7 @@ const parts = {
 
     await openPlace('shop');
     const before = await page.evaluate(() => {
-      const panel = document.getElementById('hangar-panel');
-      /** @type {any} */ (panel.querySelector('[data-do="buyfit"]:not(:disabled)')).focus();
+      const panel = document.querySelector('#hangar-panel .list-rows');
       panel.scrollTop = panel.scrollHeight;
       return localStorage.getItem('pod-proto.career.v2');
     });
@@ -1138,7 +1162,7 @@ const parts = {
   },
 
   async career(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
@@ -1154,26 +1178,24 @@ const parts = {
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
     const pictures = (within = '') => page.waitForFunction((w) => document.querySelectorAll(`${w} .photo`).length && !document.querySelector('img[data-photo]'), within);
     const site = (id) => click(`#hangar-panel [data-do="site"][data-id="${id}"]`);
-    await pictures('.rooms');
-    check('the computer opens on every maker', await page.locator('#hangar-panel .room').count() === 17, `${await page.locator('#hangar-panel .room').count()}`);
-    const inside = () => page.locator('#hangar-panel .goods .card-part').count(), category = (id) => click(`#hangar-panel .categories [data-id="${id}"]`);
+    await pictures('.list-rows');
+    const inside = () => page.locator('#hangar-panel .list-row').count(), category = (id) => click(`#hangar-panel .list-kinds [data-id="${id}"]`);
+    check('the computer opens on every maker', await inside() === 17, String(await inside()));
     const seen = {};
     for (const maker of ['nettle', 'eisling', 'garrison', 'stock']) {
       await site('makers');
-      await site(maker);
+      await line(maker);
       await pictures();
-      seen[maker] = await inside();
+      seen[maker] = `${await page.locator('#hangar-panel .list-kinds .setting-row button').count()}:${await inside()}`;
     }
-    check('a showroom has its maker\'s machines, and tiles for its parts', seen.nettle === 2 && seen.eisling === 3 && seen.garrison === 3 && seen.stock === 0 && await page.locator('.tile').count() === 8, JSON.stringify(seen));
-    await site('makers'); await site('eisling'); await category('sports');
-    check('its categories show one kind at a time', await inside() === 2);
-    await site('machines'); await category('race'); await pictures('.goods');
+    check('a showroom has its maker\'s machines and parts, one kind at a time', String(Object.values(seen)) === '0:2,0:3,10:3,8:1', JSON.stringify(seen));
+    await site('machines'); await category('race'); await pictures('.list-rows');
     check('and so does the list of every machine', await inside() === 9);
     for (const id of ['index', 'used', 'yard']) { await site(id); await pictures(); }
-    await site('makers'); await site('stock'); await category('compressor');
-    await click('[data-do="add"][data-id="new:compressor:stock"]');
-    await click('[data-do="site"][data-id="basket"]');
-    await click('[data-do="orderfit"]');
+    await site('makers'); await line('stock'); await category('compressor');
+    await use('new:compressor:stock', 'add');
+    await site('basket');
+    await use('orderfit', 'orderfit');
     const shopped = await career();
     check('an order is paid for and fitted', shopped.credits === start.credits - 300 && shopped.items.find((it) => it.id === shopped.fitted.compressor).part === 'stock', `${shopped.credits} cr`);
     await click('#hangar-panel [data-do="close"]');
@@ -1195,7 +1217,8 @@ const parts = {
     check('an engine built before is still on the pod', (await text('#hangar-panel')).includes('Old Smokey'));
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="shop"]').click());
     const loose = await career();
-    await click('#hangar-panel [data-do="piecesell"]');
+    await category('yours');
+    await use('q900', 'piecesell');
     const sold = await career();
     check('and a loose piece sells at the junk yard', loose.pieces.length === 1 && sold.pieces.length === 0 && sold.credits > loose.credits);
     // Hulls: a career from before them moves over, keeping the old save. Then one is traded in for another at the Shipyard.
@@ -1216,7 +1239,7 @@ const parts = {
     if (process.env.HULL_SHOT) await page.screenshot({ path: `${process.env.HULL_SHOT}-panel.png` });
     await click('#hangar-panel [data-do="shopfor"]');
     if (process.env.HULL_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.HULL_SHOT}-shop.png` }); }
-    await click('#hangar-panel [data-do="trade"][data-id="new:hull:tug"]');
+    await use('new:hull:tug', 'trade');
     const traded = await career();
     check('a hull is traded in for another', hullOf(traded).part === 'tug' && traded.items.length === moved.items.length && traded.credits < moved.credits && traded.pod.name === moved.pod.name, `${moved.credits} to ${traded.credits} cr`);
     // Back to the same career as before for what follows.
@@ -1325,7 +1348,7 @@ const parts = {
 
   /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */
   async road(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     await shown('#hangar');
@@ -1443,7 +1466,7 @@ const parts = {
 
   /** A road machine all the way: bought, raced as it was sold, made into a racer a step at a time, and raced as a GT. ROAD_SHOT=path saves pictures. */
   async showroom(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     const cups = async () => { await place('season'); await click('#hangar-panel [data-do="page"][data-id="special"]'); };
@@ -1461,13 +1484,14 @@ const parts = {
     await click('#hangar-panel [data-do="podsale"]');
     await shot('showroom');
     await place('pods');
-    await click('#hangar-panel [data-do="podsale"]');
-    await click('#hangar-panel [data-do="site"][data-id="luxury"]');
+    await line('another');
+    await line('luxury');
     await shot('wintermere');
     // The bay it needs can be cleared from the showroom.
-    await click('#hangar-panel [data-do="buybay"]');
-    await click('#hangar-panel [data-do="buypod"][data-id="weekender"]');
+    await use('weekender', 'buybay');
+    await use('weekender', 'buypod');
     await place('pods');
+    await page.locator('#hangar-panel .list-row').nth(1).click();
     await click('#hangar-panel [data-do="usepod"]');
     const bought = await career();
     check('one is bought and put on the stands', bought.pod.name === 'Weekender', bought.pod.name);
@@ -1500,14 +1524,15 @@ const parts = {
     await place('pods');
     await click('#hangar-panel [data-do="podtab"][data-id="road"]');
     await shot('steps');
-    const step = (action, id) => click(`#hangar-panel [data-do="${action}"][data-id$=":${id}"]`);
+    const step = (action, id) => use(`$=:${id}`, action), back = () => page.locator('#hangar-panel .list-row[data-id$=":back"]').count();
     await step('step', 'strip');
-    check('a stripped one can be put back', await page.locator('#hangar-panel [data-do="restore"]').count() === 1);
+    check('a stripped one can be put back', await back() === 1);
     await step('askstep', 'shell');
     await shot('sure');
-    await step('step', 'shell');
-    check('race bodywork is for good', await page.locator('#hangar-panel [data-do="restore"]').count() === 0);
+    await click('#hangar-panel .ask [data-do="step"]');
+    check('race bodywork is for good', await back() === 0);
     await step('step', 'systems');
+    await line('$=:papers');
     check('the stewards want racing engines', (await text('#hangar-panel')).includes('racing engines'));
     // The rest of the parts to race it with come by mail order, as for any other machine.
     await page.evaluate(async () => {
@@ -1544,8 +1569,8 @@ const parts = {
     await step('step', 'strip');
     check('no race bodywork for a touring machine', await page.locator('#hangar-panel [data-id$=":shell"]').count() === 0);
     await step('askstep', 'systems');
-    await step('step', 'systems');
-    check('its racing systems are for good', await page.locator('#hangar-panel [data-do="restore"]').count() === 0);
+    await click('#hangar-panel .ask [data-do="step"]');
+    check('its racing systems are for good', await back() === 0);
   },
 
   /** The hangar on foot: a controller first, then the keys and the mouse. */
@@ -1653,18 +1678,18 @@ const parts = {
     // The camera takes half a second of the game's time to come off the panel, which on a slow machine is far longer by the clock.
     await stand('shop'); for (let i = 0; i < 4; i++) await frames();
     await page.mouse.click(480, 250); await shown('#hangar-panel');
-    check('and so does a click', await page.locator('.site-yard').count() === 1);
+    check('and so does a click', await text('#hangar-panel h1') === 'Junk yard');
     await page.keyboard.press('Escape'); await hidden('#hangar-panel');
     await press(OPTIONS); await shown('#title-screen');
     check('Options goes to the main menu', true);
   },
 
   async pods(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
     const openPods = async (tab) => {
       await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="pods"]').click());
       await click(`#hangar-panel [data-do="podtab"][data-id="${tab}"]`);
-      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+      await page.waitForFunction(() => document.querySelectorAll('.list-rows .photo').length && !document.querySelector('img[data-photo]'));
     };
     await shown('#hangar');
     await page.evaluate(async () => {
@@ -1677,24 +1702,25 @@ const parts = {
     const openUsed = async () => {
       await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
       await click('#hangar-panel [data-do="site"][data-id="used"]');
-      await page.waitForFunction(() => document.querySelectorAll('.goods .photo').length && !document.querySelector('img[data-photo]'));
+      await page.waitForFunction(() => document.querySelectorAll('.list-rows .photo').length && !document.querySelector('img[data-photo]'));
     };
     await openUsed();
-    check('with no bay free nothing can be bought', await page.locator('[data-do="buyused"]:not([disabled]), [data-do="buywreck"]:not([disabled])').count() === 0);
+    check('with no bay free nothing can be bought, only a bay', await page.locator('[data-do="buyused"], [data-do="buywreck"]').count() === 0 && await page.locator('.list-foot [data-do="buybay"]').count() === 1);
     await openPods('yours');
-    await click('[data-do="buybay"]');
-    await click('[data-do="buybay"]');
+    await use('bay', 'buybay');
+    await use('bay', 'buybay');
     await openUsed();
     await click('[data-do="site"][data-id="makers"]');
-    await click('[data-do="site"][data-id="garrison"]');
-    await click('[data-do="buypod"][data-id="sharktooth"]');
+    await line('garrison');
+    await use('sharktooth', 'buypod');
     await openUsed();
-    await click('[data-do="buywreck"]');
+    await use('wreck', 'buywreck');
     const bought = await career();
     check('a factory pod and a wreck are bought and parked', bought.parked.length === 2 && bought.bays === 3 && bought.pod.name === 'Old Faithful', bought.parked.map((p) => p.name).join(', '));
     // Off the used lot: it arrives as pictured, keeps its past, and new paint covers every colour it came in.
-    check('three machines are on the used lot', await page.locator('[data-do="buyused"]').count() === 3);
-    const story = await page.locator('.card-part', { has: page.locator('[data-do="buyused"]') }).first().locator('.blurb').textContent();
+    check('three machines are on the used lot', await page.locator('#hangar-panel .list-row').count() === 3);
+    await line(bought.lot[0].id);
+    const story = await text('.lit-card .says');
     const spare = await page.evaluate(async () => {
       const load = (path) => import(new URL(path, document.baseURI).href);
       const [{ loadCareer }, { buyUsed }, { viewOf }, { garageSpec }, { looksOf }] = await Promise.all(['client/careerStore.js', 'shared/usedLot.js', 'shared/podBays.js', 'shared/garage.js', 'shared/makerLooks.js'].map(load));
@@ -1708,14 +1734,15 @@ const parts = {
     check('a machine off it keeps its looks and its past', spare.ok && spare.story === story && spare.dressed, story);
     check('until it is painted, or its engines and hull are changed', spare.painted && spare.other);
     await openPods('yours');
-    const card = (name) => page.locator('.card-part', { has: page.locator('.part-name', { hasText: name }) });
+    const parked = (c, name) => c.parked.find((p) => p.name === name).id;
     // By its id: the wreck can be another Sharktooth.
-    await click(`[data-do="usepod"][data-id="${bought.parked[0].id}"]`);
+    await use(bought.parked[0].id, 'usepod');
     check('and one click puts it on the stands', (await career()).pod.name === 'Sharktooth' && (await page.locator('#hangar').textContent()).includes('Sharktooth'));
-    await card('Old Faithful').locator('[data-do="asksell"]').click();
-    await click('[data-do="podno"]');
+    const faithful = parked(await career(), 'Old Faithful');
+    await use(faithful, 'askrid');
+    await click('.ask [data-do="podno"]');
     check('selling asks first', (await career()).parked.length === 2);
-    await card('Old Faithful').locator('[data-do="askstrip"]').click();
+    await use(faithful, 'askrid');
     await click('[data-do="strippod"]');
     const stripped = await career();
     check('a stripped pod goes on the rack', stripped.parked.length === 1 && stripped.items.length === bought.items.length - 1 && stripped.credits > bought.credits);
@@ -1723,11 +1750,11 @@ const parts = {
     // A legendary pod, raced for twice: given up the first time, won the second.
     const race = async (id) => {
       await openPods('legends');
-      await click(`[data-do="challenge"][data-id="${id}"]`);
+      await use(id, 'challenge');
       await hidden('#hangar');
       await ready();
     };
-    check('there are six legendary pods', await openPods('legends').then(() => page.locator('.goods .card-part').count()) === 6);
+    check('there are six legendary pods', await openPods('legends').then(() => page.locator('#hangar-panel .list-row').count()) === 6);
     await race('bathtub');
     check('it races you alone', await page.evaluate(() => __dev.pods.length === 2 && __dev.pods.some((p) => p.name === 'Bath Night')));
     await page.evaluate(() => __dev.fastForward(8));
@@ -1747,7 +1774,7 @@ const parts = {
     const won = await career();
     check('and it is parked with the others, with no prize money', won.parked.some((p) => p.body === 'bathtub') && won.credits === gaveUp.credits - 400);
     await openPods('yours');
-    await card('Bath Night').locator('[data-do="usepod"]').click();
+    await use(parked(await career(), 'Bath Night'), 'usepod');
     await click('#hangar-panel [data-do="close"]');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="bench"]').click());
     check('its paint cannot be changed', (await text('#hangar-panel')).includes('keeps its own paint') && await page.locator('#hangar-panel input[type="color"]').count() === 0);

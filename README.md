@@ -246,7 +246,7 @@ A trial. No stick steers: each hand runs one engine, and the frame turns by the 
 
 **Vents by hand** (all by hand): shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. With this layout picked, the choice of automatic vents is on the Settings page too, and is saved.
 
-In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Cross or Circle carries on, Square leaves the race, Triangle restarts and the d-pad moves round the settings. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, from the results too. Where a page has more to read than to press, the d-pad scrolls it, and if you scroll away from the lit button, the next press lights one you can see. Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Resume is lit: the d-pad goes down to the settings, left and right change one, Cross presses what is lit and Circle carries on. Square still leaves the race at once and Triangle restarts it. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, from the results too. Where a page has more to read than to press, the d-pad scrolls it, and if you scroll away from the lit button, the next press lights one you can see. Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
 **How hard a stick turns:** ease one back from full and the turn grows evenly with it, so no part of the travel bites. One stick forward and the other in the middle is a good fast bend, about as hard as an engine's air brake wide open. Pulling it past the middle turns harder, for a hairpin. In degrees a second on the stock frame:
 
@@ -280,7 +280,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only), with all the settings: the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu. On the results, Esc goes back to where the race was picked |
+| P / Esc | Pause (solo only): resume, start again, leave, and the settings, a line each: controls, layout and camera, with the rest behind **More settings**. It is the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu. On the results, Esc goes back to where the race was picked |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
@@ -633,7 +633,7 @@ Two ways to build:
 - **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy frame at 85% condition: an old steel hull, mining engines, Garrison air brakes and fins. It is slower than stock, but tough and steady. Race that frame to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage frame". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
-In the hangar your frame sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, and closing it puts you back on your feet. Between a championship's races it is a tent at the track instead (section 5.8.3).
+In the hangar your frame sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, or as a list over the whole screen for the shops and your frames, and closing it puts you back on your feet. Between a championship's races it is a tent at the track instead (section 5.8.3).
 
 | | Controller | Keys and mouse |
 |---|---|---|
@@ -668,9 +668,19 @@ The keys in brackets go straight to a place:
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-**The computer** is an old web browser with everything there is to buy. It opens on the **makers**: a card for each, in its own colours. Behind the card is that maker's **showroom**, with a bar of categories along the top: everyday machines, sports and grand tourers, racing frames, formula frames, then each kind of part it makes. The front page has its machines and a tile for each kind of part. If every bay is full you can clear one out from there.
+**The computer** has everything there is to buy, as **lists**: what there is on the left, and only the lit one written out on the right, with a big picture, its frame rating before and after, the two best and two worst things it would do, and what stops you having it. The buttons along the bottom say what you can do with it. **All the numbers** (Triangle or G) writes out every change and opens your frame's bars beside it, until you press it again.
 
-Along the very top are **All machines** and **All parts**, which put every maker's side by side, cheapest first, **Used machines** (the used lot and the wreck), the **Junk yard** and your **Basket**. L1 and R1 go along these on a controller. A part shows a photo, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`.
+| In a list | Controller | Keys and mouse |
+|---|---|---|
+| Light a line | D-pad or left stick | Up / Down, or click it |
+| Do the main thing with it (buy and fit, sell, go in) | Cross | Enter, or the button along the bottom |
+| The other thing (add to basket, sell or strip) | Square | B |
+| All the numbers, or fewer | Triangle | G |
+| Next page along the top | L1 / R1 | Page Up / Page Down |
+| Next kind under it | L2 / R2, or left and right | Left / Right |
+| Back, or close | Circle | Esc |
+
+It opens on the **makers**, each written up in its own colours. Going in takes you to that maker's **showroom**: its machines, then each kind of part it makes. Along the top are also **Machines** and **Parts**, which put every maker's side by side, cheapest first, **Used** (the used lot and the wreck), the **Junk yard**, and your **Basket** once there is something in it. If every bay is full, a machine's button clears one out instead. A part warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`, and the list itself is `src/client/listPage.js`, which your frames (section 5.8.6) use too.
 
 - **Eight makers sell parts:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second frame and a bay for it (section 5.8.6).
@@ -1232,7 +1242,8 @@ racer/
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
-    machineCards.js       whole machines for sale, written up as cards
+    machineCards.js       whole machines for sale, as lines for those lists
+    listPage.js           a list and the lit thing on it: drawing it, its buttons and getting about in it
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
     podPage.js            your frames, road machines on their way to racers, and the legendary ones
     adverts.js            paints makers' names and sponsors' stickers on a frame

@@ -64,7 +64,7 @@ try {
   check('a new pilot is shown round the hangar', await page.locator('#hangar.show').count() === 1);
   await page.keyboard.press('Escape');
   await page.click('[data-page="home"] [data-go="settings"]');
-  await page.click('[data-setting="hud"][data-value="0"]');
+  await page.evaluate(() => /** @type {any} */ (document.querySelector('[data-setting="hud"][data-value="0"]')).click());   // only the picked size shows
   check('the career and settings are in the save file', !!saved()[CAREER] && !!saved()['pod-proto.hud-size'], Object.keys(saved()).join(', '));
   check('and not in the window\'s own storage', await page.evaluate(() => localStorage.length) === 0);
 
