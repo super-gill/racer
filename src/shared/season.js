@@ -194,6 +194,9 @@ export const isSeries = (event) => !!(event.cup || event.special);
 /** The events that score ranking points, in order. */
 const scoring = (calendar) => calendar.filter((e) => !isOpen(e));
 
+/** Whether an event scores league points, in words. */
+export const pointsText = (event) => (isOpen(event) ? 'For money: no league points' : `Scores league points: ${eventInfo(event).points[0]} for winning it`);
+
 /** A count from LEAGUES: a number as it is, or one from [fewest, most]. */
 const draw = (count, rand) => (Array.isArray(count) ? count[0] + Math.floor(rand() * (count[1] - count[0] + 1)) : count);
 

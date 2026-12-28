@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.121.1] - 2026-12-28
+
+### Changed
+- **It is clear which races score league points.** The setup page before a race of your season says whether it does. After a race for money, the results say that nobody scored, and which event that scores comes next, with its date
+
 ## [0.121.0] - 2026-12-28
 
 ### Changed

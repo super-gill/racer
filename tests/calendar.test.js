@@ -2,7 +2,7 @@
  * The year a season is raced over (calendar.js): where its events are, signing up, clashes, and not turning up.
  * Run by npm test, in a second or two.
  */
-import { MONTHS, NOTICE, monthOf, dateOf, weekday, lastDay, meets, nextEvent, clash, sharing, canSign, isLate } from '../src/shared/calendar.js';
+import { MONTHS, NOTICE, monthOf, dateOf, weekday, lastDay, meets, nextEvent, nextScoring, clash, sharing, canSign, isLate } from '../src/shared/calendar.js';
 import { LEAGUES, YOU, newSeason, sanitizeSeason, isOpen, entryFee, leagueOf } from '../src/shared/season.js';
 import { newCareer, sanitizeCareer, joinEvent, leaveEvent, joinSpecial, dnsCost, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, goesBy, goToEvent, packPart, packedItems } from '../src/shared/career.js';
 import { addItem } from '../src/shared/garage.js';
@@ -57,6 +57,17 @@ for (const [league, { name }] of LEAGUES.entries()) for (let i = 0; i < 80; i++)
   check(c.credits === had && nextEvent(s) === s.calendar[0], 'looking at what goes by changes something');
   check(goToEvent(c, there).ok && nextEvent(s) === there && c.credits === had - 50 && s.calendar[0].dns && !s.calendar[2].in && !s.calendar[2].dns, 'going to a later event does not pull out of the ones before');
   check(!goesBy(c, s.calendar[0]).length && !goToEvent(c, s.calendar[3]).ok, 'going to one you are not signed up for');
+}
+
+/* ---------- The next one that scores ---------- */
+
+{
+  const s = seasonIn(1);
+  s.calendar = [{ open: 'mesa', day: 100 }, { track: 'flats', day: 100 }, { track: 'foundry', day: 107, dns: true }, { open: 'desert', day: 114 }, { cup: 'canyon-cup', day: 321 }];
+  Object.assign(s, { at: 0, results: [], day: 97, run: null });
+  check(nextScoring(s) === s.calendar[1], 'the next event that scores is not the first of them');
+  check(nextScoring({ ...s, run: {} }) === s.calendar[4], 'in the middle of an event, one that goes by with it or is a DNS counts as the next to score');
+  check(nextScoring({ ...s, at: 5 }) === null, 'something scores after the last event');
 }
 
 /* ---------- Signing up ---------- */
