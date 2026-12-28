@@ -12,6 +12,7 @@ import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost } from '../shared/garage.js';
 import { settleRace, settleChallenge, legendGuest, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
 import { rivals, racedIn, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
+import { nextEvent } from '../shared/calendar.js';
 import { LEGENDS } from '../shared/legends.js';
 import { cupDef, isCupId } from '../shared/cups.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
@@ -185,6 +186,6 @@ export function seasonTitles() {
 
 /** Who you race in the season event that is next: five racers from your league. Now and then a legendary pod takes the last one's place in an open race. */
 export function eventDrivers(c) {
-  const event = c.season.calendar[c.season.at], field = rivals(c.season), guest = event.open ? legendGuest(c, event.open) : null;
+  const event = nextEvent(c.season), field = rivals(c.season), guest = event.open ? legendGuest(c, event.open) : null;
   return guest ? [...field.slice(0, -1), guest] : field;
 }

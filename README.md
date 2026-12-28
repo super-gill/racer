@@ -665,8 +665,8 @@ The keys in brackets go straight to a place:
 |---|---|
 | A part on the frame | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
 | A spare on the racks | The same panel, on that spare, ready to fit |
-| Season board (7) | The next race and whether your frame can enter it. Other pages have its rivals and prizes, what to pack for a championship, the calendar, your league's table, the ranking of 60 and the titles (section 5.8.3) |
-| Calendar (R) | The whole season in order: what is behind you and how it went, what is next, what is to come, and whether you are going up or down as it stands |
+| Season board (7) | The next race and whether your frame can enter it. Other pages have its rivals and prizes, what to pack for a championship, the calendar, the standings (your league, the ranking of 60 and the titles) and the road cups (section 5.8.3) |
+| Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and signing up for the ones to come (section 5.8.3) |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
 | Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
@@ -725,17 +725,21 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 | Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
-- **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. The calendar moves only when you race the next event or skip it. Between events, repair, shop and test as much as you like.
+- **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. Days pass only when you race an event or skip it. Between events, repair, shop and test as much as you like.
 
-  | League | Trials | Championships | Open races (of them sprints) | Events in all | It ends with |
-  |---|---|---|---|---|---|
-  | Yard League | 5 or 6, also at Mirror Lake Oval and Salt Flats Grounds | 1 or 2 | 6 or 7 (2) | 12 to 15 | Any of them |
-  | Territory Series | 1 or 2 | 3 | 5 or 6 (1 to 3) | 9 to 11 | The Canyon Cup |
-  | Homeworld Championship | 4 | 2 | 6 (1) | 12 | The Furnace Cup or the Stadium Series |
-  | Sector Tour | 1 or 2 | 2 or 3 | 6 or 7 (0 or 1) | 9 to 12 | Any of them |
-  | Grand Circuit | 1 | 2 | 4 or 5 (0 to 2) | 7 or 8 | The Grand Championship |
+  | League | Trials | Championships | It ends with |
+  |---|---|---|---|
+  | Yard League | 5 or 6, also at Mirror Lake Oval and Salt Flats Grounds | 1 or 2 | Any of them |
+  | Territory Series | 1 or 2 | 3 | The Canyon Cup |
+  | Homeworld Championship | 4 | 2 | The Furnace Cup or the Stadium Series |
+  | Sector Tour | 1 or 2 | 2 or 3 | Any of them |
+  | Grand Circuit | 1 | 2 | The Grand Championship |
 
   Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its trials and the open races by itself. A track and its reverse don't both turn up among a season's trials, or its open races, while there are other places to go.
+- **The calendar** is a year, January to November, with 29 to 40 events on it in any league. Besides the trials and championships there are open races on most race weekends, usually two on one day, so you can't do everything. A championship takes a day for each race and ends on a Sunday. The dates are in `src/shared/calendar.js`.
+- **Signing up:** pick the events you want, as far ahead as you like, one at a time on any day. The next race is the first one you signed up for, and the events before it go by. With nothing signed up it is the next one there is, and racing it signs you up.
+- **A DNS:** pulling out is free until a week before (and on the day you signed up). After that it is a DNS: no points, the entry fee is gone, and you can't go back in. The same goes for swapping to something else on that day. The game says so and asks first.
+- **On a controller,** the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year. On the keyboard: the arrows, [ and ], Enter, B and G. The page is `src/client/calendarPage.js`.
 - **Open races** are for money: the same prize for a win as a trial, no entry fee and no points. Skipping one costs nothing. Their tracks come from your league, those below and up to two above it, and they are where a legendary frame may turn up.
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a trial. Short championships of two races (Prospectors' Double, Gorge and Salt, Rockhopper Trophy) are worth 60 for the win, the Long Road 150 and the Grand Championship 200, with the other places in proportion (`worth` in `src/shared/cups.js`). Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN. Level on points with a rival, you lead.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid is settled by each racer's skill and some luck. So are the other leagues, which race their own seasons alongside yours.
@@ -746,7 +750,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **The spare frame** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own frame goes back on the stands when you are home. A spare can't be used while you race a maker's frame or parts.
 - **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
 - **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: from 375 cr for a Yard League championship to about 3,700 cr for the Grand Championship. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
-- **If your frame can't enter,** the season board ticks or crosses each rule and shows what your frame has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page lists the rules of the events to come. Racing the loaner instead is a button of its own. Enter on a championship's standings goes to the road garage.
+- **If your frame can't enter,** the season board ticks or crosses each rule and shows what your frame has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page (under Standings) lists the rules of the events to come. Racing the loaner instead is a button of its own. Enter on a championship's standings goes to the road garage.
 - **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
 
@@ -897,7 +901,7 @@ Coupés, two-seaters and grand tourers become GTs that way. Everything else race
 
 Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
 
-**Road cups** (the season board) open when you own a road machine. Each is held once a season, between the league's events, and scores no ranking points.
+**Road cups** (the season board) open when you own a road machine. Each is held once a season and scores no ranking points. Sign up for one and it goes on the calendar, on the next free weekend.
 
 | Event | Lets in | Races | Entry | A win pays | Prizes |
 |---|---|---|---|---|---|
@@ -1182,6 +1186,7 @@ racer/
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a frame must meet to be let into a career race
     occasions.js          what there is to celebrate, and who stands on the podium
+    calendar.js           the year: which days the events are on, signing up, clashes and the DNS
     season.js             the career's seasons: leagues, ranking, calendar, what a championship is owed, going up and down, titles
     kitbash.js            frames bolted together from the workshops' pieces: which pieces, where
     kitPieces.js          the same pieces by maker, for machines nobody designed, and the recipes such machines are saved as
@@ -1262,6 +1267,7 @@ racer/
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
     machineCards.js       whole machines for sale, as lines for those lists
+    calendarPage.js       the season's calendar: a month, the full year, signing up and pulling out
     listPage.js           a list and the lit thing on it: drawing it, its buttons and getting about in it
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
     podPage.js            your frames, road machines on their way to racers, and the legendary ones

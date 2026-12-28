@@ -2,7 +2,7 @@
  * The hangar: the career's home. You walk about in it (hangarWalk.js), with a controller, the keys or the mouse, and
  * everything a career does starts by using, or clicking, a thing in the room
  * (hangarScene.js draws it): the parts on your pod and the spares on the racks to fit and repair them, the
- * season board for the next race, the calendar for the whole season, the workbench for trims and paint, your home track's map, the
+ * season board for the next race, the calendar to plan the season and sign up (calendarPage.js), the workbench for trims and paint, your home track's map, the
  * engine bench (engineBench.js; shut for now, see ENGINE_BENCH), the sponsors board (sponsorPage.js), your pods (podPage.js), and the computer and the door to the junk yard, which open the
  * makers' showrooms and the shops (shopPages.js). Results come back here.
  *
@@ -20,7 +20,7 @@ import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '.
 import { withShape } from '../shared/shapes.js';
 import { garageSpec, specWith, spareItems, fittedItem, isFreePart, itemStats, repairCost, replacementPrice, replacementPart, fixCost, itemTitle, sellPrice, setCond } from '../shared/garage.js';
 import { findOffer } from '../shared/shops.js';
-import { canRace, missingSlots, skipLeagueEvent, joinSpecial, specialTrouble, cupPod, fitPart, canFit, budget, tabLimit, repairPart, replacePart, fixPod, sparesHere, packedItems, packPart, packPod, spareTrouble, sparePod, spareReady, switchToSpare, PACK_MAX, SPARE_FROM, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
+import { canRace, missingSlots, skipLeagueEvent, joinSpecial, specialTrouble, dnsCost, cupPod, fitPart, canFit, budget, tabLimit, repairPart, replacePart, fixPod, sparesHere, packedItems, packPart, packPod, spareTrouble, sparePod, spareReady, switchToSpare, PACK_MAX, SPARE_FROM, prizeChoices, choosePrize, homeCost, visitCost, setHome, FREE_TRACK, hireCrew, LOANER_SPEC } from '../shared/career.js';
 import { CREWS, crewDef } from '../shared/crew.js';
 import { billsPaid, feePayer, isSealed } from '../shared/deals.js';
 import { viewOf } from '../shared/podBays.js';
@@ -41,6 +41,8 @@ import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopP
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isList, lightRow, listKeys, listPlace, listStops, litPreview, pressRow, scrollerOf, settle, toggleNumbers } from './listPage.js';
+import { calendarPage, calendarActions, calendarKeys, isCalendar, openCalendar, settleCalendar, shortName, whenText, awayText, todayText, resultText } from './calendarPage.js';
+import { dateOf, lastDay, monthOf, nextAt, nextEvent, isLate, MONTHS } from '../shared/calendar.js';
 import { isBodySlot } from '../shared/legends.js';
 import { modelOf } from '../shared/roadMachines.js';
 import { roadMachines, hasModel, restorePrice, restore } from '../shared/roadWork.js';
@@ -65,7 +67,7 @@ const percent = (v) => `${Math.round(v * 100)}%`;
 
 const PLACES = { season: ['Season', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Computer', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
 /** The list of places says what each is for. */
-const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'The whole season, and how far you are through it', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New machines and parts, from every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
+const PLACE_NOTES = { season: 'Your next race, the league and the titles', board: 'Every event of the season, and what you are signed up for', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New machines and parts, from every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
 /** What there is at the road garage. */
 const ROAD_PLACES = ['season', 'board', 'bench', 'leave'];
 /** Is a place there now? At home all but the engine bench while it is shut. */
@@ -79,7 +81,7 @@ const state = {
   item: null,             // the spare picked on the rack, lit in that panel
   choosing: false,        // the home panel: picking a track
   track: null,            // the home panel: the track it shows, or null for your home track
-  page: 'next',           // the season panel: 'next' | 'event' (more on the next event) | 'pack' (what to take to a championship) | 'calendar' | 'special' (events your road machines open) | 'league' | 'ranking' | 'titles' | 'prize' (choosing one you are owed)
+  page: 'next',           // the season panel: 'next' | 'event' (more on the next event) | 'pack' (what to take to a championship) | 'calendar' | 'special' (events your road machines open) | 'league', 'ranking' and 'titles' (the standings) | 'prize' (choosing one you are owed)
   skipping: false,        // the season panel: asked to skip, not yet sure
   aiming: true,           // on foot: is it what you face that counts, or what the mouse is on?
   shownCredits: null,     // what the sign says: counts up to what you have
@@ -241,6 +243,7 @@ function openPanel(panel, slot = null, item = null) {
   showOnStand();
   if (panel === 'mail') openSite(slot ? 'index' : 'makers', slot ?? '');
   Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: panel === 'board' ? 'calendar' : 'next' });
+  if (panel === 'board') openCalendar(career);
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
   $('hangar').dataset.panel = panel ?? '';
@@ -249,7 +252,7 @@ function openPanel(panel, slot = null, item = null) {
   renderPanel();
   preview(null);
   if (!panel) { focused()?.blur?.(); return; }
-  if (isList($('hangar-panel'))) return;                                    // its lit line has the highlight already
+  if (fills($('hangar-panel'))) return;                                     // its lit line has the highlight already
   focusFirst();
   if (['season', 'board', 'build', 'sponsors'].includes(panel)) $('hangar-panel').scrollTop = 0;   // from the top: the season's Race button stays in view at the bottom
 }
@@ -281,16 +284,20 @@ function keepPlace({ do: action, id }, was) {
   const panel = $('hangar-panel');
   if (!state.open || !state.panel || onTour()) return;
   if (isList(panel)) { settle(panel, listPlace(panel)); return; }
+  if (isCalendar(panel)) { settleCalendar(panel); return; }
   if (panel.contains(focused())) return;
   const safe = panel.querySelector('[data-do="podno"], [data-do="leaveno"]');
   if (safe) safe.focus();
   else if (NEW_PAGE.has(action) || (action === 'page' && id === 'next')) { focusFirst(); if (action !== 'page') panel.scrollTop = 0; }
-  else if (action === 'page') /** @type {any} */ (panel.querySelector('.setting-row .on'))?.focus();
+  else if (action === 'page' || action === 'table') /** @type {any} */ (panel.querySelector('.setting-row .on'))?.focus();
   else {
     const stops = panelStops().filter((b) => !['close', 'restore'].includes(b.dataset.do));      // never the one that undoes it, for money
     (nearestTo(stops, was) ?? /** @type {any} */ (panel.querySelector('button')))?.focus();
   }
 }
+
+/** Does the open page fill the screen, and see to its own highlight? */
+const fills = (panel) => isList(panel) || isCalendar(panel);
 
 function renderPanel() {
   const panel = $('hangar-panel');
@@ -298,6 +305,7 @@ function renderPanel() {
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
   const list = LISTS[state.panel], was = listPlace(panel);
   if (list) { panel.innerHTML = list(career); settle(panel, was); return; }
+  if (['season', 'board'].includes(state.panel) && state.page === 'calendar') { panel.innerHTML = calendarPage(career, seasonTabs()); settleCalendar(panel); return; }
   const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: seasonPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel, sponsors: sponsorPanel, list: listPanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1>${head}<button data-do="close">Close</button></div><div class="pad-only sub">Circle closes. The right stick scrolls${state.panel === 'slot' ? ', L1 and R1 go to the next part' : pageRow(body) ? ', L1 and R1 turn the pages' : ''}.</div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
@@ -307,7 +315,7 @@ function renderPanel() {
 /** The panels that are lists, and fill the screen (listPage.js). */
 const LISTS = { shop: shopPage, mail: shopPage, pods: podPage };
 /** What the right stick scrolls, and where the highlight has to be in view. */
-export const hangarScroller = () => scrollerOf($('hangar-panel'));
+export const hangarScroller = () => $('hangar-panel').querySelector('.cal-side') ?? scrollerOf($('hangar-panel'));
 
 /** The panels with pages, by the action of the row of buttons that turns them. */
 const PAGE_ROWS = ['page', 'site', 'podtab'];
@@ -395,31 +403,57 @@ const sponsorPanel = () => ['Sponsors', sponsorPage(career)];
 const racerName = (id) => (id === YOU ? 'You' : racerDef(id).name);
 const nameCell = (id) => { const title = titleOf(career.season, id); return `${escapeHtml(racerName(id))}${title ? `<div class="worn-title">${escapeHtml(title)}</div>` : ''}`; };
 
+/** What the standings are of: pages of one tab. */
+const STANDINGS = [['league', 'League'], ['ranking', 'Ranking'], ['titles', 'Titles']];
+/** The season's pages, for row (partCards.js). */
+function seasonTabs() {
+  const tab = ['event', 'prize', 'pack'].includes(state.page) ? 'next' : STANDINGS.some(([id]) => id === state.page) ? 'league' : state.page;
+  return /** @type {[string, any[], string]} */ (['page', [['next', 'Next race'], ['calendar', 'Calendar'], ['league', 'Standings'], ['special', 'Road cups']], tab]);
+}
+
 /** The season: the next race and whether your pod can enter it. The calendar, the league, the ranking of 60 and the titles have pages of their own. */
 function seasonPanel() {
-  const page = { next: nextPage, event: eventPage, pack: packPage, calendar: calendarPage, special: specialPage, league: leaguePage, ranking: rankingPage, titles: titlesPage, prize: prizePage }[state.page]();
-  const tab = ['event', 'prize', 'pack'].includes(state.page) ? 'next' : state.page;
-  return [`Season ${career.season.n}${onRoad(career.season) ? ', on the road' : ''}`, `${row('page', [['next', 'Next'], ['calendar', 'Calendar'], ['special', 'Road cups'], ['league', 'League'], ['ranking', 'Ranking'], ['titles', 'Titles']], tab)}${page}`];
+  const page = { next: nextPage, event: eventPage, pack: packPage, special: specialPage, league: leaguePage, ranking: rankingPage, titles: titlesPage, prize: prizePage }[state.page]();
+  const standings = STANDINGS.some(([id]) => id === state.page) ? row('table', STANDINGS, state.page) : '';
+  return [`Season ${career.season.n}${onRoad(career.season) ? ', on the road' : ''}`, `${row(...seasonTabs())}${standings}${page}`];
 }
 
 /** The next race and nothing else: where, what it takes to enter, whether your pod does, and which pod you go in. */
 function nextPage() {
-  const s = career.season, { name, tracks, special } = eventInfo(s.calendar[s.at]), round = s.run?.t.round ?? 0, entry = eventEntry(s), wrecked = !!s.run?.wrecked, open = isOpen(s.calendar[s.at]);
+  const s = career.season, event = nextEvent(s), { name, tracks, special } = eventInfo(event), round = s.run?.t.round ?? 0, entry = eventEntry(s), wrecked = !!s.run?.wrecked, open = isOpen(event);
   const ready = cupPod(career, { wrecked, entry }) === 'garage', pod = ready ? pick.pod : 'loaner';
   const owed = career.prizes.owed[0];
   const list = tracks.map((id, i) => `<div class="track-row${i < round ? ' done' : ''}"><b>${tracks.length > 1 ? `${i + 1}. ` : ''}${escapeHtml(trackDef(id).name)}</b>${i === round && round ? ' <span class="tags">next</span>' : ''}</div>`).join('');
   const go = tracks.length > 1 ? `Race ${round + 1} of ${tracks.length}` : 'Race';
   const skip = round ? '' : state.skipping
-    ? `<button data-do="skipyes">${special && !s.run ? 'Yes, enter it another time' : `Yes, skip it: ${open ? 'nothing lost' : 'no points'}`}</button><button data-do="skipno">Keep it</button>`
+    ? `<button data-do="skipyes">${skipText(s, event)}</button><button data-do="skipno">Keep it</button>`
     : '<button data-do="skip" class="back">Skip this event</button>';
+  if (event.dns) return `<div class="event-name">Nothing left this season</div><div class="sub">You didn't turn up for the ${escapeHtml(name)}, and nothing comes after it.</div><div class="menu-buttons stay"><button data-do="skipyes" class="primary">On to the next season</button></div>`;
   return `${owed ? `<div class="card-part fitted"><div class="part-name">A prize to pick</div><div class="sub">For winning the ${escapeHtml(cupDef(owed).name)}: ${escapeHtml(cupDef(owed).first.text)}.</div><button data-do="page" data-id="prize">Pick it</button></div>` : ''}${s.at === 0 && !s.run && s.last ? lastSeason(s.last) : ''}
-    <div class="sub">Event ${s.at + 1} of ${s.calendar.length}, ${special ? 'outside the league' : escapeHtml(LEAGUES[leagueOf(s)].name)}</div>
-    <div class="event-name">${escapeHtml(name)}</div>${open ? `<div class="sub">For money, not points. A win pays <b>${credits(eventPay(s).win)}</b>.</div>` : ''}${feeNote(s)}${round ? roadCard(s) : ''}${tracks.length > 1 ? list : ''}
+    <div class="sub">${whenText(s, event)}${s.run ? '' : `, ${awayText(s, event)}`}. ${special ? 'Outside the league' : escapeHtml(LEAGUES[leagueOf(s)].name)}</div>
+    <div class="event-name">${escapeHtml(name)}</div>${open ? `<div class="sub">For money, not points. A win pays <b>${credits(eventPay(s).win)}</b>.</div>` : ''}${feeNote(s)}${signNote(s, event)}${round ? roadCard(s) : ''}${tracks.length > 1 ? list : ''}
     <button class="small" data-do="page" data-id="event">${open ? 'The track and your rivals' : 'Rivals, points and prizes'}</button>
-    ${isSeries(s.calendar[s.at]) && !round ? packCard(s) : ''}
+    ${isSeries(nextEvent(s)) && !round ? packCard(s) : ''}
     ${entryCard(entry, wrecked)}
     ${podRow(pod, ready, 'season')}
     <div class="menu-buttons stay">${goButtons('seasongo', go, pod, podTrouble(entry, wrecked))}${skip}</div>`;
+}
+
+/** What letting the next event go by comes to, on the button that does it. */
+function skipText(s, event) {
+  if (isLate(s, event)) { const cost = dnsCost(career, event); return `Yes, a DNS: ${isOpen(event) ? 'you are out of it' : 'no points'}${cost ? `, and ${credits(cost)} lost` : ''}`; }
+  return event.special ? 'Yes, enter it another time' : event.in && nextAt(s) > s.at ? 'Yes, pull out: it costs nothing' : `Yes, skip it: ${isOpen(event) ? 'nothing lost' : 'no points'}`;
+}
+
+/** Whether you signed up for the next event, and what scores that you would miss on the way to it. */
+function signNote(s, event) {
+  if (s.run) return '';
+  const before = s.calendar.slice(s.at, nextAt(s)).filter((e) => !e.dns && lastDay(e) < event.day), missed = before.filter((e) => !isOpen(e)), races = before.length - missed.length;
+  return [
+    event.in ? '' : '<div class="sub">You haven\'t signed up for anything, so this is the first thing on. The calendar has the rest.</div>',
+    missed.length ? `<div class="notice">Before it, and you aren't signed up: ${escapeHtml(missed.map((e) => `${shortName(e)} (${whenText(s, e)}, ${eventInfo(e).points[0]} points)`).join(', '))}. Race this one and they go by without you.</div>` : '',
+    races ? `<div class="sub">${races} ${races === 1 ? 'race' : 'races'} for money before it that you aren't signed up for: see the calendar.</div>` : '',
+  ].join('');
 }
 
 /** Between a championship's races: how it is going, and the money. */
@@ -448,7 +482,7 @@ function packPage() {
   const pods = career.parked.map((p) => { const why = spareTrouble(career, p.id), on = !why && s.pack.spare === p.id, view = viewOf(career, p.id); return `<div class="card-part${on ? ' picked' : ''}"${why ? '' : ` data-preview="pod:yours:${p.id}"`}>
     <div class="part-name">${escapeHtml(p.name)}</div><div class="sub">Rates ${podRating(garageSpec(view))} as it stands.</div>${why ? `<div class="cost">${escapeHtml(why)}</div>` : ''}
     <button data-do="packpod" data-id="${on ? '' : p.id}"${why ? ' disabled' : ''}>${on ? 'Leave it at home' : 'Bring it as the spare'}</button></div>`; }).join('');
-  return `<div class="event-name">Pack for the ${escapeHtml(eventInfo(s.calendar[s.at]).name)}</div>
+  return `<div class="event-name">Pack for the ${escapeHtml(eventInfo(nextEvent(s)).name)}</div>
     <h2>Spare parts: ${packed.length} of ${PACK_MAX}</h2>${parts || '<div class="sub">There is nothing on your rack. The junk yard sells parts, and so do the makers on the computer.</div>'}
     <h2>Spare frame</h2>${!allowed ? `<div class="sub">From the ${escapeHtml(LEAGUES[SPARE_FROM].name)} up you can bring a second frame of your own.</div>`
     : `<div class="sub">If yours is destroyed, this one can race the rest of the championship. It has to meet the same entry rules.</div>${pods || '<div class="sub">You have no other frame. The frames page sells them.</div>'}`}
@@ -466,7 +500,7 @@ function feeNote(s) {
 
 /** More on the next event: what it is about, what it is worth and who you race. */
 function eventPage() {
-  const s = career.season, { name, blurb, cup, special, points, prize, title, tracks } = eventInfo(s.calendar[s.at]), { win } = eventPay(s), { says } = LEAGUES[leagueOf(s)];
+  const s = career.season, { name, blurb, cup, special, points, prize, title, tracks } = eventInfo(nextEvent(s)), { win } = eventPay(s), { says } = LEAGUES[leagueOf(s)];
   const grid = special ? rivals(s) : rivals(s).map((r) => ({ ...r, rank: standingOf(s, r.id).rank })).sort((a, b) => a.rank - b.rank);
   return `<div class="event-name">${escapeHtml(name)}</div><div class="sub">${escapeHtml(blurb)}</div>
     ${tracks.map((id) => `<div class="track-row"><b>${escapeHtml(trackDef(id).name)}</b> <span class="tags">${escapeHtml(trackTags(trackDef(id)))}</span></div>`).join('')}
@@ -477,30 +511,6 @@ function eventPage() {
     <button class="small" data-do="page" data-id="next">Back to the race</button>`;
 }
 
-/** How an event of the calendar went, or that it is next. */
-function eventState(s, i) {
-  const result = s.results[i];
-  if (i >= s.at) return i > s.at ? '' : s.run?.t.round ? `Race ${s.run.t.round + 1} of ${s.run.t.tracks.length}` : 'Next';
-  return !result ? 'Skipped' : `${ordinal(result.place)}${result.points ? `, +${result.points}` : ''}`;
-}
-
-/** The whole season in order: how far you are through it, what you are in for as things stand, and every event. */
-function calendarPage() {
-  const s = career.season, left = s.calendar.slice(s.at).filter((e) => !isOpen(e)), most = left.reduce((n, e) => n + eventInfo(e).points[0], 0);
-  const kind = (e) => (e.cup ? 'cup' : e.special ? 'special' : isOpen(e) ? 'open' : 'ranked');
-  const count = (what, word) => { const n = s.calendar.filter((e) => kind(e) === what).length; return `${n} ${word}${n === 1 ? '' : 's'}`; };
-  const rows = s.calendar.map((e, i) => {
-    const { name, cup, special, points, tracks } = eventInfo(e);
-    const note = cup ? `Championship, ${tracks.length} races. ${points[0]} points for the win.${i >= s.at && cup.rule ? ` ${cup.rule.text}` : ''}` : special ? `Road cup, ${tracks.length} races, for money` : isOpen(e) ? 'For money' : `${points[0]} points for the win`;
-    return `<tr class="${i < s.at ? 'done' : i === s.at ? 'me' : ''}"><td>${i + 1}</td><td class="${kind(e)}">${escapeHtml(name)}<div class="worn-title">${escapeHtml(note)}</div></td><td>${eventState(s, i)}</td></tr>`;
-  }).join('');
-  return `<div class="season-bar">${s.calendar.map((e, i) => `<i class="${kind(e)}${i < s.at ? ' done' : i === s.at ? ' now' : ''}"></i>`).join('')}</div>
-    <div class="sub">Event ${s.at + 1} of ${s.calendar.length}. The calendar moves on when you race or skip, never by itself.</div>
-    <div class="sub">This season: ${count('cup', 'championship')}, ${count('ranked', 'trial')} and ${count('open', 'open race')}. The next one will be a little different.</div>
-    ${outlookCard(s)}<div class="sub">Still to come: up to <b>${most} points</b> from ${left.length} event${left.length === 1 ? '' : 's'}.</div>
-    <table class="league calendar">${rows}</table>`;
-}
-
 /** The events that road machines open (specials.js): what each lets in, what it pays, and the way in. */
 function specialPage() {
   const s = career.season;
@@ -508,15 +518,15 @@ function specialPage() {
   const cards = yours.map(({ id, name, blurb, rule, limit, tracks, fee, win, prize }) => {
     const state = specialState(s, id), why = specialTrouble(career, id);
     const checks = state === 'open' ? entryChecks(garageSpec(career), specialEntry(id)) : [], can = checks.length && checks.every(({ ok }) => ok);
-    return `<div class="card-part${state === 'next' ? ' fitted' : ''}"><div class="part-name">${escapeHtml(name)}</div><div class="sub">${escapeHtml(blurb)}</div>
+    return `<div class="card-part${state === 'in' ? ' fitted' : ''}"><div class="part-name">${escapeHtml(name)}</div><div class="sub">${escapeHtml(blurb)}</div>
       <div><b>${escapeHtml(rule.text)}</b>${limit ? ` Rating ${limit} or less.` : ''}</div>
       <div class="sub">${escapeHtml(tracks.map((t) => trackDef(t).name).join(', '))}</div>
       <div>A win pays ${credits(win)}, and the top three at the end get ${prize.join(', ')} cr. ${fee ? `Entry ${credits(fee)}.` : 'No entry fee.'}</div>
       ${checks.length ? `<div class="${can ? 'gain' : 'cost'}">${can ? 'The frame on your stands can enter.' : `The frame on your stands can't enter yet. ${escapeHtml(checks.filter(({ ok }) => !ok).map(({ text }) => text).join(' '))}`}</div>` : ''}
-      ${why ? `<div class="even">${escapeHtml(why)}</div>` : `<button data-do="joinspecial" data-id="${id}">Make it your next event</button>`}</div>`;
+      ${why ? `<div class="even">${escapeHtml(why)}</div>` : `<button data-do="joinspecial" data-id="${id}">Sign up</button>`}</div>`;
   }).join('');
   const others = shut.map((e) => `<tr><td>${escapeHtml(e.name)}</td><td>For ${escapeHtml(keyTo(e))}</td><td>${credits(e.prize[0])}</td></tr>`).join('');
-  return `<div class="sub">Outside the league: these pay, but score no ranking points and cost you none. A road machine of yours opens them, and each is held once a season, whenever it suits you.</div>
+  return `<div class="sub">Outside the league: these pay, but score no ranking points and cost you none. A road machine of yours opens them, and each is held once a season. Sign up, and it goes on the next weekend that is free.</div>
     ${roadMachines(career).length ? '' : `<div class="notice">You have no road machine yet. The makers sell them, on the computer.</div><button class="small" data-do="podsale">See the showrooms</button>`}${cards}
     ${others ? `<h2>For other machines</h2><table class="league specials"><tr><th>Event</th><th>What it takes</th><th>First prize</th></tr>${others}</table>` : ''}`;
 }
@@ -532,10 +542,12 @@ function outlookCard(s) {
   return `<div class="card-part fitted"><div class="part-name">${ordinal(place)} of ${LEAGUE_SIZE}, ${by(points)}</div><div class="${cls}">${says}</div></div>`;
 }
 
-/** The calendar on its board in the room. */
+/** How many of the events to come the board in the room has room for. */
+const ON_BOARD = 14;
+/** What is coming up, on the calendar's board in the room. */
 function showCalendarSign() {
-  const s = career.season;
-  room.showBoard({ title: `SEASON ${s.n}`, rows: s.calendar.map((e, i) => ({ text: `${i + 1}. ${eventInfo(e).name}`, how: eventState(s, i), state: i < s.at ? 'done' : i === s.at ? 'now' : '', scores: !isOpen(e) })) });
+  const s = career.season, next = nextEvent(s), short = (e) => `${dateOf(e.day)} ${MONTHS[monthOf(e.day)].name.slice(0, 3)}`;
+  room.showBoard({ title: `TODAY: ${todayText(s).toUpperCase()}`, rows: s.calendar.slice(s.at, s.at + ON_BOARD).map((e) => ({ text: `${short(e)}  ${shortName(e)}`, how: resultText(s, e) || (e.in ? 'Signed up' : ''), state: e === next ? 'now' : e.dns ? 'done' : '', scores: !isOpen(e) })) });
 }
 
 /** Your league: where you stand, and the table. */
@@ -544,7 +556,7 @@ function leaguePage() {
   return `<div class="part-name">${escapeHtml(LEAGUES[league].name)}</div>
     <div class="sub">${ordinal(place)} of ${LEAGUE_SIZE} in the league, <b>ranked ${ordinal(rank)} of ${ranking(s).length}</b>. Championships and trials score ranking points. Open races don't.</div>
     <div class="sub">Its seasons: ${escapeHtml(LEAGUES[league].season.says)}</div>
-    <h2>League table</h2>${leagueRows(league)}`;
+    ${outlookCard(s)}<h2>League table</h2>${leagueRows(league)}`;
 }
 
 /** The parts you can have as the prize you are owed, and what each would do for your pod. */
@@ -647,7 +659,7 @@ function titlesPage() {
 function showSeasonSign() {
   const s = career.season, { league, place, rank } = standingOf(s), table = leagueTable(s, league);
   const rows = table.map((r, i) => ({ place: i + 1, who: racerName(r.id), points: r.points, me: r.id === YOU })).filter((r, i) => i < (place <= 5 ? 5 : 4) || r.me);
-  room.showSeason({ name: LEAGUES[league].name.toUpperCase(), rows, foot: `SEASON ${s.n}   EVENT ${s.at + 1} OF ${s.calendar.length}   RANKED ${ordinal(rank).toUpperCase()}` });
+  room.showSeason({ name: LEAGUES[league].name.toUpperCase(), rows, foot: `SEASON ${s.n}   ${todayText(s).toUpperCase()}   RANKED ${ordinal(rank).toUpperCase()}` });
 }
 
 /* ---------- Home and the workbench ---------- */
@@ -656,7 +668,7 @@ function showSeasonSign() {
 function podRow(pod, ready, kind) {
   const cost = fixCost(career);
   return row('pod', [['garage', 'Your frame', !ready], ['loaner', 'Loaner']], pod)
-    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's frame, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(career.season.calendar[career.season.at]) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
+    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's frame, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(nextEvent(career.season)) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
     + (cost ? `<button class="small" data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '');
 }
 const fixLabel = (cost) => (budget(career) >= cost ? `Fix everything · ${credits(cost)}${fixedRating()}` : `Fix what you can · ${credits(cost)} for all`);
@@ -754,7 +766,7 @@ function onChange(e) {
 
 /* ---------- Clicks ---------- */
 
-/** @type {Record<string, (id?: string) => any>} */
+/** @type {Record<string, (id?: string, mouse?: boolean) => any>} */
 const actions = {
   close: () => closePanel(),
   leave: () => handlers.leave(),
@@ -780,11 +792,12 @@ const actions = {
     fitNow(slot, part, changeFrom(career, item, slot), item === 'none' ? 'Taken off' : `Fitted ${PARTS[slot][item.part].name}`);
   },
   pod: (id) => { pick.pod = id; savePick(); renderPanel(); preview(null); },
-  page: (id) => { state.page = id; state.skipping = false; renderPanel(); $('hangar-panel').scrollTop = 0; },
+  table: (id) => actions.page(id),
+  page: (id) => { state.page = id; if (id === 'calendar') openCalendar(career); state.skipping = false; renderPanel(); $('hangar-panel').scrollTop = 0; },
   prize: (id) => { state.page = 'next'; changed(choosePrize(career, career.prizes.owed[0], ...id.split(':')), true); $('hangar-panel').scrollTop = 0; },
   wear: (id) => { wearTitle(career.season, id || null); changed({ ok: true, text: id ? `You go by ${TITLES.find((t) => t.key === id).name}` : 'No title worn' }); },
   seasongo: () => handlers.seasonRace(pick.pod),
-  joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) state.page = 'next'; changed(result, true); $('hangar-panel').scrollTop = 0; },
+  joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) { state.page = 'calendar'; openCalendar(career, result.event); } changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
   podsale: () => openPanel('mail'),
   putback: () => changed(restore(career, career.pod.id), true),
@@ -792,10 +805,10 @@ const actions = {
   skipno: () => { state.skipping = false; renderPanel(); $('hangar-panel').querySelector('[data-do="skip"]').focus(); },
   skipyes: () => {
     state.skipping = false;
-    const done = skipLeagueEvent(career);
-    if (!done) { changed({ ok: true, text: 'Off the calendar: enter it again whenever you like' }); $('hangar-panel').scrollTop = 0; return; }
+    const event = nextEvent(career.season), { name } = eventInfo(event), dns = isLate(career.season, event), done = skipLeagueEvent(career);
+    if (!done) { changed({ ok: true, text: dns ? `${name}: DNS` : `You are out of the ${name}` }); $('hangar-panel').scrollTop = 0; return; }
     const { season, deal, open } = done;
-    changed({ ok: true, text: [season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : open ? 'Skipped' : 'Skipped: the league raced without you', ...deal].join('. ').replaceAll('..', '.') });
+    changed({ ok: true, text: [season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : dns ? `${name}: DNS` : open ? 'Skipped' : 'Skipped: the league raced without you', ...deal].join('. ').replaceAll('..', '.') });
     $('hangar-panel').scrollTop = 0;
     if (season) handlers.seasonOver(season);
   },
@@ -822,6 +835,15 @@ for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ..
     } else { $('hangar-panel').querySelector(`[data-do="add"][data-id="${id}"], [data-do="drop"][data-id="${id}"]`)?.focus({ preventScroll: true }); $('hangar-panel').scrollTop = at; }
   };
 }
+// The calendar's: signing up and pulling out change the career.
+for (const [name, act] of Object.entries(calendarActions)) {
+  actions[name] = (id, mouse) => {
+    const result = act(career, id, mouse);
+    if (result?.do) actions[result.do](result.id);
+    else if (result?.text) changed(result);
+    else renderPanel();
+  };
+}
 // So does the engine bench: building, repairing and selling change the career, the rest only the plan.
 for (const [name, act] of Object.entries(benchActions)) {
   actions[name] = (id) => {
@@ -846,7 +868,7 @@ function onClick(e) {
   if (!button || button.disabled) return;
   if (button.dataset.do === 'pick') { pressRow($('hangar-panel'), button, e.detail > 0); return; }
   const { ...what } = button.dataset, was = button.getBoundingClientRect(), inPanel = $('hangar-panel').contains(button);
-  actions[what.do]?.(what.id);
+  actions[what.do]?.(what.id, e.detail > 0);
   if (inPanel) keepPlace(what, was);
 }
 
@@ -864,8 +886,8 @@ function renderTags() {
 
 /** The next season event, and whether your pod is let in. */
 function nextNote() {
-  const s = career.season, { name } = eventInfo(s.calendar[s.at]), faults = missingSlots(career).length ? [] : entryFaults(garageSpec(career), eventEntry(s));
-  return `Next event: ${escapeHtml(name)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
+  const s = career.season, event = nextEvent(s), { name } = eventInfo(event), faults = missingSlots(career).length ? [] : entryFaults(garageSpec(career), eventEntry(s));
+  return `${event.in ? 'Signed up for' : 'Next on'}: ${escapeHtml(name)}, ${whenText(s, event)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
 }
 
 function renderBar() {
@@ -971,6 +993,11 @@ function renderStats(after, name) {
 export function hangarKeys(pressed) {
   if (!state.open) return;
   if (state.panel && !onTour() && isList($('hangar-panel')) && listKeys($('hangar-panel'), pressed)) return;
+  if (state.panel && !onTour() && isCalendar($('hangar-panel'))) {
+    const used = calendarKeys($('hangar-panel'), pressed, career.season);
+    if (used === 'draw') renderPanel(); else if (used && used !== true) used.click();
+    if (used) return;
+  }
   if (pressed.has('Escape') || pressed.has('Backspace')) {
     if (onTour()) { endTour(); feet(); } else if (!closePanel() && pressed.has('Escape')) handlers.leave();     // Backspace and Circle only close
     return;
@@ -1028,7 +1055,7 @@ function turnPage(step) {
   if (!next) return;
   const { do: action, id } = next.dataset;
   next.click();
-  if (!isList($('hangar-panel'))) $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
+  if (!fills($('hangar-panel'))) $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
 }
 
 /* ---------- On foot ---------- */
@@ -1098,7 +1125,7 @@ export function drawHangarFrame(dt) {
     mouseAt = null;
   }
   // A list covers the whole room, so there is no need to draw it.
-  const list = !!state.panel && isList($('hangar-panel')), wide = list || state.panel === 'sponsors';
+  const list = !!state.panel && fills($('hangar-panel')), wide = list || state.panel === 'sponsors';
   if (wide) takePictures($('hangar-panel'));
   room.setInset(state.panel && !wide ? $('hangar-panel').offsetWidth : 0, $('hangar-stats').offsetWidth);
   const bench = state.panel === 'build';

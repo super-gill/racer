@@ -13,6 +13,7 @@ import { SHOPS, catalogue } from '../src/shared/shops.js';
 import { FACTORY, FORMULA_FRAMES, ROAD_FRAMES, factorySpec, factoryPrice, buyFactory, switchPod, sellPod, podSellPrice } from '../src/shared/podBays.js';
 import { garageSpec, addItem, fitItem, fittedItem, fixCost, replacementPart } from '../src/shared/garage.js';
 import { newCareer, sanitizeCareer, joinSpecial, specialTrouble, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, tabLimit, tradeHull, cupPod, settleCup } from '../src/shared/career.js';
+import { nextEvent, meets } from '../src/shared/calendar.js';
 import { YOU, eventEntry, eventInfo, isOpen, isAway, onRoad, rivals, specialState } from '../src/shared/season.js';
 import { entryFaults, entryProblems } from '../src/shared/entry.js';
 import { podBuild, ratingAsNew } from '../src/shared/podBuild.js';
@@ -36,7 +37,7 @@ function owner(model) {
 const END = { engineL: 1, engineR: 1, cockpit: 1 };
 /** Races the event under way to its end, first each time. Returns what it came to. */
 function win(c) {
-  const { tracks } = eventInfo(c.season.calendar[c.season.at]);
+  const { tracks } = eventInfo(nextEvent(c.season));
   let done = null;
   for (const track of tracks) {
     enterEvent(c);
@@ -141,21 +142,21 @@ check(!roadMachines(newCareer(5)).length && classOf(PRESETS['Redline Special']) 
 }
 for (const e of SPECIALS) {
   let c = owner(e.opens[0]), done;
-  const events = c.season.calendar.length, league = JSON.stringify(c.season.leagues), next = JSON.stringify(c.season.calendar[0]);
-  check(joinSpecial(c, e.id).ok && c.season.calendar.length === events + 1 && c.season.calendar[0].special === e.id, `${e.id}: not next once entered`);
+  const events = c.season.calendar.length, league = JSON.stringify(c.season.leagues), entered = () => c.season.calendar.find((x) => x.special === e.id);
+  check(joinSpecial(c, e.id).ok && c.season.calendar.length === events + 1 && nextEvent(c.season) === entered() && c.season.calendar.every((x) => x === entered() || !meets(x, entered())), `${e.id}: not next once entered, or on a weekend with something else`);
   check(!joinSpecial(c, e.id).ok && same(eventEntry(c.season), { limit: e.limit, rule: e.rule }), `${e.id}: entered twice, or by the league's rules`);
   // Changed your mind: it is off the calendar and can be entered again.
   check(skipLeagueEvent(c) === null && c.season.calendar.length === events && specialState(c.season, e.id) === 'open', `${e.id}: can't be put off`);
   joinSpecial(c, e.id);
   c = saved(c);
-  check(c.season.calendar[0].special === e.id, `${e.id}: lost in a save`);
+  check(nextEvent(c.season).special === e.id, `${e.id}: lost in a save`);
   const credits = c.credits;
   enterEvent(c);
   check(c.credits === credits - e.fee && isAway(c.season) && tabLimit(c) > 0 && !onRoad(c.season), `${e.id}: fee or tab`);
   [c, done] = win(c);
   check(done.special === e.id && done.open && done.place === 1 && done.prize === e.prize[0] && done.points === 0 && done.purse > 0, `${e.id}: winning it came to ${JSON.stringify(done)}`);
   check(c.record.cups[e.id]?.wins === 1 && saved(c).record.cups[e.id]?.wins === 1, `${e.id}: not on your record`);
-  check(!Object.keys(c.season.points).length && JSON.stringify(c.season.leagues) === league && JSON.stringify(c.season.calendar[c.season.at]) === next, `${e.id}: the season moved`);
+  check(!c.season.points[YOU] && JSON.stringify(c.season.leagues) === league && c.season.calendar[c.season.at].day >= c.season.day, `${e.id}: the season moved`);
   check(!joinSpecial(c, e.id).ok && specialState(saved(c).season, e.id) === 'done', `${e.id}: held twice in a season`);
   // The season still ends as it should, and the event comes round again.
   while (c.season.n === 1) skipLeagueEvent(c);

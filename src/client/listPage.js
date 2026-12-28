@@ -57,9 +57,9 @@ const places = new Map();
 
 /** A button's own sign on the controller, and its key. */
 const SIGNS = { main: ['x', '&#10005;', 'Enter'], second: ['s', '&#9633;', 'B'], numbers: ['t', '&#9651;', 'G'], back: ['o', '&#9675;', 'Esc'] };
-const sign = (kind) => { const [colour, shape, key] = SIGNS[kind]; return `<i class="sign ${colour} pad-only">${shape}</i><i class="sign key-only">${key}</i>`; };
+export const sign = (kind) => { const [colour, shape, key] = SIGNS[kind]; return `<i class="sign ${colour} pad-only">${shape}</i><i class="sign key-only">${key}</i>`; };
 /** @param {Act} act @param {string} kind which of SIGNS */
-const button = ({ do: action, id, label, off }, kind) => `<button class="${kind}" data-do="${action}"${id === undefined ? '' : ` data-id="${escapeHtml(id)}"`}${off ? ' disabled' : ''} tabindex="-1">${sign(kind)}${escapeHtml(label)}</button>`;
+export const button = ({ do: action, id, label, off }, kind) => `<button class="${kind}" data-do="${action}"${id === undefined ? '' : ` data-id="${escapeHtml(id)}"`}${off ? ' disabled' : ''} tabindex="-1">${sign(kind)}${escapeHtml(label)}</button>`;
 
 /** The lit item: the one last lit here, or whatever now stands where it stood. */
 function lit() {

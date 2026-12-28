@@ -14,6 +14,7 @@ import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
+import { nextEvent } from '../shared/calendar.js';
 import { entryFaults } from '../shared/entry.js';
 import { ROOM_GROUPS, ROOM_IDS, machineCategories, roomCategories, roomDef } from '../shared/showrooms.js';
 import { factorySpec, wreckAd } from '../shared/podBays.js';
@@ -132,7 +133,7 @@ export function entryWarnings(career, spec, slots) {
   const s = career.season, { limit } = leagueEntry(s), rating = ratingAsNew(spec);
   const barred = entryFaults(spec, eventEntry(s)).some((f) => f.slots.some((slot) => slots.includes(slot)));
   return [...(limit && rating > limit ? [`Rates ${rating} as new: over your league's limit of ${limit}.`] : []),
-    ...(barred ? [`Not allowed in your next event, the ${eventInfo(s.calendar[s.at]).name}.`] : [])];
+    ...(barred ? [`Not allowed in your next event, the ${eventInfo(nextEvent(s)).name}.`] : [])];
 }
 
 /** One part for sale: a catalogue entry, or an ad with what its seller says. @returns {Item} */

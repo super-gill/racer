@@ -3,8 +3,9 @@
  *
  * A season is a calendar of events: ranked events and championships at your own league's level, which score ranking
  * points, and open races between them, which only pay. Every league has a season of its own shape (season in LEAGUES),
- * and part of it is drawn afresh each year. It is drawn once, and kept in the save. The calendar waits for you: it
- * moves on when you race the next event or skip it. Each scoring event splits the league into two grids of six. You
+ * and part of it is drawn afresh each year. It is drawn once, and kept in the save. The events are on days of a year
+ * (calendar.js), more of them than you can race, and you sign up for the ones you want. The calendar waits for you: it
+ * moves on when you race an event, which lets the ones before it go by, or let the next one go. Each scoring event splits the league into two grids of six. You
  * race yours; the other grid is settled by the racers' skill and some luck. So are the other four leagues, which race
  * through their own seasons as you do through yours (raceElsewhere).
  *
@@ -19,8 +20,10 @@
  *   n                season number, from 1
  *   leagues          five lists of twelve ids, Yard League first, each best first as the season began
  *   points           { id: ranking points this season }
- *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }) and which is next. One that a road
+ *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }, with a day and whether you signed up: calendar.js)
+ *                    and the first that isn't over. The one you race next may be further on (nextEvent). One that a road
  *                    machine of yours opens ({ special }, specials.js) isn't drawn: it goes in when you enter it (enterSpecial)
+ *   day              today
  *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
  *                    through them they are goes by how far through yours you are
  *   field            the five racers on your grid for the next event
@@ -28,7 +31,7 @@
  *                    loaner has raced in it for you, whether your pod was destroyed, what is left of the entry fee, the prize money
  *                    a championship holds until it is over, and the id of the pod you left for your spare one (or null)
  *   pack             what goes with you to the next championship: { parts: [ids], spare: a parked pod's id or null }
- *   results          how each event so far went for you: { place, points }, or null if you skipped it
+ *   results          how each event so far went for you: { place, points }, or null if you weren't in it
  *   last             last season in brief ({ n, league, place, to, bonus }), or null
  *   holders          { title key: id }: a championship's id or a league's id, and who holds that title
  *   won, worn        the titles you have won ([{ title, season }]) and the one you go by (or null)
@@ -40,6 +43,7 @@ import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
 import { machinesIn } from './machines.js';
 import { CREWS } from './crew.js';
+import { fillYear, lastDay, nextAt, nextEvent, savedDates, sign, spread, squeezeIn, unsign } from './calendar.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
 /** Your id in the ranking, and your key in an event's table. */
@@ -64,7 +68,7 @@ export const cupPoints = (id) => CUP_POINTS.map((p) => Math.round(p * (cupDef(id
  * season: the shape of its season, which drawSeason makes a calendar of. Counts are a number, or [fewest, most]:
  *   says      what a season there is like, in words
  *   ranked    how many ranked events. borrows: tracks of other leagues it also holds them at
- *   opens     how many open races, at least one more than it has championships. sprints: how many of those are sprints
+ *   opens     how many open races it has to have, at least one more than it has championships. The year has more of them, to choose from (fillYear). sprints: how many of those are sprints
  *   cups      its championships. Each entry is one place in the calendar: of, the championships that take turns in it,
  *             chance, how often it is there at all (always, if left out), and last if it closes the season
  */
@@ -199,9 +203,12 @@ function dealTracks(ids, count, rand) {
   return Array.from({ length: count }, (_, i) => order[i % order.length]);
 }
 
+/** The tracks a league has open races on. */
+const openTracks = (league) => TRACKS.filter((t) => LEAGUES.indexOf(trackLeague(t.id)) <= league + OPEN_REACH);
+
 function drawOpens(league, rand) {
   const { opens, sprints } = LEAGUES[league].season, count = draw(opens, rand), fast = draw(sprints, rand);
-  const near = TRACKS.filter((t) => LEAGUES.indexOf(trackLeague(t.id)) <= league + OPEN_REACH);
+  const near = openTracks(league);
   const pick = (sprint, n) => dealTracks(near.filter((t) => isSprint(t) === sprint).map((t) => t.id), n, rand).map((open) => ({ open }));
   return shuffle([...pick(true, fast), ...pick(false, count - fast)], rand);
 }
@@ -253,11 +260,12 @@ export const newPack = () => ({ parts: [], spare: null });
 
 /** Draws up a season for these leagues. keep: the last season's object, for its titles. */
 function drawSeason(leagues, n, rand, keep) {
-  const s = { n, leagues, points: {}, calendar: [], at: 0, field: [], run: null, pack: newPack(), results: [], last: keep?.last ?? null,
+  const s = { n, leagues, points: {}, calendar: [], at: 0, day: 0, field: [], run: null, pack: newPack(), results: [], last: keep?.last ?? null,
     holders: keep?.holders ?? {}, won: keep?.won ?? [], worn: keep?.worn ?? null, elsewhere: [] };
   const mine = leagueOf(s), was = keep?.leagues ? leagueOf(keep) : null;
   const drawn = LEAGUES.map((_, k) => drawScoring(k, rand, k === was ? scoring(keep.calendar) : keep?.elsewhere?.[k]));
-  s.calendar = mixIn(drawn[mine], drawOpens(mine, rand), rand);
+  const near = openTracks(mine).map((t) => t.id);
+  s.calendar = fillYear(mixIn(drawn[mine], drawOpens(mine, rand), rand), n, dealTracks(near, near.length, rand), rand);
   s.elsewhere = drawn.map((events, k) => (k === mine ? [] : events));
   s.field = drawField(s, rand);
   return s;
@@ -300,15 +308,14 @@ export function lineUp(s, id, rule = null, sprints = false) {
  * yours: only a few packed parts can change once a championship is under way, so one sprint among other races gets no sprint pods.
  */
 export function rivals(s) {
-  const { special } = eventInfo(s.calendar[s.at]);
+  const { special, tracks } = eventInfo(nextEvent(s));
   if (special) return specialField(special, s.n);
-  const sprints = eventInfo(s.calendar[s.at]).tracks.every((id) => isSprint(trackDef(id)));
+  const sprints = tracks.every((id) => isSprint(trackDef(id)));
   return s.field.map((id) => lineUp(s, id, eventEntry(s).rule, sprints));
 }
 
-/** What a pod must meet to enter the event that is next or under way, for entry.js: { limit, rule }. */
-export function eventEntry(s) {
-  const event = s.calendar[s.at];
+/** What a pod must meet to enter an event, the next one or the one under way if you don't say which, for entry.js: { limit, rule }. */
+export function eventEntry(s, event = nextEvent(s)) {
   return event.special ? specialEntry(event.special) : { limit: leagueEntry(s).limit, rule: cupRule(event) };
 }
 /** The same for an event that a machine opens: it has a limit of its own, or none, whatever league you are in. */
@@ -317,14 +324,14 @@ export const specialEntry = (id) => { const { limit, rule } = specialDef(id); re
 export const leagueEntry = (s) => ({ limit: LEAGUES[leagueOf(s)].limit, rule: null });
 const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 
-/** What winning a race of the event that is next pays, and whose rate that is: { name, win }. */
-export function eventPay(s) {
-  const { special } = eventInfo(s.calendar[s.at]);
+/** What winning a race of an event pays, the next one if you don't say which, and whose rate that is: { name, win }. */
+export function eventPay(s, event = nextEvent(s)) {
+  const { special } = eventInfo(event);
   return special ?? LEAGUES[leagueOf(s)];
 }
 
-/** What it costs to enter the event that is next. */
-export const entryFee = (s) => (s.calendar[s.at].special ? specialDef(s.calendar[s.at].special).fee : isOpen(s.calendar[s.at]) ? 0 : LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0]);
+/** What it costs to enter an event, the next one if you don't say which. */
+export const entryFee = (s, event = nextEvent(s)) => (event.special ? specialDef(event.special).fee : isOpen(event) ? 0 : LEAGUES[leagueOf(s)].fees[event.cup ? 1 : 0]);
 
 /** Have you entered the championship that is next? Its races are away from home, the first one too. */
 export const isAway = (s) => !!s.run && isSeries(s.calendar[s.at]);
@@ -333,31 +340,49 @@ export const onRoad = (s) => isAway(s) && s.run.t.round > 0;
 
 /* ---------- Events your machines open ---------- */
 
-/** Has this one had its race this season, or is it next? Each is held once a season. */
-export const specialState = (s, id) => { const i = s.calendar.findIndex((e) => e.special === id); return i < 0 ? 'open' : i < s.at ? 'done' : 'next'; };
-
-/** Puts it next on the calendar, before what was. Returns false if it can't be: it has been held, or you are in the middle of another. */
-export function enterSpecial(s, id) {
-  if (!specialDef(id) || specialState(s, id) !== 'open' || s.run) return false;
-  withdraw(s);
-  s.calendar.splice(s.at, 0, { special: id });
-  s.pack = newPack();
-  return true;
+/** Has this one been held this season ('done'), are you signed up for it ('in'), or is it still 'open'? Each is held once a season. */
+export function specialState(s, id) {
+  const i = s.calendar.findIndex((e) => e.special === id);
+  return i < 0 ? 'open' : i < s.at || s.calendar[i].dns ? 'done' : 'in';
 }
 
-/** Takes one you entered and haven't started off the calendar again: it can still be entered later in the season. Returns whether there was one. */
-export function withdraw(s) {
-  if (s.run || !s.calendar[s.at].special) return false;
-  s.calendar.splice(s.at, 1);
-  s.pack = newPack();
-  return true;
+/** Signs you up for it, on the next weekend that is free. Returns the event on the calendar, or null if it can't be: it has been held, you are in the middle of another, or the year is full. */
+export function enterSpecial(s, id) {
+  if (!specialDef(id) || specialState(s, id) !== 'open' || s.run) return null;
+  return changing(s, () => {
+    const event = squeezeIn(s, { special: id });
+    if (event) sign(s, event);
+    return event;
+  });
+}
+
+/* ---------- Signing up ---------- */
+
+/** Does something to what you are signed up for. What was packed was for the event that was next, and stays at home if that is another now. Returns what it returned. */
+function changing(s, change) {
+  const was = nextEvent(s), result = change();
+  if (!s.run && nextEvent(s) !== was) s.pack = newPack();
+  return result;
+}
+export const signUp = (s, event) => changing(s, () => sign(s, event));
+
+/** Pulls out of an event. One your machine opened comes off the calendar, and can be entered again. Returns 'free', 'dns' (calendar.js) or null if you can't. */
+export function pullOut(s, event) {
+  return changing(s, () => {
+    const how = unsign(s, event);
+    if (how === 'free' && event.special) s.calendar.splice(s.calendar.indexOf(event), 1);
+    return how;
+  });
 }
 
 /* ---------- Racing an event ---------- */
 
-/** Starts the next event, or carries on with the one under way. Returns s.run. */
-export function startEvent(s) {
+/** Starts the next event, or carries on with the one under way. Whatever comes before it goes by without you. Returns s.run. */
+export function startEvent(s, rand = Math.random) {
   if (!s.run) {
+    const event = nextEvent(s);
+    letBy(s, nextAt(s), rand);
+    if (!event.in) sign(s, event);
     s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null };
   }
   return s.run;
@@ -383,8 +408,27 @@ export function scoreSeasonRace(s, order, rand = Math.random) {
   return { loaner, ...settleEvent(s, table(t).map((e) => ({ id: e.key, scored: e.points > 0 })), rand) };
 }
 
-/** Lets the next event go by: no points for you, and the league races it without you. */
-export const skipEvent = (s, rand = Math.random) => settleEvent(s, null, rand);
+/** Lets the event at this place in the calendar go by, the next one if you don't say which: no points for you, and the league races it without you. Others on the same day can still be raced. */
+export function skipEvent(s, rand = Math.random, at = nextAt(s)) {
+  letBy(s, at, rand);
+  s.day = Math.max(s.day, s.calendar[at].day ?? 0);
+  return settleEvent(s, null, rand);
+}
+
+/** Lets every event before this place in the calendar go by. The season never ends on one of them. */
+function letBy(s, upTo, rand) {
+  const { pack, field } = s;
+  while (s.at < upTo) settleEvent(s, null, rand);
+  Object.assign(s, { pack, field });
+}
+
+/** After an event you raced: it is the day after, and what began before that is over. */
+function sleep(s, event, rand) {
+  if (event.day === undefined) return;
+  s.day = lastDay(event) + 1;
+  const over = s.calendar.findIndex((e, i) => i >= s.at && e.day >= s.day);
+  letBy(s, over < 0 ? s.calendar.length - 1 : over, rand);
+}
 
 /**
  * Shares out the points and the title for an event, in every league, and moves the calendar on.
@@ -403,6 +447,7 @@ function settleEvent(s, grid, rand) {
     s.run = null;
     s.at++;
     s.field = drawField(s, rand);
+    if (grid) sleep(s, event, rand);
     return { open, ...(event.special ? { special: event.special } : {}), cup: null, place, points: 0, title: null, season: null };
   }
   const place = grid ? grid.findIndex((e) => e.id === YOU) + 1 : null;
@@ -417,6 +462,7 @@ function settleEvent(s, grid, rand) {
   s.at++;
   if (s.at < s.calendar.length) {
     s.field = drawField(s, rand);
+    if (grid) sleep(s, event, rand);
     return { open, cup: event.cup ?? null, place, points, title, season: null };
   }
   return { open, cup: event.cup ?? null, place, points, title, season: endSeason(s, rand) };
@@ -503,8 +549,9 @@ export function sanitizeSeason(raw, rand = Math.random) {
   if (!calendar || !isCount(raw.at) || raw.at >= calendar.length || !Array.isArray(raw.results) || raw.results.length !== raw.at) return s;
   s.calendar = calendar.some((e) => e.open) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
   // A season from before the leagues had shapes of their own (v0.99) has none of these, and keeps the new ones.
-  s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.at = raw.at;
+  loadDates(s, raw, rand);
+  s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.pack = { parts: (Array.isArray(raw.pack?.parts) ? raw.pack.parts : []).filter((id) => typeof id === 'string').slice(0, 20), spare: typeof raw.pack?.spare === 'string' ? raw.pack.spare : null };
   s.results = raw.results.map((r) => (isCount(r?.place) && isCount(r.points) ? { place: r.place, points: r.points } : null));
   if (isObject(raw.points)) for (const [id, p] of Object.entries(raw.points)) if (isMember(id) && isCount(p)) s.points[id] = p;
@@ -514,6 +561,20 @@ export function sanitizeSeason(raw, rand = Math.random) {
     s.run = sanitizeRun(s, raw.run);
   }
   return s;
+}
+
+/** Puts the days and what you signed up for back on a saved calendar. One from before there were any (v0.114) keeps its events, and they are spread over the year. */
+function loadDates(s, raw, rand) {
+  const dates = s.calendar.map((_, i) => savedDates(raw.calendar[i]));
+  if (s.calendar.length !== raw.calendar.length || dates.includes(null) || dates.some((d, i) => i && d.day < dates[i - 1].day)) {
+    s.calendar = spread(s.calendar, s.n, rand);
+    s.day = s.at ? lastDay(s.calendar[s.at - 1]) + 1 : 0;
+    // The road cup you had entered, or the event you are in the middle of.
+    if (raw.run || s.calendar[s.at].special) sign(s, s.calendar[s.at]);
+    return;
+  }
+  s.calendar = s.calendar.map((e, i) => ({ ...e, ...dates[i] }));
+  s.day = isCount(raw.day) ? Math.min(raw.day, lastDay(s.calendar.at(-1))) : s.calendar[s.at].day;
 }
 
 /** An event from a save with nothing else in it, or null if a season of this league can't have it. */
@@ -535,7 +596,7 @@ function savedScoring(raw, league) {
   return events?.some(isOpen) ? null : events;
 }
 /** No season is anywhere near this long. */
-const MOST_EVENTS = 40;
+const MOST_EVENTS = 90;
 
 /** A season begun before there were open races (v0.96): they go into what is left of it. started: the event at `at` is under way. */
 function withOpens(calendar, at, started, opens, rand) {

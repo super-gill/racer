@@ -495,7 +495,7 @@ function plate(g, w, h, text, back, front) {
 /** The credits sign. */
 export function showSign(text) { credits?.paint((g, w, h) => plate(g, w, h, text, '#1c130b', '#ffcf8a')); }
 
-/** The calendar's board: a heading, and a line of chalk for each event: { text, how, state: 'done' | 'now' | '', scores }. */
+/** The calendar's board: a heading, and a line of chalk for each event to come: { text, how, state: 'done' | 'now' | '', scores }. */
 export function showBoard({ title, rows }) {
   board?.paint((g, w, h) => {
     g.fillStyle = '#1d2a22'; g.fillRect(0, 0, w, h);
@@ -503,7 +503,7 @@ export function showBoard({ title, rows }) {
     g.fillStyle = '#ffcf8a'; g.font = `700 34px ${STENCIL}`;
     g.fillText(title, w / 2, 28);
     g.fillRect(24, 50, w - 48, 2);
-    const step = (h - 62) / rows.length, size = Math.min(21, step * 0.7);     // a season can be 7 events or 15
+    const step = (h - 62) / rows.length, size = Math.min(21, step * 0.7);     // near the end of a season there are few left
     rows.forEach(({ text, how, state, scores }, i) => {
       const y = 58 + step * (i + 0.5);
       g.fillStyle = state === 'now' ? '#ffcf8a' : state === 'done' ? '#6f8374' : scores ? '#fff6e4' : '#a9b8ab';
