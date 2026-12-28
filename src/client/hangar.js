@@ -37,9 +37,10 @@ import { SPEC_SCHEMA, clone } from '../shared/podPresets.js';
 import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, row, changeLines, partHead, changeFrom } from './partCards.js';
-import { shopPage, shopTitle, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
+import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
+import { isList, lightRow, listKeys, listPlace, listStops, litPreview, pressRow, scrollerOf, settle, toggleNumbers } from './listPage.js';
 import { isBodySlot } from '../shared/legends.js';
 import { modelOf } from '../shared/roadMachines.js';
 import { roadMachines, hasModel, restorePrice, restore } from '../shared/roadWork.js';
@@ -114,6 +115,8 @@ export function initHangar(h) {
   $('hangar').addEventListener('input', onInput);
   // Pointing at a part you could have shows what it would do to the pod, with the mouse or the keyboard.
   for (const type of ['pointerover', 'focusin']) $('hangar').addEventListener(type, (e) => {
+    // On a list it goes by what is lit, not by what the mouse is over.
+    if (isList($('hangar-panel'))) { if (type === 'focusin' && lightRow($('hangar-panel'), e.target)) preview(null); return; }
     const card = e.target.closest?.('[data-preview]');
     if (card) preview(card.dataset.preview);
     else if (type === 'focusin' || e.target.closest?.('#hangar-panel')) preview(null);
@@ -236,7 +239,7 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'sponsors') openSponsors();
   if (panel === 'pods') openPods(slot ?? undefined);
   showOnStand();
-  if (panel === 'mail') openSite(slot ? 'index' : 'makers', slot ?? 'all');
+  if (panel === 'mail') openSite(slot ? 'index' : 'makers', slot ?? '');
   Object.assign(state, { panel, slot, item, choosing: false, track: null, skipping: false, page: panel === 'board' ? 'calendar' : 'next' });
   $('hangar-panel').classList.toggle('show', !!panel);
   $('hangar-panel').scrollTop = 0;
@@ -246,8 +249,9 @@ function openPanel(panel, slot = null, item = null) {
   renderPanel();
   preview(null);
   if (!panel) { focused()?.blur?.(); return; }
+  if (isList($('hangar-panel'))) return;                                    // its lit line has the highlight already
   focusFirst();
-  if (['season', 'board', 'shop', 'mail', 'build', 'sponsors', 'pods'].includes(panel)) $('hangar-panel').scrollTop = 0;   // from the top: the season's Race button stays in view at the bottom
+  if (['season', 'board', 'build', 'sponsors'].includes(panel)) $('hangar-panel').scrollTop = 0;   // from the top: the season's Race button stays in view at the bottom
 }
 
 /** Closes the open panel and puts you back on your feet. Returns false if none was open. */
@@ -275,7 +279,9 @@ const NEW_PAGE = new Set(['prize', 'joinspecial', 'skipyes']);
  */
 function keepPlace({ do: action, id }, was) {
   const panel = $('hangar-panel');
-  if (!state.open || !state.panel || panel.contains(focused()) || onTour()) return;
+  if (!state.open || !state.panel || onTour()) return;
+  if (isList(panel)) { settle(panel, listPlace(panel)); return; }
+  if (panel.contains(focused())) return;
   const safe = panel.querySelector('[data-do="podno"], [data-do="leaveno"]');
   if (safe) safe.focus();
   else if (NEW_PAGE.has(action) || (action === 'page' && id === 'next')) { focusFirst(); if (action !== 'page') panel.scrollTop = 0; }
@@ -290,11 +296,18 @@ function renderPanel() {
   const panel = $('hangar-panel');
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
-  const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: seasonPanel, shop: shopPanel, mail: shopPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel, sponsors: sponsorPanel, pods: podPanel, list: listPanel }[state.panel]();
+  const list = LISTS[state.panel], was = listPlace(panel);
+  if (list) { panel.innerHTML = list(career); settle(panel, was); return; }
+  const [title, body, head = ''] = { slot: slotPanel, season: seasonPanel, board: seasonPanel, bench: benchPanel, home: homePanel, crew: crewPanel, build: enginePanel, sponsors: sponsorPanel, list: listPanel }[state.panel]();
   panel.innerHTML = `<div class="hangar-head"><h1>${escapeHtml(title)}</h1>${head}<button data-do="close">Close</button></div><div class="pad-only sub">Circle closes. The right stick scrolls${state.panel === 'slot' ? ', L1 and R1 go to the next part' : pageRow(body) ? ', L1 and R1 turn the pages' : ''}.</div>${body}`;
   if (key && at.dataset.do) panel.querySelector(`${key}:not(:disabled)`)?.focus();
   panel.querySelector('.track-list .on')?.scrollIntoView({ block: 'nearest' });   // a long list scrolls by itself
 }
+
+/** The panels that are lists, and fill the screen (listPage.js). */
+const LISTS = { shop: shopPage, mail: shopPage, pods: podPage };
+/** What the right stick scrolls, and where the highlight has to be in view. */
+export const hangarScroller = () => scrollerOf($('hangar-panel'));
 
 /** The panels with pages, by the action of the row of buttons that turns them. */
 const PAGE_ROWS = ['page', 'site', 'podtab'];
@@ -375,11 +388,7 @@ const enginePanel = () => ['Engine bench', benchPage(career), benchHead(career)]
 /** The sponsors board (sponsorPage.js). */
 const sponsorPanel = () => ['Sponsors', sponsorPage(career)];
 
-/** Your pods, and the ones to buy or win (podPage.js). */
-const podPanel = () => ['Frames', podPage(career)];
 
-/** The computer and the junk yard: the page open there (shopPages.js). */
-const shopPanel = () => [shopTitle(), shopPage(career)];
 
 /* ---------- The season board ---------- */
 
@@ -752,6 +761,7 @@ const actions = {
   tournext: () => { if (!nextStop(career)) focusFirst(); },
   tourskip: () => { endTour(); openPanel(null); feet(); },
   list: () => openPanel('list'),
+  numbers: () => { toggleNumbers(); renderPanel(); preview(null); },
   open: (id) => openPanel(id),
   slot: (id) => openPanel('slot', id),
   fit: (id) => {
@@ -803,6 +813,7 @@ for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ..
     if (result?.text) { changed(result, true); $('hangar-panel').scrollTop = at; return; }
     renderPanel();
     preview(null);
+    if (isList($('hangar-panel'))) return;
     if (result === 'page') {
       // The button that turned the page may not be on the new one: on to its categories, or the row along the top.
       if (focused() === document.body) ($('hangar-panel').querySelector('.categories .on') ?? $('hangar-panel').querySelector('.setting-row .on'))?.focus();
@@ -832,6 +843,7 @@ function fitNow(slot, id, change, text) {
 function onClick(e) {
   const button = e.target.closest('[data-do]');
   if (!button || button.disabled) return;
+  if (button.dataset.do === 'pick') { pressRow($('hangar-panel'), button, e.detail > 0); return; }
   const { ...what } = button.dataset, was = button.getBoundingClientRect(), inPanel = $('hangar-panel').contains(button);
   actions[what.do]?.(what.id);
   if (inPanel) keepPlace(what, was);
@@ -904,6 +916,7 @@ function placeTags() {
 /** what: 'item:<owned id>', 'offer:<id>' (shops.js), 'basket', 'deal:<maker>', 'works:<maker>', 'pod:<which>' (podPage.js), 'prize:<slot>:<part>', 'none', 'repair', or null for the pod as it is. */
 function preview(what) {
   let after = null, name = '';
+  if (what === null && isList($('hangar-panel'))) what = litPreview();
   const [kind, id, part] = (what ?? '').split(':');
   const offer = kind === 'offer' ? findOffer(career, what.slice('offer:'.length)) : null;
   if (kind === 'basket') { after = basketSpec(career); name = 'with everything in the basket'; }
@@ -956,6 +969,7 @@ function renderStats(after, name) {
 /** The hangar's keys. Returns nothing: it uses them all. */
 export function hangarKeys(pressed) {
   if (!state.open) return;
+  if (state.panel && !onTour() && isList($('hangar-panel')) && listKeys($('hangar-panel'), pressed)) return;
   if (pressed.has('Escape') || pressed.has('Backspace')) {
     if (onTour()) { endTour(); feet(); } else if (!closePanel() && pressed.has('Escape')) handlers.leave();     // Backspace and Circle only close
     return;
@@ -970,7 +984,13 @@ export function hangarKeys(pressed) {
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
   if (!along) return;
-  const at = focused(), inRow = at?.closest?.('.setting-row'), panel = $('hangar-panel');
+  const panel = $('hangar-panel');
+  if (state.panel && !onTour() && isList(panel)) {
+    const lines = listStops(panel), now = lines.includes(focused()) ? focused() : lines.find((b) => b.classList.contains('on')), k = lines.indexOf(now);
+    if (lines.length) moveTo(scrollerOf(panel), lines, now, lines[(k + along + lines.length) % lines.length], along);
+    return;
+  }
+  const at = focused(), inRow = at?.closest?.('.setting-row');
   // The page has been scrolled away from the highlight: bring that along before anything else.
   if (across && !onTour() && panel.contains(at) && !inView(panel, at)) { moveTo(panel, panelStops(at), at, null, 0); return; }
   if (across && $('hangar-panel').contains(at) && adjust(at, across)) { at.focus(); return; }
@@ -1007,7 +1027,7 @@ function turnPage(step) {
   if (!next) return;
   const { do: action, id } = next.dataset;
   next.click();
-  $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
+  if (!isList($('hangar-panel'))) $('hangar-panel').querySelector(`[data-do="${action}"][data-id="${id}"]`)?.focus();
 }
 
 /* ---------- On foot ---------- */
@@ -1076,14 +1096,14 @@ export function drawHangarFrame(dt) {
     renderer.domElement.style.cursor = found ? 'pointer' : '';
     mouseAt = null;
   }
-  // The shops and the sponsors board cover the room: the view behind them stays as it is.
-  const shops = ['shop', 'mail', 'sponsors', 'pods'].includes(state.panel);
-  if (shops) takePictures($('hangar-panel'));
-  room.setInset(state.panel && !shops ? $('hangar-panel').offsetWidth : 0, $('hangar-stats').offsetWidth);
+  // A list covers the whole room, so there is no need to draw it.
+  const list = !!state.panel && isList($('hangar-panel')), wide = list || state.panel === 'sponsors';
+  if (wide) takePictures($('hangar-panel'));
+  room.setInset(state.panel && !wide ? $('hangar-panel').offsetWidth : 0, $('hangar-stats').offsetWidth);
   const bench = state.panel === 'build';
   if (bench) room.setInset(0, 0);
   room.showStand(isThere('build') && !bench);
-  room.drawHangar(dt);
+  if (!list) room.drawHangar(dt);
   if (bench) benchView.draw(dt, benchPieces(career), $('hangar-panel'));
   placeTags();
   if (onTour()) light();

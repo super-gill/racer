@@ -303,7 +303,7 @@ const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 /** And on every other screen: the d-pad moves, Cross picks, Circle goes back, Triangle is R (repairs between cup races) and Square I (the replay, from the results). */
 export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MENU_KEYS).map((name) => MENU_KEYS[name]);
 
-const HANGAR_KEYS = { cross: 'Enter', circle: 'Backspace', triangle: 'KeyG', options: 'Escape', l1: 'PageUp', r1: 'PageDown' };
+const HANGAR_KEYS = { cross: 'Enter', circle: 'Backspace', triangle: 'KeyG', options: 'Escape', l1: 'PageUp', r1: 'PageDown', square: 'KeyB', l2: 'BracketLeft', r2: 'BracketRight' };
 /** In the hangar: Cross uses or picks, Circle closes, Triangle lists every place, L1 and R1 turn the pages of a panel, Options closes or leaves. */
 export const hangarKeysOf = (pressed) => [...pressed].filter((name) => name in HANGAR_KEYS).map((name) => HANGAR_KEYS[name]);
 const WORDS = { Enter: 'Cross', Esc: 'Circle', R: 'Triangle', Q: 'Square', I: 'Square' };
@@ -316,7 +316,7 @@ export function showKeys(el, text) { el.dataset.keys = text; el.textContent = bu
 /** The d-pad's own names, which menuStep turns into arrows on the screens that repeat them. */
 export const isDpad = (name) => ['up', 'down', 'left', 'right'].includes(name);
 
-const PAUSE_KEYS = { cross: 'KeyP', circle: 'KeyP', options: 'KeyP', touchpad: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
+const PAUSE_KEYS = { cross: 'Enter', circle: 'Escape', options: 'KeyP', touchpad: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
 /** Paused: Cross, Circle, Options or the touchpad carry on, Square leaves the race, Triangle starts it again. The d-pad moves round the settings (menuStep). */
 export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);
 

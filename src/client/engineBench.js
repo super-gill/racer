@@ -145,7 +145,7 @@ function verdict(career, spec, air) {
   const alone = engines.length === 1 && !career.pieces.length
     ? '<div class="sub">You need a second engine to swap pieces. The junk yard sells wrecks with one good piece, cheap. <button class="small" data-do="open" data-id="shop">Look in the junk yard</button></div>' : '';
   const locked = isSealed(career, 'engines') ? '<div class="cost">Your frame has a maker\'s sealed engine until the deal ends. What you build here waits in the rack.</div>' : '';
-  return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines'])}</div>`;
+  return `<div class="bench-verdict ${cls}"><div>${air ? `<span class="even">Burner wants <b>${air.wants}</b> air, gets <b>${air.gets}</b></span> ` : ''}<span class="${cls}">${short}</span> <span class="sub">${fired ? readings(spec, air) : more}</span></div>${alone}${locked}${entryWarnings(career, spec, ['engines']).map((text) => `<div class="cost">${escapeHtml(text)}</div>`).join('')}</div>`;
 }
 
 /** What the stand's dials say once it has run. */

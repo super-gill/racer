@@ -19,7 +19,7 @@ import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
 import { systemsKeys, controlName, setPaused, escFreedMouse } from './controls.js';
 import { showMusicVolume, cyclePod } from './menuPages.js';
-import { refreshSettings } from './settingsPanel.js';
+import { refreshSettings, closeMore } from './settingsPanel.js';
 import { rowKeys } from './panelNav.js';
 
 /** When the results came up. Circle is a driving button on some layouts, so for a moment it can't put them away by accident. */
@@ -43,7 +43,7 @@ export function handleCommands() {
   if (client.screen === 'hangar') { hangarKeys(pressed); return; }
   if (client.screen === 'ready') {
     // Enter is the browser's own: it presses the button the keyboard is on, which is Start until you move.
-    if (pressed.has('Escape') || pressed.has('Backspace')) leaveRace();
+    if (pressed.has('Escape') || pressed.has('Backspace')) { if (!closeMore()) leaveRace(); }
     else if (pressed.has('KeyP')) beginRace();
     else rowKeys($('ready-screen'), pressed);
     return;
@@ -69,6 +69,7 @@ export function handleCommands() {
     if (client.tournament) scoreTournamentRace(); else if (client.lesson) finishLesson(); else leaveRace();
     return;
   }
+  if (client.paused && pressed.has('Escape') && closeMore()) return;
   if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
@@ -87,7 +88,7 @@ export function handleCommands() {
   if (client.paused) rowKeys($('pause-screen'), pressed);
   else systemsKeys(pressed);
   // Solo, M pauses with the control schemes to pick from. A LAN race can't, so there it goes through them.
-  if (pressed.has('KeyM') && client.mode === 'solo') setPaused(!client.paused);
+  if (pressed.has('KeyM') && client.mode === 'solo') setPaused(!client.paused, 'control');
   else if (pressed.has('KeyM')) {
     const modes = CONTROL_MODES.filter((m) => m !== 'pad' || padConnected());   // no controller, nothing to pick
     setControlMode(modes[(modes.indexOf(client.controlMode) + 1) % modes.length]);

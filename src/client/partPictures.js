@@ -8,7 +8,7 @@ import { renderer } from './scene.js';
 import { PodFactory } from './podFactory.js';
 import { escapeHtml } from './dom.js';
 
-const WIDTH = 280, HEIGHT = 140;         // CSS pixels
+const WIDTH = 880, HEIGHT = 440;         // pixels of the photo, whatever the screen's own are
 const taken = new Map();                 // 'slot:part', or a pod's spec in full: the picture as a data address
 const PODS_KEPT = 60;                    // pods change with every part and scratch, so old pictures of them are let go
 let studio = null, camera = null;
@@ -39,7 +39,7 @@ function take(key) {
   camera.lookAt(middle);
 
   const canvas = renderer.domElement, ratio = renderer.getPixelRatio(), full = renderer.getSize(new THREE.Vector2());
-  const w = Math.min(WIDTH, full.x), h = Math.min(HEIGHT, full.y);
+  const w = Math.min(WIDTH / ratio, full.x), h = Math.min(HEIGHT / ratio, full.y);
   renderer.setViewport(0, 0, w, h);
   renderer.setScissor(0, 0, w, h);
   renderer.setScissorTest(true);
@@ -47,7 +47,7 @@ function take(key) {
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, full.x, full.y);
   const photo = document.createElement('canvas');
-  photo.width = WIDTH * 2; photo.height = HEIGHT * 2;
+  photo.width = WIDTH; photo.height = HEIGHT;
   const edge = 2;                        // the outermost pixels pick up what was drawn there before
   photo.getContext('2d').drawImage(canvas, edge, canvas.height - h * ratio + edge, w * ratio - 2 * edge, h * ratio - 2 * edge, 0, 0, photo.width, photo.height);
   studio.remove(model.root);
@@ -72,9 +72,9 @@ function picture(key) {
   return `<img class="photo" alt=""${src ? ` src="${src}"` : ` data-photo="${escapeHtml(key)}"`}>`;
 }
 
-/** Takes the next picture the page is waiting for, if there is one. Call before drawing the frame. */
+/** Takes the next picture the page is waiting for, if there is one, the lit thing's first. Call before drawing the frame. */
 export function takePictures(page) {
-  const next = page.querySelector('img[data-photo]');
+  const next = page.querySelector('.lit-card img[data-photo]') ?? page.querySelector('img[data-photo]');
   if (!next) return;
   const key = next.dataset.photo;
   if (!taken.has(key)) take(key);

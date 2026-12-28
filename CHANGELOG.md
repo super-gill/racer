@@ -5,6 +5,20 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.111.0] - 2026-12-28
+
+### Changed
+- **The computer, the junk yard and your frames are lists now.** One line for each thing on the left, and only the lit one written out on the right: a big picture, the frame rating before and after, and the best and worst of what it would do. Every line is one press on a controller. Before, a page of engines had 45 buttons and nearly 1,200 words on it
+- The buttons along the bottom say what each one does with the lit thing: Cross buys and fits, Square adds to the basket, Triangle shows all the numbers with your frame's bars, Circle goes back. L1 / R1 turn the pages and L2 / R2 the kinds. The mouse and the keys work it too
+- Prices you can't pay are grey, and the right-hand side says how much you are short
+- **The page before a race and the pause screen are a few lines:** start or resume, controls, layout, camera, and the rest behind More settings. A setting is one line with what is picked between two arrows, and what it means is said once it is lit
+- The pause screen has buttons to start again and to leave, and Cross presses what is lit. Square and Triangle still do both at once
+- The basket has a page only once there is something in it, and selling your spares has a page of its own at the junk yard
+- A question, such as selling a frame, takes the place of the write-up, with the answer that changes nothing lit
+
+### Fixed
+- Pictures of parts and frames are sharp at any size
+
 ## [0.109.1] - 2026-12-28
 
 ### Fixed
