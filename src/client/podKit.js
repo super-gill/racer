@@ -15,9 +15,11 @@ const metal = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.12, roughness: 0.58, side: THREE.DoubleSide });
 const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const glass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.06, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+/** Showroom paint: polished, for machines that have never raced. */
+const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.18, roughness: 0.27, side: THREE.DoubleSide });
 /** Shared by every engine: never freed. */
-export const DRESS_MATERIALS = [metal, paint, glow, glass];
-const FINISH = { false: 0, true: 1, glow: 2, glass: 3 };
+export const DRESS_MATERIALS = [metal, paint, glow, glass, gloss];
+const FINISH = { false: 0, true: 1, glow: 2, glass: 3, gloss: 4 };
 
 export const STEEL = 0x8d8f90, DARK = 0x35322f, BLACK = 0x0b0a0a, RUBBER = 0x1b1a1a, CHROME = 0xdfe3e8, BRASS = 0xc9963a, COPPER = 0xb0643a, LAMP = 0xfff2c8;
 const DUST = new THREE.Color(0x9a7a54);
@@ -158,7 +160,7 @@ export class Kit {
     this.pieces.forEach((pieces, i) => {
       if (!pieces.length) return;
       const mesh = new THREE.Mesh(mergeGeometries(pieces), DRESS_MATERIALS[i]);
-      if (i > 1) mesh.userData.noShadow = true;
+      if (i === 2 || i === 3) mesh.userData.noShadow = true;
       group.add(mesh);
       pieces.forEach((g) => g.dispose());
     });

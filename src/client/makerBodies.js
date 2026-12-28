@@ -18,6 +18,8 @@ import { drawSticker, drawBadge } from './adverts.js';
 import { KIT_BODIES, KIT_FITTINGS } from './kitBodies.js';
 import { YARD_BODIES, YARD_FITTINGS } from './yardBodies.js';
 import { FACTORY_BODIES, FACTORY_FITTINGS } from './factoryBodies.js';
+import { ROAD_BODIES, ROAD_FITTINGS } from './roadBodies.js';
+import { RANGE_DRAWINGS, RANGE_FITTINGS } from './rangeBodies.js';
 import { PROTO_BODIES, PROTO_FITTINGS } from './protoBodies.js';
 import { FORMULA_BODIES, FORMULA_FITTINGS } from './formulaBodies.js';
 import { placeBits } from './kitBits.js';
@@ -27,7 +29,7 @@ const LEATHER = 0x6b3a1e;
 const BOTH = [-1, 1];
 
 const BODIES = {
-  ...KIT_BODIES, ...YARD_BODIES, ...FACTORY_BODIES, ...PROTO_BODIES, ...FORMULA_BODIES,
+  ...KIT_BODIES, ...YARD_BODIES, ...FACTORY_BODIES, ...ROAD_BODIES, ...RANGE_DRAWINGS, ...PROTO_BODIES, ...FORMULA_BODIES,
   vellani(kit, { base, accent }) {
     kit.add(loft(sweep([[-2.5, 0.02, 0.02, 2, 0.12], [-2.1, 0.17, 0.2, 2, 0.12], [-1.3, 0.38, 0.58, 2.2, 0.06], [-0.3, 0.52, 0.86, 2.4, 0], [0.5, 0.5, 0.84, 2.5, -0.02], [1.3, 0.36, 0.62, 2.4, -0.06], [1.9, 0.2, 0.34, 2.2, -0.1], [2.2, 0.08, 0.12, 2, -0.12], [2.28, 0.01, 0.01, 2, -0.12]]), 48), base, true);
     // The glass runs from the nose to the tail in one curve.
@@ -268,7 +270,7 @@ const BODIES = {
  * the back, or on both sides of a fin if it says so, or width 0 for flat on the deck.
  */
 const FITTINGS = {
-  ...KIT_FITTINGS, ...YARD_FITTINGS, ...FACTORY_FITTINGS, ...PROTO_FITTINGS, ...FORMULA_FITTINGS,
+  ...KIT_FITTINGS, ...YARD_FITTINGS, ...FACTORY_FITTINGS, ...ROAD_FITTINGS, ...RANGE_FITTINGS, ...PROTO_FITTINGS, ...FORMULA_FITTINGS,
   vellani: { long: 4.4, half: 0.88, number: [-0.45, 0.07, 0.9, 0.52, 0.12, 0, { ink: '#152238', paper: '#f4f1ea', font: 'italic 900 140px "Arial Black", Arial, sans-serif' }],
     ads: [[0.35, 0.12, 0.88, 0.62, 0.02], [-1.15, 0.12, 0.66, 0.5, -0.24], [1.05, 0.06, 0.74, 0.42, 0.3]], badge: [-2.08, 0.64, 0.045, 0.44, 0, 'sides'] },
   deepcut: { long: 3.3, half: 1.04, tow: -0.4, number: [-1.35, 0.12, 1.065, 0.75, 0, 0, { ink: '#1a1814', paper: null, font: '700 190px "Courier New", monospace' }],
@@ -285,11 +287,12 @@ const FITTINGS = {
 export const fittingsOf = (look) => FITTINGS[look];
 
 /** The number, the maker's badge and the small sponsors' stickers, all on one picture, so in one draw call. */
-function plates(look, livery) {
-  const { number: [x, y, z, size, turn, lean, style, back = 0], ads: spots, badge } = FITTINGS[look], cell = 256, cards = [];
+function plates(look, livery, stripped) {
+  const { number: [x, y, z, size, turn, lean, style, back = 0], ads: spots, badge, plain = false } = FITTINGS[look], cell = 256, cards = [];
   const { brand, ads = [] } = livery;
   const place = (geo, [px, py, pz], side, yaw, tilt = 0, back = 0) => geo.rotateZ(tilt).rotateX(back).rotateY(side > 0 ? yaw : Math.PI - yaw).translate(px, py, side * pz);
-  for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, z], side, turn, lean, back), (g) => {
+  // A road machine has no number until it is made ready to race.
+  if (!plain || stripped) for (const side of BOTH) cards.push([place(new THREE.PlaneGeometry(size, size), [x, y, z], side, turn, lean, back), (g) => {
     if (style.paper) { g.fillStyle = style.paper; g.beginPath(); if (style.prefix) g.rect(-120, -98, 240, 196); else g.arc(0, 0, 120, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = style.ink; g.font = style.font; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${style.prefix ?? ''}${livery.number}`, 0, 10, 240);
@@ -308,6 +311,7 @@ function plates(look, livery) {
     const [bx, by] = badge;       // flat on the deck, reading from behind
     for (const side of BOTH) cards.push([new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(bx - 1.05, by - 0.03, side * 0.36), (g) => drawBadge(g, BRANDS[brand], cell * 0.96)]);
   }
+  if (!cards.length) return null;
   const cols = 4, rows = Math.ceil(cards.length / cols), canvas = document.createElement('canvas');
   canvas.width = cols * cell; canvas.height = rows * cell;
   const g = canvas.getContext('2d');
@@ -325,13 +329,14 @@ function plates(look, livery) {
   return mesh;
 }
 
-/** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. */
-export function makerBody(look, livery, { paintwork = undefined, bits = undefined } = {}) {
+/** A maker's cockpit, as a group, with whatever bits are bolted onto it (kitBits.js). livery: left out for one on a shelf, which is in its maker's colours (paintwork) and has no number. stripped: a road machine's with its trim out and a cage in. */
+export function makerBody(look, livery, { paintwork = undefined, bits = undefined, stripped = false } = {}) {
   const kit = new Kit(1, () => 0, livery?.wear ?? 0);
-  const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2 };
+  const colors = { base: paintwork ?? livery.base, accent: livery?.accent ?? 0xe8e2d2, stripped };
   BODIES[look](kit, colors);
   if (bits) placeBits(kit, bits, colors);
   const group = kit.build();
-  if (livery) group.add(plates(look, livery));
+  const signs = livery && plates(look, livery, stripped);
+  if (signs) group.add(signs);
   return group;
 }

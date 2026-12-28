@@ -54,6 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
 The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched on.
 
 - **Switching it on (once):** on GitHub, the repository's **Settings**, **Pages**, and under **Source** pick **GitHub Actions**. Each merge to `main` then updates the site (the "Website" run in the Actions tab). If a merge ran before Pages was on, open that run and choose **Re-run failed jobs**.
+- **Only the newest commit on `main` is published.** After two merges close together, the older run says "Not published" and leaves the site to the newer one. To publish `main` again by hand: Actions, **Website**, **Run workflow**.
 - **Anyone with the address can play**, and can download the game's files, music included.
 - **Your career and settings** stay in the browser you play in. They are separate from the desktop app's and from `localhost`.
 - **To build it yourself:** `npm run build:site` writes it to `dist/site`. Any web server can serve that folder, from any address. Opening `index.html` by double-clicking it doesn't work: browsers don't load the game's modules that way.
@@ -148,7 +149,7 @@ Two schemes, with the same buttons and keys. **Point to steer** (the default, 4.
 | Q / E | Cooler: target heat down / up 5% during the race, up to the cooler's own limit (section 5.4.1) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich (section 5.5.1) |
 | Space / X | Both levers full / cut |
-| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
+| Esc | Free the mouse. Solo, that also pauses; click the game outside the pause box, P or Esc to carry on. In a LAN race the wheel goes back to centre |
 
 The steering wheel runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the frame straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
 
@@ -212,16 +213,25 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 4.2.3 Controller: one hand per engine
 
-A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then press the **touchpad** in a race. M and the Settings page pick it too. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle.
+A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then pick Controller on the setup page before a race, on the pause screen or on the Settings page. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle. Set throttle is the exception.
 
 | Layout | Left engine | Right engine | Turning |
 |---|---|---|---|
 | Twin sticks | Left stick, forward to back | Right stick | Steadied: how far apart the sticks are asks the steering assist (4.2) for a turn rate, and it works the engines to get it |
-| Twin sticks, raw | Left stick | Right stick | None: the sticks are the levers. Easing one back for 0.4 s turns the frame about 105 degrees more after you bring it back, against 15 steadied |
+| Twin sticks, raw | Left stick | Right stick | Nothing catches the spin: only the engines' difference in push is evened out (below). Pulling one back to the middle for 0.4 s turns the frame about 34 degrees more after you bring it back, against 11 steadied |
 | Twin triggers | L2, and L1 for reverse | R2, and R1 for reverse | Steadied, as Twin sticks |
 | Twin sticks, all by hand | Left stick | Right stick | Steadied, as Twin sticks, with an afterburner and cooling vents to work for each engine. A lot to do at once |
+| Set throttle | L2 pulls its side back or brakes it | R2 | Steadied. Hold Cross for more thrust and Circle for less, and both engines stay there (idle to full in 0.8 s, tuning "Set throttle: speed of its buttons"). Circle stops at idle; pressed again it goes into reverse. The afterburner, slide catch, water and view are where Twin sticks has them |
 
-| Job | Twin sticks, steadied or raw | Twin triggers | All by hand |
+**What L2 and R2 do on a set throttle** is a choice in the settings (`triggerSide` in gamepad.js), here with the throttle at full on the stock frame after 2 s:
+
+| Pull | Half in | All the way in |
+|---|---|---|
+| Pull thrust back: idle at 70% of the pull, then reverse | 41 deg/s, 91% of the speed | 83 deg/s, 60% |
+| Air brake | 28 deg/s, 102% | 55 deg/s, 87% |
+| Air brake, then thrust (default): the brake is open by half way, then the thrust comes back too | 55 deg/s, 87% | 116 deg/s, 30% |
+
+| Job | Twin sticks, steadied or raw, and Set throttle | Twin triggers | All by hand |
 |---|---|---|---|
 | Afterburner | R1 (hold), both | Cross (hold), both | Press a stick in for that engine's. It stays lit until you press again, ease that stick back, or an engine flames out |
 | Cooling vents | Automatic | Automatic | Hold L1 for the left engine's, R1 for the right's. Square switches between by hand and automatic |
@@ -236,9 +246,19 @@ A trial. No stick steers: each hand runs one engine, and the frame turns by the 
 
 **Vents by hand** (all by hand): shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. With this layout picked, the choice of automatic vents is on the Settings page too, and is saved.
 
-In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Cross carries on, Square leaves the race, Triangle restarts and the d-pad moves round the settings. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
-The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.15: how far apart two thumbs can be and still go straight) and **Steering curve** (1.3: above 1, small differences turn more gently). They are this player's own in a LAN race.
+**How hard a stick turns:** ease one back from full and the turn grows evenly with it, so no part of the travel bites. One stick forward and the other in the middle is a good fast bend, about as hard as an engine's air brake wide open. Pulling it past the middle turns harder, for a hairpin. In degrees a second on the stock frame:
+
+| Stick eased back by | 20% | 50% | To the middle | Right back |
+|---|---|---|---|---|
+| Steadied | 3 | 26 | 63 | 83 |
+| Raw | 10 | 35 | 68 | 224 |
+| Raw before 0.104.2 | 32 | 100 | 151 | 225 |
+
+Raw used to put the sticks straight onto the levers, and an engine's push falls away steeply as its lever comes back. Now the easing engine is kept higher in its revs, where it also answers quicker. Making the engines slower to answer was tried on a simulated pilot (0.2 s to react, thumbs that wobble) and made it harder to hold a line, not easier.
+
+The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.08: how far apart two thumbs can be and still go straight) and **Steering curve** (1.15: above 1, small differences turn more gently) for the steadied layouts, and how hard one stick in the middle turns: **Steadied** (0.75 of full steering) and **Raw** (0.45 of one engine's push). Lower is calmer. They are this player's own in a LAN race.
 
 Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pages, so there it works on the host's own machine (localhost) but not for a player joining by address.
 
@@ -252,7 +272,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | G (hold) | Slide catch, in every scheme (section 4.4) |
 | F (hold) | Water injection, in every scheme, on a frame with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: mouse point to steer (default), mouse steering wheel, steadied keys, linked levers, manual levers, controller if one is connected (saved in this browser; also on the main menu's Settings page) |
+| M | Pause with the controls to pick from: mouse point to steer (default), mouse steering wheel, steadied keys, linked levers, manual levers, controller. In a LAN race, which can't pause, it goes to the next one |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
@@ -260,7 +280,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
+| P / Esc | Pause (solo only), with all the settings: the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
@@ -294,7 +314,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI frames. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
+- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, any of the 18 road machines as it is sold or in race trim (every step done, and the parts of its best trophy racer), one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them, and all with air brakes), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
 - **A frame's parts change how it handles** (see section 5.8): its hull, engines, intake, nozzle, fins and fuel tank among them. Walls and rocks meet every frame with the same collision shape; other frames meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
@@ -638,11 +658,11 @@ The keys in brackets go straight to a place:
 | Calendar (R) | The whole season in order: what is behind you and how it went, what is next, what is to come, and whether you are going up or down as it stands |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
-| Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
+| Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Bots (4) | Your pit crew: who you have and who you could hire |
 | Sponsors' cork board (5) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
-| Roller door to the bays (6) | Your other frames, whole frames for sale, and the legendary ones to race for (section 5.8.6) |
+| Roller door to the bays (6) | Your other frames, making a racer of a road machine, and the legendary ones to race for (section 5.8.6) |
 
 **What a part would do** is spelled out before you fit or buy it: for your frame as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your frame show the before and after. Fitting it says the same again.
 
@@ -652,9 +672,11 @@ The keys in brackets go straight to a place:
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-**The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
+**The computer** is an old web browser with everything there is to buy. It opens on the **makers**: a card for each, in its own colours. Behind the card is that maker's **showroom**, with a bar of categories along the top: everyday machines, sports and grand tourers, racing frames, formula frames, then each kind of part it makes. The front page has its machines and a tile for each kind of part. If every bay is full you can clear one out from there.
 
-- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
+Along the very top are **All machines** and **All parts**, which put every maker's side by side, cheapest first, **Used machines** (the used lot and the wreck), the **Junk yard** and your **Basket**. L1 and R1 go along these on a controller. A part shows a photo, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`.
+
+- **Eight makers sell parts:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second frame and a bay for it (section 5.8.6).
 - **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your frame would be with all of it on, then you order it for the frame or for the rack. It is emptied when you close the game.
@@ -839,6 +861,49 @@ You can change a legendary frame's engines, compressor, cooler and tank. The res
 
 The rules are in `src/shared/podBays.js` and `src/shared/career.js`, the used lot in `src/shared/usedLot.js`, the legendary frames in `src/shared/legends.js`.
 
+### 5.8.7 Road machines: from the showroom to a GT
+What people who don't race go about in: 18 machines from eight makers, from the Sixpenny Errand (1,740 cr) to the Redline Alibi (4,720 cr). Take the **Weekender**, a big grand tourer from Wintermere (2,750 cr and a bay). It weighs a third more than a stock frame, most of it comfort. You can race it as it is, or make it into a racer one step at a time (your frames, **Road to race**):
+
+| Step | Cost | Rates about | |
+|---|---|---|---|
+| As it was sold | | 456 | Road class |
+| Strip-down and cage | 500 cr | 480 | Can be put back for what it cost |
+| Race bodywork | 3,200 cr | 488 | The point of no return. The same machine in carbon, with a wing |
+| Racing systems | 1,100 cr | 492 | Cooling, brakes, tethers and controls |
+| Stewards' papers | 400 cr | | Its place in the GT class. They want every step before it, and racing engines |
+
+Coupés, two-seaters and grand tourers become GTs that way. Everything else races in **Touring**, in its own shell: it has no race bodywork, and racing systems are its point of no return.
+
+Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
+
+**Road cups** (the season board) open when you own a road machine. Each is held once a season, between the league's events, and scores no ranking points.
+
+| Event | Lets in | Races | Entry | A win pays | Prizes |
+|---|---|---|---|---|---|
+| Sunday Cup | Road machines exactly as they were sold, rating 476 or less | 2 | Free | 120 cr | 200, 100, 50 cr |
+| Sunday Sport | The same, for the quicker ones | 2 | 30 cr | 160 cr | 280, 140, 70 cr |
+| Weekender Cup | Weekenders in any state, rating 510 or less | 3 | 60 cr | 240 cr | 450, 225, 110 cr |
+| A cup for each of the others | That machine in any state, up to its own limit | 3 | By its price | | |
+| Touring Trophy | Touring papers, rating 530 or less | 3 | 110 cr | 300 cr | 680, 340, 170 cr |
+| GT Trophy | GT papers, rating 545 or less | 3 | 150 cr | 400 cr | 900, 450, 225 cr |
+
+The models, the steps and the classes are data in `src/shared/roadMachines.js`, the events and who races in them in `src/shared/specials.js`, and the work and its prices in `src/shared/roadWork.js`. The Weekender's bodies are in `src/client/roadBodies.js`.
+
+**Making a new one.** Add a description to `RANGE` in `src/shared/roadRange.js`:
+
+```js
+regular: { name: 'Regular', maker: 'mabbott', style: 'hatch', size: 'medium', engine: 'town', trim: 'plain', colours: ['#5f8fae', '#d9dcd8'],
+  says: 'You have parked next to three of them today. It starts every morning.' },
+```
+
+Then run `node tools/new-machines.mjs` (about five minutes for the whole range, or name the ones you want flown and photographed). It measures the bodies, finds the rivals for its cup (`src/shared/roadCups.js`), has the Hard AI fly every version on six tracks, and says so if one is more than 2% off what it rates or if too few get home. The picture sheets are in `machine-sheets/`. Look at them before you keep it.
+
+- **Another body** (a pick-up, a limousine) is an entry in `STYLES` and its outline in `src/client/roadStyles.js`. Any maker can then build it.
+- **Another maker** is an entry in `ROAD_MAKERS` and its nose, tail, side line and engine cowls in `src/client/roadCues.js`. They go on any body, which is what makes a maker's machines look related.
+- **Something only one machine has** is an extra (`EXTRAS`, same file): a wing, roof rails, stripes.
+- **It isn't a car.** Everything on a cabin needs a job on something that hangs from two engines. The engines are out in front, so no grille, radiator, exhaust, bumpers, wheel arches or indicators. The nose is a luggage hold. Intakes go on engines.
+- Never set how quick, heavy or sleek it is by hand. That comes from the drawing (5.8).
+
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
 
@@ -971,7 +1036,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 | Jumps | Gravity | 50 | How fast a frame in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
 | Visual | Hover height, bob, bank, frame sway, engine shake, turn roll, head movement | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 / 1 | Cosmetic only. Frame sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. Head movement: how much your head moves in the cockpit view with bumps, acceleration and braking (also on the Settings page). 0 turns any of them off |
-| Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
+| Controller | Stick dead zone, set throttle: speed of its buttons, trigger dead zone, straight-on band, steering curve, turn with one stick in the middle (steadied / raw) | 0.1 / 1.25 / 0.04 / 0.08 / 1.15 / 0.75 / 0.45 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
@@ -1037,6 +1102,7 @@ racer/
   tools/build-site.mjs    npm run build:site: builds the website in dist/site
   tools/gameFiles.mjs     lists the files those two builds carry
   tools/add-music.mjs     converts a music file and adds it to a playlist (section 7.7)
+  tools/new-machines.mjs  makes road machines from their descriptions, tests them and photographs them (section 5.8.7)
   tools/rival-pods.mjs    works out the rivals' frames again (section 5.8.3)
   tools/shape-cards.mjs   measures the drawn frames, for the air (section 5.8)
   tools/smoke-exe.mjs     starts the built .exe and checks it serves the game and runs a LAN race
@@ -1078,10 +1144,16 @@ racer/
     garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
     engineBuild.js        what an engine's two pieces do, airflow and settings
     oldSaves.js           turns saves from before hulls into ones with them
-    shops.js              the makers' mail order range, orders, and the junk yard's ad texts
+    showrooms.js          the makers' showrooms: who they are, and which machines and parts stand in each
+    shops.js              the makers' ranges of parts, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
+    roadMachines.js       road machines: the models, the steps to a racer, the classes
+    roadRange.js          the road makers' range: one description for each machine, and all that follows from it
+    roadCups.js           their rivals' parts, written by tools/new-machines.mjs
+    roadWork.js           having a step done, and putting it back
+    specials.js           the events road machines open, and who races in them
     podBays.js            whole frames: bays, swapping, factory frames, wrecks
     usedLot.js            the used lot: which machines are on it, their wear, price and past
     legends.js            the legendary frames: parts, stats, story, where they race
@@ -1097,7 +1169,7 @@ racer/
     shapes.js             drag, weight and wall of air, worked out from what a frame looks like and is made of
     shapeCards.js         the shape of every cockpit, intake and tank, written by tools/shape-cards.mjs
     makerLooks.js         whose work each piece of a frame is, from its parts
-    tryOuts.js            prototypes, formula frames and kitbashes to pick in practice and the workshop
+    tryOuts.js            road machines, prototypes, formula frames and kitbashes to pick in practice and the workshop
     machines.js           who flies what in each league: kitbashes at the bottom, formula frames at the top
     rivalPods.js          the frames they fly: a ladder for each machine, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every frame's state 30 times a second, and what happened
@@ -1109,6 +1181,7 @@ racer/
     commands.js           what each key does on each screen
     controls.js           control schemes, pausing, capturing the mouse, live engine settings
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
+    settingsPanel.js      the settings (controls, dead zones, camera, sound), wherever they are shown: main menu, before a race, paused
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
     lessons.js            which parts of the tutorial this player has had
@@ -1163,9 +1236,10 @@ racer/
     hangar.js             the hangar's panels, at home and on the road: parts, season board, calendar, packing, workbench, home track
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
-    shopPages.js          the parts shops' pages: index, makers, junk yard, basket
+    shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
+    machineCards.js       whole machines for sale, written up as cards
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
-    podPage.js            your frames, whole frames for sale and the legendary ones
+    podPage.js            your frames, road machines on their way to racers, and the legendary ones
     adverts.js            paints makers' names and sponsors' stickers on a frame
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of parts and whole frames for the hangar's pages, taken from their 3D models
@@ -1184,6 +1258,10 @@ racer/
     kitBits.js            funnels, jibs, tail fins and other big things to bolt on
     moreIntakes.js        ten more intakes
     moreBits.js           smaller things to bolt on: scoops, dishes, mascots, gnomes
+    roadBodies.js         the Weekender's bodies and engine cowls
+    roadStyles.js         the outline of every kind of road body, whoever builds it
+    roadCues.js           what makes a body its maker's: nose, tail, side line, engine cowls
+    rangeBodies.js        puts the two together, and fits race bodywork
     legendBodies.js       the legendary frames' own bodywork: boiler, bath, wings
     vents.js              cooling vents: a design for each cooler, the holes in the paint and the glow inside
     workshop.js           the Free build workshop page
@@ -1236,7 +1314,7 @@ Any audio or video file ffmpeg reads works (.mp3, .wav, .mp4 with a soundtrack).
 
 ### 7.8 Checks
 
-- `npm test`: races every track without graphics, and the LAN race room. A few minutes. First it checks that the simulation (`src/shared`) uses nothing from `src/client`, the page or the clock (`tests/split.test.js`), and that every frame races as it is drawn (`tests/shapes.test.js`).
+- `npm test`: races every track without graphics, and the LAN race room. A few minutes. First it checks that the simulation (`src/shared`) uses nothing from `src/client`, the page or the clock (`tests/split.test.js`), and that every frame races as it is drawn (`tests/shapes.test.js`), and that a road machine can be taken all the way to a racer (`tests/road.test.js`).
 - `npm run test:ui`: opens the game in the Chrome or Edge on this computer, without showing it, and clicks through the menus, settings, the tutorial, a practice race, a cup, the career, a LAN lobby and the workshop. Any error on a page fails it. One part watches a race and its replay, and fails if anything but the simulation changed a frame on the way. A few minutes. `npm run test:ui career` runs one part. `npm run test:ui -- --site` checks the built website instead (after `npm run build:site`).
 - `npm run check`: TypeScript reads the JavaScript and reports mistakes such as a misspelt name or a missing value. The code stays plain JavaScript; where it can't work out what something is, a comment (`@param`, `@type`) says so.
 

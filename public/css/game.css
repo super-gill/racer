@@ -214,6 +214,13 @@ body.in-cockpit #hud-middle > #hud-balance:not(:has(.free)) { display: none; }
 .menu-small button:focus { outline: none; border-color: var(--hud-fg); color: #fff2dc; background: rgba(255, 207, 138, 0.18); }
 /* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
 .setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
+/* The setup page before a race and the pause screen: the settings scroll under a heading that stays put. */
+.settings-screen .card { width: 640px; max-width: 94vw; min-width: 0; max-height: 92vh; box-sizing: border-box; overflow-y: auto; padding-top: 0;
+  scrollbar-width: thin; scrollbar-color: var(--hud-dim) transparent; scroll-padding-top: 190px; }
+.settings-head { position: sticky; top: 0; z-index: 1; margin: 0 -28px; padding: 18px 28px 12px; background: rgb(24, 16, 10); border-bottom: 1px solid var(--hud-line); }
+.settings-head .prompt { margin-top: 10px; }
+.ready-buttons { flex-direction: row; margin-top: 12px; }
+.ready-buttons .primary { flex: 1; }
 .menu-buttons button:disabled, .menu-tabs button:disabled { opacity: 0.4; cursor: default; }
 /* What a track tests, on its button. */
 .menu-buttons button span.tags, .track-row span.tags { color: var(--hud-fg); opacity: 0.8; }
@@ -246,6 +253,7 @@ body.in-cockpit #hud-middle > #hud-balance:not(:has(.free)) { display: none; }
 
 /* No race HUD behind the main menu, the LAN lobby or in the hangar. */
 body:has(#title-screen.show) .hud, body:has(#title-screen.show) #minimap,
+body:has(#ready-screen.show) .hud:not(#toast), body:has(#ready-screen.show) #minimap,
 body:has(#lobby-screen.show) .hud:not(#net-banner), body:has(#lobby-screen.show) #minimap,
 body:has(#hangar.show) .hud:not(#toast), body:has(#hangar.show) #minimap { display: none; }
 

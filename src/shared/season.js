@@ -19,7 +19,8 @@
  *   n                season number, from 1
  *   leagues          five lists of twelve ids, Yard League first, each best first as the season began
  *   points           { id: ranking points this season }
- *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }) and which is next
+ *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }) and which is next. One that a road
+ *                    machine of yours opens ({ special }, specials.js) isn't drawn: it goes in when you enter it (enterSpecial)
  *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
  *                    through them they are goes by how far through yours you are
  *   field            the five racers on your grid for the next event
@@ -34,6 +35,7 @@
  */
 import { TRACKS, isTrackId, trackDef, isSprint, trialName } from './tracks.js';
 import { cupDef, isCupId } from './cups.js';
+import { specialDef, specialField } from './specials.js';
 import { meetRule } from './entry.js';
 import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
 import { machinesIn } from './machines.js';
@@ -179,8 +181,10 @@ export function wearTitle(s, key) {
 /** Open races are on your own league's tracks, those below it and the ones up to this many leagues above. */
 const OPEN_REACH = 2;
 
-/** Is it an open race: money, but no ranking points? */
-export const isOpen = (event) => !!event.open;
+/** Is it for money only, with no ranking points: an open race, or one your machine opened? */
+export const isOpen = (event) => !!(event.open || event.special);
+/** Is it several races away from home, with a prize at the end: a championship, or one your machine opened? */
+export const isSeries = (event) => !!(event.cup || event.special);
 /** The events that score ranking points, in order. */
 const scoring = (calendar) => calendar.filter((e) => !isOpen(e));
 
@@ -267,17 +271,21 @@ export function newSeason(rand = Math.random) {
   return drawSeason(leagues, 1, rand, { holders });
 }
 
-/** An event for the screen: { name, blurb, cup (or null), tracks, points, title }. */
+/** An event for the screen: { name, blurb, cup (or null), special (or null), tracks, points, prize (for the top three at the end, or null), title }. */
 export function eventInfo(event) {
   if (event.cup) {
     const cup = cupDef(event.cup);
-    return { name: cup.name, blurb: cup.blurb, cup, tracks: cup.tracks, points: cupPoints(event.cup), title: cup.title };
+    return { name: cup.name, blurb: cup.blurb, cup, special: null, tracks: cup.tracks, points: cupPoints(event.cup), prize: cup.prize, title: cup.title };
+  }
+  if (event.special) {
+    const special = specialDef(event.special), { name, blurb, tracks, prize } = special;
+    return { name, blurb, cup: null, special, tracks, points: [], prize, title: null };
   }
   if (isOpen(event)) {
     return { name: `Open ${isSprint(trackDef(event.open)) ? 'sprint' : 'race'}: ${trackDef(event.open).name}`, blurb: 'It pays like any other race, but scores no ranking points. Skip it and all you lose is the chance.',
-      cup: null, tracks: [event.open], points: [], title: null };
+      cup: null, special: null, tracks: [event.open], points: [], prize: null, title: null };
   }
-  return { name: trialName(trackDef(event.track)), blurb: 'One race for ranking points.', cup: null, tracks: [event.track], points: EVENT_POINTS, title: null };
+  return { name: trialName(trackDef(event.track)), blurb: 'One race for ranking points.', cup: null, special: null, tracks: [event.track], points: EVENT_POINTS, prize: null, title: null };
 }
 
 /** A racer as they line up now: their racers.js entry, how well they drive, their league's crew and the pod they fly there, changed to meet a championship's rule. sprints: for an event that is all sprints. */
@@ -288,27 +296,62 @@ export function lineUp(s, id, rule = null, sprints = false) {
 }
 
 /**
- * The racers on your grid for the event that is next or under way. Their pods are set up for the whole event, like
+ * The racers on your grid for the event that is next or under way. One your machine opened has pilots of its own. Their pods are set up for the whole event, like
  * yours: only a few packed parts can change once a championship is under way, so one sprint among other races gets no sprint pods.
  */
 export function rivals(s) {
+  const { special } = eventInfo(s.calendar[s.at]);
+  if (special) return specialField(special, s.n);
   const sprints = eventInfo(s.calendar[s.at]).tracks.every((id) => isSprint(trackDef(id)));
   return s.field.map((id) => lineUp(s, id, eventEntry(s).rule, sprints));
 }
 
 /** What a pod must meet to enter the event that is next or under way, for entry.js: { limit, rule }. */
-export const eventEntry = (s) => ({ limit: leagueEntry(s).limit, rule: cupRule(s.calendar[s.at]) });
+export function eventEntry(s) {
+  const event = s.calendar[s.at];
+  return event.special ? specialEntry(event.special) : { limit: leagueEntry(s).limit, rule: cupRule(event) };
+}
+/** The same for an event that a machine opens: it has a limit of its own, or none, whatever league you are in. */
+export const specialEntry = (id) => { const { limit, rule } = specialDef(id); return { limit, rule }; };
 /** The same for any race in your league without a rule of its own: its limit and no more. */
 export const leagueEntry = (s) => ({ limit: LEAGUES[leagueOf(s)].limit, rule: null });
 const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 
+/** What winning a race of the event that is next pays, and whose rate that is: { name, win }. */
+export function eventPay(s) {
+  const { special } = eventInfo(s.calendar[s.at]);
+  return special ?? LEAGUES[leagueOf(s)];
+}
+
 /** What it costs to enter the event that is next. */
-export const entryFee = (s) => (isOpen(s.calendar[s.at]) ? 0 : LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0]);
+export const entryFee = (s) => (s.calendar[s.at].special ? specialDef(s.calendar[s.at].special).fee : isOpen(s.calendar[s.at]) ? 0 : LEAGUES[leagueOf(s)].fees[s.calendar[s.at].cup ? 1 : 0]);
 
 /** Have you entered the championship that is next? Its races are away from home, the first one too. */
-export const isAway = (s) => !!s.run && !!s.calendar[s.at].cup;
+export const isAway = (s) => !!s.run && isSeries(s.calendar[s.at]);
 /** Are you between a championship's races? Then you are at the road garage, not the hangar. */
 export const onRoad = (s) => isAway(s) && s.run.t.round > 0;
+
+/* ---------- Events your machines open ---------- */
+
+/** Has this one had its race this season, or is it next? Each is held once a season. */
+export const specialState = (s, id) => { const i = s.calendar.findIndex((e) => e.special === id); return i < 0 ? 'open' : i < s.at ? 'done' : 'next'; };
+
+/** Puts it next on the calendar, before what was. Returns false if it can't be: it has been held, or you are in the middle of another. */
+export function enterSpecial(s, id) {
+  if (!specialDef(id) || specialState(s, id) !== 'open' || s.run) return false;
+  withdraw(s);
+  s.calendar.splice(s.at, 0, { special: id });
+  s.pack = newPack();
+  return true;
+}
+
+/** Takes one you entered and haven't started off the calendar again: it can still be entered later in the season. Returns whether there was one. */
+export function withdraw(s) {
+  if (s.run || !s.calendar[s.at].special) return false;
+  s.calendar.splice(s.at, 1);
+  s.pack = newPack();
+  return true;
+}
 
 /* ---------- Racing an event ---------- */
 
@@ -323,7 +366,7 @@ export function startEvent(s) {
 /** An event's empty table. */
 function runTable(event) {
   const { name, tracks } = eventInfo(event);
-  return newTournament({ id: event.cup ?? (isOpen(event) ? 'open' : 'ranked'), name, tracks });
+  return newTournament({ id: event.cup ?? event.special ?? (isOpen(event) ? 'open' : 'ranked'), name, tracks });
 }
 
 /** Notes that the loaner raced for you in the event under way. */
@@ -346,20 +389,21 @@ export const skipEvent = (s, rand = Math.random) => settleEvent(s, null, rand);
 /**
  * Shares out the points and the title for an event, in every league, and moves the calendar on.
  *   grid   your grid's final order [{ id, scored }] (scored false: out of every race, so no points), or null if you skipped it
- * An open race changes nothing but the calendar.
- * Returns { open, cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
+ * An open race, or one your machine opened, changes nothing but the calendar.
+ * Returns { open, special (its id, or left out), cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
  * season (the season that just ended, see endSeason, or null) }.
  */
 function settleEvent(s, grid, rand) {
   const event = s.calendar[s.at], mine = leagueOf(s), open = isOpen(event);
   if (open) {
     // A guest (career.js legendGuest) races for the show, and isn't in the way of your place.
-    const place = grid ? grid.filter((e) => isMember(e.id)).findIndex((e) => e.id === YOU) + 1 : null;
+    const place = grid ? grid.filter((e) => event.special || isMember(e.id)).findIndex((e) => e.id === YOU) + 1 : null;
     s.results.push(grid ? { place, points: 0 } : null);
+    if (event.special) s.pack = newPack();
     s.run = null;
     s.at++;
     s.field = drawField(s, rand);
-    return { open, cup: null, place, points: 0, title: null, season: null };
+    return { open, ...(event.special ? { special: event.special } : {}), cup: null, place, points: 0, title: null, season: null };
   }
   const place = grid ? grid.findIndex((e) => e.id === YOU) + 1 : null;
   const before = s.points[YOU] ?? 0;
@@ -457,7 +501,7 @@ export function sanitizeSeason(raw, rand = Math.random) {
 
   const mine = leagueOf(s), calendar = savedCalendar(raw.calendar, mine);
   if (!calendar || !isCount(raw.at) || raw.at >= calendar.length || !Array.isArray(raw.results) || raw.results.length !== raw.at) return s;
-  s.calendar = calendar.some(isOpen) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
+  s.calendar = calendar.some((e) => e.open) ? calendar : withOpens(calendar, raw.at, !!raw.run, s.calendar.filter(isOpen), rand);
   // A season from before the leagues had shapes of their own (v0.99) has none of these, and keeps the new ones.
   s.elsewhere = s.elsewhere.map((fresh, k) => (k === mine ? fresh : savedScoring(raw.elsewhere?.[k], k) ?? fresh));
   s.at = raw.at;
@@ -475,13 +519,14 @@ export function sanitizeSeason(raw, rand = Math.random) {
 /** An event from a save with nothing else in it, or null if a season of this league can't have it. */
 function savedEvent(e, league) {
   if (e?.cup) return LEAGUES[league].cups.includes(e.cup) ? { cup: e.cup } : null;
+  if (e?.special) return specialDef(e.special) ? { special: e.special } : null;
   return isTrackId(e?.open) ? { open: e.open } : isTrackId(e?.track) ? { track: e.track } : null;
 }
 
 /** A saved calendar, or null if it can't be raced in this league. It doesn't have to have the shape a new one gets: what was drawn stands. */
 function savedCalendar(raw, league) {
   if (!Array.isArray(raw) || !raw.length || raw.length > MOST_EVENTS) return null;
-  const calendar = raw.map((e) => savedEvent(e, league)), cups = calendar.flatMap((e) => e?.cup ?? []);
+  const calendar = raw.map((e) => savedEvent(e, league)), cups = calendar.flatMap((e) => e?.cup ?? e?.special ?? []);
   return calendar.includes(null) || new Set(cups).size < cups.length || isOpen(calendar.at(-1)) ? null : calendar;
 }
 /** The same for another league's events (elsewhere). */
@@ -500,7 +545,7 @@ function withOpens(calendar, at, started, opens, rand) {
 
 /** The event under way, if every part of it still makes sense; otherwise null, and it starts again. */
 function sanitizeRun(s, raw) {
-  const t = raw?.t, event = s.calendar[s.at], { tracks } = eventInfo(event), known = [YOU, ...s.field];
+  const t = raw?.t, event = s.calendar[s.at], { tracks } = eventInfo(event), names = new Map([[YOU, 'You'], ...rivals(s).map((r) => [r.id, r.name])]), known = [...names.keys()];
   if (!isObject(t) || !Array.isArray(t.entries) || !isCount(t.round) || t.round >= tracks.length || t.tracks?.join() !== tracks.join()) return null;
   const result = (r) => (isCount(r?.pos) && r.pos >= 1 ? { pos: r.pos, points: r.dnf ? 0 : POINTS[r.pos - 1] ?? 0, dnf: r.dnf ? String(r.dnf).slice(0, 40) : null } : null);
   const entries = [];
@@ -508,7 +553,7 @@ function sanitizeRun(s, raw) {
     if (!known.includes(e?.key) || entries.some((x) => x.key === e.key) || !Array.isArray(e.results)) return null;
     const results = e.results.slice(0, t.round).map(result);
     if (results.length !== t.round || results.includes(null)) return null;
-    entries.push({ key: e.key, name: racerDef(e.key)?.name ?? 'You', human: e.key === YOU, points: results.reduce((n, r) => n + r.points, 0), results });
+    entries.push({ key: e.key, name: names.get(e.key), human: e.key === YOU, points: results.reduce((n, r) => n + r.points, 0), results });
   }
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.

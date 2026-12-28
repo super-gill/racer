@@ -7,6 +7,7 @@
  *   factory     a maker's complete new pod (FACTORY), for a little less than its parts. After that it is yours to change
  *   formula     the same, built for the top league and nothing else (FORMULA_FRAMES): the dearest there is
  *   wreck       one in the junk yard at a time (wreckAd), with parts missing and the rest in a sorry state
+ *   road        an everyday machine as its maker sells it (ROAD_FRAMES). What can be done to it after that is in roadWork.js
  *   used        one of a kind, off the used lot (usedLot.js), as worn as it comes. It keeps its looks (kit) and its past (story)
  *   legendary   won, never bought or sold (legends.js). It brings its own bay, and only LEGEND_SLOTS can be changed
  *   works       a maker's pod on loan, for a season (deals.js)
@@ -17,16 +18,15 @@
 import { SLOT_KEYS, ROLL_MAX, PARTS } from './parts.js';
 import { PRESETS, clone, sanitizeSpec } from './podPresets.js';
 import { BRANDS } from './brands.js';
+import { MODELS, STEPS, cleanPrep, modelOf } from './roadMachines.js';
 import { LEGENDS, legendDef, isBodySlot } from './legends.js';
 import { FORMULA } from './kitbash.js';
 import { rivalParts, RIVAL_SEED } from './rivalPods.js';
 import { LEAGUES, leagueOf, onRoad } from './season.js';
-import { BAYS_MAX, addItem, defaultLook, isFreePart, newPrice, priceAt, rng, sellPrice } from './garage.js';
+import { BAYS_MAX, addItem, defaultLook, partsOf, wholePrice, priceAt, rng, sellPrice } from './garage.js';
 
 /** What the second bay costs, the third and so on. */
 export const BAY_PRICES = [500, 1500, 3500, 7000];
-/** A whole pod costs this share of its parts bought one by one. */
-const WHOLE_PRICE = 0.9;
 /** What a wreck costs against its parts sold properly. Above the half that selling them pays. */
 const WRECK_PRICE = 0.65;
 const WRECK_MISSING = 3;
@@ -51,14 +51,15 @@ const FORMULA_RUNG = 570;
 /** The formula frames, cheapest first. The hull is never sold without the rest. */
 export const FORMULA_FRAMES = Object.entries(FORMULA).map(([id, { name, maker, team }]) => ({ id, pod: name, maker, team, says: PARTS.hull[id].blurb }))
   .sort((a, b) => PARTS.hull[a.id].price - PARTS.hull[b.id].price);
-/** What you get for your money, as a spec: a preset, or a formula frame in its own colours. */
-export const factorySpec = ({ id, pod }) => (Object.hasOwn(FORMULA, id) ? sanitizeSpec({ parts: rivalParts(id, FORMULA_RUNG), rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED])), livery: FORMULA[id].livery }) : PRESETS[pod]);
+/** The road machines in the makers' showrooms. */
+export const ROAD_FRAMES = Object.entries(MODELS).map(([id, { name, maker, says }]) => ({ id, pod: name, maker, says }));
+const roadSpec = ({ hulls: [hull], parts, livery }) => sanitizeSpec({ parts: { ...parts, hull }, livery });
+/** What you get for your money, as a spec: a preset, a road machine as it is sold, or a formula frame in its own colours. */
+export const factorySpec = ({ id, pod }) => (Object.hasOwn(MODELS, id) ? roadSpec(MODELS[id]) : Object.hasOwn(FORMULA, id) ? sanitizeSpec({ parts: rivalParts(id, FORMULA_RUNG), rolls: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED])), livery: FORMULA[id].livery }) : PRESETS[pod]);
 /** Why nobody will sell you a formula frame yet, or null if they will. */
 export const formulaWait = (c) => (leagueOf(c.season) >= FORMULA_LEAGUE ? null : `Nobody builds one for a pilot they have never heard of. Reach the ${LEAGUES[FORMULA_LEAGUE].name} and they will take your order.`);
 
 const round10 = (v) => Math.round(v / 10) * 10;
-/** The parts of a spec that are parts: not the free "None"s. */
-export const partsOf = ({ parts, rolls = {} }) => SLOT_KEYS.filter((slot) => !isFreePart(slot, parts[slot])).map((slot) => ({ slot, part: parts[slot], roll: rolls[slot] }));
 
 /** Every pod you have, the garage pod first: [{ id, name, body, works, kit, story, active }]. */
 export const allPods = (g) => [{ ...g.pod, active: true }, ...g.parked.map(({ fitted, look, ...pod }) => ({ ...pod, active: false }))];
@@ -137,8 +138,17 @@ export function switchPod(c, id) {
 const partsOn = (g, pod) => g.items.filter((it) => pod.fitted[it.slot] === it.id);
 /** A parked pod you may sell or strip, or null. */
 const yours = (g, id) => g.parked.find((p) => p.id === id && !p.body && !p.works) ?? null;
-/** What the junk yard pays for a parked pod: what it pays for its parts. */
-export const podSellPrice = (g, id) => partsOn(g, yours(g, id) ?? { fitted: {} }).reduce((sum, it) => sum + sellPrice(it), 0);
+/** What the junk yard pays for a parked pod: what it pays for its parts, and more or less for what has been done to a road machine. */
+export function podSellPrice(g, id) {
+  const pod = yours(g, id);
+  if (!pod) return 0;
+  return Math.max(0, partsOn(g, pod).reduce((sum, it) => sum + sellPrice(it), 0) + prepValue(g, pod));
+}
+/** What the steps a road machine has had (roadMachines.js) add to what it sells for. Taking its trim out takes off. */
+function prepValue(g, pod) {
+  const hull = partsOn(g, pod).find((it) => it.slot === 'hull')?.part, id = modelOf(hull);
+  return (cleanPrep(hull, pod.prep) ?? []).reduce((sum, step) => sum + round10((MODELS[id].steps[step] ?? 0) * (STEPS[step].resale ?? 0)), 0);
+}
 
 /** Sells a parked pod with everything on it. { ok, text }. */
 export function sellPod(g, id) {
@@ -163,7 +173,7 @@ export function stripPod(g, id) {
 
 /* ---------- Buying ---------- */
 
-export const factoryPrice = (offer) => round10(partsOf(factorySpec(offer)).reduce((sum, { slot, part, roll }) => sum + newPrice(slot, part, roll), 0) * WHOLE_PRICE);
+export const factoryPrice = (offer) => wholePrice(factorySpec(offer));
 
 /** Buys something that needs a bay and credits. buy() parks it. */
 export function intoBay(g, price, buy) {
@@ -173,9 +183,9 @@ export function intoBay(g, price, buy) {
   return buy();
 }
 
-export const factoryOffer = (id) => FACTORY.find((f) => f.id === id) ?? FORMULA_FRAMES.find((f) => f.id === id) ?? null;
+export const factoryOffer = (id) => FACTORY.find((f) => f.id === id) ?? ROAD_FRAMES.find((f) => f.id === id) ?? FORMULA_FRAMES.find((f) => f.id === id) ?? null;
 
-/** Buys a factory pod or a formula frame. It is parked, not raced. { ok, text }. */
+/** Buys a factory pod, a road machine or a formula frame. It is parked, not raced. { ok, text }. */
 export function buyFactory(g, id) {
   const offer = factoryOffer(id), wait = Object.hasOwn(FORMULA, id) ? formulaWait(g) : null;
   if (!offer || wait) return { ok: false, text: wait ?? 'Nobody builds that' };

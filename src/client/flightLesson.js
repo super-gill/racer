@@ -77,6 +77,13 @@ const HOW = {
 };
 HOW.hands = { ...HOW.sticks, burn: `Both sticks right forward, then press both sticks in (${key('L3')} ${key('R3')}). They stay lit until you press again or ease back.` };
 HOW.raw = HOW.sticks;
+HOW.set = {
+  full: `Hold ${key('Cross')} until both engines are at full. They stay there when you let go; ${key('Circle')} brings them back.`,
+  turn: `Pull ${key('L2')} to turn left, ${key('R2')} to turn right, further to turn harder. Let go to fly straight.`,
+  slow: `Pull ${key('L2')} and ${key('R2')} together. ${key('Circle')} takes the engines down as well.`,
+  burn: `Engines at full (${key('Cross')}), then hold ${key('R1')}.`,
+  again: `${key('Cross')} takes the engines back to full.`,
+};
 
 const onPad = () => client.controlMode === 'pad';
 const how = () => HOW[onPad() ? padLayout() : client.controlMode] ?? HOW.linked;

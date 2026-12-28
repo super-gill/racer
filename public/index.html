@@ -78,7 +78,7 @@
   <div id="mode-steer-row"><span>Steering [scroll]</span> <b id="mode-steer">100%</b></div>
   <div><span>Camera [C] view [V]</span> <b id="mode-cam">Chase (High)</b></div>
   <div id="mode-buttons-row"><span>Air brakes [right mouse] &nbsp;Centre [middle]</span></div>
-  <div id="mode-pad-row" style="display:none"><span>Layout [touchpad] &nbsp;Recover [Create]</span></div>
+  <div id="mode-pad-row" style="display:none"><span>Settings [touchpad] &nbsp;Recover [Create]</span></div>
   <div><span>Slide catch [hold G]</span></div>
   <div><span>Heat target [Q E]</span> <b id="mode-flaps">60%</b></div>
   <div><span>Fuel map [1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
@@ -149,25 +149,37 @@
 
     <div class="menu-page" data-page="settings">
       <h2>Settings</h2>
-      <div class="sub">Saved as you go. The keys in brackets change them during a race too.</div>
+      <div class="sub">Saved as you go. You can change them before every race and on the pause screen too.</div>
+      <div id="settings-slot">
+      <div id="settings-panel">
       <h2>Controls [M]</h2>
       <div class="menu-tabs setting-row" id="set-control"></div>
       <div class="sub" id="set-control-note"></div>
       <div id="set-pad">
-        <h2>Controller layout [touchpad]</h2>
+        <h2>Controller layout</h2>
         <div class="menu-tabs setting-row" id="set-pad-layout"></div>
         <div class="sub" id="set-pad-note"></div>
+        <div id="set-pad-triggers-row">
+        <h2>What L2 and R2 do</h2>
+        <div class="menu-tabs setting-row" id="set-pad-triggers"></div>
+        <div class="sub" id="set-pad-triggers-note"></div>
+        </div>
         <div id="set-pad-vents-row">
         <h2>Cooling vents [Square]</h2>
         <div class="menu-tabs setting-row" id="set-pad-vents"></div>
         <div class="sub">By hand, an engine's vents are shut unless you hold its bumper, and a shut engine only gets hotter.</div>
         </div>
       </div>
+      <div id="set-feel"></div>
       <div id="set-steer">
+        <div id="set-steer-circuit-row">
         <h2>Steering amount, grounds [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-circuit"></div>
+        </div>
+        <div id="set-steer-sprint-row">
         <h2>Steering amount, sprints [mouse: scroll wheel]</h2>
         <div class="menu-tabs setting-row" id="set-steer-sprint"></div>
+        </div>
         <div class="sub">Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting.</div>
       </div>
       <h2>Camera [C, V]</h2>
@@ -180,6 +192,8 @@
       <div class="menu-tabs setting-row" id="set-alarms"></div>
       <h2>Music volume [B]</h2>
       <div class="menu-tabs setting-row" id="set-music"></div>
+      </div>
+      </div>
       <h2>Career</h2>
       <div class="menu-buttons">
         <button data-action="transfer" id="menu-transfer" hidden>Bring over a career<span>The one you raced in your browser, before this app. Opens the browser to fetch it</span></button>
@@ -236,7 +250,7 @@
         <table>
           <tr><td>Click / Esc</td><td>Capture the mouse / free it (solo: also pauses)</td></tr>
           <tr><td>Point to steer (default)</td><td>Move the mouse towards where you want the nose to go. The frame turns there and straightens up by itself; keep moving it through a long bend</td></tr>
-          <tr><td>Steering wheel [M]</td><td>How far you turn it sets how fast the frame turns, and the assist catches the spin. It stays where you leave it, so you bring it back yourself</td></tr>
+          <tr><td>Steering wheel</td><td>How far you turn it sets how fast the frame turns, and the assist catches the spin. It stays where you leave it, so you bring it back yourself</td></tr>
           <tr><td>Mouse buttons</td><td>Left (hold): afterburner. Right (hold): air brakes, which slow you without touching the steering or the engines. Middle (press the scroll wheel): stop turning. Sensitivity, and the wheel's dead zone and self-centre, in tuning [T]</td></tr>
           <tr><td>Scroll wheel</td><td>More or less steering, 15% to 200%. Grounds and sprints each keep their own (also in Settings); sprints start at 30%, for small corrections at speed</td></tr>
           <tr><td>W / S</td><td>Push both levers forward / pull them back, past zero into reverse (they stay where you leave them)</td></tr>
@@ -244,25 +258,26 @@
           <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich (see Heat and fuel)</td></tr>
           <tr><td>Shift</td><td>Afterburner, same as the left mouse button</td></tr>
         </table>
-        <h2>Keyboard only [M to switch, or Settings]</h2>
+        <h2>Keyboard only</h2>
         <table>
           <tr><td>W / S</td><td>Both levers forward / back, as above</td></tr>
           <tr><td>A / D, steadied</td><td>Tap to turn a little, hold to turn harder. Let go and the nose stays where it is pointing</td></tr>
           <tr><td>A / D, linked levers</td><td>Pull the inside lever all the way back while held. The engines lag, so you catch the spin yourself</td></tr>
           <tr><td>Down (hold)</td><td>Air brakes, with either</td></tr>
         </table>
-        <h2>Manual levers [M again]</h2>
+        <h2>Manual levers</h2>
         <table>
           <tr><td>W / S</td><td>Left lever forward / back</td></tr>
           <tr><td>Up / Down</td><td>Right lever forward / back</td></tr>
         </table>
-        <h2>Controller: one hand per engine [touchpad in a race, or Settings]</h2>
+        <h2>Controller: one hand per engine</h2>
         <table>
           <tr><td>Twin sticks</td><td>Each stick is an engine: forward is thrust, let go is idle, back is reverse. Ease one back to turn that way; the assist catches the spin. L2 and R2 open that engine's air brake: one swings you round it with both engines still at full, both slow you down. Hold R1 for the afterburner, L1 slide catch, press the right stick in for water</td></tr>
           <tr><td>Twin sticks, raw</td><td>The same, straight onto the engines with no help. Hardest to steer</td></tr>
           <tr><td>Twin triggers</td><td>L2 and R2 are the engines, L1 and R1 put that engine in reverse. Cross afterburner, Square air brakes, Circle slide catch, Triangle water</td></tr>
           <tr><td>Twin sticks, all by hand</td><td>Twin sticks with more to do. Press a stick in to light that engine's afterburner: it stays lit until you press again or ease the stick back, and one alone turns the frame. Hold L1 or R1 to open that engine's cooling vents: shut, it only gets hotter (Square switches to automatic). Circle slide catch, Cross water on or off</td></tr>
-          <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Touchpad: next layout. Create: recover. Options: pause. Triangle (L3 on Twin triggers): camera view</td></tr>
+          <tr><td>Set throttle</td><td>Hold Cross for more thrust, Circle for less: it stays where you leave it. L2 and R2 work their own side, in the way you pick: pull that engine back, open its air brake, or the brake first and then the engine. R1 afterburner, L1 slide catch, press the right stick in for water</td></tr>
+          <tr><td>All layouts</td><td>D-pad up / down: heat target. Left / right: fuel map. Options or touchpad: pause, where you can change the layout. Create: recover. Triangle (L3 on Twin triggers): camera view</td></tr>
           <tr><td>In the hangar</td><td>Left stick: walk. Right stick: look round. Cross: use what is in front of you. Triangle: list of every place. Circle: close. L1 / R1: turn a panel's pages. Options: main menu</td></tr>
         </table>
         <h2>Every scheme</h2>
@@ -373,7 +388,7 @@
       <tr><td>Keys, steadied</td><td>W and S move both levers. Tap A D to turn a little, hold for more, let go and the nose stays put. Down: air brakes</td></tr>
       <tr><td>Keys, linked levers</td><td>W and S move both levers, A D pull the inside lever all the way back: you catch the spin yourself</td></tr>
       <tr><td>Keys, manual levers</td><td>W S left lever, Up Down right lever</td></tr>
-      <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. The touchpad changes layout; Settings on the main menu says what each button does</td></tr>
+      <tr><td>Controller</td><td>One hand per engine, on the sticks or on L2 and R2. Pick the layout before the race or on the pause screen, which says what each button does</td></tr>
 
       <tr><td>G (hold)</td><td>Slide catch: levels the levers and the air brakes pull a sliding frame straight. Costs drag while held, not thrust. Caught in another frame, a tap kicks you free</td></tr>
       <tr><td>Space / X</td><td>Both levers full / cut both levers</td></tr>
@@ -382,7 +397,7 @@
       <tr><td>Q / E</td><td>Cooler: target heat down / up</td></tr>
       <tr><td>1 / 2 / 3</td><td>Fuel map: Lean / Normal / Rich</td></tr>
       <tr><td>Backspace</td><td>Recover to the track</td></tr>
-      <tr><td>M</td><td>Switch control scheme: two for the mouse, three for the keys, a controller if there is one (also in Settings on the main menu)</td></tr>
+      <tr><td>M</td><td>Pause and change the controls: two schemes for the mouse, three for the keys and five controller layouts, with their dead zones and sensitivities</td></tr>
       <tr><td>C</td><td>Switch camera (chase / north-up)</td></tr>
       <tr><td>V</td><td>Camera view (chase high / mid / low, cockpit). Lower views see further up the track</td></tr>
       <tr><td>U</td><td>HUD size (small / big / bigger / huge)</td></tr>
@@ -398,7 +413,31 @@
   </div>
 </div>
 
-<div id="pause-screen" class="overlay"><div class="card"><h1>Paused</h1><div class="prompt" id="pause-resume">Press P or Esc to resume</div><div class="prompt sub" id="pause-quit"></div></div></div>
+<!-- Before a race: how you want to fly it, as you left it last time. The settings panel moves in here (settingsPanel.js). -->
+<div id="ready-screen" class="overlay settings-screen">
+  <div class="card">
+    <div class="settings-head">
+      <h1>Race setup</h1>
+      <div class="sub" id="ready-track"></div>
+      <div class="menu-buttons ready-buttons">
+        <button class="primary" id="ready-go">Start the race</button>
+        <button class="back" id="ready-leave">Back</button>
+      </div>
+    </div>
+    <div id="ready-slot"></div>
+  </div>
+</div>
+
+<div id="pause-screen" class="overlay settings-screen">
+  <div class="card">
+    <div class="settings-head">
+      <h1>Paused</h1>
+      <div class="prompt" id="pause-resume">Press P or Esc to resume</div>
+      <div class="prompt sub" id="pause-quit"></div>
+    </div>
+    <div id="pause-slot"></div>
+  </div>
+</div>
 
 <div id="lesson-screen" class="overlay">
   <div class="card">

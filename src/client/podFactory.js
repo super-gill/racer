@@ -9,6 +9,8 @@ import { DRESS_MATERIALS, Kit } from './podKit.js';
 import { dressEngine, hiddenBy } from './engineDress.js';
 import { makerBody, fittingsOf } from './makerBodies.js';
 import { looksOf, engineLooks } from '../shared/makerLooks.js';
+import { isStripped } from '../shared/roadMachines.js';
+import { ROAD_MAKERS, cowled } from '../shared/roadRange.js';
 import { NOZZLES, CASINGS } from './fittings.js';
 
 /* ===========================================================================
@@ -511,11 +513,13 @@ export const PodFactory = (() => {
     // the fins, hinged at their front edge. Shut, they lie along the body; open, they fan out into the
     // airflow. The caller sets each hinge's rotation.z = -open (0 to 1) * AIR_BRAKE_SWING.
     const airBrakes = [];
-    const brakeRadius = e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
+    // On a road maker's engine they are panels of its cowl, in its paint (rangeBodies.js).
+    const cowl = looks && cowled(looks.intake) ? new THREE.MeshStandardMaterial({ color: dress?.paintwork ?? spec.livery.base, metalness: 0.15, roughness: 0.35 }) : null;
+    const brakeRadius = cowl ? e.intakeRadius * 0.92 : e.bodyRadius * (1 + e.bulge * 0.7) + 0.03;
     const finFront = back + e.nozzleLength + 1.8 * spec.fins.size;
     for (const plate of AIR_BRAKE_STYLES[e.airBrake] ?? AIR_BRAKE_STYLES.petals) {
       const length = e.length * plate[1];
-      const { around, hinge } = airBrakePlate(plate, side, brakeRadius, length, e.bodyRadius * plate[2]);
+      const { around, hinge } = airBrakePlate(cowl && plate[4] === coneMetal ? plate.with(4, cowl) : plate, side, brakeRadius, length, e.bodyRadius * plate[2]);
       around.userData.slot = 'airBrakes';
       around.position.x = Math.min(finFront + 0.05 + length, front - 0.5);
       group.add(around);
@@ -637,7 +641,7 @@ export const PodFactory = (() => {
     const fit = look ? fittingsOf(look) : null, c = fit ? { ...spec.cockpit, length: fit.long * 0.85, width: fit.half } : spec.cockpit;
     const group = new THREE.Group();
     if (look) {
-      group.add(makerBody(look, spec.livery, { paintwork: looks.paint, bits: looks.bits }));
+      group.add(makerBody(look, spec.livery, { paintwork: looks.paint, bits: looks.bits, stripped: isStripped(spec) }));
       if (fit.tow !== undefined) group.userData.tow = fit.tow;
     } else {
       const material = paintMaterial(spec.livery, { circumference: 2 * Math.PI * c.width, length: c.length, kind: 'cockpit', seed, textureSize });
@@ -702,7 +706,7 @@ export const PodFactory = (() => {
    * than a cable between the engines where the hull doesn't say. By the look of the engine's detail.
    */
   const RIGGING = { stock: [darkMetal, false], garrison: [coneMetal, true], vellani: [chrome, true], deepcut: [hazardYellow, true], backyard: [rust, false],
-    shipyard: [rust, false], boneyard: [coneMetal, false], lab: [coneMetal, true], coach: [brass, true] };
+    shipyard: [rust, false], boneyard: [coneMetal, false], lab: [coneMetal, true], coach: [brass, true], luxury: [chrome, true] };
   const CABLE_SLACK = 0.035;    // a cable is this much longer than the gap it spans at rest, so it hangs a little
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
   const _dir = new THREE.Vector3(), _p0 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _sag = new THREE.Vector3();
@@ -809,11 +813,12 @@ export const PodFactory = (() => {
   /** Unpainted parts come in their maker's colour. */
   const MAKER_FINISH = Object.fromEntries(Object.entries({ stock: [0x9aa0a4, 0.7, 0.4], garrison: [0x5d6244, 0.35, 0.6],
     vellani: [0xa8231b, 0.4, 0.3], deepcut: [0xd9a21b, 0.3, 0.5], backyard: [0x8a4b2a, 0.4, 0.8],
-    shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], lab: [0xe9ebe6, 0.2, 0.4], team: [0x5a2a7a, 0.4, 0.35] })
+    shipyard: [0x27506e, 0.3, 0.6], boneyard: [0xb9c0c2, 0.7, 0.4], coach: [0x5a1622, 0.4, 0.3], luxury: [0x1f3a34, 0.5, 0.25], lab: [0xe9ebe6, 0.2, 0.4], team: [0x5a2a7a, 0.4, 0.35],
+    ...Object.fromEntries(Object.entries(ROAD_MAKERS).map(([maker, { paint }]) => [maker, paint])) })
     .map(([maker, [color, metalness, roughness]]) => [maker, new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide })]));
 
   /** Tanks racked as they look on the pod (engineDress.js TANKS), not as a plain capsule. */
-  const NEW_TANKS = new Set(['boiler', 'droptank', 'coach', 'lab']);
+  const NEW_TANKS = new Set(['boiler', 'droptank', 'coach', 'lab', 'luxury']);
 
   /**
    * One part off the pod, as it sits on a rack: a group about the size it is on the pod, centred, lying

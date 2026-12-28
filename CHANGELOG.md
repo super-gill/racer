@@ -5,29 +5,99 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.106.0] - 2026-12-26
+## [0.111.0] - 2026-12-28
 
 ### Added
-- **The Long Way Home, a new track.** The road from the chapel to the hotel on a warm evening: quick, flowing bends between hedges and cypresses, with nothing to brake hard for. It is a Yard League track, in practice, single races and the career
-
-## [0.105.0] - 2026-12-26
-
-### Added
-- **Proving Ground, a new track.** Garrison's tank testing yard: five slow bends, short straights, and room for two lines through every bend, so nobody gets round without leaning on somebody. It is a Territory Series track, in practice, single races and the career
-
-## [0.104.0] - 2026-12-26
-
-### Added
-- **Low Tide, a new track.** The bed of a harbour ninety years after the sea left: quick bends between stranded ferries, heavy braking for the dry dock, and flat out home along the old sea wall. It is very wide, so there is room to pass. It is a Homeworld Championship track, in practice, single races and the career
-
-## [0.103.0] - 2026-12-26
-
-### Added
-- **Standby Field, a new track.** An old airfield on standby for a sea that never came back: wide runways, three slow bends and room to pass at every one, between parked airliners, hangars and a control tower. The road is edged with oil drums. It is a Yard League track, in practice, single races and the career
+- **Four new tracks,** in practice, single races and the career. All of them are wide, with room to pass and no jumps, rocks or shortcuts:
+  - **Standby Field** (Yard League). An old airfield on standby for a sea that never came back: wide runways and three slow bends between parked airliners, hangars and a control tower
+  - **The Long Way Home** (Yard League). The road from the chapel to the hotel on a warm evening: quick, flowing bends between hedges and cypresses, with nothing to brake hard for
+  - **Proving Ground** (Territory Series). Garrison's tank testing yard: five slow bends, short straights, and nobody gets round without leaning on somebody
+  - **Low Tide** (Homeworld Championship). The bed of a harbour ninety years after the sea left: quick bends between stranded ferries, heavy braking for the dry dock, and flat out home along the old sea wall
 - Tracks can have landmarks beside the road and runway markings on it, set in the track's own data
 
 ### Fixed
 - The ground no longer shows through the road in the far distance
+
+## [0.109.0] - 2026-12-28
+
+### Added
+- **Showrooms on the hangar's computer.** The mail order terminal opens on a page of all seventeen makers, each with a showroom in its own colours: its machines on the front page, and a bar of categories to get to one kind of machine or part
+- **All machines**, every new one from every maker, by kind and cheapest first
+
+### Changed
+- Frames for sale have moved from the page with your frames to the computer: new ones to their makers' showrooms, the used lot and the wreck to a page of used machines
+- A showroom says when every bay is full, and can clear one out for you
+- The Redline Special stands in Redline's showroom. The Stock Parts Depot sells its parts
+
+## [0.108.0] - 2026-12-28
+
+### Added
+- **Set throttle, a fifth controller layout.** Hold Cross for more thrust and Circle for less, and it stays where you leave it. L2 and R2 turn you to their side, and both together slow you down
+- What L2 and R2 do on it is your choice: pull that engine's thrust back, open its air brake, or the brake first and the thrust on a deeper pull. Picked before a race or on the pause screen, and remembered
+- A trigger dead zone for every controller layout, and how fast the set throttle moves
+
+## [0.107.0] - 2026-12-28
+
+### Added
+- **A setup page before every race,** with everything as you left it last time: control scheme, controller layout, dead zones, sensitivities, steering amount for this kind of track, camera, display and sound. Enter, Cross or Options starts the race, so it costs one press when nothing needs changing. The tutorial skips it, and so does a restart
+- The same settings on the pause screen, worked with the mouse, the arrow keys or the d-pad
+- Dead zones and sensitivities as buttons, on both of those and on the Settings page. Only the ones your scheme uses are shown
+
+### Changed
+- **The touchpad and M no longer switch controls in the middle of a race.** They pause, with the choices in front of you. A LAN race can't pause, so there they work as before
+- Paused with the mouse, click outside the box to carry on
+
+### Fixed
+- Up and Down in the settings no longer stick at a row that isn't on show
+
+## [0.105.0] - 2026-12-27
+
+### Added
+- **All 18 road machines to try without a career,** in the frame list of a practice race and of the workshop: each one as it is sold, and again in race trim, with every step done and the parts its best trophy racer has
+
+## [0.104.2] - 2026-12-27
+
+### Changed
+- **Turning on the engines with a controller is much calmer.** Easing a stick back now turns harder evenly all the way, on every frame
+- Twin sticks, raw: a stick eased 20% turned the stock frame at 32 degrees a second and now turns it at 10; halfway was 100 and is 35. The easing engine is kept higher in its revs, so it answers quicker when you straighten up
+- Steadied layouts: the turn starts sooner and no longer bunches up at the end of the travel. One stick in the middle is three quarters of full steering
+- Pull a stick past the middle (or hold its bumper on Twin triggers) to turn harder, for a hairpin
+- The computer pilots, the engines and the other controls are as they were
+
+### Added
+- Two sliders in the tuning panel under Controller, for how hard one stick in the middle turns: one for the steadied layouts, one for raw
+
+## [0.104.1] - 2026-12-27
+
+### Fixed
+- **Every kitbash, prototype and formula frame you can try without a career now has air brakes.** The Caravan, Dump Truck, Lorry, Mole, Sidecar, Box Kite, Lantern and Hearsay had none, so the air brake triggers and the slide catch did nothing and every bend had to be steered on the engines, which bite harder
+
+## [0.104.0] - 2026-12-26
+
+### Added
+- **Seventeen more road machines, from eight makers.** Mabbott's Regular and Half Day, Redline's Bonus and Alibi, Wintermere's Weekday, Nettle's Fidget and Elope, Sixpenny's Errand and Ticket, Tuckwell & Daughter's Doorstep and Outing, Eisling's Sabbatical, Verdict and Quorum, and Fairweather's Odd Job, Seaside and Detour. They cost from 1,740 to 4,720 cr, and their engines come in their makers' own cowls
+- They are cabins on tethers, not cars: no grilles, indicators, number plates, exhausts, bumpers or steering wheels. They have a lid over the luggage in the nose, eyes for the tethers, skids to stand on and a lever for each engine. Only the engines have intakes
+- **Touring,** a class for the ones that race in their own shell: no race bodywork, so racing systems are where there is no way back
+- A cup for every machine, Sunday Sport for the quicker road machines, and the Touring Trophy
+- `node tools/new-machines.mjs` makes a road machine from one short description: its bodies, weight, drag, price, cup and rivals. Computer pilots then fly every version, anything that isn't as quick as it rates is flagged, and it makes picture sheets to approve it by
+
+### Changed
+- The Sunday Cup has a limit of 476, so nobody turns up in an Alibi
+- The GT Trophy is for every GT, not only Weekenders
+- The Weekender loses its grille, bumpers, exhausts and wheel to match, and gains skids and a luggage lid
+- The road cups page shows the events your machines open, and lists the rest below
+
+## [0.103.0] - 2026-12-26
+
+### Added
+- **Road machines, and the road from one to a racer.** The first is the Weekender, a big grand tourer from a new maker, Wintermere: four seats, walnut, and a third of a frame's weight in comfort. It is with the frames for sale, for 2,750 cr
+- **Road to race,** on the page with your frames: strip it and fit a cage (500 cr), fit race bodywork (3,200 cr), then racing systems (1,100 cr), then have the stewards pass it as a GT (400 cr). You can stop at any step. Up to the bodywork you can put it all back, and after it you can't. Each step says what it gives and what it takes, and the stewards want racing engines too
+- **Road cups,** a page on the season board, opened by owning a road machine: the Sunday Cup for road machines exactly as they were sold, the Weekender Cup for Weekenders in any state up to a rating of 510, and the GT Trophy for machines with GT papers, up to 545. Each is held once a season, whenever you like. They pay, and have nothing to do with the league
+- Seven people who race them, all with other jobs
+- A walnut dashboard in the road version, and bare metal and a cage once it is stripped
+
+### Changed
+- The rating counts a heavy machine's weight at what it costs on the track. Only frames more than about a fifth heavier than stock are affected: the Kettle rates about 50 lower
 
 ## [0.102.0] - 2026-12-25
 

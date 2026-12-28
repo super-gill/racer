@@ -17,7 +17,7 @@ import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace, enterEvent, payVisit } from '../shared/career.js';
-import { YOU, leagueOf, LEAGUES } from '../shared/season.js';
+import { YOU, eventPay } from '../shared/season.js';
 import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
@@ -25,7 +25,8 @@ import { enterHangar, leaveHangar } from './hangar.js';
 import { wantTour } from './hangarTour.js';
 import { beginFlight, putLessonAway } from './flightLesson.js';
 import { startTape } from './replay.js';
-import { $, showLines } from './dom.js';
+import { $, focused, showLines } from './dom.js';
+import { showSettings } from './settingsPanel.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
 import {
@@ -67,14 +68,34 @@ function refreshCareerPod() {
   client.myPod = client.careerPod === 'loaner' ? loanerPod() : loadGaragePod();
 }
 
-export function startRace() {
-  client.screen = 'race';
+/**
+ * Puts the race that was set up on the grid. First comes the setup page, to look over the controls and settings: every
+ * race but the tutorial's, which has just asked. ask: false goes straight in.
+ */
+export function startRace({ ask = !client.lesson } = {}) {
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
   $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
   $('pause-quit').textContent = client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
   restart();
+  if (!ask) { beginRace(); return; }
+  client.screen = 'ready';
+  $('ready-track').textContent = `${client.tournament ? `${client.tournament.name}: ` : client.test ? 'Test run: ' : ''}${trackInfo.name}. Everything is as you left it.`;
+  // Nothing has been raced yet, so leaving costs only what was paid to get here.
+  $('ready-leave').textContent = client.challenge ? 'Give up the challenge (the fee is spent)' : careerPod() ? 'Back to the hangar' : 'Main menu';
+  $('ready-screen').classList.add('show');
+  showSettings('ready-slot', { race: true });
+  $('ready-screen').querySelector('.card').scrollTop = 0;
+  $('ready-go').focus();
+}
+
+/** Off the setup page and onto the grid. */
+export function beginRace() {
+  $('ready-screen').classList.remove('show');
+  focused()?.blur();
+  client.screen = 'race';
+  snapCamera();
 }
 
 /** Is this an open race of the season: no points, and so no table to show after it? */
@@ -133,7 +154,7 @@ export function startTournamentRace() {
     saveCareer(c);
     client.tournament = run.t;
     client.drivers = eventDrivers(c);
-    client.league = LEAGUES[leagueOf(c.season)];
+    client.league = eventPay(c.season);
   }
   loadTrack(nextTrack(client.tournament));
   rebuildSoloRace();
@@ -180,7 +201,7 @@ function closeRace() {
   client.test = false;
   client.paused = false;
   client.resultsTimer = 0;
-  for (const id of ['standings-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
+  for (const id of ['standings-screen', 'ready-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
 }
 
 /** After a solo race, finished or quit: a career goes back to its hangar, practice to the main menu. */

@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+/** Photographs any machine there is, from its spec, for tools/pictures/shoot.mjs. */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { PodFactory } from '/src/client/podFactory.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+document.body.append(renderer.domElement);
+const SKY = 0xe9d3b4, scene = new THREE.Scene(); scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 40, 160);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x9a6a40, 0.7));
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.2); sun.position.set(12, 30, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb78f66, roughness: 1, envMapIntensity: 0.25 })); ground.receiveShadow = true; scene.add(ground);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 1000);
+let model = null, shown = null;
+function build(spec) {
+  const p = PodFactory.buildPod(spec, { textureSize: 1024 });
+  p.body.position.y = 1.25;
+  for (const e of p.engines) { e.exhaustMaterial.opacity = 0.2; for (const r of e.reverserPivots) r.visible = false; }
+  p.cockpit.position.y = -0.1;
+  p.updateLinks();
+  return p;
+}
+const under = (o, top) => { for (; o; o = o.parent) if (o === top) return true; return false; };
+/** from: the way the camera stands from what it looks at. part: 'cabin' or 'engine' for just that, else all of it. fit: air left round it. low: how far down the frame it sits. */
+window.shoot = (spec, { from, fov = 24, w, h, part = null, fit = 0.06, low = 0 }) => {
+  const key = JSON.stringify(spec);
+  if (shown !== key) { if (model) { scene.remove(model.root); model.dispose(); } model = build(spec); scene.add(model.root); shown = key; }
+  const only = part === 'cabin' ? model.cockpit : part === 'engine' ? model.engines[1].group : null;
+  model.engines.forEach((e) => { e.group.visible = !only || only === e.group; }); model.links.visible = !only; model.cockpit.visible = !only || only === model.cockpit;
+  model.root.updateMatrixWorld(true);
+  const corners = [], box = new THREE.Box3(), v = new THREE.Vector3();
+  model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible || m.material.blending === THREE.AdditiveBlending || (only && !under(m, only))) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) { const c = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); corners.push(c); box.expandByPoint(c); } });
+  const middle = box.getCenter(new THREE.Vector3()), far = box.getSize(v).length() * 2.1;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = fov; camera.updateProjectionMatrix();
+  camera.position.copy(middle).addScaledVector(new THREE.Vector3(...from).normalize(), far); camera.lookAt(middle);
+  for (let k = 0; k < 6; k++) {
+    camera.updateMatrixWorld(); let a = [9, 9], b = [-9, -9];
+    for (const c of corners) { v.copy(c).project(camera); a = [Math.min(a[0], v.x), Math.min(a[1], v.y)]; b = [Math.max(b[0], v.x), Math.max(b[1], v.y)]; }
+    const t = Math.tan(camera.fov * Math.PI / 360), d = new THREE.Vector3((a[0] + b[0]) / 2 * t * camera.aspect, ((a[1] + b[1]) / 2 + low) * t, -1).applyQuaternion(camera.quaternion);
+    camera.lookAt(d.add(camera.position)); camera.fov = Math.atan(t * Math.max(b[0] - a[0], b[1] - a[1]) / 2 * (1 + fit)) * 360 / Math.PI; camera.updateProjectionMatrix();
+  }
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/jpeg', 0.92);
+};
+window.ready = true;
+</script>

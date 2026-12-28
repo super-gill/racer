@@ -9,8 +9,8 @@
  * Once bought, what it looks like (its recipe) and its past are kept with the frame, whatever becomes of the lot.
  * Rules only, no browser.
  */
-import { SHOP_RESTOCK_RACES, priceAt, repairCost, rng } from './garage.js';
-import { addPod, intoBay, partsOf } from './podBays.js';
+import { SHOP_RESTOCK_RACES, partsOf, priceAt, repairCost, rng } from './garage.js';
+import { addPod, intoBay } from './podBays.js';
 import { KITBASHES } from './kitbash.js';
 import { mash, mashName } from './kitMash.js';
 import { RACERS, racerDef } from './racers.js';

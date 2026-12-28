@@ -14,6 +14,7 @@
 import { BODIES, ENGINES, TANKS, LEGENDARY } from './shapeCards.js';
 import { looksOf, engineLooks } from './makerLooks.js';
 import { PARTS, BASE_PARTS, applyParts } from './parts.js';
+import { rangeMetal } from './roadRange.js';
 
 /** The engine the cards are for. A bigger one has a bigger everything. */
 export const REFERENCE_ENGINE = { bodyRadius: 0.6, intakeRadius: 0.72, length: 5 };
@@ -32,14 +33,14 @@ const WEIGHS = { iron: 1.7, plate: 1.4, steel: 1, aluminium: 0.65, glass: 0.6, w
 const MADE_OF = {
   iron: ['roller', 'bell'],
   plate: ['garrison', 'casemate', 'deepcut', 'dumper', 'submarine', 'kettle'],
-  steel: ['scout', 'lorry', 'skip', 'backyard', 'pickup', 'combine', 'wheelhouse', 'towncar', 'zephyr', 'bathtub'],
+  steel: ['scout', 'lorry', 'skip', 'backyard', 'pickup', 'combine', 'wheelhouse', 'towncar', 'zephyr', 'bathtub', 'weekender'],
   aluminium: ['plain', 'caravan', 'hovercraft', 'chopper', 'airliner', 'trainer', 'coach', 'record', 'capsule', 'probe', 'barchetta', 'mole', 'champion', 'dart', 'comet', 'candle', 'heron', 'meridian'],
   glass: ['lab', 'torus', 'gyro'],
   wood: ['milkfloat', 'lifeboat', 'launch'],
-  carbon: ['vellani', 'needle', 'halo', 'citadel', 'manta', 'nightglass', 'stiletto', 'halberd', 'trapeze', 'swallow', 'swordfish', 'skimmer', 'corebit', 'sidecar', 'lantern'],
+  carbon: ['vellani', 'needle', 'halo', 'citadel', 'manta', 'nightglass', 'stiletto', 'halberd', 'trapeze', 'swallow', 'swordfish', 'skimmer', 'corebit', 'sidecar', 'lantern', 'concours'],
   linen: ['dragonfly', 'boxkite'],
 };
-const MATERIAL = Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material])));
+const MATERIAL = { ...Object.fromEntries(Object.entries(MADE_OF).flatMap(([material, bodies]) => bodies.map((body) => [body, material]))), ...rangeMetal() };
 
 const plate = (/** @type {number[]} */ [face, lee]) => FACE * face + LEE * lee;
 
