@@ -338,6 +338,10 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Low Tide** | The bed of a harbour, ninety years after the sea left. Quick bends in a rhythm, with heavy braking for the harbour mouth, the dry dock and the last bend, then a long run flat out along the old sea wall. A very wide road (half width 40) edged by a low stone quay, with no jumps, rocks or shortcuts, between stranded ferries, fishing boats and cranes. 4 laps, dry lap about 56 s; a dry race needs about three quarters of the tank. |
 | **Proving Ground** | Garrison's tank testing yard, and the place for elbows: five slow bends, one of them a hairpin called Tank Turn, with short straights between. Bare concrete (half width 32) edged with tank traps, so there is room for two lines through every bend, and nobody is going fast enough there for a knock to cost more than a dent. No jumps, rocks or shortcuts. 5 laps, dry lap about 34 s. |
 | **The Long Way Home** | The road from the chapel to the hotel on a warm evening, between stone walls, hedges and cypresses. Quick, flowing bends and nothing to brake hard for, so a heavy machine is hardly slower than a light one. Half width 38, no jumps, rocks or shortcuts. 3 laps, dry lap about 54 s. |
+| **Plinth Park** | The park the stewards laid out themselves, for the quickest machines: one of every size of bend, from a slow, tight one to a sweeper that is nearly flat out. It has grass to run wide on, between the white lines and the wall, but it is slower out there and the stones wear the engines. Grandstands and floodlights all the way round, and the first Redline Special on a plinth at the last bend. No jumps, rocks or shortcuts. 4 laps, dry lap about 53 s. |
+| **The Brothers** | Vellani's test track, built by two brothers who weren't speaking. One half is long, fast sweepers where you never lift; the other is a run of tight bends, left and right, where you never settle. Half width 32, red and white kerbs, the works at the start and the brothers' statues facing away from each other. No jumps, rocks or shortcuts. 3 laps, dry lap about 62 s. |
+| **Tully's Yard** | The farm where it all started: a wide dirt road (half width 40) between straw bales. Two jumps down the long field, each with a row of stones behind it, and a shortcut, **Through the Barn** (half width 16, covered), which saves about a second if you fit. Barns, silos, tractors and a windpump stand about. 3 laps, dry lap about 53 s. |
+| **The Meridian Road** | The long one: about 16 km of the old state highway a lap (half width 38), much of it flat out, between steel rails, telegraph poles, filling stations and parked trucks. It has a **pit lane** along the start (as at Wreckers Grounds), and nobody gets round on one tank without saving fuel the whole way: AI pilots stop once or twice. No jumps, rocks or shortcuts. 4 laps on 1.75 times the usual fuel, dry lap about 100 s, so a race takes over six minutes. |
 
 **Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
 
@@ -387,20 +391,21 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 
 ### 5.1.2.1 Sprint
 Our drag race. In a career some of the season's events are sprints. Otherwise it is under Practice on the main menu; in the LAN lobby pick a track starting "Sprint:".
-Four courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
+Five courses, each one run, point to point, six abreast on the grid, with a barrier at each end:
 
 | Sprint | Length | Tank | Normal AI | What it's like |
 |---|---|---|---|---|
 | **Salt Dash** | 3.5 km | 40% | 17 s | Dead straight, a painted lane each. All launch and red line: the engines give out before the fuel does. |
 | **Canyon Dash** | 6.7 km | 50% | 42 s | Down a bending canyon (half width 22), no lanes: everyone funnels onto the same line, and flat out is too fast for the bends. |
 | **Slag Run** | 7.8 km | 50% | 41 s | Fast sweepers with a lane each. About half the course is slag heat (engines heat 1.4x faster), with cool gaps between to spend the afterburner in. |
+| **Commuter Dash** | 5.4 km | 40% | 29 s | From the suburbs to the offices through the morning, half width 30 and no lanes: five quick bends, six abreast, and everybody wants the same bit of road. |
 | **Salt Flat Bolt** | 9 km | 60% | 46 s | The original: a lane each down the lake bed, a few gentle kinks. |
 
 - Everyone starts **part full** (fuel is weight, and on the longer ones it won't run the afterburner the whole way), so the race is about the engines: heat bonus without the red line, fuel map, and where to spend the afterburner.
 - The **finish line is a speed trap.** Your speed across it shows in the middle of the screen; the HUD shows distance to go, your top speed and your trap speed, and the results list everyone's trap and top speed. You win on time.
 - Past the finish both reversers deploy and the frame stops in the run-off.
 - AI pilots keep to their own lane, where there are lanes, and pull out only to pass. On the Canyon Dash they spread from the grid onto their racing line.
-- All four make up the Salt Week cup (section 5.1.2).
+- All but the Commuter Dash make up the Salt Week cup (section 5.1.2).
 
 ### 5.1.3 AI pilots and difficulty
 Pick how well the AI drives on the race setup page (Practice), under **AI pilots**: Easy, Normal (the default) or Hard. The pick is remembered. In a career your league sets it (section 5.8.3). In a LAN race it is picked in the lobby (section 3.4). Your own frame, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
@@ -737,10 +742,10 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, The Long Way Home, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
-| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash, Proving Ground | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval, Low Tide | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
-| Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, The Long Way Home, Salt Flat Bolt, Commuter Dash | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash, Proving Ground, Tully's Yard | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval, Low Tide, The Brothers | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds, Plinth Park, The Meridian Road | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
 - **A season** has a shape of its own in each league, and part of it is drawn afresh each year: which championships run, how many events of each kind, on which tracks and in what order. It is drawn once, when the season begins, and saved. Days pass only when you race an event or skip it. Between events, repair, shop and test as much as you like.
@@ -1257,7 +1262,7 @@ racer/
     storage.js            where saves go: the browser, or the desktop app's file
     transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
-    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, ferries, cranes, tanks, houses, trees. Any track can have any of them
+    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, ferries, cranes, tanks, houses, offices, barns, trees. Any track can have any of them
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Grounds)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
