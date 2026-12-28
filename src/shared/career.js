@@ -53,10 +53,11 @@ import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js
 import { entryFaults, entryProblems } from './entry.js';
 import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
-import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, withdraw, LEAGUES } from './season.js';
+import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, LEAGUES } from './season.js';
+import { canSign, clash, nextAt, nextEvent } from './calendar.js';
 import { CREWS, crewDef } from './crew.js';
 import { loadLot, openLot, turnLot } from './usedLot.js';
-import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed } from './deals.js';
+import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed, feePayer } from './deals.js';
 
 export const CAREER_VERSION = 3;       // 1 was the garage save (credits, parts and shop only), 2 was before hulls (oldSaves.js)
 /** Every race takes this much off every fitted part, however cleanly you drive. */
@@ -185,7 +186,7 @@ function payCosts(c) {
 /** What the crew will put on the tab in all: what coming third in every race and in the championship would pay. 0 at home. */
 export function tabLimit(c) {
   if (!isAway(c.season)) return 0;
-  const { tracks, prize } = eventInfo(c.season.calendar[c.season.at]);
+  const { tracks, prize } = eventInfo(nextEvent(c.season));
   return tracks.length * prizeFor(3, false, null, eventPay(c.season).win) + prize[2];
 }
 /** What you can spend on repairs and wages now: your credits, and at a championship what the crew will still put on the tab. */
@@ -219,9 +220,9 @@ function payTab(c, most) {
  * Starts the next season event, or carries on with the one under way. A new one takes its entry fee; what you can't
  * pay now comes out of what the event earns. A maker or a small sponsor may pay it for you.
  */
-export function enterEvent(c) {
+export function enterEvent(c, rand = Math.random) {
   if (c.season.run) return c.season.run;
-  const due = entryFee(c.season), fee = due && sponsorFee(c) ? 0 : due, paid = Math.min(fee, c.credits), run = startEvent(c.season);
+  const due = entryFee(c.season), fee = due && sponsorFee(c) ? 0 : due, paid = Math.min(fee, c.credits), run = startEvent(c.season, rand);
   c.credits -= paid;
   run.owes = fee - paid;
   return run;
@@ -359,16 +360,42 @@ export function settleCup(c, id, place, loaner = false) {
  */
 export function scoreLeagueRace(c, order, rand) {
   const { run } = c.season, pay = podiumBonus(c);
-  if (!isOpen(c.season.calendar[c.season.at])) noteRace(c, order.some((e) => e.key === YOU && e.dnf));
+  if (!isOpen(nextEvent(c.season))) noteRace(c, order.some((e) => e.key === YOU && e.dnf));
   const done = scoreSeasonRace(c.season, order, rand);
   return done && payEvent(c, done, pay, rand, run);
 }
 
-/** Lets the next season event go by. Returns the same as scoreLeagueRace. One your machine opened is only taken off the calendar, for later: null. */
+/**
+ * Lets the next season event go by. Returns the same as scoreLeagueRace. One you signed up for you pull out of (leaveEvent), and
+ * if there are others before it the calendar stays where it is: null. One your machine opened is only taken off it, for later: null too.
+ */
 export function skipLeagueEvent(c, rand) {
-  if (withdraw(c.season)) return null;
+  const s = c.season, event = nextEvent(s), at = nextAt(s), first = at === s.at || !event.in, how = event.in ? leaveEvent(c, event) : null;
+  if (!first || (event.special && how?.how === 'free')) return null;
   const pay = podiumBonus(c);
-  return payEvent(c, skipEvent(c.season, rand), pay, rand);
+  return payEvent(c, skipEvent(s, rand, at), pay, rand);
+}
+
+/* ---------- Signing up ---------- */
+
+/** What not turning up for an event would cost now: its entry fee, as far as you have it, unless somebody else pays those. */
+export const dnsCost = (c, event) => (feePayer(c, event) ? 0 : Math.min(c.credits, entryFee(c.season, event)));
+
+/** Pulls out of an event you signed up for. Too late, it is a DNS, and the entry fee is gone. { ok, how: 'free' | 'dns', cost, text }. */
+export function leaveEvent(c, event) {
+  const cost = dnsCost(c, event), how = pullOut(c.season, event), { name } = eventInfo(event);
+  if (!how) return { ok: false, how, cost: 0, text: 'You can\'t pull out of that now' };
+  if (how === 'free') return { ok: true, how, cost: 0, text: `You are out of the ${name}` };
+  c.credits -= cost;
+  return { ok: true, how, cost, text: `${name}: DNS${cost ? `, and the ${cost} cr entry fee is gone` : ''}` };
+}
+
+/** Signs you up for an event, and out of the one it clashes with. { ok, text }. */
+export function joinEvent(c, event) {
+  if (!canSign(c.season, event)) return { ok: false, text: 'You can\'t sign up for that now' };
+  const other = clash(c.season, event), left = other && leaveEvent(c, other);
+  signUp(c.season, event);
+  return { ok: true, text: `Signed up: ${eventInfo(event).name}${left ? `. ${left.text}` : ''}` };
 }
 
 /** One ranked event win in this many also brings a used part. */
@@ -548,14 +575,14 @@ export function specialTrouble(c, id) {
   if (!hasModel(c, def.opens)) return `You need ${keyTo(def)} to be let in.`;
   const state = specialState(c.season, id);
   if (state === 'done') return 'Raced this season. It is held again next season.';
-  return state === 'next' ? 'It is your next event.' : c.season.run ? 'Finish the event you are in first.' : null;
+  return state === 'in' ? 'You are signed up for it.' : c.season.run ? 'Finish the event you are in first.' : null;
 }
 
-/** Enters one: it goes on the calendar as your next event. { ok, text }. */
+/** Signs up for one: it goes on the calendar on the next weekend that is free. { ok, text, event }. */
 export function joinSpecial(c, id) {
-  const why = specialTrouble(c, id);
-  if (why || !enterSpecial(c.season, id)) return { ok: false, text: why ?? 'Not now' };
-  return { ok: true, text: `The ${specialDef(id).name} is your next event` };
+  const why = specialTrouble(c, id), event = why ? null : enterSpecial(c.season, id);
+  if (!event) return { ok: false, text: why ?? 'There is no weekend left for it this season' };
+  return { ok: true, text: `Signed up: ${specialDef(id).name}`, event };
 }
 
 /* ---------- Racing the legendary pods ---------- */

@@ -1301,7 +1301,7 @@ function calendarChecks() {
   const paid = Career.settleRace(c, { place: 1, out: false, win: 180, season: true, track: run.t.tracks[0], end: { engineL: 1, engineR: 1, cockpit: 1 } }, { shopSeed: 5 });
   const done = Career.scoreLeagueRace(c, order());
   check(!paid.held && c.credits === fee + 180 && done.open && done.place === 1 && done.points === 0 && done.season === null && !done.gift, 'an open race did not pay, or did more than that');
-  check(c.season.at === 1 && c.season.run === null && JSON.stringify(c.season.points) === JSON.stringify(points) && c.season.results[0].place === 1, 'an open race did not move the calendar on, or scored points');
+  check(c.season.at === c.season.results.length && c.season.results.slice(1).every((x) => x === null) && c.season.calendar[c.season.at].day > c.season.calendar[0].day && c.season.run === null && JSON.stringify(c.season.points) === JSON.stringify(points) && c.season.results[0].place === 1, 'an open race did not move the calendar on, or scored points');
   check(JSON.stringify(Career.sanitizeCareer(json(c))) === JSON.stringify(c), 'a season with an open race behind it does not load the same');
 
   // A season begun before v0.92 keeps its results, points and race under way, and gets the open races still ahead of it.
@@ -1347,8 +1347,8 @@ function seasonShapeChecks() {
       delete raw.calendar;
       const s = Season.sanitizeSeason(raw, rand), { calendar } = s, opens = calendar.filter(isOpen), ranked = calendar.filter((e) => e.track), held = calendar.flatMap((e) => e.cup ?? []);
       const within = (n, count) => (Array.isArray(count) ? n >= count[0] && n <= count[1] : n === count);
-      check(within(opens.length, season.opens) && within(ranked.length, season.ranked) && within(opens.filter((e) => isSprint(trackDef(e.open))).length, season.sprints), `${name}: a season has the wrong number of events (${JSON.stringify(calendar)})`);
-      check(isOpen(calendar[0]) && !isOpen(calendar.at(-1)) && calendar.every((e, k) => !e.cup || k === calendar.length - 1 || isOpen(calendar[k + 1])), `${name}: no open race at the start or after a championship, or one at the end`);
+      check(opens.length >= 2 * (Array.isArray(season.opens) ? season.opens[0] : season.opens) && within(ranked.length, season.ranked), `${name}: a season has the wrong number of events (${JSON.stringify(calendar)})`);
+      check(isOpen(calendar[0]) && !isOpen(calendar.at(-1)) && calendar.every((e, k) => !e.cup || k === calendar.length - 1 || calendar.slice(k + 1).find((x) => x.day > e.day + Season.eventInfo(e).tracks.length - 1).open), `${name}: no open race at the start or after a championship, or one at the end`);
       check(season.cups.every(({ of, chance }) => { const n = of.filter((id) => held.includes(id)).length; return n === 1 || (chance && n === 0); }) && season.cups.every(({ of, last }) => !last || of.includes(calendar.at(-1).cup)), `${name}: the wrong championships run (${held.join(', ')})`);
       check(!tracks.length || ranked.every((e) => [...tracks, ...season.borrows ?? []].includes(e.track)), `${name}: a ranked event is on another league's track`);
       check(JSON.stringify(Season.sanitizeSeason(json(s), rand)) === JSON.stringify(s), `${name}: loading a season draws it again`);
@@ -1411,7 +1411,7 @@ function seasonShapeChecks() {
   older.calendar = plainCalendar(0);
   delete older.elsewhere;
   const kept = Season.sanitizeSeason(older, rand);
-  check(JSON.stringify(kept.calendar) === JSON.stringify(older.calendar) && kept.elsewhere.slice(1).every((l) => l.length), 'a season under way from an older version was drawn again');
+  check(JSON.stringify(kept.calendar.map(({ day, ...e }) => e)) === JSON.stringify(older.calendar) && kept.calendar.every((e, i) => e.day > (kept.calendar[i - 1]?.day ?? -1)) && kept.elsewhere.slice(1).every((l) => l.length), 'a season under way from an older version was drawn again');
   older.calendar = plainCalendar(3);
   check(JSON.stringify(Season.sanitizeSeason(older, rand).calendar) !== JSON.stringify(older.calendar), 'another league\'s championships were let in');
   console.log(`Season shapes, events: ${shapes.join(', ')}. ${Season.TITLES.length} titles`);
@@ -1512,7 +1512,8 @@ function roadChecks() {
   check(!Career.packPod(lent, parkOne(lent)).ok, 'a spare pod came along on a parts deal');
 
   // The worst start there is: destroyed in the first race with nothing in the bank, and never better than 4th after it.
-  // Racing what the calendar has puts it right, whatever season was drawn: in about 22 races, and in 32 at most.
+  // Racing what the calendar has puts it right, whatever season was drawn: in about 29 races, and in 32 at most (23 and 32
+  // before the year had more open races, as the championships' prizes now come later).
   let bill = 0;
   const took = Array.from({ length: 40 }, () => {
     const w = Career.newCareer(3);
@@ -1528,7 +1529,7 @@ function roadChecks() {
     }
     return races;
   }).sort((x, y) => x - y), races = took[20];
-  check(races <= 25 && took.at(-1) <= 34, `the worst start took ${races} races to put right, and ${took.at(-1)} in the worst season for it`);
+  check(races <= 32 && took.at(-1) <= 34, `the worst start took ${races} races to put right, and ${took.at(-1)} in the worst season for it`);
   console.log(`On the road: a tab of ${LEAGUES.map((_, l) => { const k = atCup(l); Career.enterEvent(k); return Career.tabLimit(k); }).join(', ')} cr by league. The worst crash of a new career costs ${bill} cr, and 4th and 5th places in ${races} races of the calendar pay for it`);
   return errors.map((e) => `road: ${e}`);
 }

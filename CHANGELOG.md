@@ -5,6 +5,21 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.114.0] - 2026-12-28
+
+### Added
+- **The season is a year on a real calendar,** January to November. Turn the months and see every event on its days, or the full year at once. A championship takes a day for each race
+- **You sign up for what you want to race.** Events can fall on the same day, and you can only do one. Swap or pull out for free until a week before. After that it is a **DNS**: no points, and the entry fee is gone. The game always says so and asks first
+- **More races for money:** 29 to 40 events in a season, where there were 7 to 15. The championships and trials are the same as before
+- On a controller the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year
+
+### Changed
+- The season board has four pages instead of six: next race, calendar, standings and road cups
+- Road cups go on the calendar, on the next free weekend, when you sign up for one
+- The board in the hangar shows today's date and what is coming up
+
+A season under way keeps its events, results and points and gets dates. The extra races start with your next season.
+
 ## [0.113.0] - 2026-12-28
 
 ### Changed

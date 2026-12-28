@@ -31,6 +31,7 @@ import { SLOT_KEYS, PARTS, BASE_PARTS } from './parts.js';
 import { BRANDS, SPONSORS, sponsorDef } from './brands.js';
 import { addItem, defaultLook, fittedItem, isFreePart, spareItems, REPLACEMENT_COND } from './garage.js';
 import { LEAGUES, eventEntry, leagueOf, onRoad } from './season.js';
+import { nextEvent } from './calendar.js';
 import { crewDef, CREWS } from './crew.js';
 import { cupDef } from './cups.js';
 import { meetRule } from './entry.js';
@@ -145,9 +146,9 @@ export function paySponsors(c, how) {
 /* ---------- Bills somebody else pays ---------- */
 
 /** Who pays the entry fee of the season event that is next: a maker's or a small sponsor's name, or null for you. */
-export function feePayer(c) {
+export function feePayer(c, event = nextEvent(c.season)) {
   if (c.deal?.kind === 'cash' && MAKER_DEALS[c.deal.maker].cash === 'fees') return BRANDS[c.deal.maker].name;
-  const small = c.season.calendar[c.season.at].cup && c.sponsors.find((s) => sponsorDef(s.id).pays === 'fee');
+  const small = event.cup && c.sponsors.find((s) => sponsorDef(s.id).pays === 'fee');
   return small ? sponsorDef(small.id).name : null;
 }
 
@@ -168,7 +169,7 @@ export function billsPaid(c, crew, home) {
 
 /** The next championship this season that hasn't begun, or null. */
 function cupAhead({ calendar, at, run }) {
-  return calendar.find((e, i) => e.cup && (i > at || (i === at && !run)))?.cup ?? null;
+  return calendar.find((e, i) => e.cup && !e.dns && (i > at || (i === at && !run)))?.cup ?? null;
 }
 
 /** On the road there is nobody to sign with, or to hand anything back to. */
