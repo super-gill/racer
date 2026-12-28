@@ -1728,6 +1728,8 @@ const parts = {
         if (i || !(await page.locator('#hangar-panel [data-do="calgo"]').count())) await place('board');
         if (!i) await shot(`entry-${id}`);
         await click('#hangar-panel [data-do="calgo"]');
+        // Which races for money come before it is drawn with the season. If there are any, the calendar asks first.
+        if (await page.locator('#hangar-panel .cal-ask').count()) await click('#hangar-panel .cal-ask [data-do="calyes"]');
         await hidden('#hangar');
         await finish();
         await past('#standings-screen');
