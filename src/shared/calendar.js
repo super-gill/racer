@@ -131,7 +131,7 @@ export function nextAt({ calendar, at, run }) {
 }
 export const nextEvent = (s) => s.calendar[nextAt(s)];
 
-/** The next event that scores ranking points and can still be raced, or null. In the middle of an event it is the one after that: what is on at the same time goes by with it. */
+/** The next event that scores league points and can still be raced, or null. In the middle of an event it is the one after that: what is on at the same time goes by with it. */
 export function nextScoring({ calendar, at, run }) {
   const from = run ? lastDay(calendar[at]) + 1 : 0;
   return calendar.find((e, i) => i >= at && !e.open && !e.special && !e.dns && e.day >= from) ?? null;

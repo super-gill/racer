@@ -78,6 +78,9 @@ function lit() {
   return open.items.find((it) => it.id === was.id) ?? open.items[Math.min(was.at, open.items.length - 1)];
 }
 
+/** What Circle says where it closes the panel: it may lead back to where you came from. */
+let closing = 'Close';
+export function closesTo(label) { closing = label; }
 /** Everything is forgotten: a new career. */
 export function resetLists() { places.clear(); all = false; }
 /** Lights this one the next time its page is open. */
@@ -139,7 +142,7 @@ function litHtml() {
 function footHtml() {
   if (open?.ask) return `<span class="hint">${sign('main')}Choose</span>${button({ ...(open.ask.acts.at(-1) ?? { do: 'close' }), label: 'Back' }, 'back')}`;
   const it = lit();
-  const [main, second] = it?.acts ?? [], back = open?.back ?? { do: 'close', label: 'Close' };
+  const [main, second] = it?.acts ?? [], back = open?.back ?? { do: 'close', label: closing };
   return `${it?.value === undefined ? '' : `<span class="hint"><i class="sign">&#9666; &#9656;</i>Change</span>`}${main ? button(main, 'main') : ''}${second ? button(second, 'second') : ''}${it?.preview || open?.numbers ? button({ do: 'numbers', label: all ? 'Fewer numbers' : 'All the numbers' }, 'numbers') : ''}${button(back, 'back')}`;
 }
 

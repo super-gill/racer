@@ -198,7 +198,7 @@ export function celebrateSeason(season) {
   const show = seasonOccasion(season);
   if (!show) return;
   leaveHangar();
-  celebrate([show], () => garageSpec(loadCareer()), () => { client.screen = 'hangar'; enterHangar('season'); });
+  celebrate([show], () => garageSpec(loadCareer()), () => { client.screen = 'hangar'; enterHangar('board'); });
 }
 
 /** Is this an open race of the season: no points, and so no table to show after it? */
@@ -239,7 +239,7 @@ export function startTournament(cup) {
   startTournamentRace();
 }
 
-/** The career's next season event, or the one under way, from the season board. */
+/** The career's next season event, or the one under way, from the calendar. */
 export function startSeasonEvent(pod) {
   takePressed();                                   // the Enter that pressed Go
   client.careerPod = pod;
@@ -319,7 +319,7 @@ export function leaveRace() { if (careerPod()) goHangar(); else backToMenu(); }
 
 /** To the hangar, from the main menu or a career race. */
 export function goHangar() {
-  const from = client.season ? 'season' : client.challenge ? 'pods' : null;   // back to where the race was picked
+  const from = client.season ? 'board' : client.challenge ? 'pods' : null;   // back to where the race was picked
   const ended = closeRace();
   client.screen = 'hangar';
   $('title-screen').classList.remove('show');

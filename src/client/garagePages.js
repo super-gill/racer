@@ -59,11 +59,11 @@ export function fixItem(career) {
     details: () => ({ picture: podPicture(spec), says: podSummary(career), facts: [['Most worn', worn.slice(0, 3).map(({ label, item }) => `${label} ${percent(item.cond)}`).join(', ')]] }) }];
 }
 
-/** The line that picks what you fly: your own, or the loaner. kind: 'season' or 'test'. half: does its owner take half the prize? @returns {Item} */
-export function flyItem(career, pod, ready, { half = false, points = false } = {}) {
+/** The line that picks what you fly: your own, or the loaner. @returns {Item} */
+function flyItem(career, pod, ready) {
   const loaner = pod === 'loaner';
   return { id: 'fly', name: 'Fly', value: loaner ? 'The loaner' : 'Your frame', ...(ready ? { acts: [{ do: 'pod', id: loaner ? 'garage' : 'loaner', label: loaner ? 'Fly your frame' : 'Fly the loaner' }] } : { note: 'Yours can\'t enter as it is' }),
-    details: () => (loaner ? { picture: podPicture(LOANER_SPEC), name: 'The loaner', says: `The scrap dealer's frame. Its damage is free${half ? ', but he keeps half the prize' : ''}.${points ? ' Ranking points count in full.' : ''}`, facts: [['Frame rating', String(podRating(LOANER_SPEC))]] }
+    details: () => (loaner ? { picture: podPicture(LOANER_SPEC), name: 'The loaner', says: `The scrap dealer's frame. Its damage is free.`, facts: [['Frame rating', String(podRating(LOANER_SPEC))]] }
       : { picture: podPicture(garageSpec(career)), name: career.pod.name, says: podSummary(career) }) };
 }
 
