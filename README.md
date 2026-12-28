@@ -304,7 +304,7 @@ Then two laps against five slow rivals (AI level `school`: below Easy, no afterb
 
 ### 5.1 Race
 - 3 laps on a grid of 6, three rows of two. Solo: you plus 5 AI frames. LAN: up to 4 players plus AI to fill. Players start at the back.
-- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them, and all with air brakes), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
+- **Your frame:** Career races are always in your **garage frame** (the only one that earns credits, section 5.8.1). For Practice, pick it on the race setup page (Left / Right, or the list): any of the 12 presets, any of the 18 road machines as it is sold or in race trim (every step done, and the parts of its best trophy racer), one of 25 frames to try (five kitbashes, the eight prototypes and the twelve formula frames, all built to a rating of about 570, or as near as their shape lets them, and all with air brakes), or the free build you saved in the Frame Workshop with "Race this frame" (see section 10.3), which is Redline Special if you haven't saved one. The pick is remembered and carries over to the LAN lobby, where you can also pick your garage frame. "Race this frame" in the workshop picks the free build you saved for the lobby and practice. Each AI pilot races one of the original six presets.
 - **A frame's parts change how it handles** (see section 5.8): its hull, engines, intake, nozzle, fins and fuel tank among them. Walls and rocks meet every frame with the same collision shape; other frames meet it where it is drawn. Livery, compressor bulge and cockpit shape are looks only.
 - **Laps** count when you cross the chequered line under the gantry going forwards. Driving backwards over the line doesn't count.
 
@@ -1152,7 +1152,7 @@ racer/
     shapes.js             drag, weight and wall of air, worked out from what a frame looks like and is made of
     shapeCards.js         the shape of every cockpit, intake and tank, written by tools/shape-cards.mjs
     makerLooks.js         whose work each piece of a frame is, from its parts
-    tryOuts.js            prototypes, formula frames and kitbashes to pick in practice and the workshop
+    tryOuts.js            road machines, prototypes, formula frames and kitbashes to pick in practice and the workshop
     machines.js           who flies what in each league: kitbashes at the bottom, formula frames at the top
     rivalPods.js          the frames they fly: a ladder for each machine, written by tools/rival-pods.mjs
     replayTape.js         a race on tape: every frame's state 30 times a second, and what happened
