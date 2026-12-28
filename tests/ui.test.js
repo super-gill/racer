@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, engines scraping the ground, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
- * several pods and a race for a legendary one, a season event, a championship on the road, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, a championship on the road, the podium, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -140,7 +140,17 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
     }
     await shown('#results-screen');
   };
-  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish, setTo, line, use };
+  /** Enter, and again past the podium if there is one, until this is up. */
+  const past = async (sel) => {
+    await page.keyboard.press('Enter');
+    for (;;) {
+      await page.waitForFunction((s) => !!document.querySelector(`${s}.show, #podium-screen.show`), sel);
+      if (await page.locator(`${sel}.show`).count()) return;
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+    }
+  };
+  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish, setTo, line, use, past };
 }
 
 /**
@@ -330,6 +340,8 @@ const parts = {
     check('the results come up, with no prize in practice', (await text('#results-pay')).startsWith('Free play'), await text('#results-pay'));
     await page.keyboard.press('Enter');
     await hidden('#results-screen');
+    if (await page.locator('#podium-screen.show').count()) await page.keyboard.press('Enter');
+    await page.waitForFunction(() => __dev.race.phase === 'countdown');
     await page.keyboard.press('p'); await shown('#pause-screen');
     await page.keyboard.press('q');
     await menuPage('home');
@@ -1020,7 +1032,7 @@ const parts = {
 
   /** The tutorial, as someone new on the keyboard: every step of the lesson, the race after it, and round the hangar. */
   async lesson(browser, errors) {
-    const { page, go, text, shown, hidden, click, menuPage, career, ready, finish } = await open(browser, '', errors, { fresh: true });
+    const { page, go, text, shown, hidden, click, menuPage, career, ready, finish, past } = await open(browser, '', errors, { fresh: true });
     check('someone new is offered the lesson first', await page.evaluate(() => document.activeElement.id === 'menu-lesson'));
     await page.keyboard.press('Enter');
     await menuPage('lesson');
@@ -1078,8 +1090,7 @@ const parts = {
     await page.evaluate(() => { __dev.pods.find((p) => p.human).autodrive = true; });
     await finish();
     check('it earns nothing', (await text('#results-pay')).includes('Your first race is done'), await text('#results-pay'));
-    await page.keyboard.press('Enter');
-    await shown('#hangar-tour');
+    await past('#hangar-tour');
     check('then the hangar, with nothing touched in the career', (await career()).record.races === 0);
     for (let i = 0; i < 6; i++) await page.keyboard.press('Enter');
     check('the tour ends on the season board', (await text('#hangar-tour h2')) === 'Your first event' && (await text('#hangar-panel h1')).startsWith('Season'), await text('#hangar-tour h2'));
@@ -1101,15 +1112,14 @@ const parts = {
   },
 
   async cup(browser, errors) {
-    const { page, text, shown, hidden, click, ready, finish } = await open(browser, '?autodrive', errors);
+    const { page, text, shown, hidden, click, ready, finish, past } = await open(browser, '?autodrive', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="cup"]');
     await click('#setup-start');
     await hidden('#title-screen');
     await ready();
     await finish();
-    await page.keyboard.press('Enter');
-    await shown('#standings-screen');
+    await past('#standings-screen');
     check('a cup race is scored', await page.locator('#standings-table tr').count() >= 6, await text('#standings-summary'));
     check('and the next one is offered', (await text('#standings-prompt')).includes('race 2 of'));
     await page.keyboard.press('Enter');
@@ -1162,7 +1172,7 @@ const parts = {
   },
 
   async career(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use, past } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
@@ -1254,8 +1264,7 @@ const parts = {
     await hidden('#hangar');
     await finish();
     check('a test run pays nothing', (await text('#results-pay')).includes('no prize') && (await career()).credits === shopped.credits);
-    await page.keyboard.press('Enter');
-    await shown('#hangar');
+    await past('#hangar');
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="sponsors"]').click());
     await click('#hangar-panel [data-do="stick"]');
@@ -1274,8 +1283,7 @@ const parts = {
     const paid = await career();
     check('an open race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
     check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
-    await page.keyboard.press('Enter');
-    await shown('#hangar');
+    await past('#hangar');
     const opened = await career();
     check('and goes back to the hangar, scoring nothing and moving the calendar on', opened.season.at === 1 && !opened.season.points.you, JSON.stringify(opened.season.results));
 
@@ -1288,8 +1296,7 @@ const parts = {
     await page.keyboard.press('r');
     check('a season race cannot be restarted', await page.evaluate(() => __dev.race.phase !== 'countdown'));
     await finish();
-    await page.keyboard.press('Enter');
-    await shown('#standings-screen');
+    await past('#standings-screen');
     const s = (await career()).season;
     check('a season race is scored in the career', s.at > 0 || s.run?.t.round > 0, await text('#standings-summary'));
 
@@ -1330,8 +1337,7 @@ const parts = {
     await click('[data-do="seasongo"]');
     await hidden('#hangar');
     await finish();
-    await page.keyboard.press('Enter');
-    await shown('#standings-screen');
+    await past('#standings-screen');
     await page.keyboard.press('Escape');
     await shown('#hangar');
     const { run } = (await career()).season;
@@ -1348,7 +1354,7 @@ const parts = {
 
   /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */
   async road(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use, past } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     await shown('#hangar');
@@ -1387,8 +1393,7 @@ const parts = {
     const had = (await career()).credits;
     await finish();
     check('the prize is held until the championship is over', (await career()).credits === had, await text('#results-pay'));
-    await page.keyboard.press('Enter');
-    await shown('#standings-screen');
+    await past('#standings-screen');
     await page.keyboard.press('Enter');
     await shown('#hangar');
     const tags = () => page.evaluate(() => [...document.querySelectorAll('#hangar-tags .place')].map((t) => /** @type {any} */ (t).dataset.tag).join());
@@ -1454,8 +1459,7 @@ const parts = {
       await click('#hangar-panel [data-do="seasongo"]');
       await hidden('#hangar');
       await finish();
-      await page.keyboard.press('Enter');
-      await shown('#standings-screen');
+      await past('#standings-screen');
       if (i === rounds - 1) { await shot('paid'); check('the end of it lists the winnings and the tab', /winnings/i.test(await text('#standings-pay')) && /tab/i.test(await text('#standings-pay')), await text('#standings-pay')); }
       await page.keyboard.press('Enter');
       await shown('#hangar');
@@ -1466,7 +1470,7 @@ const parts = {
 
   /** A road machine all the way: bought, raced as it was sold, made into a racer a step at a time, and raced as a GT. ROAD_SHOT=path saves pictures. */
   async showroom(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use, past } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     const cups = async () => { await place('season'); await click('#hangar-panel [data-do="page"][data-id="special"]'); };
@@ -1508,8 +1512,7 @@ const parts = {
         await click('#hangar-panel [data-do="seasongo"]');
         await hidden('#hangar');
         await finish();
-        await page.keyboard.press('Enter');
-        await shown('#standings-screen');
+        await past('#standings-screen');
         if (i === rounds - 1) await shot(`paid-${id}`);
         await page.keyboard.press('Enter');
         await shown('#hangar');
@@ -1685,7 +1688,7 @@ const parts = {
   },
 
   async pods(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, ready, finish, line, use } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish, line, use, past } = await open(browser, '?menu=hangar&autodrive', errors);
     const openPods = async (tab) => {
       await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="pods"]').click());
       await click(`#hangar-panel [data-do="podtab"][data-id="${tab}"]`);
@@ -1769,8 +1772,7 @@ const parts = {
     await page.evaluate(() => { __dev.fastForward(5); const it = __dev.pods.find((p) => !p.human); it.fuel = 0; it.vx = it.vy = 0; });
     await finish();
     check('beating it wins it', (await text('#results-pay')).includes('Bath Night is yours'), await text('#results-pay'));
-    await page.keyboard.press('Enter');
-    await shown('#hangar');
+    await past('#hangar');
     const won = await career();
     check('and it is parked with the others, with no prize money', won.parked.some((p) => p.body === 'bathtub') && won.credits === gaveUp.credits - 400);
     await openPods('yours');
@@ -1780,9 +1782,107 @@ const parts = {
     check('its paint cannot be changed', (await text('#hangar-panel')).includes('keeps its own paint') && await page.locator('#hangar-panel input[type="color"]').count() === 0);
   },
 
+  /** The podium: after a race, after a championship, and going up a league, left with a controller. PODIUM_SHOT=path saves pictures. */
+  async podium(browser, errors) {
+    const { page, go, text, shown, hidden, career, finish, toast } = await open(browser, '?solo&autodrive', errors);
+    const CROSS = 0, CIRCLE = 1;
+    const onPad = async () => { const { press } = await madeUpPad(page); await toast('Controller found'); return press; };
+    /** Puts you just short of the line on the last lap, so that you win however the race was going. */
+    const win = async () => {
+      if (await page.locator('#ready-screen.show').count()) { await page.evaluate(() => document.getElementById('ready-go').click()); await hidden('#ready-screen'); }
+      await page.evaluate(async () => {
+        const t = await import(new URL('shared/track.js', document.baseURI).href);
+        __dev.fastForward(8);
+        const me = __dev.pods.find((p) => p.human), short = 10;      // samples before the line
+        const at = t.wrapIndex(t.startIndex + t.raceLaps * t.lapSamples - short), p = t.track.pts[at];
+        Object.assign(me, {
+          x: p.x, y: p.y, z: 0, heading: p.angle, vx: Math.cos(p.angle) * 80, vy: Math.sin(p.angle) * 80, angVel: 0,
+          route: 0, trackIndex: at, routeIndex: at, progress: t.raceLaps * t.lapSamples - short, highestLine: t.raceLaps - 1,
+        });
+      });
+      await finish();
+      await page.waitForTimeout(1300);             // a moment's grace: Circle may have been a driving button
+    };
+    let press = await onPad();
+    await press(13);                                // in your hands, so its buttons are the ones named
+    await win();
+    check('the results say the podium is next', (await text('#results-prompt')).startsWith('Cross: the podium'), await text('#results-prompt'));
+    await press(CROSS); await shown('#podium-screen');
+    check('a race you win has a podium', (await text('#podium-title')) === 'You win' && (await text('#podium-keys')) === 'Cross: carry on', await text('#podium-title'));
+    await press(CROSS); await hidden('#podium-screen');
+    check('and one press of Cross leaves it, for another race', await page.evaluate(() => __dev.race.phase === 'countdown' && __dev.race.time < 5));
+    await win();
+    await press(CIRCLE); await shown('#title-screen');
+    check('Circle on the results goes past it', !await page.locator('#podium-screen.show').count());
+
+    // The last race of the season, with the league all but won. It is a championship's in every league but some seasons of the first.
+    const lastRace = async (title) => {
+      await page.evaluate(async (name) => {
+        const [C, S, store] = await Promise.all(['shared/career.js', 'shared/season.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+        const c = C.newCareer(3), [yard, territory] = c.season.leagues;
+        [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+        delete c.season.calendar;
+        const c2 = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
+        while (c2.season.at < c2.season.calendar.length - 1) C.skipLeagueEvent(c2);
+        c2.season.points.you = 5000;
+        if (S.eventInfo(c2.season.calendar[c2.season.at]).name !== name) throw new Error('the season ends on something else');
+        const run = C.enterEvent(c2);
+        for (let i = 0; i < run.t.tracks.length - 1; i++) C.scoreLeagueRace(c2, [{ key: 'you', name: 'You', human: true, dnf: null }, ...S.rivals(c2.season).map((r) => ({ key: r.id, name: r.name, human: false, dnf: null }))]);
+        store.saveCareer(c2);
+      }, title);
+      await go('?menu=hangar&autodrive');
+      await shown('#hangar');
+      press = await onPad();
+      await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
+    };
+    const shot = async (name) => { if (process.env.PODIUM_SHOT) await page.screenshot({ path: `${process.env.PODIUM_SHOT}-${name}.png` }); };
+    await lastRace('Canyon Cup');
+    await page.evaluate(() => document.querySelector('#hangar-panel [data-do="seasongo"]').click());
+    await hidden('#hangar');
+    await win();
+    await press(CIRCLE); await shown('#podium-screen');
+    check('the end of a championship has its own, whichever button you press', (await text('#podium-title')) === 'Canyon Champion', await text('#podium-title'));
+    await shot('cup');
+    await press(CROSS);
+    await page.waitForFunction(() => document.getElementById('podium-title').textContent.startsWith('Welcome'));
+    check('then you are welcomed to the next league', (await text('#podium-title')) === 'Welcome to the Homeworld Championship' && (await text('#podium-line')).startsWith('Territory Champion'), await text('#podium-line'));
+    await shot('up');
+    await press(CIRCLE); await hidden('#podium-screen'); await shown('#standings-screen');
+    check('then come the standings and what it paid', (await text('#standings-pay')).includes('Invited up'));
+    await press(CROSS); await shown('#hangar');
+    check('and the hangar, a league up', (await career()).season.leagues[2].includes('you'));
+
+    // The same season, with its last race left out, and then given up part way.
+    for (const quit of [false, true]) {
+      await lastRace('Canyon Cup');
+      if (quit) {
+        await page.evaluate(() => document.querySelector('#hangar-panel [data-do="seasongo"]').click());
+        await hidden('#hangar');
+        await page.evaluate(() => { document.getElementById('ready-go').click(); });
+        await hidden('#ready-screen');
+        await page.evaluate(() => __dev.fastForward(8));
+        await page.keyboard.press('p'); await shown('#pause-screen');
+        await page.keyboard.press('q');
+      } else {
+        await page.evaluate(async () => {
+          const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer();
+          c.season.run = null;
+          store.saveCareer(c);
+        });
+        await go('?menu=hangar');
+        await shown('#hangar');
+        press = await onPad();
+        await page.evaluate(() => { for (const at of ['#hangar-tags [data-tag="season"]', '#hangar-panel [data-do="skip"]', '#hangar-panel [data-do="skipyes"]']) document.querySelector(at).click(); });
+      }
+      await shown('#podium-screen');
+      check(`going up is celebrated ${quit ? 'when you retire from the last race' : 'when you skip the last race'}`, (await text('#podium-title')).startsWith('Welcome to the Homeworld'));
+      await press(CROSS); await hidden('#podium-screen'); await shown('#hangar');
+    }
+  },
+
   async coast(browser, errors) {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
-    const { page, text, shown, hidden, click, career, ready } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, text, shown, hidden, click, career, ready, past } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await skipOpens({ career, click });
@@ -1805,8 +1905,7 @@ const parts = {
     const row = await text('#results-table tr:first-child');
     check('coasting over the line first on an empty tank is a win', row.startsWith('1. You') && !row.includes('Out'), row);
     check('with the prize for 1st', (await text('#results-pay')).includes('for 1st'), await text('#results-pay'));
-    await page.keyboard.press('Enter');
-    await shown('#standings-screen');
+    await past('#standings-screen');
     const after = await career();
     check('and the win in the career record', after.record.wins === before.record.wins + 1, `${after.record.wins} wins`);
     // The first event is a single ranked race, or the first round of a championship.

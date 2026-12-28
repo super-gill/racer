@@ -323,3 +323,14 @@ body.replaying.replay-clean #replay-bar { display: none; }
 #replay-time { min-width: 11.5em; text-align: center; }
 #replay-speed { min-width: 3em; text-align: center; }
 #replay-keys { margin-top: 7px; font-size: 11px; color: var(--hud-dim); }
+
+/* The podium (celebration.js): a title and one line over the picture, and the way on along the bottom. */
+#podium-screen { position: fixed; inset: 0; display: none; cursor: pointer; font-family: var(--mono); color: #fff2dc; text-align: center; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+#podium-screen.show { display: block; }
+#podium-screen::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: #000; opacity: 0; animation: podium-up 0.7s ease-out; }
+@keyframes podium-up { from { opacity: 1; } }
+.podium-words { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 24px 62px; background: linear-gradient(transparent, rgba(10, 6, 3, 0.85) 60%); }
+#podium-title { margin: 0; font-size: clamp(24px, 3.7vw, 54px); font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hud-fg); }
+#podium-line { margin-top: 6px; font-size: clamp(15px, 1.8vw, 22px); }
+#podium-keys { position: absolute; left: 0; right: 0; bottom: 22px; color: var(--hud-dim); font-size: 15px; letter-spacing: 0.12em; }
+body:has(#podium-screen.show) :is(.hud, #minimap) { display: none !important; }   /* over the display each of them sets for itself */

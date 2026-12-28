@@ -14,7 +14,7 @@
  * you packed, the workbench and the two boards (ROAD_PLACES), and nothing else.
  *
  * The career itself is in shared/career.js and garage.js. soloRace.js runs the races: this calls
- * handlers.seasonRace(pod), handlers.testRun(trackId, pod), handlers.challenge(legend) and handlers.leave().
+ * handlers.seasonRace(pod), handlers.testRun(trackId, pod), handlers.challenge(legend), handlers.seasonOver(season) and handlers.leave().
  */
 import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '../shared/parts.js';
 import { withShape } from '../shared/shapes.js';
@@ -797,6 +797,7 @@ const actions = {
     const { season, deal, open } = done;
     changed({ ok: true, text: [season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : open ? 'Skipped' : 'Skipped: the league raced without you', ...deal].join('. ').replaceAll('..', '.') });
     $('hangar-panel').scrollTop = 0;
+    if (season) handlers.seasonOver(season);
   },
   sethome: (id) => { setHome(career, id); state.track = null; changed({ ok: true, text: `${trackDef(id).name} is home` }); focusFirst(); },
   tracks: () => { state.choosing = true; renderPanel(); focusFirst(); },
