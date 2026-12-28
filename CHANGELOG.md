@@ -5,7 +5,7 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.111.0] - 2026-12-28
+## [0.113.0] - 2026-12-28
 
 ### Changed
 - **The computer, the junk yard and your frames are lists now.** One line for each thing on the left, and only the lit one written out on the right: a big picture, the frame rating before and after, and the best and worst of what it would do. Every line is one press on a controller. Before, a page of engines had 45 buttons and nearly 1,200 words on it
@@ -18,6 +18,28 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 
 ### Fixed
 - Pictures of parts and frames are sharp at any size
+
+## [0.112.0] - 2026-12-28
+
+### Added
+- **A podium.** Finish a race in the top three and Enter on the results takes you to it: the three pilots on the steps, their machines behind them, the winner's trophy, a grandstand and confetti
+- **The end of a championship** has a podium of its own, for the final standings, wherever you finished. Win it and there are fireworks
+- **Going up a league** is celebrated, with your machine alone on the stage, and so is winning your league. That goes for a season that ends because you skipped or retired from its last race too
+- Beating a legendary frame puts you on the stage with it
+- One press of Enter or Esc (Cross or Circle) leaves any of them. Esc on the results of a single race goes past its podium
+
+## [0.111.0] - 2026-12-28
+
+### Added
+- **Four new tracks,** in practice, single races and the career. All of them are wide, with room to pass and no jumps, rocks or shortcuts:
+  - **Standby Field** (Yard League). An old airfield on standby for a sea that never came back: wide runways and three slow bends between parked airliners, hangars and a control tower
+  - **The Long Way Home** (Yard League). The road from the chapel to the hotel on a warm evening: quick, flowing bends between hedges and cypresses, with nothing to brake hard for
+  - **Proving Ground** (Territory Series). Garrison's tank testing yard: five slow bends, short straights, and nobody gets round without leaning on somebody
+  - **Low Tide** (Homeworld Championship). The bed of a harbour ninety years after the sea left: quick bends between stranded ferries, heavy braking for the dry dock, and flat out home along the old sea wall
+- Tracks can have landmarks beside the road and runway markings on it, set in the track's own data
+
+### Fixed
+- The ground no longer shows through the road in the far distance
 
 ## [0.109.1] - 2026-12-28
 

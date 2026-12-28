@@ -280,12 +280,12 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only): resume, start again, leave, and the settings, a line each: controls, layout and camera, with the rest behind **More settings**. It is the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu. On the results, Esc goes back to where the race was picked |
+| P / Esc | Pause (solo only): resume, start again, leave, and the settings, a line each: controls, layout and camera, with the rest behind **More settings**. It is the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu. On the results, Esc goes back to where the race was picked, past the podium |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
 | R | Restart race (solo only) |
-| Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
+| Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: the podium if you are on it (section 5.1.5), then race again |
 | Esc | Menu: back a page |
 
 ### 4.4 Slide catch
@@ -334,6 +334,10 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Smelter Ring** | The heat race: round the old smelters in a wide canyon (half width 28), so the bends are easy and the engines are the test. Four slag heat stretches at 1.5x, and six **furnace vents** (section 5.1.1.1) across half the road each: go round a blast, or take the short way with cool engines. 4 laps, dry lap about 44 s. |
 | **Rockfall Pass** | The hazard race: a desert pass (half width 27) with four **rock gardens** lying across the racing line, six spots under loose cliffs where **rocks fall** (section 5.1.1.1), and three jumps with rubble behind each. There is a clean way past everything, and it costs a little time. 3 laps, dry lap about 61 s. |
 | **Badlands Marathon** | The long haul in the open: an open course (like Wreckers Grounds) with no pits, more than twice as long as the Basin and about 160 units wide wall to wall. A dry river bed to jump twice a lap, off any of five ramps, four rock gardens, a spire in the road here and there, 14 gates, and **the Notch**, a gap in the cliffs where rocks come down. 4 laps of about 2 minutes on 2.5 times the usual fuel, all of it on board at the start: a dry race needs about 80% of it, and full afterburner runs dry in the second lap. |
+| **Standby Field** | An old airfield, on standby for a sea that never came back, and the friendliest place to race: a very wide road (half width 34) round the old runways, edged by low concrete with oil drums on it. Two long straights, three slow bends and a quick kink, with room for two lines through each, so places change hands far more often than anywhere else. No jumps, rocks or shortcuts. Parked airliners, hangars and a control tower tell you where you are. 4 laps, dry lap about 34 s. |
+| **Low Tide** | The bed of a harbour, ninety years after the sea left. Quick bends in a rhythm, with heavy braking for the harbour mouth, the dry dock and the last bend, then a long run flat out along the old sea wall. A very wide road (half width 40) edged by a low stone quay, with no jumps, rocks or shortcuts, between stranded ferries, fishing boats and cranes. 4 laps, dry lap about 56 s; a dry race needs about three quarters of the tank. |
+| **Proving Ground** | Garrison's tank testing yard, and the place for elbows: five slow bends, one of them a hairpin called Tank Turn, with short straights between. Bare concrete (half width 32) edged with tank traps, so there is room for two lines through every bend, and nobody is going fast enough there for a knock to cost more than a dent. No jumps, rocks or shortcuts. 5 laps, dry lap about 34 s. |
+| **The Long Way Home** | The road from the chapel to the hotel on a warm evening, between stone walls, hedges and cypresses. Quick, flowing bends and nothing to brake hard for, so a heavy machine is hardly slower than a light one. Half width 38, no jumps, rocks or shortcuts. 3 laps, dry lap about 54 s. |
 
 **Reversed tracks.** Nine tracks can also be raced the other way round, under names of their own. Everything stands where it stood, but a jump's ramp is on the far side of its rubble or crack, and you meet everything from the other side.
 
@@ -349,7 +353,7 @@ Pick the track on the menu's race setup page (Practice, Single race) (in a caree
 | **Dry River Grounds** | Badlands Marathon | Nothing |
 | **Switchback Dash** | Canyon Dash | Wide at the new start, and a longer run past the last bend to the finish |
 
-The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end.
+The others would be the same race again: Crossroads and Leapfrog are symmetrical, Mirror Lake is flat out either way, Salt Dash is a straight line, and Salt Flat Bolt and Slag Run have the same gentle bends from either end. The new ones from Standby Field on haven't been turned round yet.
 
 To turn round another one, add a `reversed(...)` entry to `src/shared/tracks.js` with a name, a blurb and a lap time; `src/shared/reverse.js` does the rest. A third argument changes whatever doesn't work backwards. `node tests/sim.test.js reversed` checks that it is still the same place.
 
@@ -378,7 +382,7 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A frame that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
-- Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
+- Solo: after the results (and the podium, section 5.1.5), Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
 - In a career championship the final top three also win its prize (half if any race was in the loaner). Damage carries over between the races, and you repair it in the road garage (section 5.8.3). If your frame is destroyed, the rest of the cup is in your spare frame or the loaner, unless you fix everything on your frame first.
 
 ### 5.1.2.1 Sprint
@@ -456,6 +460,17 @@ Every solo race is recorded, from the countdown to when you leave the results (o
 **Ground** is a small camera lying beside the road just where the frame is about to pass, moved on each time it has gone by. Close up through a wide lens the frames look their biggest. With a longer lens it lies further off.
 
 The trackside cameras are placed by the game from the shape of the track, so a new track needs no work. A replay is a recording of what the frames did, not of what the pilots pressed, so it is always exact. Smoke, sparks and the way wreckage tumbles are made up afresh each time. A replay is gone once the next race starts, and the flying lesson and LAN races have none.
+
+### 5.1.5 Podiums and celebrations
+
+| When | What you see |
+|---|---|
+| A race you finish in the top three (practice, career or a cup) | The podium: three pilots, their machines, the winner's trophy |
+| The last race of a championship or cup | The podium of its final standings, wherever you came. Fireworks if you won |
+| The season ends and you go up a league, or win yours | You alone on the stage, under the new league's name, with the most fireworks |
+| You beat a legendary frame | You on the stage with it |
+
+They come between the results and the standings. Enter or Esc (Cross or Circle), or a click, leaves each one, and Esc on the results goes past the podium of a single race. Test runs, LAN races and a season that takes you down have none. Who stands where is worked out in `src/shared/occasions.js` from results that are settled already, `src/client/celebration.js` is the screen, and `src/client/podiumScene.js` draws it, with the ground and sky of the track you are on.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -704,9 +719,9 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
 | League (ranks) | Its trials are at | Championships | Bonus for winning it |
 |---|---|---|---|
-| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
-| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
-| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
+| Yard League (60 to 49) | Desert Grounds, Gully Grounds, Crossroads Stadium, Standby Field, The Long Way Home, Salt Flat Bolt | Scrap Derby; Surplus Series in about half of the seasons | 500 cr |
+| Territory Series (48 to 37) | Salt Flats Grounds, Crustbreak Grounds, Foundry Grounds, Tailings Grounds, Salt Dash, Canyon Dash, Switchback Dash, Proving Ground | Canyon Cup, Dash Trophy; Prospectors' Double and Gorge and Salt take turns | 1,000 cr |
+| Homeworld Championship (36 to 25) | Leapfrog Stadium, Slag Run, Smelter Ring, Backdraft Grounds, Mirror Lake Oval, Low Tide | Salt Week; Furnace Cup and Stadium Series take turns | 2,000 cr |
 | Sector Tour (24 to 13) | Wreckers Grounds, Rattler Grounds, Rockfall Pass, Landslide Grounds, Mesa Loop, Smuggler's Grounds, Badlands Marathon, Dry River Grounds | Iron Cup, Basin Endurance; Rockhopper Trophy in about 6 seasons of 10 | 3,500 cr |
 | Grand Circuit (12 to 1) | Everything is open | Long Road, Grand Championship | 6,000 cr |
 
@@ -1166,6 +1181,7 @@ racer/
     brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a frame must meet to be let into a career race
+    occasions.js          what there is to celebrate, and who stands on the podium
     season.js             the career's seasons: leagues, ranking, calendar, what a championship is owed, going up and down, titles
     kitbash.js            frames bolted together from the workshops' pieces: which pieces, where
     kitPieces.js          the same pieces by maker, for machines nobody designed, and the recipes such machines are saved as
@@ -1197,6 +1213,8 @@ racer/
     workshopPad.js        the workshop on a controller
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
+    celebration.js        the podium's screen: what is shown after a race, a championship or a season, and leaving it
+    podiumScene.js        the podium in 3D: machines, pilots, crowd, confetti, fireworks
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the frames
     tracksideCamera.js    the replay's cameras that stand still: trackside and on the ground
     replayLens.js         the lens of the replay's cameras
@@ -1206,6 +1224,7 @@ racer/
     storage.js            where saves go: the browser, or the desktop app's file
     transfer.js           the page that hands a browser career to the desktop app
     scene.js              renderer, lights, world for the loaded track (ground, track, walls, scenery, gantry)
+    landmarks.js          what stands beside a track, to tell you where you are: airliners, hangars, ferries, cranes, tanks, houses, trees. Any track can have any of them
     trackMarks.js         lamps, arrow boards and painted rocks on a dark track (Foundry Grounds)
     hazardView.js         draws the rock gardens, falling rocks and furnace vents
     effects.js            particles and scorch marks
@@ -1273,6 +1292,7 @@ racer/
     workshop.js           the Free build workshop page
     careerStore.js        keeps the career in the browser; the garage frame and the loaner
   tests/sim.test.js       headless race test
+  tests/podium.test.js    who stands on the podium, and when there is one
   tests/lan.test.js       LAN race room test
   tests/app.test.js       the desktop app
   tests/ui.test.js        the screens in a real browser (section 7.8)

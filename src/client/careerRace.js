@@ -119,15 +119,16 @@ addEventListener('pagehide', () => { client.replay?.leave(); settleAbandoned(); 
 /**
  * Leaving a season race that has started, by quitting or closing the page: it counts. Out part way, you
  * retire from it with no points; the others score as they stand. Before the start nothing is lost.
+ * Returns what scoreSeason does.
  */
 export function settleSeasonRace() {
-  if (!client.season || client.scored || client.screen !== 'race' || race.phase === 'countdown') return;
+  if (!client.season || client.scored || client.screen !== 'race' || race.phase === 'countdown') return null;
   const order = standings();
   if (client.localPod.active) {
     client.localPod.dnf = 'Retired';
     order.push(...order.splice(order.indexOf(client.localPod), 1));
   }
-  scoreSeason(order);
+  return scoreSeason(order);
 }
 
 /** Scores a season race in the career save. Returns what the event came to if that was its last race, or null. */
@@ -146,6 +147,9 @@ export function scoreSeason(order) {
 export const tableRows = (order) => order.map((pod) => ({
   key: pod === client.localPod ? SOLO_KEY : pod.ai.id ?? `ai:${pod.name}`, name: pod.name, human: pod === client.localPod, dnf: pod.dnf,
 }));
+
+/** The same for the podium (shared/occasions.js), with each one's machine. */
+export const podiumOrder = (order) => tableRows(order).map((row, i) => ({ ...row, mine: row.human, guest: !!order[i].ai.guest, spec: order[i].spec }));
 
 /** What a finished season event brought you: points, prize money, a title, and where the season stands or ended. */
 export function eventLines({ cup, special, place, points, prize, purse, loaner, fee, tab, title, season, gift, deal }) {

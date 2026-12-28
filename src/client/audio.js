@@ -161,6 +161,53 @@ export const audio = {
       osc.stop(at + 0.13);
     }
   },
+  /** A crowd: a roar that settles into a murmur, with whistles in it. Returns what stops it. */
+  cheer(strength) {
+    if (!this.ctx || this.muted) return () => {};
+    const ctx = this.ctx, t = ctx.currentTime, seconds = 3;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), out = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    // Voices sit in a few bands, each swelling in its own time.
+    for (const [tone, level, swell] of [[480, 0.5, 0.31], [950, 0.35, 0.47], [1900, 0.12, 0.73]]) {
+      const band = ctx.createBiquadFilter(), gain = ctx.createGain(), wave = ctx.createOscillator(), depth = ctx.createGain();
+      band.type = 'bandpass';
+      band.frequency.value = tone;
+      band.Q.value = 1.1;
+      gain.gain.value = level;
+      wave.frequency.value = swell;
+      depth.gain.value = level * 0.35;
+      wave.connect(depth).connect(gain.gain);
+      src.connect(band).connect(gain).connect(out);
+      wave.start();
+      src.addEventListener('ended', () => wave.stop());
+    }
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(0.42 * strength, t + 0.7);
+    out.gain.setTargetAtTime(0.13 * strength, t + 3.5, 2.5);
+    out.connect(ctx.destination);
+    src.start();
+    for (let i = 0; i < 5; i++) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), at = t + 0.5 + 4 * Math.random(), pitch = 1900 + 900 * Math.random();
+      osc.frequency.setValueAtTime(pitch, at);
+      osc.frequency.linearRampToValueAtTime(pitch * 1.35, at + 0.25);
+      osc.frequency.linearRampToValueAtTime(pitch * 0.9, at + 0.5);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.012 * strength, at + 0.06);
+      gain.gain.linearRampToValueAtTime(0, at + 0.5);
+      osc.connect(gain).connect(out);
+      osc.start(at);
+      osc.stop(at + 0.55);
+    }
+    return () => {
+      const now = ctx.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setTargetAtTime(0, now, 0.15);
+      src.stop(now + 1);
+    };
+  },
   /** seconds and tone (Hz): shorter and lower for a cough than for a crash. */
   bang(strength, seconds = 0.6, tone = 700) {
     if (!this.ctx || this.muted) return;
