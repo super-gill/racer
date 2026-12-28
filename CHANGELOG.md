@@ -5,12 +5,23 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.119.0] - 2026-12-28
+## [0.120.0] - 2026-12-28
 
 ### Changed
-- **The wall of air is gone.** Drag used to switch on hard at one speed, so a frame on the afterburner shot up to its top speed and stuck there. Now the air gets thicker bit by bit all the way up, and a frame runs out of breath instead: the afterburner takes about twice as long to give you everything, and tails off slower when you let go. Top speed on dry thrust hardly moves; on the afterburner most frames get a little more
+- **The wall of air is gone.** Drag used to switch on hard at one speed, so a frame on the afterburner shot up to its top speed and stuck there. Now the air gets thicker bit by bit all the way up, and a frame runs out of breath instead: the afterburner takes nearly twice as long to give you everything, and tails off slower when you let go. Top speed on dry thrust hardly moves; on the afterburner most frames get a little more
 - Bulky frames still fall behind league by league, as before: they are in thick air sooner. Cards and comparisons say where the air gets thick
-- Frame ratings are fitted again, and rivals' frames are chosen again to match. Lap times on 0.118 and before don't compare exactly: a frame alone is mostly within 1.5% of what it was, either way
+- Frame ratings are fitted again, and rivals' frames are chosen again to match. Lap times on 0.119 and before don't compare exactly: a frame alone is mostly within 1.5% of what it was, either way
+
+## [0.119.0] - 2026-12-28
+
+### Added
+- **Five new tracks**, which makes 33:
+  - **Commuter Dash** (Yard League), a sprint from the suburbs to the office in half a minute, with no lanes
+  - **Tully's Yard** (Territory Series), a farm with straw bales for walls, two jumps and a shortcut through the barn
+  - **The Brothers** (Homeworld Championship), half of it flat out and half of it never straight
+  - **Plinth Park** (Sector Tour), one of every size of bend, with grandstands all the way round
+  - **The Meridian Road** (Sector Tour), four long laps of the old highway, with a pit lane. Nobody does it flat out on one tank
+- Straw bales, steel rails and low kerbs as walls, and offices, barns, silos, tractors, billboards, trucks, telegraph poles and more beside the road, for any track to use
 
 ## [0.118.0] - 2026-12-28
 

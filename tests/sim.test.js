@@ -1694,12 +1694,12 @@ function buildChecks() {
   if (!ratesOn(strong).every((step, i, all) => !i || Math.min(...step) > Math.max(...all[i - 1]) + 5)) errors.push(`on the best parts the hulls aren't a step apart by shape (${ratesOn(strong).map((step) => step.join(' ')).join(' / ')})`);
   if (!(spread(strong) > 2 * spread(modest))) errors.push(`the hulls are ${spread(modest)} points apart on modest parts and ${spread(strong)} on the best`);
   // It never switches on: flat out on the afterburner, a little more speed costs a little more push, not several times as much
-  // as it does on dry thrust. (A drag that starts at one speed had it at more than 4 times, and felt like code saying no.)
+  // as it does on dry thrust. (A drag that starts at one speed had it at up to 6 times, and felt like code saying no.)
   for (const hull of ['faithful', 'redline', 'stiletto']) {
     const build = podBuild(fit({ ...strong, hull })), T = TUNING_DEFAULTS;
     const push = (v) => v * (T.linearDrag + T.quadDrag * v + thickAirDrag(build, v, T)), steep = (v) => push(v + 0.5) - push(v - 0.5);
     const dry = topSpeed(build), lit = topSpeed({ ...build, thrust: build.thrust * T.afterburnerThrust });
-    if (!(steep(lit) < 2.5 * steep(dry))) errors.push(`the ${hull} hits a wall on the afterburner: drag climbs ${(steep(lit) / steep(dry)).toFixed(1)} times as steeply as on dry thrust`);
+    if (!(steep(lit) < 2 * steep(dry))) errors.push(`the ${hull} hits a wall on the afterburner: drag climbs ${(steep(lit) / steep(dry)).toFixed(1)} times as steeply as on dry thrust`);
   }
   // Intakes, nozzles, hulls and fuel tanks each trade one thing for another.
   const statOf = (parts) => podStats(fit(parts));
@@ -3317,7 +3317,9 @@ function openCourseChecks() {
     }
   }
   check(overlaps === 0, `walls clear of the rest of the course (${overlaps} overlaps)`);
-  check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
+  // A stadium with a grass edge (Plinth Park) is rough beside the course too, but it has no open country and no gates.
+  const country = gates.length > 0;
+  if (country) check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
 
   /** A pod on a straight bit, at a lateral offset, at speed, flat out for some seconds. */
   const straight = clearStraight();
@@ -3355,9 +3357,11 @@ function openCourseChecks() {
     const events = drainEvents().filter((e) => e.type === 'gate').length;
     return { pod, events };
   };
-  const through = pastGate((gate.lo + gate.hi) / 2), missed = pastGate(gate.hi + 15);
-  check(through.events === 0 && through.pod.penalty === 0, 'through the gate: no penalty');
-  check(missed.events === 1 && missed.pod.penalty > 0 && missed.pod.gatesMissed === 1, `round the gate: missed, engines held back (${missed.pod.penalty.toFixed(1)} s left)`);
+  if (country) {
+    const through = pastGate((gate.lo + gate.hi) / 2), missed = pastGate(gate.hi + 15);
+    check(through.events === 0 && through.pod.penalty === 0, 'through the gate: no penalty');
+    check(missed.events === 1 && missed.pod.penalty > 0 && missed.pod.gatesMissed === 1, `round the gate: missed, engines held back (${missed.pod.penalty.toFixed(1)} s left)`);
+  }
 
   // The ravine shortcut is quicker for good drivers on their racing line.
   for (const s of shortcuts.filter((r) => !r.pit)) {

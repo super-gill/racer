@@ -811,6 +811,33 @@ function hedges(places, h) {
   }
 }
 
+/** The edge of a farm: a low bank with bales of straw along the top. */
+const buildBales = (route, options = {}) => buildBarriers(route, { ...options, h: 1.1, topped: strawBales });
+function strawBales(places, h) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(3.5, 1.7, 1.9), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), places.length);
+  const shades = [0xd9bb62, 0xcfae55, 0xe2c874].map((c) => new THREE.Color(c));
+  places.forEach((d, k) => { mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, h + 0.85, d.z), q.setFromAxisAngle(up, -d.angle + Math.sin(k * 7.3) * 0.12), one)); mesh.setColorAt(k, shades[k * 5 % 3]); });
+  mesh.castShadow = true;
+  add(mesh);
+}
+
+/** The edge of a highway: a low kerb and a steel rail on posts, with a reflector on every fourth. */
+const buildRails = (route, options = {}) => buildBarriers(route, { ...options, h: 0.7, topped: guardRail });
+function guardRail(places, h) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const rows = [
+    [places, new THREE.BoxGeometry(4.2, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0xc9ccca, metalness: 0.45, roughness: 0.45 }), h + 1.3],
+    [places.filter((_, k) => k % 2 === 0), new THREE.BoxGeometry(0.35, 1.7, 0.6), new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 0.8 }), h + 0.85],
+    [places.filter((_, k) => k % 8 === 0), new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshBasicMaterial({ color: 0xff9a3c }), h + 2.1],
+  ];
+  for (const [list, shape, material, y] of rows) {
+    const mesh = new THREE.InstancedMesh(shape, material, list.length);
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    add(mesh);
+  }
+}
+
 /** The edge of the tank yard: concrete, with the old tank traps standing on it. */
 const buildTraps = (route, options = {}) => buildBarriers(route, { ...options, h: 1.5, topped: tankTraps });
 function tankTraps(places, h) {
@@ -1314,7 +1341,7 @@ export function ensureWorld() {
   }
   buildCrust();
   buildJunctions();
-  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps, hedge: buildHedges }[look.walls] ?? buildCanyonWalls;
+  const walls = { berm: buildBerms, stadium: buildBarriers, drums: buildDrums, quay: buildQuay, traps: buildTraps, hedge: buildHedges, bales: buildBales, rails: buildRails, kerbs: buildBarriers }[look.walls] ?? buildCanyonWalls;
   // The pit lane is walled with low concrete, and so is the main track where it runs beside the pit lane,
   // so the pits can be seen from the track. Everything else gets the track's own walls.
   const byPits = (i, side) => {

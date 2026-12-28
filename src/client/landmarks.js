@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { track, wallAt, wrapIndex, N } from '../shared/track.js';
 
-const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, olive: 0x6b6f47, khaki: 0x9a8f66, leaf: 0x3f5a3c, plaster: 0xe6cfa6, tile: 0xa8533a, lit: 0xffd98a, concrete: 0xa9a59b, old: 0xb3ab93 };
+const PAINT = { white: 0xeeeae0, grey: 0x9a9c9b, dark: 0x3b3d3f, glass: 0x26343c, rust: 0x8a4a2c, red: 0xb8392a, blue: 0x2f5d86, yellow: 0xd9a52e, green: 0x4f7458, cloth: 0xe7dcc3, olive: 0x6b6f47, khaki: 0x9a8f66, leaf: 0x3f5a3c, plaster: 0xe6cfa6, tile: 0xa8533a, lit: 0xffd98a, straw: 0xd9bb62, concrete: 0xa9a59b, old: 0xb3ab93 };
 /** Tail and stripe colours of the airlines that left their machines here, and the stripes on the tents. */
 const LIVERIES = ['red', 'blue', 'yellow', 'green'];
 
@@ -271,12 +271,177 @@ function cypresses(p, { count = 8, gap = 16 }) {
   }
 }
 
+/** An office block, `high` floors of it, with some of them in early. */
+function offices(p, { high = 9, livery = 0 }) {
+  const tall = high * 5 + 3;
+  p.box('concrete', [24, tall, 24], [0, tall / 2, 0]);
+  for (let f = 0; f < high; f++) {
+    const y = 6 + f * 5;
+    p.box('glass', [24.6, 2.6, 20], [0, y, 0]);
+    p.box('glass', [20, 2.6, 24.6], [0, y, 0]);
+    for (const s of [-1, 1]) { const k = (f * 5 + livery * 3 + s) % 4; p.box('lit', [0.4, 2.6, 4.6], [s * 12.4, y, (k - 1.5) * 5]); p.box('lit', [4.6, 2.6, 0.4], [(1.5 - k) * 5, y, s * 12.4]); }
+  }
+  p.box(LIVERIES[livery % LIVERIES.length], [26, 2, 26], [0, tall + 1, 0]);
+  p.box('grey', [8, 4, 8], [-4, tall + 4, 3]);
+}
+
+/** A hoarding facing +x, its poster nothing but colour and a machine going by. */
+function billboard(p, { livery = 0 }) {
+  const [paint, other] = [livery, livery + 2].map((k) => LIVERIES[k % LIVERIES.length]);
+  for (const z of [-8, 8]) p.box('rust', [0.8, 9, 0.8], [-0.6, 4.5, z]);
+  p.box('white', [0.8, 12, 26], [0, 14, 0]);
+  p.box(paint, [0.4, 10.6, 24.6], [0.4, 14, 0]);
+  p.box(other, [0.4, 2.2, 24.6], [0.6, 10.4, 0]);
+  for (const z of [-5.6, -2.6]) p.put('white', new THREE.CylinderGeometry(0.9, 0.9, 7, 8).rotateX(Math.PI / 2), [0.9, 15 - z * 0.4, z + 4]);
+  p.put('dark', new THREE.SphereGeometry(1.5, 8, 6), [0.9, 14.6, -6]);
+}
+
+/** Two engines and a cockpit on their cables, on the ground, nose to +x. size: 1 is about life size. */
+function machine(p, paint, [x, y, z], size = 1) {
+  const k = size;
+  for (const s of [-1, 1]) {
+    p.rod(paint, 1.2 * k, 1.35 * k, 7 * k, [x + 4 * k, y, z + s * 3.4 * k], true, 10);
+    p.rod('dark', 0.9 * k, 1.1 * k, 1.4 * k, [x - 0.2 * k, y, z + s * 3.4 * k], true, 10);
+    p.put('dark', new THREE.CylinderGeometry(0.12 * k, 0.12 * k, 7.4 * k, 5).rotateZ(Math.PI / 2).rotateY(s * 0.42), [x - 4 * k, y, z + s * 1.7 * k]);
+  }
+  p.rod('yellow', 0.15 * k, 0.15 * k, 5 * k, [x + 4 * k, y, z], false, 5);
+  p.put(paint, new THREE.SphereGeometry(1.4 * k, 10, 7).scale(2.2, 0.85, 1), [x - 8 * k, y, z]);
+  p.put('glass', new THREE.SphereGeometry(0.8 * k, 8, 6), [x - 8 * k, y + 1 * k, z]);
+}
+
+/** The first of a long line, larger than life on a stone plinth, nose to +x. */
+function plinth(p) {
+  p.box('concrete', [34, 2, 22], [0, 1, 0]);
+  p.box('concrete', [30, 2, 18], [0, 3, 0]);
+  p.box('white', [26, 9, 13], [0, 8.5, 0]);
+  p.box('yellow', [8, 3, 13.4], [0, 8.5, 0]);
+  p.box('white', [28, 1.4, 15], [0, 13.7, 0]);
+  p.rod('dark', 0.8, 0.8, 5, [6, 16.5, 0], false, 8);
+  p.rod('dark', 0.8, 0.8, 5, [-9, 16.5, 0], false, 8);
+  machine(p, 'red', [3, 20, 0], 1.6);
+}
+
+/** A row of flags on their poles along x. */
+function flags(p, { count = 8, gap = 11 }) {
+  for (let k = 0; k < count; k++) {
+    const x = (k - (count - 1) / 2) * gap;
+    p.rod('white', 0.25, 0.18, 18, [x, 9, 0], false, 5);
+    p.box(k % 5 === 4 ? 'white' : LIVERIES[k % 5], [6.5, 4, 0.2], [x + 3.4, 15.6, 0]);
+  }
+}
+
+/** A maker's works with a saw-tooth roof, its long side along x. */
+function works(p, { livery = 0 }) {
+  p.box('plaster', [70, 12, 34], [0, 6, 0]);
+  p.box(LIVERIES[livery % LIVERIES.length], [70.6, 2.4, 34.6], [0, 10.4, 0]);
+  for (let k = 0; k < 5; k++) {
+    const saw = new THREE.Shape([[0, 0], [0, 7], [14, 0]].map(([a, b]) => new THREE.Vector2(a, b)));
+    p.put('tile', new THREE.ExtrudeGeometry(saw, { depth: 34, bevelEnabled: false }), [-35 + k * 14, 12, -17]);
+    p.box('glass', [0.4, 5, 32], [-35.2 + k * 14, 15.2, 0]);
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) p.box('glass', [6, 4, 0.4], [-27 + k * 11, 5, s * 17.1]);
+  p.rod('tile', 2, 1.5, 32, [30, 16, -10], false, 10);
+}
+
+/** Two brothers in stone, back to back and not speaking. */
+function brothers(p) {
+  p.box('concrete', [16, 6, 12], [0, 3, 0]);
+  p.box('white', [14, 2, 10], [0, 7, 0]);
+  for (const s of [-1, 1]) {
+    for (const z of [-1.1, 1.1]) p.box('white', [1.8, 8, 1.7], [s * 2.4, 12, z]);
+    p.box('white', [2.8, 8, 5], [s * 2.4, 20, 0]);
+    p.box('white', [1.6, 1.7, 7], [s * 4.1, 21, 0]);                // arms folded
+    p.put('white', new THREE.SphereGeometry(1.7, 9, 7), [s * 2.8, 26, 0], [0, 0, 0]);
+    p.rod('white', 2.4, 2.4, 0.4, [s * 2.8, 27.2, 0], false, 9);
+  }
+}
+
+/** A red barn, its doors open at the +x end. */
+function barn(p, { livery = 0 }) {
+  p.box(livery % 2 ? 'rust' : 'red', [34, 13, 22], [0, 6.5, 0]);
+  roof(p, 'grey', [37, 9, 25], [0, 13, 0]);
+  p.box('dark', [0.6, 10, 10], [17.1, 5, 0]);
+  for (const s of [-1, 1]) p.box('white', [0.8, 10.4, 5.4], [17.3, 5.2, s * 8]);
+  p.box('white', [0.8, 1, 11], [17.4, 10.6, 0]);
+}
+
+/** Two grain silos side by side. */
+function silo(p) {
+  for (const [z, high] of [[-6.5, 26], [6.5, 21]]) {
+    p.rod('grey', 5.6, 5.6, high, [0, high / 2, z], false, 12);
+    p.put('white', new THREE.SphereGeometry(5.7, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), [0, high, z]);
+    p.box('dark', [0.4, high, 1.4], [5.6, high / 2, z]);
+  }
+}
+
+/** Round bales left out in a field, in a loose row along x. */
+function bales(p, { count = 7 }) {
+  for (let k = 0; k < count; k++) p.put('straw', new THREE.CylinderGeometry(2.6, 2.6, 4.4, 10).rotateX(Math.PI / 2), [(k - (count - 1) / 2) * 13, 2.5, Math.sin(k * 2.7) * 5], [0, k * 1.9, 0]);
+}
+
+/** A tractor nobody has moved for a while. */
+function tractor(p, { livery = 3 }) {
+  const paint = LIVERIES[livery % LIVERIES.length];
+  p.box(paint, [8, 3, 3], [2, 4, 0]);
+  p.box(paint, [4.4, 1, 6], [-3, 5.4, 0]);
+  p.box('glass', [3.6, 3.2, 3.6], [-3, 7.4, 0]);
+  p.box(paint, [4.4, 0.6, 4.6], [-3, 9.3, 0]);
+  p.rod('dark', 0.3, 0.3, 4, [4, 7, 0], false, 6);
+  for (const s of [-1, 1]) {
+    p.put('dark', new THREE.CylinderGeometry(3, 3, 1.6, 12).rotateX(Math.PI / 2), [-3.4, 3, s * 3.2]);
+    p.put('dark', new THREE.CylinderGeometry(1.7, 1.7, 1.1, 10).rotateX(Math.PI / 2), [4.6, 1.7, s * 2.4]);
+  }
+}
+
+/** A wind pump on a lattice tower, facing +x. */
+function windpump(p) {
+  for (const a of [-1, 1]) for (const b of [-1, 1]) p.put('grey', new THREE.CylinderGeometry(0.2, 0.3, 26.4, 5).rotateX(-b * 0.13).rotateZ(a * 0.13), [a * 1.9, 13, b * 1.9]);
+  for (const y of [6, 12, 18]) p.box('grey', [6.4 - y * 0.24, 0.3, 6.4 - y * 0.24], [0, y, 0]);
+  for (let k = 0; k < 10; k++) p.put(k % 2 ? 'white' : 'red', new THREE.BoxGeometry(0.2, 5, 1.7).translate(0, 4, 0), [1.4, 27, 0], [k * Math.PI / 5, 0, 0]);
+  p.box('red', [6, 2.6, 0.2], [-4.6, 27, 0]);
+  p.rod('concrete', 4.5, 4.5, 3, [0, 1.5, 9], false, 12);
+}
+
+/** Telegraph poles along x, `count` of them, with the wires between. */
+function poles(p, { count = 8, gap = 44 }) {
+  const end = (count - 1) / 2 * gap;
+  for (let x = -end; x <= end; x += gap) { p.rod('rust', 0.5, 0.4, 19, [x, 9.5, 0], false, 6); p.box('rust', [0.5, 0.5, 7], [x, 17, 0]); }
+  for (const z of [-3, 0, 3]) p.box('dark', [end * 2, 0.12, 0.12], [0, 17.4, z]);
+}
+
+/** A fuel stop, its pumps under a canopy, its long side along x. */
+function station(p, { livery = 0 }) {
+  const paint = LIVERIES[livery % LIVERIES.length];
+  p.box('white', [26, 8, 12], [-4, 4, 12]);
+  p.box('glass', [20, 4, 0.5], [-4, 4, 5.9]);
+  p.box(paint, [40, 2, 20], [0, 12, -6]);
+  p.box('white', [40.4, 0.7, 20.4], [0, 11.6, -6]);
+  for (const x of [-14, 14]) { p.box('white', [1.2, 11, 1.2], [x, 5.5, -6]); for (const s of [-1, 1]) p.box(paint, [2, 4, 1.6], [x + s * 3.6, 2, -6]); }
+  p.rod('grey', 0.6, 0.6, 26, [26, 13, -8], false, 6);
+  p.rod(paint, 5, 5, 1.4, [26, 27, -8], false, 6);
+}
+
+/** The farm truck that won, on a slab by the road where it happened, nose to +x. */
+function truck(p) {
+  p.box('concrete', [40, 3, 18], [0, 1.5, 0]);
+  p.box('white', [42, 0.6, 20], [0, 3.3, 0]);
+  p.box('green', [8, 7, 8], [6, 9.5, 0]);
+  p.box('glass', [8.4, 2.6, 7], [6.2, 10.8, 0]);
+  p.box('green', [6, 4, 7], [13, 8, 0]);
+  p.box('rust', [16, 1, 9], [-6, 7, 0]);
+  for (const s of [-1, 1]) p.box('rust', [16, 3, 0.5], [-6, 9, s * 4.3]);
+  for (const x of [-10, -5, 0]) p.put('straw', new THREE.BoxGeometry(4.4, 3.4, 7), [x, 9.2, 0]);
+  for (const s of [-1, 1]) for (const x of [-9, 11]) p.put('dark', new THREE.CylinderGeometry(2.1, 2.1, 1.4, 12).rotateX(Math.PI / 2), [x, 5.6, s * 4.4]);
+}
+
 /** Every kind there is. What a kind takes besides its place is in its own function. */
-export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall, tank, watchtower, bunker, targets, chapel, hotel, villa, cypresses };
+export const KINDS = { airliner, tower, hangar, windsock, tents, slab, ferry, boat, crane, lighthouse, containers, seawall, tank, watchtower, bunker, targets, chapel, hotel, villa, cypresses,
+  offices, billboard, plinth, flags, works, brothers, barn, silo, bales, tractor, windpump, poles, station, truck };
 
 /** Where one stands: { x, z, angle }. at: lap fraction. out: how far its middle is outside the wall on that side. turn: degrees from the way the road runs. */
 export function placeOf({ at, side, out, turn = 0 }) {
-  const i = wrapIndex(Math.round(at * N)), p = track.pts[i], off = side * (wallAt(track, i, side) + out);
+  // A point to point track has no lap to wrap round, so its far end is the last sample. Turned round, a mark keeps its place.
+  const i = wrapIndex(Math.round(at * (track.closed ? N : N - 1))), p = track.pts[i], off = side * (wallAt(track, i, side) + out);
   return { x: p.x + p.nx * off, z: p.y + p.ny * off, angle: p.angle + turn * Math.PI / 180 };
 }
 
