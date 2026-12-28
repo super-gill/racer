@@ -233,6 +233,7 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'pods') openPods(slot ?? undefined);
   showOnStand();
   if (panel === 'mail' && slot === INBOX) readMail();
+  else if (panel === 'mail' && slot === 'makers') openSite('makers');       // you came to buy: the messages can wait
   else if (panel === 'mail') { if (!slot && waiting(career).length) readMail(); else openSite(slot ? 'index' : 'makers', slot ?? ''); }
   if (panel === 'slot') lightNext(`parts:${slot ?? ''}`, item ?? 'on');
   if (!state.panel || !panel) takeDetour(null);
@@ -423,7 +424,7 @@ const actions = {
   msgterms: (id) => { openPanel('sponsors'); openSponsors('makers'); lightNext('sponsors:makers', `${id}:cash`); renderPanel(); preview(null); },
   joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) { state.page = 'calendar'; openCalendar(career, result.event); } changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
-  podsale: () => openPanel('mail'),
+  podsale: () => openPanel('mail', 'makers'),
   putback: () => changed(restore(career, career.pod.id), true),
   skipyes: () => {
     const event = nextEvent(career.season), { name } = eventInfo(event), dns = isLate(career.season, event), done = skipLeagueEvent(career);

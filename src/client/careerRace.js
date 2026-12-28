@@ -11,8 +11,8 @@ import { savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { fixCost } from '../shared/garage.js';
 import { settleRace, settleChallenge, legendGuest, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
-import { rivals, racedIn, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
-import { nextEvent } from '../shared/calendar.js';
+import { rivals, racedIn, eventEntry, titleOf, standingOf, wonTitles, isOpen, LEAGUES } from '../shared/season.js';
+import { nextEvent, nextScoring } from '../shared/calendar.js';
 import { isCallout } from '../shared/callouts.js';
 import { LEGENDS } from '../shared/legends.js';
 import { cupDef, isCupId } from '../shared/cups.js';
@@ -21,6 +21,7 @@ import { racerDef } from '../shared/racers.js';
 import { flyHarder } from '../shared/raceDay.js';
 import { $, showLines, ordinal } from './dom.js';
 import { settleQualifying } from './raceDay.js';
+import { shortName, whenText } from './eventWords.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 
 /** Season event: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
@@ -61,6 +62,7 @@ export function payRace(out) {
   const event = client.season ? nextEvent(c.season) : null, duel = event?.duel ? event : null;
   const lines = duel ? stakeLines(duel, place, out, c.credits) : [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when it is all over' : ''}. `
     + `${held ? `That makes ${c.season.run.purse} cr so far.` : `You have ${c.credits} cr.`} ${held ? '' : restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
+  if (event && isOpen(event)) lines.push(noPointsLine(c.season));
   if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the frames page.`);
   if (sponsors) lines.push(...sponsorLines(sponsors));
   lines.push(...costLines(costs, fee, tab));
@@ -71,6 +73,12 @@ export function payRace(out) {
   }
   showLines(el, lines);
   toast(duel ? (out ? 'Out of it' : place === 1 ? `The ${2 * duel.stake} cr is yours` : `You lose the ${duel.stake} cr`) : held ? `${prize} cr won` : `+${prize} cr`);
+}
+
+/** After a race for money: that it moved nobody in the league, and what will. */
+function noPointsLine(s) {
+  const next = nextScoring(s);
+  return `A race for money: no league points for anyone.${next ? ` Next that scores: ${shortName(next)}, ${whenText(s, next)}.` : ''}`;
 }
 
 /** How a showdown came out for you. The money changes hands as it is scored (career.js payEvent), so it isn't in credits yet. */

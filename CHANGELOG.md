@@ -17,6 +17,11 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 ### Fixed
 - A showdown on the same day as another event ran out without a word when you raced that one. Now you are told first that your answer would be no
 
+## [0.121.1] - 2026-12-28
+
+### Changed
+- **It is clear which races score league points.** The setup page before a race of your season says whether it does. After a race for money, the results say that nobody scored, and which event that scores comes next, with its date
+
 ## [0.121.0] - 2026-12-28
 
 ### Changed

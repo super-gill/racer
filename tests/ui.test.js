@@ -1305,9 +1305,12 @@ const parts = {
     check('a season starts with an open race, which says it scores nothing', /No league points: money only/.test(await text('#hangar-panel')));
     await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
+    await shown('#ready-screen');
+    check('the setup page says that it scores no points', (await text('#ready-kind')).includes('no league points'), await text('#ready-kind'));
     await finish();
     const paid = await career();
     check('an open race pays and is recorded', paid.credits > shopped.credits && paid.record.races === 1, await text('#results-pay'));
+    check('and says that it scored no points, and what will', /no league points for anyone\. Next that scores: .+, .*\d/.test(await text('#results-pay')), await text('#results-pay'));
     check('and counts towards the sponsor\'s contract', paid.sponsors[0].races === 5);
     await past('#hangar');
     const opened = await career();
@@ -1317,6 +1320,8 @@ const parts = {
     await skipOpens({ career, click });
     await click('#hangar-panel [data-do="calgo"]');
     await hidden('#hangar');
+    await shown('#ready-screen');
+    check('and that one with points scores them', (await text('#ready-kind')).includes('Scores league points'), await text('#ready-kind'));
     await ready();
     await page.evaluate(() => __dev.fastForward(8));
     await page.keyboard.press('r');

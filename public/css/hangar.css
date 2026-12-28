@@ -303,6 +303,7 @@
 /* Every place at once, without scrolling: its lines close up on a small screen. */
 .list-page[data-key="goto"] .list-rows { display: flex; flex-direction: column; }
 #hangar .list-page[data-key="goto"] .list-row { flex: 0 1 auto; min-height: 34px; }
+#hangar.has-mail .list-page[data-key="goto"] .list-rows { padding-top: 4px; padding-bottom: 4px; }
 /* A page for every part is a long row of them. */
 @media (max-width: 1450px) { #hangar .list-top .menu-tabs:has(button:nth-child(9)) button { padding: 0 9px; font-size: 15px; } }
 @media (max-width: 1250px) { #hangar .list-top .menu-tabs:has(button:nth-child(9)) button { padding: 0 6px; font-size: 13px; } }
