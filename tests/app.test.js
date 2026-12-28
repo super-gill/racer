@@ -71,7 +71,7 @@ try {
   // Closing the window in the middle of a season race: it still counts (the last save happens as the page goes).
   await page.keyboard.press('Escape');
   await hangar(page);
-  await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="season"]')).click());
+  await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="board"]')).click());
   await page.click('#hangar-panel [data-do="calgo"]');
   await page.click('#ready-go');                     // past the setup page: before that there is no race to settle
   await page.evaluate(() => /** @type {any} */ (window).__dev.fastForward(8));
