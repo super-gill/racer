@@ -213,7 +213,7 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 4.2.3 Controller: one hand per engine
 
-A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then pick Controller on the setup page before a race, on the pause screen or on the Settings page. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle.
+A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then pick Controller on the setup page before a race, on the pause screen or on the Settings page. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle. Set throttle is the exception.
 
 | Layout | Left engine | Right engine | Turning |
 |---|---|---|---|
@@ -221,8 +221,17 @@ A trial. No stick steers: each hand runs one engine, and the frame turns by the 
 | Twin sticks, raw | Left stick | Right stick | Nothing catches the spin: only the engines' difference in push is evened out (below). Pulling one back to the middle for 0.4 s turns the frame about 34 degrees more after you bring it back, against 11 steadied |
 | Twin triggers | L2, and L1 for reverse | R2, and R1 for reverse | Steadied, as Twin sticks |
 | Twin sticks, all by hand | Left stick | Right stick | Steadied, as Twin sticks, with an afterburner and cooling vents to work for each engine. A lot to do at once |
+| Set throttle | L2 pulls its side back or brakes it | R2 | Steadied. Hold Cross for more thrust and Circle for less, and both engines stay there (idle to full in 0.8 s, tuning "Set throttle: speed of its buttons"). Circle stops at idle; pressed again it goes into reverse. The afterburner, slide catch, water and view are where Twin sticks has them |
 
-| Job | Twin sticks, steadied or raw | Twin triggers | All by hand |
+**What L2 and R2 do on a set throttle** is a choice in the settings (`triggerSide` in gamepad.js), here with the throttle at full on the stock frame after 2 s:
+
+| Pull | Half in | All the way in |
+|---|---|---|
+| Pull thrust back: idle at 70% of the pull, then reverse | 41 deg/s, 91% of the speed | 83 deg/s, 60% |
+| Air brake | 28 deg/s, 102% | 55 deg/s, 87% |
+| Air brake, then thrust (default): the brake is open by half way, then the thrust comes back too | 55 deg/s, 87% | 116 deg/s, 30% |
+
+| Job | Twin sticks, steadied or raw, and Set throttle | Twin triggers | All by hand |
 |---|---|---|---|
 | Afterburner | R1 (hold), both | Cross (hold), both | Press a stick in for that engine's. It stays lit until you press again, ease that stick back, or an engine flames out |
 | Cooling vents | Automatic | Automatic | Hold L1 for the left engine's, R1 for the right's. Square switches between by hand and automatic |
@@ -1021,7 +1030,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 | Jumps | Gravity | 50 | How fast a frame in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
 | Visual | Hover height, bob, bank, frame sway, engine shake, turn roll, head movement | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 / 1 | Cosmetic only. Frame sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. Head movement: how much your head moves in the cockpit view with bumps, acceleration and braking (also on the Settings page). 0 turns any of them off |
-| Controller | Stick dead zone, straight-on band, steering curve, turn with one stick in the middle (steadied / raw) | 0.1 / 0.08 / 1.15 / 0.75 / 0.45 | Section 4.2.3 |
+| Controller | Stick dead zone, set throttle: speed of its buttons, trigger dead zone, straight-on band, steering curve, turn with one stick in the middle (steadied / raw) | 0.1 / 1.25 / 0.04 / 0.08 / 1.15 / 0.75 / 0.45 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).

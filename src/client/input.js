@@ -92,7 +92,7 @@ export function setControlMode(mode) {
  */
 export function readLocalInput(mode, recover = false, pod = null, dt = FIXED_DT) {
   const mouseMode = usesMouse(mode), keysMode = mode === 'steady' || mode === 'linked';
-  const pad = mode === 'pad' ? readPad(mouse.rate) : null;
+  const pad = mode === 'pad' ? readPad(mouse.rate, dt) : null;
   const slideCatch = isDown('KeyG') || pad?.slideCatch === true;
   if (slideCatch) resetSteering();
   const steer = mouseMode ? 0 : axis(['KeyD'], ['KeyA']);

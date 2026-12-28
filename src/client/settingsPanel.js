@@ -11,7 +11,7 @@ import { HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
 import { alarms, ALARM_VOLUMES } from './alarms.js';
 import { music, VOLUME_STEPS } from './music.js';
 import { setControlMode } from './input.js';
-import { padConnected, PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents } from './gamepad.js';
+import { padConnected, PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents, TRIGGER_JOBS, TRIGGER_JOB_NOTES, setTriggers, chooseTriggers } from './gamepad.js';
 import { STEER_RATES, steerKind, steerRate, steerRateName, setSteerRate } from './steerRate.js';
 import { setOwnTuning } from './tuningPanel.js';
 import { $, focused } from './dom.js';
@@ -19,7 +19,9 @@ import { CONTROL_MODE_NAMES, CONTROL_MODE_NOTES, client, usesMouse } from './sta
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 const onPad = () => client.controlMode === 'pad';
-const steadied = () => onPad() && padLayout() !== 'raw';
+/** Does one side's lever ever move on its own? Not on a set throttle with only air brakes on the triggers. */
+const split = () => onPad() && !(padLayout() === 'set' && setTriggers() === 'brake');
+const steadied = () => split() && padLayout() !== 'raw';
 
 /**
  * The tuning values about how the controls feel, and when each one does anything. The tuning panel (T) has the same
@@ -30,10 +32,12 @@ const FEEL = [
   { key: 'mouseSensitivity', name: 'Mouse sensitivity', values: [0.5, 0.75, 1, 1.25, 1.5, 2, 3], label: percent, used: () => usesMouse(client.controlMode) },
   { key: 'mouseDeadZone', name: 'Dead zone in the middle of the wheel', values: [0, 0.05, 0.1, 0.15, 0.2, 0.3], label: percent, used: () => client.controlMode === 'mouse' },
   { key: 'mouseSelfCentre', name: 'Wheel goes back to the middle', values: [0, 0.5, 1, 2, 3], label: (v) => ({ 0: 'Off', 0.5: 'Slowly', 1: 'Gently', 2: 'Quickly', 3: 'Fast' })[v] ?? String(v), used: () => client.controlMode === 'mouse' },
-  { key: 'padDeadZone', name: 'Stick dead zone', values: [0, 0.05, 0.1, 0.15, 0.2, 0.3], label: percent, used: () => onPad() && padLayout() !== 'triggers' },
+  { key: 'padDeadZone', name: 'Stick dead zone', values: [0, 0.05, 0.1, 0.15, 0.2, 0.3], label: percent, used: () => onPad() && !['triggers', 'set'].includes(padLayout()) },
+  { key: 'padThrottleRate', name: 'Throttle from idle to full', values: [0.5, 0.75, 1.25, 2.5, 8], label: (v) => `${Math.round(10 / v) / 10} s`, used: () => onPad() && padLayout() === 'set' },
+  { key: 'padTriggerDead', name: 'Trigger dead zone', values: [0, 0.04, 0.1, 0.15, 0.2, 0.3], label: percent, used: onPad },
   { key: 'padMatchBand', name: 'Straight-on zone: how uneven your hands can be', values: [0, 0.04, 0.08, 0.12, 0.2, 0.3], label: percent, used: steadied },
   { key: 'padIdleTurn', name: 'Turning strength with one engine eased to idle', values: [0.3, 0.45, 0.6, 0.75, 0.9, 1], label: percent, used: steadied },
-  { key: 'padRawTurn', name: 'Turning strength with one engine eased to idle', values: [0.2, 0.3, 0.45, 0.6, 0.8, 1], label: percent, used: () => onPad() && !steadied() },
+  { key: 'padRawTurn', name: 'Turning strength with one engine eased to idle', values: [0.2, 0.3, 0.45, 0.6, 0.8, 1], label: percent, used: () => onPad() && padLayout() === 'raw' },
   { key: 'padCurve', name: 'Gentler small turns', values: [1, 1.15, 1.3, 1.5, 2], label: (v) => (v === 1 ? 'Off' : `+${Math.round((v - 1) * 100)}%`), used: steadied },
 ];
 
@@ -45,6 +49,7 @@ const PICK = {
   control: setControlMode,
   'pad-layout': setPadLayout,
   'pad-vents': setVents,
+  'pad-triggers': chooseTriggers,
   'steer-circuit': (v) => setSteerRate('circuit', Number(v)),
   'steer-sprint': (v) => setSteerRate('sprint', Number(v)),
   camera: setCameraView,
@@ -91,6 +96,9 @@ function renderSettings() {
   $('set-pad-vents-row').style.display = padLayout() === 'hands' ? '' : 'none';
   $('set-pad-vents').innerHTML = settingRow('pad-vents', [['hand', 'By hand'], ['auto', 'Automatic']], ventsChoice());
   $('set-pad-note').textContent = PAD_LAYOUT_NOTES[padLayout()];
+  $('set-pad-triggers-row').style.display = padLayout() === 'set' ? '' : 'none';
+  $('set-pad-triggers').innerHTML = settingRow('pad-triggers', Object.entries(TRIGGER_JOBS), setTriggers());
+  $('set-pad-triggers-note').textContent = TRIGGER_JOB_NOTES[setTriggers()];
   $('set-feel').innerHTML = FEEL.filter((f) => f.used()).map(feelRow).join('');
   const steerOptions = STEER_RATES.map((r) => [r, steerRateName(r)]);
   $('set-steer').style.display = ['point', 'mouse', 'steady'].includes(mode) || steadied() ? '' : 'none';
