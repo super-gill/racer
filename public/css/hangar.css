@@ -402,9 +402,9 @@
 #hangar.on-foot #hangar-help { display: block; bottom: 66px; transform: translateX(-50%); padding: 3px 10px; color: #e8d9c0; white-space: nowrap; background: rgba(24, 16, 10, 0.6); }
 
 /* The season's calendar (client/calendarPage.js): a month, or the year, and the lit event or month beside it. Filled in: signed up. */
-.cal-page { --points: #ffb84d; --open: #7fd0c8; --road: #a9b8ff; color: #e8d9c0; }
-.cal-page :is(.points, .open, .road, .in) { --kind: #e8d9c0; }
-.cal-page .points { --kind: var(--points); } .cal-page .open { --kind: var(--open); } .cal-page .road { --kind: var(--road); }
+.cal-page { --points: #ffb84d; --open: #7fd0c8; --road: #a9b8ff; --call: #ff8fc0; color: #e8d9c0; }
+.cal-page :is(.points, .open, .road, .call, .in) { --kind: #e8d9c0; }
+.cal-page .points { --kind: var(--points); } .cal-page .open { --kind: var(--open); } .cal-page .road { --kind: var(--road); } .cal-page .call { --kind: var(--call); }
 .cal-page :is(.list-top) { border-bottom: 1px solid var(--hud-line); }
 .cal-page .list-foot { border-top: 1px solid var(--hud-line); }
 .cal-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 21fr) minmax(0, 10fr); }
@@ -482,6 +482,7 @@
   #hangar .cal-event.on { outline-width: 2px; }
   .cal-name { font-size: 20px; margin: 3px 0; }
   .cal-side p { margin: 5px 0; } .cal-maps { margin: 7px 0; } .cal-side dl { margin: 7px 0; gap: 2px 14px; }
+  .cal-maps svg { height: min(130px, 10vh); }
   .cal-clash { margin-top: 7px; padding: 6px 9px; }
   #hangar .cal-ask button { padding: 7px 10px; margin-top: 5px; font-size: 14px; }
   .cal-year { gap: 6px; padding-top: 8px; }

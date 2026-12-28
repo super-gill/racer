@@ -125,7 +125,9 @@ export function showResults() {
 /** The last race of a series: the podium after it is for the whole of it. */
 const seriesEnds = () => client.tournament?.tracks.length > 1 && client.tournament.round === client.tournament.tracks.length - 1;
 /** This race's podium, if you are on it. Nobody can pass you once you are over the line, so it holds before the rest are home, but for who else is there. */
-const raceToShow = () => (client.test || seriesEnds() ? null : client.challenge ? wonChallenge() : raceOccasion(podiumOrder(standings()), trackInfo.name));
+const raceToShow = () => (client.test || seriesEnds() ? null : client.challenge ? wonChallenge() : lostDuel() ? null : raceOccasion(podiumOrder(standings()), trackInfo.name));
+/** Second of two isn't a podium. */
+const lostDuel = () => client.season && pods.length === 2 && standings()[0] !== client.localPod;
 const wonChallenge = () => {
   const guest = pods.find((pod) => pod.ai.guest);
   return client.localPod.finished && standings()[0] === client.localPod ? prizeOccasion(LEGENDS[client.challenge].name, guest.ai.id) : null;

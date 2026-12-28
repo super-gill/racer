@@ -53,8 +53,8 @@ import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js
 import { entryFaults, entryProblems } from './entry.js';
 import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
-import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, LEAGUES } from './season.js';
-import { canSign, clash, nextAt, nextEvent } from './calendar.js';
+import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, turnDown, callOut, LEAGUES } from './season.js';
+import { canSign, clash, isLate, nextAt, nextEvent } from './calendar.js';
 import { CREWS, crewDef } from './crew.js';
 import { loadLot, openLot, turnLot } from './usedLot.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed, feePayer } from './deals.js';
@@ -378,24 +378,41 @@ export function skipLeagueEvent(c, rand) {
 
 /* ---------- Signing up ---------- */
 
-/** What not turning up for an event would cost now: its entry fee, as far as you have it, unless somebody else pays those. */
-export const dnsCost = (c, event) => (feePayer(c, event) ? 0 : Math.min(c.credits, entryFee(c.season, event)));
+/** What not turning up for an event would cost now: its entry fee, as far as you have it, unless somebody else pays those. For a showdown it is the stake you have handed over. */
+export const dnsCost = (c, event) => (event.duel ? event.stake : feePayer(c, event) ? 0 : Math.min(c.credits, entryFee(c.season, event)));
 
 /** Pulls out of an event you signed up for. Too late, it is a DNS, and the entry fee is gone. { ok, how: 'free' | 'dns', cost, text }. */
 export function leaveEvent(c, event) {
   const cost = dnsCost(c, event), how = pullOut(c.season, event), { name } = eventInfo(event);
   if (!how) return { ok: false, how, cost: 0, text: 'You can\'t pull out of that now' };
+  if (event.duel) {
+    if (how === 'free') c.credits += event.stake;
+    return { ok: true, how, cost: how === 'free' ? 0 : cost, text: how === 'free' ? `The showdown is off, and you have your ${cost} cr back` : `Showdown: DNS, and your ${cost} cr is gone` };
+  }
   if (how === 'free') return { ok: true, how, cost: 0, text: `You are out of the ${name}` };
   c.credits -= cost;
   return { ok: true, how, cost, text: `${name}: DNS${cost ? `, and the ${cost} cr entry fee is gone` : ''}` };
 }
 
-/** Signs you up for an event, and out of the one it clashes with. { ok, text }. */
+/** Why you can't pay for a showdown, or null: the stake, and what leaving the event it clashes with would cost you. */
+export function stakeTrouble(c, event) {
+  if (!event.duel || event.in) return null;
+  const other = clash(c.season, event), lost = other && isLate(c.season, other) ? dnsCost(c, other) : 0;
+  return c.credits < event.stake + lost ? `You don't have the ${event.stake + lost} cr it takes` : null;
+}
+
+/** Turns a showdown down, which costs nothing. { ok, text }. */
+export const declineDuel = (c, event) => (turnDown(c.season, event) ? { ok: true, text: 'You turned it down' } : { ok: false, text: 'There is nothing to turn down' });
+
+/** Signs you up for an event, and out of the one it clashes with. A showdown takes your stake now. { ok, text }. */
 export function joinEvent(c, event) {
   if (!canSign(c.season, event)) return { ok: false, text: 'You can\'t sign up for that now' };
+  const short = stakeTrouble(c, event);
+  if (short) return { ok: false, text: short };
   const other = clash(c.season, event), left = other && leaveEvent(c, other);
   signUp(c.season, event);
-  return { ok: true, text: `Signed up: ${eventInfo(event).name}${left ? `. ${left.text}` : ''}` };
+  if (event.duel) c.credits -= event.stake;
+  return { ok: true, text: `${event.duel ? `It is on, for ${event.stake} cr` : `Signed up: ${eventInfo(event).name}`}${left ? `. ${left.text}` : ''}` };
 }
 
 /** One ranked event win in this many also brings a used part. */
@@ -409,6 +426,12 @@ function payEvent(c, done, podium, rand = Math.random, run = null) {
   c.credits += bonus + purse;
   c.earned += bonus + purse;
   const fee = takeFee(c, run, prize + bonus + purse), tab = series && run ? payTab(c, Infinity) : 0;
+  if (done.duel) {
+    const back = { won: 2, drawn: 1, lost: 0 }[done.duel.how] * done.duel.stake;
+    c.credits += back;
+    if (done.duel.how === 'won') c.earned += done.duel.stake;
+  }
+  if (done.place && !done.season) callOut(c.season, { credits: c.credits, races: c.record.races }, rand);
   let gift = grantPrizes(c);
   if (!done.cup && done.place === 1 && done.points && rand() < 1 / PART_CHANCE) {
     // done.season: the event ended the season, so the league you won it in is the one before.

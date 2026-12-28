@@ -11,6 +11,7 @@
  *   in       you have signed up for it
  *   signed   the day you did
  *   dns      you signed up and didn't turn up: it is lost to you, and no points
+ * and what makes an open race a showdown or an invitation (callouts.js). A showdown nobody has taken on is never the next event.
  * and on the season, day: today. Time only moves when you race an event or let one go by.
  *
  * You can be signed up for one event on any day. Pulling out is free until NOTICE days before, and on the day you signed
@@ -125,7 +126,7 @@ export function nextAt({ calendar, at, run }) {
   if (run) return at;
   const find = (test) => calendar.findIndex((e, i) => i >= at && test(e)), mine = find((e) => e.in);
   if (mine >= 0) return mine;
-  const open = find((e) => !e.dns);
+  const open = find((e) => !e.dns && !e.duel);
   return open >= 0 ? open : at;
 }
 export const nextEvent = (s) => s.calendar[nextAt(s)];

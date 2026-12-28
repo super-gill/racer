@@ -13,9 +13,11 @@ import { fixCost } from '../shared/garage.js';
 import { settleRace, settleChallenge, legendGuest, scoreLeagueRace, damageLines, canRace, cupPod, recordTest } from '../shared/career.js';
 import { rivals, racedIn, eventEntry, titleOf, standingOf, wonTitles, LEAGUES } from '../shared/season.js';
 import { nextEvent } from '../shared/calendar.js';
+import { isCallout } from '../shared/callouts.js';
 import { LEGENDS } from '../shared/legends.js';
 import { cupDef, isCupId } from '../shared/cups.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
+import { racerDef } from '../shared/racers.js';
 import { $, showLines, ordinal } from './dom.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 
@@ -54,7 +56,8 @@ export function payRace(out) {
   // Destroyed in a season event: the pod sits out the rest of it unless it is fully fixed.
   if (client.season && c.season.run && client.wrecked && !outcome.loaner) c.season.run.wrecked = true;
   saveCareer(c);
-  const lines = [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when it is all over' : ''}. `
+  const event = client.season ? nextEvent(c.season) : null, duel = event?.duel ? event : null;
+  const lines = duel ? stakeLines(duel, place, out, c.credits) : [`${held ? '' : '+'}${prize} cr ${out ? 'for turning up' : `for ${ordinal(place)}`} (${outcome.win ? client.league.name : `${DIFFICULTY_NAMES[outcome.difficulty] ?? 'Normal'} AI`}${outcome.loaner ? ', half to the scrap dealer' : ''})${held ? ', paid when it is all over' : ''}. `
     + `${held ? `That makes ${c.season.run.purse} cr so far.` : `You have ${c.credits} cr.`} ${held ? '' : restocked ? 'The junk yard has new ads.' : `New junk yard ads in ${c.shop.racesLeft} race${c.shop.racesLeft === 1 ? '' : 's'}.`}`];
   if (guest) lines.push(`${guest.name} raced for the show and takes no prize.${standings().indexOf(guest) > standings().indexOf(client.localPod) && !out ? ' You beat it!' : ''} Race for it on the frames page.`);
   if (sponsors) lines.push(...sponsorLines(sponsors));
@@ -65,7 +68,14 @@ export function payRace(out) {
     if (fixCost(c)) lines.push(`Fixing everything costs ${fixCost(c)} cr${canRace(c) ? '' : '. It can\'t race until the empty slots are filled'}.`);
   }
   showLines(el, lines);
-  toast(held ? `${prize} cr won` : `+${prize} cr`);
+  toast(duel ? (out ? 'Out of it' : place === 1 ? `The ${2 * duel.stake} cr is yours` : `You lose the ${duel.stake} cr`) : held ? `${prize} cr won` : `+${prize} cr`);
+}
+
+/** How a showdown came out for you. The money changes hands as it is scored (career.js payEvent), so it isn't in credits yet. */
+function stakeLines({ duel, stake }, place, out, credits) {
+  const { name } = racerDef(duel);
+  if (out) return [`You are out of it. Your ${stake} cr is ${name}'s, unless ${name} doesn't get home either.`];
+  return [place === 1 ? `You beat ${name}. The ${2 * stake} cr is yours, which makes ${credits + 2 * stake} cr.` : `${name} wins, and takes your ${stake} cr.`];
 }
 
 /** The race against a legendary pod is over: whether it is yours now, and what state your own is in. */
@@ -186,6 +196,6 @@ export function seasonTitles() {
 
 /** Who you race in the season event that is next: five racers from your league. Now and then a legendary pod takes the last one's place in an open race. */
 export function eventDrivers(c) {
-  const event = nextEvent(c.season), field = rivals(c.season), guest = event.open ? legendGuest(c, event.open) : null;
+  const event = nextEvent(c.season), field = rivals(c.season), guest = event.open && !isCallout(event) ? legendGuest(c, event.open) : null;
   return guest ? [...field.slice(0, -1), guest] : field;
 }

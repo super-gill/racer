@@ -22,7 +22,8 @@
  *   points           { id: ranking points this season }
  *   calendar, at     the events ({ open: track }, { track } for a ranked one, or { cup }, with a day and whether you signed up: calendar.js)
  *                    and the first that isn't over. The one you race next may be further on (nextEvent). One that a road
- *                    machine of yours opens ({ special }, specials.js) isn't drawn: it goes in when you enter it (enterSpecial)
+ *                    machine of yours opens ({ special }, specials.js) isn't drawn: it goes in when you enter it (enterSpecial).
+ *                    Showdowns and invitations (callouts.js) turn up as the season goes (callOut)
  *   day              today
  *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
  *                    through them they are goes by how far through yours you are
@@ -44,6 +45,7 @@ import { RACERS, racerDef, racerPod, FRONT, MIDDLE, BACK } from './racers.js';
 import { machinesIn } from './machines.js';
 import { CREWS } from './crew.js';
 import { fillYear, lastDay, nextAt, nextEvent, savedDates, sign, spread, squeezeIn, unsign } from './calendar.js';
+import { calloutField, drawDuel, drawInvite, duelResult, inviteDef, openDuel, savedCallout } from './callouts.js';
 import { newTournament, scoreRace, table, isOver, POINTS } from './tournament.js';
 
 /** Your id in the ranking, and your key in an event's table. */
@@ -289,6 +291,11 @@ export function eventInfo(event) {
     const special = specialDef(event.special), { name, blurb, tracks, prize } = special;
     return { name, blurb, cup: null, special, tracks, points: [], prize, title: null };
   }
+  if (event.duel) {
+    return { name: `Showdown: ${racerDef(event.duel).name}`, blurb: 'One race, just the two of you. Each of you puts up the same, and the winner takes it all. If neither of you gets home, you both have your money back.',
+      cup: null, special: null, tracks: [event.open], points: [], prize: null, title: null };
+  }
+  if (event.invite) return { name: inviteDef(event.invite).name, blurb: inviteDef(event.invite).blurb, cup: null, special: null, tracks: [event.open], points: [], prize: null, title: null };
   if (isOpen(event)) {
     return { name: `Open ${isSprint(trackDef(event.open)) ? 'sprint' : 'race'}: ${trackDef(event.open).name}`, blurb: 'It pays like any other race, but scores no ranking points. Skip it and all you lose is the chance.',
       cup: null, special: null, tracks: [event.open], points: [], prize: null, title: null };
@@ -308,10 +315,11 @@ export function lineUp(s, id, rule = null, sprints = false) {
  * yours: only a few packed parts can change once a championship is under way, so one sprint among other races gets no sprint pods.
  */
 export function rivals(s) {
-  const { special, tracks } = eventInfo(nextEvent(s));
+  const event = nextEvent(s), { special, tracks } = eventInfo(event);
   if (special) return specialField(special, s.n);
   const sprints = tracks.every((id) => isSprint(trackDef(id)));
-  return s.field.map((id) => lineUp(s, id, eventEntry(s).rule, sprints));
+  const grid = event.duel || event.invite ? calloutField(s, event, bySkill(s, leagueOf(s))) : s.field;
+  return grid.map((id) => lineUp(s, id, eventEntry(s).rule, sprints));
 }
 
 /** What a pod must meet to enter an event, the next one or the one under way if you don't say which, for entry.js: { limit, rule }. */
@@ -326,8 +334,10 @@ const cupRule = (event) => (event.cup ? cupDef(event.cup).rule ?? null : null);
 
 /** What winning a race of an event pays, the next one if you don't say which, and whose rate that is: { name, win }. */
 export function eventPay(s, event = nextEvent(s)) {
-  const { special } = eventInfo(event);
-  return special ?? LEAGUES[leagueOf(s)];
+  const { special } = eventInfo(event), league = LEAGUES[leagueOf(s)];
+  if (event.duel) return { name: 'Showdown', win: 0 };              // the stakes are all there is
+  if (event.invite) return { name: inviteDef(event.invite).name, win: Math.round(league.win * inviteDef(event.invite).pays) };
+  return special ?? league;
 }
 
 /** What it costs to enter an event, the next one if you don't say which. */
@@ -373,6 +383,19 @@ export function pullOut(s, event) {
     if (how === 'free' && event.special) s.calendar.splice(s.calendar.indexOf(event), 1);
     return how;
   });
+}
+
+/** Turns a showdown down: it comes off the calendar, and that is all. Is there one to turn down? */
+export function turnDown(s, event) {
+  if (!event || openDuel(s) !== event) return false;
+  s.calendar.splice(s.calendar.indexOf(event), 1);
+  return true;
+}
+
+/** After an event you raced: puts a showdown or an invitation on the calendar if one has come (callouts.js). credits, races: what you have, and how many you have behind you. Returns it, or null. */
+export function callOut(s, { credits, races }, rand) {
+  const league = leagueOf(s), tracks = openTracks(league).map((t) => t.id);
+  return drawInvite(s, tracks, rand) ?? drawDuel(s, { credits, races, win: LEAGUES[league].win, table: leagueTable(s, league).map((r) => r.id), you: YOU, tracks }, rand);
 }
 
 /* ---------- Racing an event ---------- */
@@ -434,6 +457,7 @@ function sleep(s, event, rand) {
  * Shares out the points and the title for an event, in every league, and moves the calendar on.
  *   grid   your grid's final order [{ id, scored }] (scored false: out of every race, so no points), or null if you skipped it
  * An open race, or one your machine opened, changes nothing but the calendar.
+ * A showdown also has duel ({ stake, how }: callouts.js).
  * Returns { open, special (its id, or left out), cup (its id or null), place (yours, or null), points (yours), title (a title key you won, or null),
  * season (the season that just ended, see endSeason, or null) }.
  */
@@ -443,12 +467,13 @@ function settleEvent(s, grid, rand) {
     // A guest (career.js legendGuest) races for the show, and isn't in the way of your place.
     const place = grid ? grid.filter((e) => event.special || isMember(e.id)).findIndex((e) => e.id === YOU) + 1 : null;
     s.results.push(grid ? { place, points: 0 } : null);
+    if (event.duel && grid) event.how = duelResult(grid, YOU);
     if (event.special) s.pack = newPack();
     s.run = null;
     s.at++;
     s.field = drawField(s, rand);
     if (grid) sleep(s, event, rand);
-    return { open, ...(event.special ? { special: event.special } : {}), cup: null, place, points: 0, title: null, season: null };
+    return { open, ...(event.special ? { special: event.special } : {}), ...(event.how ? { duel: { stake: event.stake, how: event.how } } : {}), cup: null, place, points: 0, title: null, season: null };
   }
   const place = grid ? grid.findIndex((e) => e.id === YOU) + 1 : null;
   const before = s.points[YOU] ?? 0;
@@ -577,11 +602,12 @@ function loadDates(s, raw, rand) {
   s.day = isCount(raw.day) ? Math.min(raw.day, lastDay(s.calendar.at(-1))) : s.calendar[s.at].day;
 }
 
-/** An event from a save with nothing else in it, or null if a season of this league can't have it. */
+/** An event from a save with nothing else in it, or null if a season of this league can't have it. @returns {any} */
 function savedEvent(e, league) {
   if (e?.cup) return LEAGUES[league].cups.includes(e.cup) ? { cup: e.cup } : null;
   if (e?.special) return specialDef(e.special) ? { special: e.special } : null;
-  return isTrackId(e?.open) ? { open: e.open } : isTrackId(e?.track) ? { track: e.track } : null;
+  const callout = isTrackId(e?.open) ? savedCallout(e, (id) => !!racerDef(id)) : null;
+  return isTrackId(e?.open) ? callout && { open: e.open, ...callout } : isTrackId(e?.track) ? { track: e.track } : null;
 }
 
 /** A saved calendar, or null if it can't be raced in this league. It doesn't have to have the shape a new one gets: what was drawn stands. */

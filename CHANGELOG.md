@@ -5,6 +5,14 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.115.0] - 2026-12-28
+
+### Added
+- **Showdowns.** A rival near you in the league may call you out: one race, just the two of you, and the winner takes both stakes. You see what it costs before you answer, it is never more than half your money, and turning it down is free. If neither of you gets home, you both have your money back
+- Some showdowns fall on the day of an event you signed up for, a few days ahead. Take one and you get a DNS there, which the game says first
+- **Invitations.** There are events that nobody tells you about until you have earned your way in. They pay two to four times what a race does
+- Both are pink on the calendar, and the season board and the hangar say so when one comes
+
 ## [0.114.0] - 2026-12-28
 
 ### Added

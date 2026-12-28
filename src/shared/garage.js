@@ -471,7 +471,7 @@ export function fixEverything(g) {
 /** Prize money for a race: place is 1 for the winner; out = didn't finish. win: what a win pays, in a league's races (season.js), instead of the difficulty's rate. */
 export function prizeFor(place, out, difficulty, win = null) {
   const base = out ? PRIZE_OUT : (PRIZES[place - 1] ?? PRIZE_REST);
-  return round10(base * (win ? win / PRIZES[0] : DIFFICULTY_PAY[sanitizeDifficulty(difficulty)]));
+  return round10(base * (win !== null ? win / PRIZES[0] : DIFFICULTY_PAY[sanitizeDifficulty(difficulty)]));
 }
 
 /**

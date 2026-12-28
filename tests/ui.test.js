@@ -1,6 +1,6 @@
 /**
  * Checks the screens in a real browser: menus, the tutorial, settings, practice races, replays, engines scraping the ground, the race display, the cockpit view, the roll in turns, running out of fuel, water injection, a controller, the hangar,
- * several pods and a race for a legendary one, a season event, the calendar, a championship on the road, the podium, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
+ * several pods and a race for a legendary one, a season event, the calendar, a showdown, a championship on the road, the podium, coasting over the line on an empty tank, starting the career again, the LAN lobby and the workshop.
  *
  *   npm run test:ui          uses the Chrome (or Edge) installed on this computer, without showing it
  *   npm run test:ui -- --site   the website from npm run build:site, served as plain files in a subfolder, as GitHub Pages does
@@ -45,8 +45,8 @@ async function launch() {
 /** From the season board: lets the open races before the next event that scores go by. How many there are is drawn with the season. */
 async function skipOpens({ career, click }) {
   for (let i = 0; i < 40; i++) {
-    const { season } = await career();
-    if (!season.calendar[season.at].open) return;
+    const { season } = await career(), next = season.calendar.slice(season.at).find((e) => !e.duel);   // a rival's offer isn't raced until you take it
+    if (!next.open) return;
     await click('#hangar-panel [data-do="skip"]');
     await click('#hangar-panel [data-do="skipyes"]');
   }
@@ -1424,6 +1424,77 @@ const parts = {
     await press(L1);
     check('and the next race is the one you swapped to', (await text('.event-name')).includes('Foundry'), await text('.event-name'));
     await frames();
+  },
+
+  /** A rival's showdown on the day of a trial, taken on and raced with a controller, and an invitation. CALLOUT_SHOT=path saves pictures. */
+  async showdown(browser, errors) {
+    const { page, go, text, shown, hidden, career, finish, toast } = await open(browser, '?menu=hangar', errors);
+    await page.evaluate(async () => {
+      const [C, store] = await Promise.all(['shared/career.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = C.newCareer(3), [yard, territory] = c.season.leagues;
+      [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+      Object.assign(c.season, { at: 1, day: 97, results: [null] });
+      c.season.calendar = [
+        { open: 'desert', day: 9 }, { track: 'flats', day: 100, in: true, signed: 40 }, { open: 'mesa', duel: territory[3], stake: 400, day: 100 }, { open: 'rockfall', day: 121 },
+        { open: 'foundry', invite: 'winners', day: 149 }, { cup: 'dash-trophy', day: 210 }, { cup: 'canyon-cup', day: 322 },
+      ];
+      c.credits = 980;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    await toast('wants a showdown for 400 cr');
+    check('a rival who calls you out says so in the hangar', true, await text('#toast'));
+    const { press, frames } = await madeUpPad(page);
+    const CROSS = 0, SQUARE = 2, DOWN = 13;
+    const shot = async (name) => { if (process.env.CALLOUT_SHOT) await page.screenshot({ path: `${process.env.CALLOUT_SHOT}-${name}.png` }); };
+    const place = (name) => page.evaluate((p) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${p}"]`)).click(), name);
+    const side = () => text('#hangar-panel .cal-side'), foot = () => text('#hangar-panel .list-foot');
+    await place('season');
+    check('the season board has it, with the invitation', await page.locator('#hangar-panel [data-do="callout"]').count() === 2 && (await text('.event-name')).includes('Salt Flats Trial'));
+    await shot('next');
+    await page.evaluate(() => /** @type {any} */ (document.querySelectorAll('#hangar-panel [data-do="callout"]')[1]).click());
+    check('an invitation says what it is for', (await side()).includes('Winners\' Table') && (await side()).includes('invited for winning three times') && (await foot()).includes('Sign up'), await side());
+    await shot('invite');
+    await place('board');
+    check('the calendar opens on the showdown', (await side()).includes('You put up400 cr') && (await side()).includes('Winner takes800 cr') && (await foot()).includes('Turn it down'), await side());
+    await shot('offer');
+    await press(CROSS);
+    check('taking it on asks first when it costs the trial', (await side()).includes('is a DNS') && await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'calno' && document.activeElement.getBoundingClientRect().bottom <= document.querySelector('#hangar-panel .list-foot').getBoundingClientRect().top), await side());
+    await shot('ask');
+    await press(DOWN); await press(CROSS);
+    const taken = await career();
+    check('and then your stake is down, and the trial and its fee are gone', taken.credits === 980 - 400 - 50 && taken.season.calendar[1].dns && taken.season.calendar[2].in, `${taken.credits} cr`);
+    await press(CROSS);
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-do="seasongo"]')).click());
+    await hidden('#hangar');
+    await finish();
+    check('it is a race for two', await page.evaluate(() => __dev.pods.length) === 2);
+    await shot('results');
+    const pay = await text('#results-pay');
+    await press(CROSS);
+    await page.waitForFunction(() => !!document.querySelector('#podium-screen.show, #hangar.show'));
+    if (await page.locator('#podium-screen.show').count()) await press(CROSS);
+    await shown('#hangar');
+    const after = await career(), { how } = after.season.calendar[2];
+    check('and the winner takes it all', (how === 'won' && pay.includes('800 cr is yours')) || (how === 'lost' && /takes your 400 cr|Your 400 cr is/.test(pay)) || how === 'drawn', `${how}: ${pay}`);
+
+    // Another one, turned down.
+    await page.evaluate(async () => {
+      const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer(), s = c.season;
+      s.calendar = s.calendar.filter((e, i) => i < s.at || !e.duel);
+      s.calendar.splice(s.at, 0, { open: 'mesa', duel: s.leagues[1][4], stake: 100, day: s.day });
+      c.credits = 1000;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar');
+    await shown('#hangar');
+    const pad = await madeUpPad(page);
+    await place('board');
+    await pad.press(SQUARE);
+    const refused = await career();
+    check('Square turns one down, for nothing', refused.credits === 1000 && !refused.season.calendar.some((e) => e.duel && !e.how) && !(await side()).includes('showdown'), await side());
+    await pad.frames();
   },
 
   /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */

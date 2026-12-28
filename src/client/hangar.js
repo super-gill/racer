@@ -25,6 +25,7 @@ import { CREWS, crewDef } from '../shared/crew.js';
 import { billsPaid, feePayer, isSealed } from '../shared/deals.js';
 import { viewOf } from '../shared/podBays.js';
 import { table } from '../shared/tournament.js';
+import { openDuel, openInvites } from '../shared/callouts.js';
 import { BRANDS } from '../shared/brands.js';
 import { cupDef } from '../shared/cups.js';
 import { YOU, LEAGUES, LEAGUE_SIZE, MOVERS, TITLES, cupPoints, EVENT_POINTS, leagueTable, leagueOf, ranking, standingOf, eventInfo, eventEntry, eventPay, specialEntry, specialState, isSeries, leagueEntry, entryFee, isOpen, onRoad, outlook, rivals,
@@ -41,7 +42,7 @@ import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopP
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isList, lightRow, listKeys, listPlace, listStops, litPreview, pressRow, scrollerOf, settle, toggleNumbers } from './listPage.js';
-import { calendarPage, calendarActions, calendarKeys, isCalendar, openCalendar, settleCalendar, shortName, whenText, awayText, todayText, resultText } from './calendarPage.js';
+import { calendarPage, calendarActions, calendarKeys, isCalendar, openCalendar, settleCalendar, shortName, calloutText, whenText, awayText, todayText, resultText } from './calendarPage.js';
 import { dateOf, lastDay, monthOf, nextAt, nextEvent, isLate, MONTHS } from '../shared/calendar.js';
 import { isBodySlot } from '../shared/legends.js';
 import { modelOf } from '../shared/roadMachines.js';
@@ -167,6 +168,8 @@ export function enterHangar(panel = null) {
   refresh(true);
   room.stand();
   openPanel(panel);
+  const duel = openDuel(career.season);
+  if (duel) toast(calloutText(career.season, duel));
   // Someone new gets shown round (hangarTour.js).
   beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } });
   feet();
@@ -429,14 +432,20 @@ function nextPage() {
     ? `<button data-do="skipyes">${skipText(s, event)}</button><button data-do="skipno">Keep it</button>`
     : '<button data-do="skip" class="back">Skip this event</button>';
   if (event.dns) return `<div class="event-name">Nothing left this season</div><div class="sub">You didn't turn up for the ${escapeHtml(name)}, and nothing comes after it.</div><div class="menu-buttons stay"><button data-do="skipyes" class="primary">On to the next season</button></div>`;
-  return `${owed ? `<div class="card-part fitted"><div class="part-name">A prize to pick</div><div class="sub">For winning the ${escapeHtml(cupDef(owed).name)}: ${escapeHtml(cupDef(owed).first.text)}.</div><button data-do="page" data-id="prize">Pick it</button></div>` : ''}${s.at === 0 && !s.run && s.last ? lastSeason(s.last) : ''}
+  return `${owed ? `<div class="card-part fitted"><div class="part-name">A prize to pick</div><div class="sub">For winning the ${escapeHtml(cupDef(owed).name)}: ${escapeHtml(cupDef(owed).first.text)}.</div><button data-do="page" data-id="prize">Pick it</button></div>` : ''}${s.at === 0 && !s.run && s.last ? lastSeason(s.last) : ''}${calloutCards(s)}
     <div class="sub">${whenText(s, event)}${s.run ? '' : `, ${awayText(s, event)}`}. ${special ? 'Outside the league' : escapeHtml(LEAGUES[leagueOf(s)].name)}</div>
-    <div class="event-name">${escapeHtml(name)}</div>${open ? `<div class="sub">For money, not points. A win pays <b>${credits(eventPay(s).win)}</b>.</div>` : ''}${feeNote(s)}${signNote(s, event)}${round ? roadCard(s) : ''}${tracks.length > 1 ? list : ''}
+    <div class="event-name">${escapeHtml(name)}</div>${event.duel ? `<div class="sub">You have put up <b>${credits(event.stake)}</b>. The winner takes <b>${credits(2 * event.stake)}</b>.</div>` : open ? `<div class="sub">For money, not points. A win pays <b>${credits(eventPay(s).win)}</b>.</div>` : ''}${feeNote(s)}${signNote(s, event)}${round ? roadCard(s) : ''}${tracks.length > 1 ? list : ''}
     <button class="small" data-do="page" data-id="event">${open ? 'The track and your rivals' : 'Rivals, points and prizes'}</button>
     ${isSeries(nextEvent(s)) && !round ? packCard(s) : ''}
     ${entryCard(entry, wrecked)}
     ${podRow(pod, ready, 'season')}
     <div class="menu-buttons stay">${goButtons('seasongo', go, pod, podTrouble(entry, wrecked))}${skip}</div>`;
+}
+
+/** A showdown that waits for your answer, and the invitations you haven't signed up for. */
+function calloutCards(s) {
+  if (s.run) return '';
+  return [openDuel(s), ...openInvites(s)].filter((e) => e && e !== nextEvent(s)).map((e) => `<div class="card-part fitted"><div class="part-name">${e.duel ? 'A showdown' : 'An invitation'}</div><div class="sub">${escapeHtml(calloutText(s, e))}.</div><button data-do="callout" data-id="${s.calendar.indexOf(e)}">${e.duel ? 'Answer' : 'See it'}</button></div>`).join('');
 }
 
 /** What letting the next event go by comes to, on the button that does it. */
@@ -448,7 +457,7 @@ function skipText(s, event) {
 /** Whether you signed up for the next event, and what scores that you would miss on the way to it. */
 function signNote(s, event) {
   if (s.run) return '';
-  const before = s.calendar.slice(s.at, nextAt(s)).filter((e) => !e.dns && lastDay(e) < event.day), missed = before.filter((e) => !isOpen(e)), races = before.length - missed.length;
+  const before = s.calendar.slice(s.at, nextAt(s)).filter((e) => !e.dns && !e.duel && lastDay(e) < event.day), missed = before.filter((e) => !isOpen(e)), races = before.length - missed.length;
   return [
     event.in ? '' : '<div class="sub">You haven\'t signed up for anything, so this is the first thing on. The calendar has the rest.</div>',
     missed.length ? `<div class="notice">Before it, and you aren't signed up: ${escapeHtml(missed.map((e) => `${shortName(e)} (${whenText(s, e)}, ${eventInfo(e).points[0]} points)`).join(', '))}. Race this one and they go by without you.</div>` : '',
@@ -668,7 +677,7 @@ function showSeasonSign() {
 function podRow(pod, ready, kind) {
   const cost = fixCost(career);
   return row('pod', [['garage', 'Your frame', !ready], ['loaner', 'Loaner']], pod)
-    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's frame, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(nextEvent(career.season)) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
+    + `<div class="sub">${escapeHtml(pod === 'loaner' ? `The scrap dealer's frame, rating ${podRating(LOANER_SPEC)}. Its damage is free${kind === 'test' || (kind === 'season' && nextEvent(career.season).duel) ? '' : ', but he keeps half the prize'}.${kind === 'season' && !isOpen(nextEvent(career.season)) ? ' Ranking points count in full.' : ''}` : podSummary(career))}</div>`
     + (cost ? `<button class="small" data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(cost)}</button>` : '');
 }
 const fixLabel = (cost) => (budget(career) >= cost ? `Fix everything · ${credits(cost)}${fixedRating()}` : `Fix what you can · ${credits(cost)} for all`);
@@ -793,6 +802,7 @@ const actions = {
   },
   pod: (id) => { pick.pod = id; savePick(); renderPanel(); preview(null); },
   table: (id) => actions.page(id),
+  callout: (id) => { actions.page('calendar'); openCalendar(career, career.season.calendar[Number(id)]); renderPanel(); },
   page: (id) => { state.page = id; if (id === 'calendar') openCalendar(career); state.skipping = false; renderPanel(); $('hangar-panel').scrollTop = 0; },
   prize: (id) => { state.page = 'next'; changed(choosePrize(career, career.prizes.owed[0], ...id.split(':')), true); $('hangar-panel').scrollTop = 0; },
   wear: (id) => { wearTitle(career.season, id || null); changed({ ok: true, text: id ? `You go by ${TITLES.find((t) => t.key === id).name}` : 'No title worn' }); },
@@ -887,7 +897,8 @@ function renderTags() {
 /** The next season event, and whether your pod is let in. */
 function nextNote() {
   const s = career.season, event = nextEvent(s), { name } = eventInfo(event), faults = missingSlots(career).length ? [] : entryFaults(garageSpec(career), eventEntry(s));
-  return `${event.in ? 'Signed up for' : 'Next on'}: ${escapeHtml(name)}, ${whenText(s, event)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
+  const duel = openDuel(s);
+  return `${duel ? `${escapeHtml(calloutText(s, duel))}: your answer is on the calendar. ` : ''}${event.in ? 'Signed up for' : 'Next on'}: ${escapeHtml(name)}, ${whenText(s, event)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
 }
 
 function renderBar() {
