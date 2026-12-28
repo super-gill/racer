@@ -538,7 +538,7 @@ export const engineAir = (spec) => (!spec?.build || asSold(spec.build) ? null
  * Multiplying stats (the *Damage ones) are stored as a factor; the rest as an amount added to 1.
  */
 export const STAT_WORDS = {
-  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], wall: ['wall of air', 1],
+  thrust: ['push', 1], spool: ['spool-up', 1], fuel: ['fuel burn', -1], mass: ['weight', -1], drag: ['drag', -1], slip: ['thick air', 1],
   draft: ['tow', 1], washHeat: ['heat from wash', -1], stall: ['stall risk', -1],
   airBrake: ['air brake drag', 1], airBrakeRate: ['air brake speed', 1],
   grip: ['grip', 1], turn: ['turning', 1], damping: ['stability', 1], toughness: ['crash toughness', 1],
@@ -557,8 +557,8 @@ export const MULTIPLY_STATS = new Set(['engineDamage', 'cockpitDamage']);
 /** A stat's change as a signed fraction (0.1 = 10% more), whichever way it is stored. */
 const change = (key, v) => (MULTIPLY_STATS.has(key) ? v - 1 : v);
 
-/** Where a hull meets the wall of air (podBuild.js wallDrag) as the HUD shows speed, from its build stat. */
-export const wallKmh = (wall) => Math.round(TUNING_DEFAULTS.wallSpeed * wall * SPEED_DISPLAY);
+/** The speed where the air is as thick for a hull as it is for the stock one at thickAirSpeed (podBuild.js), as the HUD shows it, from its build stat. */
+export const thickAirKmh = (slip) => Math.round(TUNING_DEFAULTS.thickAirSpeed * slip * SPEED_DISPLAY);
 
 /** Ram works both ways, so it takes two phrases: what it does at top speed, and from a standstill. */
 export function ramWords(d) {
@@ -579,7 +579,7 @@ export function describeStats(stats, redLineAt = 0.85, coolerAt = 0.6) {
     let text;
     if (key === 'redLine') text = `red line ${Math.round((redLineAt + d) * 100)}%`;
     else if (key === 'flapTop') text = `runs at ${Math.round((coolerAt + d) * 100)}% heat`;
-    else if (key === 'wall') text = `${STAT_WORDS.wall[0]} at ${wallKmh(1 + d)} km/h`;
+    else if (key === 'slip') text = `${STAT_WORDS.slip[0]} at ${thickAirKmh(1 + d)} km/h`;
     else if (key === 'water') text = `${Math.round(d * 10) / 10} ${words[0]}`;
     else if (key === 'airBrake' && d <= -1) text = 'no air brakes';
     else if (key === 'ram') {

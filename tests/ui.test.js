@@ -860,12 +860,16 @@ const parts = {
       };
       still();
     });
+    // The rivals are off the road for those seconds: their laps bring them past at any time, and the wash of one just
+    // ahead makes an engine falter.
     const cruise = (seconds) => page.evaluate((s) => {
-      const p = __dev.pods.find((q) => q.human), { engineL, engineR } = p.components;
+      const all = [...__dev.pods], p = all.find((q) => q.human), { engineL, engineR } = p.components;
+      __dev.pods.splice(0, all.length, p);
       p.respawn();
       p.vx = Math.cos(p.heading) * 60; p.vy = Math.sin(p.heading) * 60;
       engineL.spool = engineR.spool = 1;
       __dev.fastForward(s);
+      __dev.pods.splice(0, 1, ...all);
       return { l: p.levers.left, r: p.levers.right, base: p.levers.base, turn: p.angVel, speed: p.speed, burnL: engineL.afterburner, burnR: engineR.afterburner, ventL: engineL.flapPos, ventR: engineR.flapPos };
     }, seconds);
     await page.evaluate(() => { __pad.axes[1] = __pad.axes[3] = -1; }); await frames();
