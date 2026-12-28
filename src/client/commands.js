@@ -7,25 +7,27 @@ import { toast, cycleHudSize } from './hud.js';
 import { audio } from './audio.js';
 import { alarms } from './alarms.js';
 import { music } from './music.js';
-import { takePressed } from './input.js';
+import { takePressed, setControlMode } from './input.js';
 import { toggleReady } from './lobby.js';
 import { menuKeys, menuPage } from './menu.js';
 import { hangarKeys } from './hangar.js';
 import { $ } from './dom.js';
 import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
-import { raceAgain, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
+import { raceAgain, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
 import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
-import { systemsKeys, controlName, setPaused, setControlMode, escFreedMouse } from './controls.js';
-import { renderSettings, showMusicVolume, cyclePod } from './menuPages.js';
+import { systemsKeys, controlName, setPaused, escFreedMouse } from './controls.js';
+import { showMusicVolume, cyclePod } from './menuPages.js';
+import { refreshSettings } from './settingsPanel.js';
+import { rowKeys } from './panelNav.js';
 
 export function handleCommands() {
   const pressed = takePressed();
   // Sound keys work everywhere, menus included.
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
-  if (pressed.has('KeyL')) { toast(alarms.cycleVolume()); if (menuPage() === 'settings') renderSettings(); }
+  if (pressed.has('KeyL')) { toast(alarms.cycleVolume()); refreshSettings(); }
   if (client.replay) { replayKeys(pressed); return; }
   if (client.screen === 'title') {
     const rest = menuKeys(pressed);
@@ -34,6 +36,13 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'hangar') { hangarKeys(pressed); return; }
+  if (client.screen === 'ready') {
+    // Enter is the browser's own: it presses the button the keyboard is on, which is Start until you move.
+    if (pressed.has('Escape') || pressed.has('Backspace')) leaveRace();
+    else if (pressed.has('KeyP')) beginRace();
+    else rowKeys($('ready-screen'), pressed);
+    return;
+  }
   if (client.screen === 'lobby') {
     if (pressed.has('Enter')) toggleReady();
     return;
@@ -64,8 +73,11 @@ export function handleCommands() {
   } else if (pressed.has('KeyR') || pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) {
     toast('No pausing or restarting in a LAN race');
   }
-  if (!client.paused) systemsKeys(pressed);
-  if (pressed.has('KeyM')) {
+  if (client.paused) rowKeys($('pause-screen'), pressed);
+  else systemsKeys(pressed);
+  // Solo, M pauses with the control schemes to pick from. A LAN race can't, so there it goes through them.
+  if (pressed.has('KeyM') && client.mode === 'solo') setPaused(!client.paused);
+  else if (pressed.has('KeyM')) {
     const modes = CONTROL_MODES.filter((m) => m !== 'pad' || padConnected());   // no controller, nothing to pick
     setControlMode(modes[(modes.indexOf(client.controlMode) + 1) % modes.length]);
     toast(`Controls: ${controlName()}${usesMouse(client.controlMode) ? ' (click to capture the mouse, Esc frees it)' : ''}`);
@@ -73,6 +85,7 @@ export function handleCommands() {
   if (pressed.has('KeyC')) toast(`Camera: ${toggleCameraMode()}`);
   if (pressed.has('KeyV')) toast(`Camera: ${cycleChaseView()}`);
   if (pressed.has('KeyU')) toast(`HUD size: ${cycleHudSize()}`);
+  if (client.paused && pressed.size) refreshSettings();
   if (pressed.has('KeyT')) $('tuning').classList.toggle('show');
   if (pressed.has('KeyH')) $('help-screen').classList.toggle('show');
   if (pressed.has('Backspace')) client.recoverRequested = true;

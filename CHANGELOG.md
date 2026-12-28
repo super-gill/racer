@@ -5,6 +5,20 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.107.0] - 2026-12-28
+
+### Added
+- **A setup page before every race,** with everything as you left it last time: control scheme, controller layout, dead zones, sensitivities, steering amount for this kind of track, camera, display and sound. Enter, Cross or Options starts the race, so it costs one press when nothing needs changing. The tutorial skips it, and so does a restart
+- The same settings on the pause screen, worked with the mouse, the arrow keys or the d-pad
+- Dead zones and sensitivities as buttons, on both of those and on the Settings page. Only the ones your scheme uses are shown
+
+### Changed
+- **The touchpad and M no longer switch controls in the middle of a race.** They pause, with the choices in front of you. A LAN race can't pause, so there they work as before
+- Paused with the mouse, click outside the box to carry on
+
+### Fixed
+- Up and Down in the settings no longer stick at a row that isn't on show
+
 ## [0.105.0] - 2026-12-27
 
 ### Added

@@ -1,7 +1,7 @@
 /**
  * Controller (PS5 DualSense or any pad the browser knows as "standard"): one hand per engine, no steering stick.
  *
- * Four layouts, on the touchpad during a race or on the Settings page:
+ * Four layouts, picked in the settings (before a race, on the pause screen or on the main menu):
  *   sticks    each stick is an engine's lever. The assist works the engines to turn as hard as the sticks are apart
  *   raw       the sticks work the levers with nothing catching the spin: only the difference in push is evened out (rawLevers)
  *   triggers  L2 and R2 are the engines, L1 and R1 throw one into reverse. Steadied, like sticks
@@ -255,8 +255,8 @@ export const hangarKeysOf = (pressed) => [...pressed].filter((name) => name in H
 /** The d-pad's own names, which menuStep turns into arrows on the screens that repeat them. */
 export const isDpad = (name) => ['up', 'down', 'left', 'right'].includes(name);
 
-const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
-/** Paused: Cross or Options carry on, Square leaves the race, Triangle starts it again. */
+const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', touchpad: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
+/** Paused: Cross, Options or the touchpad carry on, Square leaves the race, Triangle starts it again. The d-pad moves round the settings (menuStep). */
 export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);
 
 const REPLAY_KEYS = { cross: 'Space', circle: 'Escape', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', triangle: 'KeyC', square: 'Tab', options: 'KeyH', l1: 'BracketLeft', r1: 'BracketRight', r3: 'KeyL' };

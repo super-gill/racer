@@ -6,6 +6,7 @@
  *   commands.js    what each key does on each screen
  *   controls.js    control schemes, pausing, the mouse
  *   menuPages.js   the main menu's pages: practice setup, settings, starting again
+ *   settingsPanel.js  the settings, wherever they are shown: main menu, before a race, paused
  *   soloRace.js    solo races from setting up to leaving, and the way to the hangar and back
  *   careerRace.js  what a race pays and costs the career
  *   lanPlay.js     LAN races, this browser's side
@@ -93,7 +94,7 @@ if (['hangar', 'garage', 'settings'].includes(startPage)) {
 // /?solo goes straight into a solo race. Drop it from the address
 // afterwards, so reloading the page comes back to the title screen instead of starting another race.
 if (address.has('solo')) {
-  startRace();
+  startRace({ ask: false });
   history.replaceState(null, '', location.pathname);
 }
 

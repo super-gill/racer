@@ -4,28 +4,23 @@
  */
 import { MULTIPLAYER } from '../shared/config.js';
 import { trackInfo } from '../shared/track.js';
-import { setCameraView, view, CHASE_VIEWS } from './camera.js';
-import { toast, HUD_SIZES, hudSizeIndex, setHudSize } from './hud.js';
-import { alarms, ALARM_VOLUMES } from './alarms.js';
-import { music, VOLUME_STEPS } from './music.js';
-import { takePressed } from './input.js';
-import { padConnected, PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents } from './gamepad.js';
-import { STEER_RATES, steerRate, steerRateName, setSteerRate } from './steerRate.js';
+import { toast } from './hud.js';
+import { music } from './music.js';
+import { takePressed, setControlMode } from './input.js';
+import { padConnected } from './gamepad.js';
+import { initSettings, showSettings, refreshSettings } from './settingsPanel.js';
 import { choosePod, fillPodSelect, savedDifficulty, saveDifficulty } from './lobby.js';
 import { loadCareer, resetCareer } from './careerStore.js';
 import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
-import { initMenu, menuPage, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
+import { initMenu, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { resetHangar } from './hangar.js';
-import { $, focused, ordinal } from './dom.js';
+import { $, ordinal } from './dom.js';
 import { desktop } from './storage.js';
-import { CONTROL_MODE_NAMES, client } from './state.js';
-import { startRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
-import { setOwnTuning } from './tuningPanel.js';
-import { tuning } from '../shared/tuning.js';
+import { client } from './state.js';
+import { startRace, beginRace, leaveRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
 import { hadLesson, markLesson, isNewPilot } from './lessons.js';
 import { startLan } from './lanPlay.js';
-import { CONTROL_MODE_NOTES, setControlMode } from './controls.js';
 
 /** Wires up the main menu. Picking a track or pod there rebuilds the solo race and the world behind it. */
 export function initMainMenu() {
@@ -40,27 +35,17 @@ export function initMainMenu() {
   setMenuDifficulty(savedDifficulty());
   $('lesson-race').addEventListener('click', () => startLessonRace());
   $('lesson-leave').addEventListener('click', () => finishLesson());
+  initSettings();
+  $('ready-go').addEventListener('click', () => { takePressed(); beginRace(); });
+  $('ready-leave').addEventListener('click', () => { takePressed(); leaveRace(); });
   initMenu({
     trackPicked: (id) => setSoloTrack(id),
     difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
-    setting: (name, value) => {
-      if (name === 'control') setControlMode(value);
-      else if (name === 'pad-layout') setPadLayout(value);
-      else if (name === 'pad-vents') setVents(value);
-      else if (name === 'steer-circuit') setSteerRate('circuit', Number(value));
-      else if (name === 'steer-sprint') setSteerRate('sprint', Number(value));
-      else if (name === 'camera') setCameraView(value);
-      else if (name === 'head') setOwnTuning('headMovement', Number(value));
-      else if (name === 'hud') setHudSize(value);
-      else if (name === 'music') music.setVolume(Number(value));
-      else if (name === 'alarms') alarms.setVolume(value);
-      renderSettings();
-    },
     pageShown: (name) => {
       if (name === 'home') { showCareerButton(); showLessonButton(); }
       else if (name === 'lesson') showLessonPad();
       else if (name === 'setup') setupPod();
-      else if (name === 'settings') renderSettings();
+      else if (name === 'settings') showSettings('settings-slot');
       else if (name === 'reset') showResetNote();
     },
     action: (name) => {
@@ -79,43 +64,9 @@ export function initMainMenu() {
   });
 }
 
-/** Head movement in the cockpit view. The tuning panel's slider goes in between. @type {[number, string][]} */
-const HEAD_MOVEMENT = [[0, 'Off'], [0.5, 'Half'], [1, 'Normal'], [1.5, 'Strong']];
-
-/** A row of setting buttons: [value, label] pairs, the one in use lit. */
-const settingRow = (setting, options, current) => options.map(([value, label]) =>
-  `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('');
-
-/** Settings page: control scheme, mouse steering amounts, camera, HUD size, alarm and music volume, each a row of buttons. */
-export function renderSettings() {
-  const on = focused()?.dataset?.setting;
-  $('set-control').innerHTML = settingRow('control', Object.entries(CONTROL_MODE_NAMES), client.controlMode);
-  $('set-control-note').textContent = CONTROL_MODE_NOTES[client.controlMode];
-  const steerOptions = STEER_RATES.map((r) => [r, steerRateName(r)]);
-  $('set-steer').style.display = ['point', 'mouse', 'steady', 'pad'].includes(client.controlMode) ? '' : 'none';
-  $('set-pad').style.display = client.controlMode === 'pad' ? '' : 'none';
-  $('set-pad-layout').innerHTML = settingRow('pad-layout', PAD_LAYOUTS.map((l) => [l, PAD_LAYOUT_NAMES[l]]), padLayout());
-  $('set-pad-vents-row').style.display = padLayout() === 'hands' ? '' : 'none';
-  $('set-pad-vents').innerHTML = settingRow('pad-vents', [['hand', 'By hand'], ['auto', 'Automatic']], ventsChoice());
-  $('set-pad-note').textContent = PAD_LAYOUT_NOTES[padLayout()];
-  $('set-steer-circuit').innerHTML = settingRow('steer-circuit', steerOptions, steerRate('circuit'));
-  $('set-steer-sprint').innerHTML = settingRow('steer-sprint', steerOptions, steerRate('sprint'));
-  $('set-camera').innerHTML = settingRow('camera',
-    [...CHASE_VIEWS.map((v, i) => [i, v.cockpit ? v.name : `Chase ${v.name.toLowerCase()}`]), ['north', 'North-up']],
-    view.cameraMode === 'north' ? 'north' : view.chaseView);
-  const amount = HEAD_MOVEMENT.reduce((a, b) => (Math.abs(b[0] - tuning.headMovement) < Math.abs(a[0] - tuning.headMovement) ? b : a))[0];
-  $('set-head').innerHTML = settingRow('head', HEAD_MOVEMENT, amount);
-  $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
-  const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
-  $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());
-  $('set-music').innerHTML = settingRow('music', VOLUME_STEPS.map((v) => [v, v ? `${Math.round(v * 100)}%` : 'Off']), volume);
-  // Rebuilding the buttons drops the keyboard focus: put it back on the row it was on.
-  if (on) $('title-screen').querySelector(`[data-setting="${on}"].on`)?.focus();
-}
-
-/** Shows the music volume in a toast (and on the Settings page). */
+/** Shows the music volume in a toast (and in the settings, if they are up). */
 export function showMusicVolume() {
-  if (menuPage() === 'settings') renderSettings();
+  refreshSettings();
   toast(music.label());
 }
 
