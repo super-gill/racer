@@ -29,14 +29,14 @@ for (const [name, spec] of machines) {
 }
 
 // The stock frame is the measure of the rest, and bigger, blunter and heavier come out that way.
-const wall = (parts, kit) => shapeStats(specOf(parts, kit)).wall, mass = (parts) => shapeStats(specOf(parts)).mass;
+const slip = (parts, kit) => shapeStats(specOf(parts, kit)).slip, mass = (parts) => shapeStats(specOf(parts)).mass;
 check(Object.values(shapeStats(specOf({}))).every((v) => Math.abs(v) < 1e-9), 'the stock frame is not the measure');
-check(wall({ hull: 'digger' }) < wall({ hull: 'tourer' }) && wall({ hull: 'tourer' }) < wall({ hull: 'teardrop' }) && wall({ hull: 'teardrop' }) < wall({ hull: 'stiletto' }), 'a sleeker cockpit does not meet the wall of air later');
-check(wall({ hull: 'teardrop', engines: 'haulmaster' }) < wall({ hull: 'teardrop' }), 'fat engines cost nothing');
+check(slip({ hull: 'digger' }) < slip({ hull: 'tourer' }) && slip({ hull: 'tourer' }) < slip({ hull: 'teardrop' }) && slip({ hull: 'teardrop' }) < slip({ hull: 'stiletto' }), 'a sleeker cockpit does not get further before the air is thick');
+check(slip({ hull: 'teardrop', engines: 'haulmaster' }) < slip({ hull: 'teardrop' }), 'fat engines cost nothing');
 check(mass({ hull: 'turret' }) > mass({ hull: 'teardrop' }), 'an armoured cockpit weighs no more than a carbon one');
 // Two on the same hull with different cockpits are not the same to the air. Paint and whatever is bolted on for show are.
 const kit = KITS.homestead, bare = { ...kit, bits: [], paint: '#123456' };
-check(wall({ hull: 'tractor' }, kit) === wall({ hull: 'tractor' }, bare), 'paint or an ornament changes how a machine races');
+check(slip({ hull: 'tractor' }, kit) === slip({ hull: 'tractor' }, bare), 'paint or an ornament changes how a machine races');
 
 // Frames to try: without air brakes a machine can only be steered on its engines, and has no slide catch.
 for (const [group, frames] of Object.entries(FRAME_GROUPS)) {

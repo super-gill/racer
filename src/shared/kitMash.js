@@ -30,7 +30,7 @@ const OURS = -1.5, OTHERS = 1, WHIM = 2.5, CREDITS = [350, 700, 1100, 1500, 2000
 const SHORT_OF_BEST = 10;
 /** @type {Map<string, number>} */
 const reach = new Map();
-/** The most it makes sense for a machine on a maker's hull to rate, whatever the league: every hull goes out of date (podBuild.js wallDrag). */
+/** The most it makes sense for a machine on a maker's hull to rate, whatever the league: every hull goes out of date (podBuild.js thickAirDrag). */
 export function sensibleRating(/** @type {string} */ maker) {
   if (!reach.has(maker)) {
     const rolls = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, RIVAL_SEED]));
