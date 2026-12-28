@@ -39,6 +39,41 @@ export function nextStop(stops, at, across, down) {
   return best ?? (across ? null : step);
 }
 
+/** The buttons that stay put while the rest of their screen scrolls. */
+const isFixed = (el) => !!el.closest('.stay, .settings-head');
+
+/** Can you see it in the part of the page that scrolls? Going by its middle, so one cut in half at the edge counts. */
+export function inView(scroller, el) {
+  const v = scroller.getBoundingClientRect(), b = el.getBoundingClientRect(), middle = (b.top + b.bottom) / 2;
+  return isFixed(el) || (middle > Math.max(v.top, 0) && middle < Math.min(v.bottom, innerHeight));
+}
+
+/**
+ * Moves the highlight from `at` to `next`, unless that would leave you lost. If the page was scrolled away from the
+ * highlight, it comes to what you are looking at. If the next button is a long way off, or back at the other end, and
+ * there is more page that way, the page scrolls instead: so a page of nothing but text can be read with the d-pad.
+ * down: -1 or 1 for up and down, 0 for left and right.
+ * @param {any} scroller @param {any[]} stops @param {any} at @param {any} next
+ */
+export function moveTo(scroller, stops, at, next, down) {
+  const seen = stops.filter((el) => !isFixed(el) && inView(scroller, el));
+  const known = stops.includes(at), lost = !known || !inView(scroller, at);
+  if (lost && seen.length) { (down < 0 ? seen.at(-1) : seen[0]).focus({ preventScroll: true }); return; }
+  const left = down > 0 ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop : down < 0 ? scroller.scrollTop : 0;
+  if (left > 2 && next && !(known && isFixed(at))) {
+    const v = scroller.getBoundingClientRect(), a = at.getBoundingClientRect(), b = next.getBoundingClientRect();
+    const away = down > 0 ? b.top - v.bottom : v.top - b.bottom, back = next === at || (known && (down > 0 ? b.top < a.top : b.top > a.top));
+    if (back || away > scroller.clientHeight / 3 || (down > 0 && isFixed(next))) { scroller.scrollTop += down * scroller.clientHeight * 0.4; return; }
+  }
+  next?.focus();
+}
+
+/** The one of these nearest to where a button was, for when pressing it took it off the page. @param {any[]} stops */
+export function nearestTo(stops, was) {
+  const far = (el) => { const b = el.getBoundingClientRect(); return Math.abs(b.top - was.top) * 2 + Math.abs(b.left - was.left); };
+  return stops.reduce((best, el) => (!best || far(el) < far(best) ? el : best), null);
+}
+
 /** Left or Right on a slider, a list, a number or a colour: changes it, as the mouse would. Returns false for anything else. */
 export function adjust(el, step) {
   if (el?.matches?.('select')) el.selectedIndex = (el.selectedIndex + step + el.options.length) % el.options.length;
@@ -63,7 +98,7 @@ export function rowKeys(page, pressed) {
     const k = stops.indexOf(document.activeElement);
     const step = pressed.has('ArrowUp') ? -1 : 1;
     const next = k < 0 ? (step > 0 ? 0 : stops.length - 1) : (k + step + stops.length) % stops.length;
-    stops[next]?.focus();
+    moveTo(page.closest('.menu-card') ?? page.querySelector('.card') ?? page, stops, document.activeElement, stops[next], step);
     return true;
   }
   const row = document.activeElement?.closest?.('.setting-row');

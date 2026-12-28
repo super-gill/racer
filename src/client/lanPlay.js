@@ -21,7 +21,7 @@ export function startLan() {
   client.mode = 'lan';
   client.screen = 'lobby';
   $('title-screen').classList.remove('show');
-  $('results-prompt').textContent = 'Back to the lobby once everyone has finished';
+  $('results-prompt').dataset.keys = 'Back to the lobby once everyone has finished';
   $('mode-keys').textContent = 'Mute [N]  Music [B]';
   showLobby(true);
   initLobby({
@@ -40,7 +40,7 @@ export function startLan() {
       applyTuning(hostTuning(msg.tuning));
       refreshTuningPanel();
       setupRaceFromRoster(msg.roster, msg.track);
-      $('results-prompt').textContent = net.lobby?.tournament
+      $('results-prompt').dataset.keys = net.lobby?.tournament
         ? 'Standings in the lobby once everyone has finished' : 'Back to the lobby once everyone has finished';
       showWorld();
       buildViews();

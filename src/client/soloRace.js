@@ -13,6 +13,7 @@ import { trackDef, SCHOOL_TRACK } from '../shared/tracks.js';
 import { clearGroundMarks } from './effects.js';
 import { snapCamera } from './camera.js';
 import { takePressed, resetSystems } from './input.js';
+import { showKeys } from './gamepad.js';
 import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
@@ -75,9 +76,9 @@ function refreshCareerPod() {
 export function startRace({ ask = !client.lesson } = {}) {
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
-  $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
+  showKeys($('results-prompt'), client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Enter: the standings' : careerPod() ? 'Enter: back to the hangar   R: race again' : 'Enter: race again   Esc: main menu');
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
+  showKeys($('pause-quit'), client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu');
   restart();
   if (!ask) { beginRace(); return; }
   client.screen = 'ready';
@@ -184,7 +185,7 @@ function showStandings(view, lines = []) {
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
   $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY, seasonTitles());
-  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : client.season ? 'Enter: to the road garage' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
+  showKeys($('standings-prompt'), view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : client.season ? 'Enter: to the road garage' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`);
   showLines($('standings-pay'), lines);
   $('standings-screen').classList.add('show');
 }
@@ -252,6 +253,7 @@ export function backToMenu() {
   client.drivers = null;
   leaveHangar();
   client.screen = 'title';
+  document.documentElement.classList.remove('solo-start');      // a page opened straight into a race hides the menu
   $('title-screen').classList.add('show');
   showPage('home');
   $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';

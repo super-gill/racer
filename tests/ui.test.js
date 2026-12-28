@@ -732,7 +732,7 @@ const parts = {
     await press(TOUCHPAD); await hidden('#pause-screen');       // so that losing the controller matters
     await finish();
     const wrong = [];
-    for (const [name, go] of [['Circle', () => press(CIRCLE)], ['Options', () => press(OPTIONS)], ['P', () => page.keyboard.press('p')], ['Esc', () => page.keyboard.press('Escape')]]) {
+    for (const [name, go] of [['Options', () => press(OPTIONS)], ['P', () => page.keyboard.press('p')]]) {
       await go(); await frames();
       if (await pauseShown()) { wrong.push(name); await go(); await frames(); }
     }
@@ -920,6 +920,78 @@ const parts = {
     await click('[data-setting="pad-layout"][data-value="hands"]');
     check('and the choice of vents only where they are by hand', await ventsShown());
     if (process.env.PAD_SHOT) await page.screenshot({ path: process.env.PAD_SHOT });
+  },
+
+  /** A controller never needs the mouse: something is always lit, Cross only presses what you can see, and there is a way out of the results. */
+  async stuck(browser, errors) {
+    const { page, go, shown, hidden, finish, toast } = await open(browser, '?menu=hangar', errors);
+    // Rich, with spares, a second frame and a road machine: something behind every kind of button.
+    await page.evaluate(async () => {
+      const from = (file) => import(new URL(file, document.baseURI).href);
+      const [{ loadCareer, saveCareer }, { addItem }, { buyBay, buyFactory }, { MACHINES }] = await Promise.all(['client/careerStore.js', 'shared/garage.js', 'shared/podBays.js', 'shared/showrooms.js'].map(from));
+      const c = loadCareer();
+      c.credits = 300000;
+      for (let i = 0; i < 8; i++) addItem(c, { slot: 'engines', part: 'strada', cond: 0.6 });
+      buyBay(c); buyBay(c);
+      for (const { offer } of MACHINES.filter((m) => m.kind !== 'formula').slice(0, 2)) buyFactory(c, offer.id);
+      saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    const { press, frames } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, OPTIONS = 9, DOWN = 13;
+    await toast('Controller found');
+    /** What is lit: its action, and whether it is in the panel and on the screen. */
+    const lit = () => page.evaluate(() => {
+      const at = /** @type {any} */ (document.activeElement), { top, bottom } = at.getBoundingClientRect(), y = (top + bottom) / 2;
+      return { does: at.dataset.do ?? null, ok: at.matches('#hangar-panel button') && y > 0 && y < innerHeight };
+    });
+    const openPlace = async (kind) => { await page.evaluate((k) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${k}"]`)).click(), kind); await shown('#hangar-panel'); };
+    const wrong = [], went = {};
+    const cross = async (place, action, page_) => {
+      await openPlace(place);
+      if (page_) await page.evaluate((q) => /** @type {any} */ (document.querySelector(`#hangar-panel ${q}`)).click(), page_);
+      await page.evaluate((a) => /** @type {any} */ ([...document.querySelectorAll(`#hangar-panel [data-do="${a}"]:not(:disabled)`)].at(-1)).focus(), action);
+      await press(CROSS);
+      const now = await lit();
+      went[action] = now.does;
+      if (!now.ok) wrong.push(`${action}: ${now.does}`);
+    };
+    for (const [place, action, page_] of [['pods', 'asksell'], ['pods', 'askstrip'], ['shop', 'sell'], ['shop', 'buyfit'], ['pods', 'step', '[data-id="road"]'], ['sponsors', 'stick'], ['mail', 'buyfit', '[data-id="index"]'], ['season', 'page'], ['season', 'skip']]) {
+      if (place === 'mail') await cross(place, 'shopslot', page_); else await cross(place, action, page_);
+    }
+    check('whatever Cross presses, a button in view is lit after it', !wrong.length, wrong.join(', '));
+    check('and a question lights the answer that changes nothing', went.step !== 'restore' && went.asksell === 'podno' && went.askstrip === 'podno' && went.skip === 'skipno', JSON.stringify(went));
+
+    const top = () => page.evaluate(() => document.getElementById('hangar-panel').scrollTop);
+    await openPlace('season');
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-id="ranking"]')).click());
+    for (let i = 0; i < 3; i++) await press(DOWN);
+    check('the d-pad scrolls a page with nothing on it to press', await top() > 200, String(await top()));
+
+    await openPlace('shop');
+    const before = await page.evaluate(() => {
+      const panel = document.getElementById('hangar-panel');
+      /** @type {any} */ (panel.querySelector('[data-do="buyfit"]:not(:disabled)')).focus();
+      panel.scrollTop = panel.scrollHeight;
+      return localStorage.getItem('pod-proto.career.v2');
+    });
+    await press(CROSS);
+    const seen = await lit();
+    check('scrolled away from the lit button, Cross lights one in view and buys nothing', seen.ok && await page.evaluate(() => localStorage.getItem('pod-proto.career.v2')) === before, JSON.stringify(seen));
+    await press(CIRCLE); await hidden('#hangar-panel');
+
+    await go('?solo&autodrive');
+    const pad = await madeUpPad(page);
+    await toast('Controller found');
+    await pad.press(OPTIONS); await shown('#pause-screen');
+    await pad.press(CIRCLE); await hidden('#pause-screen');
+    check('Circle carries on from a pause', true);
+    await finish();
+    await page.waitForFunction(() => document.getElementById('results-prompt').textContent.includes('Circle: main menu'));
+    await page.waitForTimeout(1300);               // a moment's grace: Circle may have been a driving button
+    await pad.press(CIRCLE); await hidden('#results-screen'); await shown('#title-screen');
+    check('and leaves the results, which say so', true);
+    await frames();
   },
 
   /** The tutorial, as someone new on the keyboard: every step of the lesson, the race after it, and round the hangar. */

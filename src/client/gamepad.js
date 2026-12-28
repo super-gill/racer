@@ -306,11 +306,18 @@ export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MEN
 const HANGAR_KEYS = { cross: 'Enter', circle: 'Backspace', triangle: 'KeyG', options: 'Escape', l1: 'PageUp', r1: 'PageDown' };
 /** In the hangar: Cross uses or picks, Circle closes, Triangle lists every place, L1 and R1 turn the pages of a panel, Options closes or leaves. */
 export const hangarKeysOf = (pressed) => [...pressed].filter((name) => name in HANGAR_KEYS).map((name) => HANGAR_KEYS[name]);
+const WORDS = { Enter: 'Cross', Esc: 'Circle', R: 'Triangle', Q: 'Square', I: 'Square' };
+/** A line that names keys, with the controller's buttons for them instead if that is what is in your hands. */
+export const buttonWords = (text) => (padInHand() ? text.replace(/\b(Enter|Esc)\b|\b[RQ](?=:)|(?<=or )R\b|(?<=\[)I(?=\])/g, (key) => WORDS[key]) : text);
+
+/** Puts such a line on the page. controls.js changes it over if you pick up the controller, or put it down. */
+export function showKeys(el, text) { el.dataset.keys = text; el.textContent = buttonWords(text); }
+
 /** The d-pad's own names, which menuStep turns into arrows on the screens that repeat them. */
 export const isDpad = (name) => ['up', 'down', 'left', 'right'].includes(name);
 
-const PAUSE_KEYS = { cross: 'KeyP', options: 'KeyP', touchpad: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
-/** Paused: Cross, Options or the touchpad carry on, Square leaves the race, Triangle starts it again. The d-pad moves round the settings (menuStep). */
+const PAUSE_KEYS = { cross: 'KeyP', circle: 'KeyP', options: 'KeyP', touchpad: 'KeyP', square: 'KeyQ', triangle: 'KeyR' };
+/** Paused: Cross, Circle, Options or the touchpad carry on, Square leaves the race, Triangle starts it again. The d-pad moves round the settings (menuStep). */
 export const pauseKeysOf = (pressed) => [...pressed].filter((name) => name in PAUSE_KEYS).map((name) => PAUSE_KEYS[name]);
 
 const REPLAY_KEYS = { cross: 'Space', circle: 'Escape', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', triangle: 'KeyC', square: 'Tab', options: 'KeyH', l1: 'BracketLeft', r1: 'BracketRight', r3: 'KeyL' };

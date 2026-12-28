@@ -22,8 +22,13 @@ import { showMusicVolume, cyclePod } from './menuPages.js';
 import { refreshSettings } from './settingsPanel.js';
 import { rowKeys } from './panelNav.js';
 
+/** When the results came up. Circle is a driving button on some layouts, so for a moment it can't put them away by accident. */
+let resultsAt = 0;
+const RESULTS_HOLD = 1000;
+
 export function handleCommands() {
   const pressed = takePressed();
+  if (!$('results-screen').classList.contains('show')) resultsAt = 0; else resultsAt ||= performance.now();
   // Sound keys work everywhere, menus included.
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
@@ -48,7 +53,7 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
-    if (pressed.has('Escape') && client.season) { leaveRace(); return; }
+    if (pressed.has('Escape') && (client.season || isOver(client.tournament))) { leaveRace(); return; }
     // Between a championship's races you go by the road garage. A practice cup goes straight on.
     if (pressed.has('Enter')) { if (isOver(client.tournament) || client.season) leaveRace(); else startTournamentRace(); }
     return;
@@ -56,6 +61,12 @@ export function handleCommands() {
   if (lessonAsking()) {
     if (pressed.has('Enter')) startLessonRace();
     else if (pressed.has('Escape') && !escFreedMouse()) finishLesson();
+    return;
+  }
+  // Esc or Circle on the results goes back to where the race was picked. In a cup or a season they are counted first, as with Enter.
+  if (client.mode === 'solo' && pressed.has('Escape') && resultsAt) {
+    if (escFreedMouse() || performance.now() - resultsAt < RESULTS_HOLD) return;
+    if (client.tournament) scoreTournamentRace(); else if (client.lesson) finishLesson(); else leaveRace();
     return;
   }
   if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }

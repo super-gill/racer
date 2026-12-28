@@ -5,6 +5,16 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.109.1] - 2026-12-28
+
+### Fixed
+- **Places where a controller got stuck.** Selling, stripping or converting a frame, selling a part, opening the details of an event or walking out on a sponsor took the lit button away and left Cross with nothing to press. The next button is now lit: the safe answer if you are being asked something, or else the nearest one
+- The practice results had no way back to the menu on a controller, only another race. Circle or Esc leaves now, from every results page
+- The d-pad scrolls pages with more to read than to press, such as the calendar and the ranking. Before, only the right stick did
+- Scroll away from the lit button and the next press lights one you can see. Cross never presses a button that is out of sight
+- Circle carries on from the pause screen
+- The results, standings and pause screens name the controller's buttons when you are using one
+
 ## [0.109.0] - 2026-12-28
 
 ### Added
