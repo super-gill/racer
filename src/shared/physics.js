@@ -176,10 +176,12 @@ export function dryLapFuel(pod, map = pod.fuelMap) {
  * than the other's: that side drags, so the pod swings round it. It needs air going past, bigger brakes do it
  * harder and a heavy pod less. The steering assist reads it too, so it lets the pod turn (steeringAssist.js).
  */
-export function brakeSpin(pod) {
-  const { engineL, engineR } = pod.components, build = buildOf(pod);
-  const apart = engineR.airBrake - engineL.airBrake;
-  return apart * tuning.airBrakeTurn * build.airBrake * clamp(pod.speed / tuning.airBrakeTurnSpeed, 0, 1) * build.turn / (build.damping * podMass(pod));
+export const brakeSpin = (pod) => (pod.components.engineR.airBrake - pod.components.engineL.airBrake) * fullBrakeSpin(pod);
+
+/** The same with one engine's air brakes wide open and the other's shut: all the turn there is in them at this speed. */
+export function fullBrakeSpin(pod) {
+  const build = buildOf(pod);
+  return tuning.airBrakeTurn * build.airBrake * clamp(pod.speed / tuning.airBrakeTurnSpeed, 0, 1) * build.turn / (build.damping * podMass(pod));
 }
 
 /** held: on the grid during the countdown, engines run but the pod is clamped in place. */

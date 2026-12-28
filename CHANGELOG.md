@@ -5,6 +5,16 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.122.0] - 2026-12-28
+
+### Changed
+- **Your rivals fly better.** They swing out wide and take the gentlest way through a bend, open the air brakes on one side to turn, start turning before the bend instead of in it, and line up early for shortcuts and jumps
+- **Hard is now about as quick as a good player,** set to real lap times. It is 4 to 5 seconds a lap quicker on the twisty tracks and about the same as before, or a little slower, where it is mostly flat out
+- **Skill climbs with the leagues.** Every league's front runners fly at about Hard, a little under it in the Yard League and a little over in the Grand Circuit, and the higher you go the fewer slow pilots there are behind them. Flying as well as Hard, in a frame at the league's limit, wins about half the races in the Yard League, a third in the Territory Series and one in ten to fifteen above that
+- In races with a grid to fight for, your rivals still fly a little harder, but no longer by a whole level
+- A rival passes a slower frame on the side it is drifting away from, drops back sooner when two are making for the same gap, and takes the long way round if it can't get over to a shortcut in time
+- Easy and Normal are about as quick as they were
+
 ## [0.121.1] - 2026-12-28
 
 ### Changed

@@ -411,9 +411,9 @@ Five courses, each one run, point to point, six abreast on the grid, with a barr
 Pick how well the AI drives on the race setup page (Practice), under **AI pilots**: Easy, Normal (the default) or Hard. The pick is remembered. In a career your league sets it (section 5.8.3). In a LAN race it is picked in the lobby (section 3.4). Your own frame, when the AI drives it (after you finish, while your window isn't focused, `?autodrive`), always drives at Normal.
 
 All AI pilots:
-- follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks;
+- follow a **racing line** worked out for each track: out wide into a bend, across to the inside, out wide again, threading past the rocks. It is the line that bends least, not the shortest, because turning costs speed: a frame slides through a bend and the grip takes the slide off its speed. Off a ramp it runs straight, and a shortcut's line starts well before its mouth;
 - plan their speed along it: how fast each bend can be taken and where to start braking for it;
-- steer by asking the **steering assist for a turn rate**, exactly as mouse steering does, so they get no handling help a player can't have, and turn no faster than the assist's full rate;
+- steer by asking the **steering assist for a turn rate**, exactly as mouse steering does, and open the **air brakes on the inside engine** to turn harder for less speed, as a controller's triggers do. They get no handling help a player can't have. The better they are, the more they use the brakes and the sooner they turn in;
 - pace the afterburner to finish with a small reserve, working out the fuel they need from their own pace so far, and light it only where there is room to use it;
 - run the engines hot for the heat bonus but keep them under the red line, and light the afterburner to suit the heat their cooler runs at;
 - **keep clear of other frames**, AI and players alike: a gap from a frame beside them, braking for one in front, and the one further back giving way when there isn't room for two (a dead heat with a player goes to the player);
@@ -424,24 +424,28 @@ Contact is something they mean to do. On Normal and Hard the rough pilots (`roug
 | | Easy | Normal | Hard |
 |---|---|---|---|
 | Line | wanders, mostly its own lane | close to the racing line | on the racing line |
-| Bends | slow, brakes early | quick | as fast as the assist allows |
-| Throttle on straights | 85% | 96% | flat out |
-| Afterburner | only below 60% heat, keeps 12% fuel | below 70% heat, keeps 7% | below 80% heat, keeps 4% |
+| Bends | slow, brakes early | quick, a little late to turn in | fast, turning in early |
+| Air brakes to turn | never | a little | most of the way |
+| Throttle on straights | 85% | 94% | flat out |
+| Afterburner | only below 60% heat, keeps 12% fuel | below 60% heat, keeps 8% | below 62% heat, keeps 6% |
 | Shortcuts | by chance | when quicker (most laps) | when quicker |
 
-Each pilot also has a little personality (config.js): its own lane and a cornering pace a few % either side.
+Hard is set to a good player's lap times (on five circuits and a sprint in a Redline Special, version 0.118.0). There are two steps above it that you can't pick, **Expert** and **Ace**, which is as well as the game can be flown. The best pilots of a career's upper leagues are part of the way to Expert.
 
-Measured alone on Redline Special, 3 laps (version 0.14.0; Desert, Foundry and Crossroads measured again in 0.25.0 after they were widened, with the old AI's times from before that):
+Each pilot also has a little personality (config.js): its own lane, and a pace that puts it up to half a level either side.
 
-| Track | Old AI (0.13.2) | Easy | Normal | Hard |
-|---|---|---|---|---|
-| Desert Grounds | 2:39 | 2:20 | 1:52 | 1:45 |
-| Foundry Grounds | 2:43 | 2:26 | 1:53 | 1:47 |
-| Salt Flats Grounds | 3:04 | 2:56 | 2:24 | 2:18 |
-| Crossroads Stadium | 2:12 | 1:52 | 1:41 | 1:38 |
-| Leapfrog Stadium | 2:49 | 2:22 | 2:09 | 2:05 |
+Measured alone in a Redline Special, best lap in seconds (version 0.122.0; the player's laps are from 0.118.0):
 
-The numbers that set each level are in `DIFFICULTIES` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
+| Track | A good player | Easy | Normal | Hard | Hard before (0.118.0) | Ace |
+|---|---|---|---|---|---|---|
+| Desert Grounds | 30.2 | 44.1 | 37.4 | 29.9 | 34.5 | 28.3 |
+| Foundry Grounds | 30.8 | 44.7 | 34.5 | 30.0 | 34.6 | 27.7 |
+| Smelter Ring | 38.3 | 43.8 | 40.7 | 38.2 | 41.0 | 37.4 |
+| Mirror Lake Oval | 43.0 | 46.8 | 46.0 | 43.3 | 43.3 | 42.1 |
+| Crossroads Stadium | 31.8 | 34.9 | 33.1 | 31.3 | 30.5 | 30.8 |
+| Salt Flats Grounds | | 49.7 | 46.7 | 43.9 | 44.6 | 42.6 |
+
+The numbers that set each level are in `DIFFICULTIES` and `ACE` at the top of `src/shared/ai.js`; the racing line and speed plan are in `src/shared/aiLine.js`.
 
 ### 5.1.4 Replays
 
@@ -492,7 +496,7 @@ What goes on around a race of your season. Enter (Cross) moves on, and Esc (Circ
 - **Your rivals' times** are flown by the same AI, in their own machines, alone on the track (`src/shared/qualifying.js`), while you look around the pits.
 - **The start:** five red lights come on one after another, stay on a second and go out. That is the start, in every kind of race. How long it takes is `COUNTDOWN` in `src/shared/race.js`, and the lights follow it.
 - **The finish:** the trackside cameras of the replays film you for five seconds, or until you press a button. Then come your tent, the results and the podium.
-- **Rivals fly harder** in a race with a grid to fight for (`flyHarder` in `src/shared/raceDay.js`), since starting further up makes it easier to win. In simulated races between equals you now win about one in seven of those; always starting last, it was about one in fifty.
+- **Rivals fly harder** in a race with a grid to fight for (`flyHarder` in `src/shared/raceDay.js`), since starting further up makes it easier to win. How often a good player wins in each league is in section 5.8.3.
 
 Practice, test runs, the flying lesson, races for a legendary frame and LAN races go straight to the grid. What each race has is `SHOWS` in `src/shared/raceDay.js`, the order of things is `src/client/raceDay.js`, `src/client/dayScenes.js` shows the scenes, and `src/client/paddock.js` finds level ground for the tents at any track, so a new one needs no work.
 
@@ -598,7 +602,7 @@ Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; eve
 
 Measured over 20 s at full dry with the vents jammed open: Lean 93.8, Normal 96.5, Rich 99.3 top speed (about 3% either way). The map sets how fast the engines heat up, and so where they settle (section 5.4): with the vents shut, from cold a stock engine reaches the red line in 22 s on Lean, 19 s on Normal and 17 s on Rich. The fuel-to-finish tick works on the map you're running. For fuel, Rich is cheaper than the afterburner for the speed it gives, but it is there all the time: use it when you have fuel to spare, and Lean to stretch a short tank to the line. Every number is in the tuning panel under "Fuel mapping" (src/shared/fuelMap.js).
 
-The AI picks maps too: it goes Lean when it would otherwise run short (every difficulty), and Normal and Hard run Rich whenever even Rich leaves their fuel reserve at the finish and the engines aren't near the red line. Alone on Desert Grounds Hard spends about 70% of the race on Rich and is about 1 s quicker for it; on Salt Flats Grounds, where fuel is tight, it stays on Normal.
+The AI picks maps too: it goes Lean when it would otherwise run short (every difficulty), and the best of them (more than half way from Hard to Expert, in a career's top league) run Rich whenever even Rich leaves their fuel reserve at the finish and the engines aren't near the red line.
 
 ### 5.6 Crashes and recovery
 - **A crash ends your race:** hitting a wall or rock with an impact speed (the part of your velocity going into the surface) above the wreck speed destroys the frame. It slams into the ground in a fireball and a ring of dust, the wreckage keeps burning, and you're out ("Out: Destroyed"). A perfect frame is destroyed at 55 sim units per second (about 385 km/h); wear lowers that (see 5.7).
@@ -807,10 +811,12 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 | League | Two front runners | Middle of the field | Three back markers | A race win pays |
 |---|---|---|---|---|
 | Yard League | Hard, 507, 90 to 95% condition | Normal, 497, 77 to 86% | Halfway from Easy to Normal, 472, 66 to 78% | 180 cr |
-| Territory Series | Hard, 530, 95 to 99% | Halfway from Normal to Hard, 507, 92 to 97% | Normal, 507, 88 to 95% | 300 cr |
-| Homeworld Championship | Hard, 550, as new | Hard, 540, 95 to 100% | Halfway from Normal to Hard, 507, as new | 450 cr |
-| Sector Tour | Hard, 570, as new | Hard, 550, as new | Hard, 530, as new | 650 cr |
-| Grand Circuit | Hard, 608, as new | Hard, 597, as new | Hard, 585, as new | 900 cr |
+| Territory Series | Hard, 530, 95 to 99% | Normal, 507, 92 to 97% | Normal, 507, 88 to 95% | 300 cr |
+| Homeworld Championship | Hard, 550, as new | Halfway from Normal to Hard, 540, 95 to 100% | Normal, 507, as new | 450 cr |
+| Sector Tour | Hard, 570, as new | Halfway from Normal to Hard, 550, as new | Halfway from Normal to Hard, 530, as new | 650 cr |
+| Grand Circuit | Hard, 608, as new | Hard, 597, as new | Halfway from Normal to Hard, 585, as new | 900 cr |
+
+  Each racer's own pace comes on top, and climbs too: a little under these levels in the Yard League, up to a third of a level over them in the Grand Circuit. Flying as well as Hard in a frame at the league's limit, from third on the grid, wins 35 of 60 simulated races in the Yard League, 20 in the Territory Series, 7 in the Homeworld Championship, 5 in the Sector Tour and 4 in the Grand Circuit (ten on each of six tracks).
 
   The number is what their frames rate with new parts, give or take 3. In the Grand Circuit, 608 is about the best frame its prize money builds; with no limit on what you spend one can rate 636, though it often burns out before the finish. A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
 - **Machines go out of date up the leagues**, from things bolted together at home to formula frames. Of the twelve in each league at the start of a career:
@@ -1403,7 +1409,7 @@ GitHub runs all of them on every pull request.
 - A player who drops out stays on the grid, driven by the AI, until the race ends.
 - A Practice or LAN cup under way isn't saved: it lasts as long as the page (solo) or the host (LAN). Career championships are.
 - Damage is not modelled: wrecks are all-or-nothing, and frame contact never wrecks.
-- The AI is basic. It follows lanes off the centreline instead of a true racing line, and it doesn't fight for position.
+- The AI is basic. It doesn't defend its place.
 - Walls and rocks go by two circles per frame, the same for every design and a little smaller than it looks, so that no frame finds a track tighter than another: engines and fins can overlap a wall a little. Between frames, fins, wings and what is bolted on don't count and may clip. In the pit lane and just after a respawn frames pass through each other, and a frame that is out of fuel can be driven through.
 - Tight corners may show small overlaps in the canyon rim mesh.
 - The sound effects are placeholders.
