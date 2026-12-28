@@ -18,7 +18,8 @@ import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace, enterEvent, payVisit } from '../shared/career.js';
-import { YOU, eventPay } from '../shared/season.js';
+import { YOU, eventPay, pointsText } from '../shared/season.js';
+import { nextEvent } from '../shared/calendar.js';
 import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
 import { showPage, setMenuTrack } from './menu.js';
@@ -86,7 +87,7 @@ export function startRace({ ask = !client.lesson } = {}) {
   restart();
   if (!ask) { beginRace(); return; }
   client.screen = 'ready';
-  $('ready-kind').textContent = client.challenge ? 'A race for a legendary frame' : client.tournament ? client.tournament.name : client.test ? 'Test run' : 'Practice';
+  $('ready-kind').textContent = client.challenge ? 'A race for a legendary frame' : client.tournament ? `${client.tournament.name}${client.season ? `. ${pointsText(nextEvent(loadCareer().season))}` : ''}` : client.test ? 'Test run' : 'Practice';
   $('ready-track').textContent = trackInfo.name;
   showKeys($('ready-keys'), 'Enter: pick   Left / Right: change   Esc: back');
   // Nothing has been raced yet, so leaving costs only what was paid to get here.
