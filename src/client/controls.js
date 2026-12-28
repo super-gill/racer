@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey, setControlMode } from './input.js';
-import { pollPad, ignoreHeld, padConnected, padInHand, buttonWords, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, ignoreHeld, padConnected, padInHand, buttonWords, showKeys, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -13,7 +13,7 @@ import { mouse, centreWheel, captureMouse, takeScroll } from './mouse.js';
 import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.js';
 import { $, focused } from './dom.js';
 import { CONTROL_MODE_NAMES, client, usesMouse } from './state.js';
-import { onFoot } from './hangar.js';
+import { onFoot, hangarScroller } from './hangar.js';
 import { adjust, inView } from './panelNav.js';
 import { showSettings, refreshSettings, focusSetting } from './settingsPanel.js';
 
@@ -45,18 +45,22 @@ export function systemsKeys(pressed) {
 
 /** The pause screen's line on how to carry on: it depends on the scheme, which can change while it is up. */
 function showPauseKeys() {
-  $('pause-resume').textContent = client.controlMode === 'pad' || padInHand() ? `Cross or Circle: resume${client.tournament || client.challenge || client.lesson ? '' : '   Triangle: restart'}` : usesMouse(client.controlMode) ? 'Click outside this box, P or Esc to resume' : 'Press P or Esc to resume';
+  showKeys($('pause-keys'), usesMouse(client.controlMode) && !padInHand() ? 'Click outside this box, or Esc: resume   Left / Right: change' : 'Enter: pick   Left / Right: change   Esc: resume');
 }
 
-/** Pauses the race, with the settings to change, or carries on. With the results up or a replay on there is no race to pause, whatever asks for it. */
-export function setPaused(paused) {
+/**
+ * Pauses the race, with the settings to change, or carries on. With the results up or a replay on there is no race to pause,
+ * whatever asks for it. on: the setting to light, instead of Resume.
+ */
+export function setPaused(paused, on = '') {
   if (paused && (client.replay || $('results-screen').classList.contains('show'))) return;
   client.paused = paused;
   $('pause-screen').classList.toggle('show', paused);
   if (!paused) { focused()?.blur(); return; }
   showPauseKeys();
   showSettings('pause-slot', { race: true, onChange: showPauseKeys });
-  focusSetting('control');
+  $('pause-screen').querySelector('.card').scrollTop = 0;
+  if (on) focusSetting(on); else $('pause-go').focus();
 }
 
 /** Capturing the mouse is allowed while driving with nothing on top of the race. */
@@ -125,7 +129,7 @@ export function padButtons(dt) {
   const hangar = client.screen === 'hangar', menu = !client.replay && (client.screen === 'title' || client.screen === 'ready' || client.paused || (hangar && !onFoot()));
   const step = menuStep(menu, dt);
   if (step) pressKey(step);
-  const page = hangar ? $('hangar-panel') : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card');
+  const page = hangar ? hangarScroller() : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card');
   if (menu) scrollMenu(page, padSticks().right.y, dt);
   if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);
   const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
@@ -138,7 +142,9 @@ export function padButtons(dt) {
       if (key === 'Enter' && menu) pickFocused(page);
       else pressKey(key);
     }
-  } else if (client.paused) for (const key of pauseKeysOf(pressed)) pressKey(key);
+  } else if (client.paused) {
+    for (const key of pauseKeysOf(pressed)) if (key === 'Enter') pickFocused(page); else pressKey(key);
+  }
   else if (client.mode === 'lan' && pressed.has('touchpad')) {
     // A LAN race can't pause to ask, so there the touchpad still goes through the layouts.
     if (client.controlMode === 'pad') nextPadLayout();

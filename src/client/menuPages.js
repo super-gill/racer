@@ -8,6 +8,7 @@ import { toast } from './hud.js';
 import { music } from './music.js';
 import { takePressed, setControlMode } from './input.js';
 import { padConnected } from './gamepad.js';
+import { setPaused } from './controls.js';
 import { initSettings, showSettings, refreshSettings } from './settingsPanel.js';
 import { choosePod, fillPodSelect, savedDifficulty, saveDifficulty } from './lobby.js';
 import { loadCareer, resetCareer } from './careerStore.js';
@@ -18,7 +19,7 @@ import { resetHangar } from './hangar.js';
 import { $, ordinal } from './dom.js';
 import { desktop } from './storage.js';
 import { client } from './state.js';
-import { startRace, beginRace, leaveRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
+import { startRace, beginRace, raceAgain, leaveRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
 import { hadLesson, markLesson, isNewPilot } from './lessons.js';
 import { startLan } from './lanPlay.js';
 
@@ -38,6 +39,9 @@ export function initMainMenu() {
   initSettings();
   $('ready-go').addEventListener('click', () => { takePressed(); beginRace(); });
   $('ready-leave').addEventListener('click', () => { takePressed(); leaveRace(); });
+  $('pause-go').addEventListener('click', () => { takePressed(); setPaused(false); });
+  $('pause-restart').addEventListener('click', () => { takePressed(); setPaused(false); raceAgain(); });
+  $('pause-leave').addEventListener('click', () => { takePressed(); leaveRace(); });
   initMenu({
     trackPicked: (id) => setSoloTrack(id),
     difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },

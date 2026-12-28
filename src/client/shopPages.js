@@ -1,39 +1,42 @@
 /**
- * The hangar's computer, an old web browser with everything there is to buy: the makers and a showroom for each, every new
- * machine and every new part on pages of their own, used machines, the junk yard's small ads and your basket. A showroom
- * has a bar of categories, and opens on a front page with its machines and a way into each kind of part. What stands where
- * is in shared/showrooms.js, and what is for sale and what it costs in shared/shops.js, podBays.js and garage.js.
+ * The hangar's computer, with everything there is to buy: the makers and a showroom for each, every new machine and every
+ * new part on pages of their own, used machines, the junk yard's small ads and your basket. Each page is a list
+ * (listPage.js), one for each kind of thing on it. What stands where is in shared/showrooms.js, and what is for sale and
+ * what it costs in shared/shops.js, podBays.js and garage.js.
  *
  * hangar.js shows the page in its panel, passes on the clicks (shopActions) and compares the basket's parts
  * with your pod.
  */
-import { SLOTS, PARTS } from '../shared/parts.js';
+import { SLOTS, PARTS, MAKERS, rollQuality } from '../shared/parts.js';
 import { findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
-import { SHOP_RESTOCK_RACES, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
+import { condWords, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
 import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
-import { KINDS, MACHINES, ROOM_GROUPS, ROOM_IDS, isKind, machineCategories, roomCategories, roomDef } from '../shared/showrooms.js';
-import { factorySpec, formulaWait, wreckAd } from '../shared/podBays.js';
-import { bayNotice, newCard, usedCard, wreckCard } from './machineCards.js';
+import { ROOM_GROUPS, ROOM_IDS, machineCategories, roomCategories, roomDef } from '../shared/showrooms.js';
+import { factorySpec, wreckAd } from '../shared/podBays.js';
+import { newMachine, usedMachine, wreckMachine } from './machineCards.js';
+import { listPage, resetLists } from './listPage.js';
 import { partPicture, podPicture } from './partPictures.js';
-import { condClass, partHead, changeLines, changeFrom, credits, row, slotName } from './partCards.js';
-import { escapeHtml } from './dom.js';
+import { changeFrom, credits, slotName } from './partCards.js';
+
+/** @typedef {import('./listPage.js').Item} Item
+ *  @typedef {import('./listPage.js').Fact} Fact */
 
 const ROOMS = 'makers', MACHINE_LIST = 'machines', INDEX = 'index', USED = 'used', YARD = 'yard', BASKET = 'basket';
 const shop = {
   site: ROOMS,            // the page open: one of these, or a maker's showroom
-  slot: 'all',            // the category open on it: a slot, a kind of machine (KINDS), or 'all' for its front page
+  slot: '',               // the kind open on it: a slot, 'machines' in a showroom, a kind of machine (KINDS) or a side of the yard. The page's first, if it has no such thing
   /** @type {string[]} */
   basket: [],             // offer ids (shops.js). Not saved: closing the game empties it
 };
 
-/** Opens a page, on a category or on its front. */
-export function openSite(site, slot = 'all') { Object.assign(shop, { site, slot }); }
+/** Opens a page, on one kind of thing or on its first. */
+export function openSite(site, slot = '') { Object.assign(shop, { site, slot }); }
 /** A new career starts with an empty basket. */
-export function resetShops() { Object.assign(shop, { site: ROOMS, slot: 'all', basket: [] }); }
+export function resetShops() { Object.assign(shop, { site: ROOMS, slot: '', basket: [] }); resetLists(); }
 
 /** What is in the basket and still for sale: an ad can go when the yard restocks. */
 function basketOffers(career) {
@@ -46,144 +49,136 @@ export const basketSpec = (career) => specWithAll(career, basketOffers(career));
 
 /* ---------- The pages ---------- */
 
-const ADDRESS = { [ROOMS]: 'the-makers', [MACHINE_LIST]: 'the-makers/every-machine', [INDEX]: 'the-parts-index', [USED]: 'used-machines', [YARD]: 'junk-yard/small-ads', [BASKET]: 'the-parts-index/basket' };
 const isRoom = (site) => ROOM_IDS.includes(site);
-const inSlot = (offers) => offers.filter((o) => shop.slot === 'all' || o.slot === shop.slot);
+const races = (n) => `${n} race${n === 1 ? '' : 's'}`;
 
 /** What the panel is called: the junk yard is a place of its own, with a door. */
-export const shopTitle = () => (shop.site === YARD ? 'Junk yard' : 'Computer');
+const shopTitle = () => (shop.site === YARD ? 'Junk yard' : 'Computer');
 
+/** The kinds of thing on the open page, [id, name], or none if it is one list. @returns {[string, string][]} */
+function kindsOf(career) {
+  if (isRoom(shop.site)) {
+    const all = roomCategories(shop.site);                // a maker has few machines, so they share a list
+    return [...(all.some((c) => c.machines.length) ? [/** @type {[string, string]} */ (['machines', 'Machines'])] : []), ...all.filter((c) => c.parts.length).map(({ id, name }) => /** @type {[string, string]} */ ([id, name]))];
+  }
+  if (shop.site === MACHINE_LIST) return machineCategories().map(({ id, name }) => [id, name]);
+  if (shop.site === INDEX) return SLOTS.map(([id, name]) => [id, name]);
+  if (shop.site === YARD) return [['ads', 'Small ads'], ['yours', `Sell yours (${toSell(career).length})`]];
+  return [];
+}
+
+/** The page that is open, for listPage.js to draw. */
 export function shopPage(career) {
-  const n = basketOffers(career).length;
-  const sites = [[ROOMS, 'Makers'], [MACHINE_LIST, 'All machines'], [INDEX, 'All parts'], [USED, 'Used machines'], [YARD, 'Junk yard'], [BASKET, `Basket (${n})`]];
-  const body = isRoom(shop.site) ? showroom(career, shop.site)
-    : { [ROOMS]: makersPage, [MACHINE_LIST]: machinesPage, [INDEX]: indexPage, [USED]: usedPage, [YARD]: yardPage, [BASKET]: basketPage }[shop.site](career);
-  return `${row('site', sites, isRoom(shop.site) ? ROOMS : shop.site)}
-    <div class="address"><span>post://${ADDRESS[shop.site] ?? `${roomDef(shop.site).address}/showroom`}${shop.slot === 'all' || shop.site === BASKET ? '' : `?for=${shop.slot}`}</span><b>${credits(career.credits)}</b></div>
-    <div class="shop-page site-${shop.site}">${body}</div>`;
+  const n = basketOffers(career).length, kinds = kindsOf(career), kind = kinds.find(([id]) => id === shop.slot)?.[0] ?? kinds[0]?.[0] ?? 'all';
+  const sites = [[ROOMS, 'Makers'], [MACHINE_LIST, 'Machines'], [INDEX, 'Parts'], [USED, 'Used'], [YARD, 'Junk yard'], ...(n || shop.site === BASKET ? [[BASKET, `Basket (${n})`]] : [])];
+  const room = isRoom(shop.site) ? roomDef(shop.site) : null;
+  const items = room ? roomItems(career, shop.site, kind) : {
+    [ROOMS]: makerItems, [MACHINE_LIST]: machineItems, [INDEX]: () => offersFor(career, kind).map((o) => partItem(career, o)), [USED]: usedItems, [YARD]: yardItems, [BASKET]: basketItems }[shop.site](career, kind);
+  return listPage({
+    key: `${shop.site}:${kind}`, title: shopTitle(), look: `site-${shop.site}`, purse: credits(career.credits), items, empty: EMPTY[`${shop.site}:${kind}`] ?? EMPTY[shop.site] ?? '',
+    tabs: ['site', sites, room ? ROOMS : shop.site], kinds: ['shopslot', kinds, kind],
+    ...(room ? { masthead: { name: room.name, slogan: room.slogan }, back: { do: 'site', id: ROOMS, label: 'All makers' } } : {}),
+  });
 }
+const EMPTY = {
+  [USED]: 'You have cleared them out. More come with the yard\'s new ads.', [`${YARD}:ads`]: 'You have bought every one. Race to bring in new ads.',
+  [`${YARD}:yours`]: 'Nothing spare to sell.', [BASKET]: 'Your basket is empty.',
+};
 
-const masthead = (name, slogan) => `<div class="masthead"><div class="name">${escapeHtml(name)}</div><div class="slogan">${escapeHtml(slogan)}</div></div>`;
-const slotRow = () => row('shopslot', [['all', 'Everything'], ...SLOTS], shop.slot);
-
-/* ---------- The makers and their showrooms ---------- */
-
-/** Every maker, in its own colours, with the first thing you would see through the window. */
-function makersPage() {
-  return `${masthead('The Makers', 'Everybody who builds something you can buy, and the way to their door')}
-    ${ROOM_GROUPS.map(({ name, says, rooms }) => `<h2>${escapeHtml(name)}</h2><p class="about">${escapeHtml(says)}</p><div class="rooms">${rooms.map(roomCard).join('')}</div>`).join('')}`;
-}
-
-function roomCard(id) {
-  const { name, sells } = roomDef(id), categories = roomCategories(id);
+/** Every maker, in its own colours, with the first thing you would see through the window. @returns {Item[]} */
+const makerItems = () => ROOM_GROUPS.flatMap(({ name: group, rooms }) => rooms.map((id) => {
+  const { name, sells, slogan, about } = roomDef(id), categories = roomCategories(id);
   const machines = categories.flatMap((c) => c.machines), parts = categories.flatMap((c) => c.parts), count = (n, what) => (n ? `${n} ${what}${n === 1 ? '' : 's'}` : '');
   // A machine to look at, or a hull from those who build none but a formula frame.
   const shown = machines.filter((m) => m.kind !== 'formula' || !parts.length).at(-1), hull = parts.find((o) => o.slot === 'hull');
-  return `<button class="room site-${id}" data-do="site" data-id="${id}"><span class="masthead"><span class="name">${escapeHtml(name)}</span></span>
-    ${shown ? podPicture(factorySpec(shown.offer)) : partPicture('hull', hull.part)}<span class="says">${escapeHtml(sells)}</span>
-    <b>${[count(machines.length, 'machine'), count(parts.length, 'part')].filter(Boolean).join(', ')}, from ${credits(Math.min(...categories.map((c) => c.from)))}</b></button>`;
-}
+  const picture = shown ? podPicture(factorySpec(shown.offer)) : partPicture('hull', hull.part);
+  return { id, name, note: sells, group, picture, side: `from ${credits(Math.min(...categories.map((c) => c.from)))}`, look: `site-${id}`, goes: true, acts: [{ do: 'site', id, label: 'Go in' }],
+    details: () => ({ picture, slogan, says: about, facts: [['Sells', [count(machines.length, 'machine'), count(parts.length, 'part')].filter(Boolean).join(', ')]] }) };
+}));
 
-/** The bar of categories. One is no choice, so then there is no bar. */
-const categoryBar = (categories, open) => (categories.length > 1 ? `<div class="categories">${row('shopslot', [['all', 'Front page'], ...categories.map((c) => [c.id, c.name])], open)}</div>` : '');
+/** One kind of thing in a maker's showroom. */
+const roomItems = (career, id, kind) => roomCategories(id).flatMap(({ id: which, name: group, machines, parts }) => (kind === 'machines' ? machines.map((m) => ({ ...newMachine(career, m), group }))
+  : kind === which ? parts.map((o) => partItem(career, o)) : []));
 
-/** A picture and a way in, for one category. */
-function categoryTile({ id, name, machines, parts, from }) {
-  const n = machines.length + parts.length, best = machines.length ? podPicture(factorySpec(machines.at(-1).offer)) : partPicture(parts.at(-1).slot, parts.at(-1).part);
-  return `<button class="tile" data-do="shopslot" data-id="${id}">${best}<b>${escapeHtml(name)}</b><span>${n} from ${credits(from)}</span></button>`;
-}
-
-/** Some machines for sale, with whatever stops you buying one said once over the top. */
-function machineCards(career, machines, maker) {
-  const wait = machines.some((m) => m.kind === 'formula') ? formulaWait(career) : null, some = !wait || machines.some((m) => m.kind !== 'formula');
-  return `${some ? bayNotice(career) : ''}${wait ? `<div class="notice">${machines.every((m) => m.kind === 'formula') ? '' : 'Formula frames: '}${escapeHtml(wait)}</div>` : ''}<div class="goods">${machines.map((m) => newCard(career, m, maker)).join('')}</div>`;
-}
-
-/** A maker's showroom: its front page with every machine and a tile for each kind of part, or one category. */
-function showroom(career, id) {
-  const { name, slogan, about } = roomDef(id), categories = roomCategories(id), open = categories.find((c) => c.id === shop.slot);
-  const machines = categories.flatMap((c) => c.machines).sort((a, b) => a.price - b.price), parts = categories.filter((c) => c.parts.length);
-  const body = open ? `<h2>${escapeHtml(open.name)}</h2>${isKind(open.id) ? `<p class="about">${escapeHtml(KINDS[open.id].says)}.</p>${machineCards(career, open.machines)}` : `<div class="goods">${open.parts.map((o) => goods(career, o)).join('')}</div>`}`
-    : `<p class="about">${escapeHtml(about)}</p>${machines.length ? `<h2>${parts.length ? 'Machines' : 'In the showroom'}</h2>${machineCards(career, machines)}` : ''}
-      ${parts.length ? `<h2>Parts</h2><div class="tiles">${parts.map(categoryTile).join('')}</div>` : ''}`;
-  return `${masthead(name, slogan)}${categoryBar(categories, open?.id ?? 'all')}${body}`;
-}
-
-/** Every new machine from every maker: the kinds, then one kind, cheapest first. */
-function machinesPage(career) {
-  const categories = machineCategories(), open = categories.find((c) => c.id === shop.slot);
-  return `${masthead('Every Machine', `${MACHINES.length} of them, new, from every maker`)}${categoryBar(categories, open?.id ?? 'all')}
-    ${open ? `<h2>${escapeHtml(open.name)}, cheapest first</h2><p class="about">${escapeHtml(KINDS[open.id].says)}.</p>${machineCards(career, open.machines, true)}`
-    : `<h2>What are you after?</h2><div class="tiles">${categories.map(categoryTile).join('')}</div>`}`;
-}
+/** Every maker's machines of one kind, cheapest first. */
+const machineItems = (career, kind) => machineCategories().find((c) => c.id === kind).machines.map((m) => newMachine(career, m, true));
 
 /** Machines somebody else has finished with: the used lot, and the wreck in the junk yard. */
-function usedPage(career) {
-  const ad = wreckAd(career), n = career.shop.racesLeft;
-  return `${masthead('Used Machines', 'One of each, and sold as they stand')}${bayNotice(career)}
-    <h2>On the used lot</h2><p class="about">Bolted together out of whatever was going, so there is only one of each. They race as they stand. New ones come in through the season, and nobody holds one for you.</p>
-    ${career.lot.length ? `<div class="goods">${career.lot.map((entry) => usedCard(career, entry)).join('')}</div>` : '<p class="about">You have cleared them out. Another comes with the yard\'s new ads.</p>'}
-    <h2>In the junk yard</h2><p class="about">One wreck at a time, sold as it lies. A new one comes with the yard's new ads, in ${n} race${n === 1 ? '' : 's'}.</p>
-    ${ad ? `<div class="goods">${wreckCard(career, ad)}</div>` : '<p class="about">You have had this one. There is another when the yard has new ads.</p>'}`;
+function usedItems(career) {
+  const ad = wreckAd(career);
+  return [...career.lot.map((entry) => ({ ...usedMachine(career, entry), group: 'On the used lot, one of each' })), ...(ad ? [{ ...wreckMachine(career, ad), group: 'In the junk yard' }] : [])];
 }
+
+/** Spare parts, and loose pieces from the engine bench: while that is shut, this is the only place to get anything for them. */
+const toSell = (career) => [...spareItems(career), ...(ENGINE_BENCH.open ? [] : career.pieces)];
+const yardItems = (career, kind) => (kind === 'yours' ? toSell(career).map((it) => spareItem(career, it))
+  : career.shop.stock.map((o) => ({ ...partItem(career, o), group: `The yard checks every part itself. New ads in ${races(career.shop.racesLeft)}` })));
 
 /* ---------- Parts ---------- */
 
-/** Every shop's parts for one slot, side by side. */
-function indexPage(career) {
-  const offers = shop.slot === 'all' ? [] : offersFor(career, shop.slot);
-  const tiles = SLOTS.map(([id, name]) => { const all = offersFor(career, id); return categoryTile({ id, name, machines: [], parts: all, from: all[0].price }); });
-  return `${masthead('The Parts Index', 'Every maker and the junk yard, on one page')}<div class="categories">${row('shopslot', [['all', 'Front page'], ...SLOTS], shop.slot)}</div>
-    ${offers.length ? `<h2>${escapeHtml(slotName(shop.slot))}: ${offers.length} for sale, cheapest first</h2><div class="goods">${offers.map((o) => goods(career, o)).join('')}</div>` : `<h2>What do you need?</h2><div class="tiles">${tiles.join('')}</div>`}`;
-}
-
-function yardPage(career) {
-  const n = career.shop.racesLeft, ads = inSlot(career.shop.stock), spares = inSlot(spareItems(career));
-  // Left over from the engine bench. While that is shut, this is the only place to get anything for them.
-  const pieces = ENGINE_BENCH.open || !['all', 'engines'].includes(shop.slot) ? [] : career.pieces;
-  return `<div class="masthead"><div class="name">The Junk Yard</div><div class="slogan">Small ads. New ones every ${SHOP_RESTOCK_RACES} career races, next in ${n}</div></div>
-    <p class="about">The yard weighs and checks every part itself. Believe the percentage, not the seller.${ENGINE_BENCH.open ? ' Wrecked engines have one good piece, for the engine bench.' : ''}</p>${slotRow()}
-    <div class="goods">${ads.map((o) => goods(career, o)).join('') || '<p class="about">No ads for that. Race to bring in new ones, or try the parts index.</p>'}</div>
-    <h2>Sell your spares</h2><div class="goods">${spares.map((it) => `<div class="card-part slim">${partHead(it)}<button data-do="sell" data-id="${it.id}">Sell · ${credits(sellPrice(it))}</button></div>`).join('')
-      + pieces.map((p) => `<div class="card-part slim"><div class="part-name">${escapeHtml(itemTitle(p))}</div><div class="cond ${condClass(p.cond)}">${Math.round(p.cond * 100)}%</div><button data-do="piecesell" data-id="${p.id}">Sell · ${credits(sellPrice(p))}</button></div>`).join('')
-      || '<p class="about">Nothing spare to sell.</p>'}</div>`;
-}
-
-/** Everything you mean to buy, what it comes to and what your pod would be with all of it on. */
-function basketPage(career) {
-  const offers = basketOffers(career), total = totalPrice(offers), short = total - career.credits;
-  const head = masthead('Your basket', 'One order, every shop');
-  if (!offers.length) return `${head}<p class="about">Empty. Add parts from any shop to see what they would do together.</p>`;
-  const twice = new Set(offers.map((o) => o.slot)).size < offers.length;
-  const after = basketSpec(career), off = short > 0 ? ' disabled' : '';
-  return `${head}<table class="bill">${offers.map((o) => `<tr><td>${partHead(o)}</td><td>${escapeHtml(slotName(o.slot))}</td><td>${credits(o.price)}</td><td><button data-do="drop" data-id="${o.id}">Take out</button></td></tr>`).join('')}
-      <tr class="total"><td colspan="2">Total</td><td>${credits(total)}</td><td></td></tr></table>
-    <div class="card-part" data-preview="basket"><div class="against">All of it on your frame:</div>${changeLines(compareBuilds(garageSpec(career), after))}${entryWarnings(career, after, offers.map((o) => o.slot))}</div>
-    ${twice ? '<p class="about">Two parts here are for the same slot. The lower one goes on the frame, the other on the rack.</p>' : ''}${short > 0 ? `<div class="notice">You are ${credits(short)} short.</div>` : ''}
-    <button class="buy" data-do="orderfit"${off || (offers.some((o) => canFit(career, o.slot, o)) ? '' : ' disabled')}>Order and fit</button> <button data-do="order"${off}>Order for the rack</button>`;
+/**
+ * What a part would do to your frame: its rating, and the best and worst of the rest, or all of it.
+ * @param {ReturnType<typeof compareBuilds>} change @param {boolean} all @returns {Fact[]}
+ */
+function changeFacts({ better, worse, rating }, all) {
+  const [was, is] = rating;
+  const some = (rows) => rows.slice(0, all ? rows.length : 2).map((r) => r.text).join(', ');
+  return [['Frame rating', was === is ? `${is}, the same` : `${was} to ${is}`, is > was ? 'gain' : is < was ? 'cost' : undefined],
+    ...(better.length ? [/** @type {Fact} */ (['Better', some(better), 'gain'])] : []), ...(worse.length ? [/** @type {Fact} */ (['Worse', some(worse), 'cost'])] : [])];
 }
 
 /** Warnings if a build would be over your league's limit with its parts as new, or these slots' parts break your next event's rule. */
 export function entryWarnings(career, spec, slots) {
   const s = career.season, { limit } = leagueEntry(s), rating = ratingAsNew(spec);
   const barred = entryFaults(spec, eventEntry(s)).some((f) => f.slots.some((slot) => slots.includes(slot)));
-  return `${limit && rating > limit ? `<div class="cost">Rates ${rating} as new: over your league's limit of ${limit}.</div>` : ''}${barred
-    ? `<div class="cost">Not allowed in your next event, the ${escapeHtml(eventInfo(s.calendar[s.at]).name)}.</div>` : ''}`;
+  return [...(limit && rating > limit ? [`Rates ${rating} as new: over your league's limit of ${limit}.`] : []),
+    ...(barred ? [`Not allowed in your next event, the ${eventInfo(s.calendar[s.at]).name}.`] : [])];
 }
 
-/** One thing for sale: a catalogue entry, or an ad with what its seller says. */
-function goods(career, o) {
-  const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1;
+/** One part for sale: a catalogue entry, or an ad with what its seller says. @returns {Item} */
+function partItem(career, o) {
+  const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1, change = changeFrom(career, o), inBasket = shop.basket.includes(o.id);
   const hull = o.slot === 'hull', net = hull ? tradePrice(career, o) : o.price;                        // a hull is traded in, never put on the rack
-  const short = net > career.credits, locked = !canFit(career, o.slot, o), inBasket = shop.basket.includes(o.id);
-  const same = !used && fitted?.part === o.part ? `<div class="have">The same part as on your frame, which is at ${Math.round(fitted.cond * 100)}%</div>` : '';
-  const ad = used ? adText(o) : null, wreck = o.wreck ? `<div class="have">Its ${o.wreck} is good, the rest is scrap. For the engine bench</div>` : '';
-  return `<div class="card-part" data-preview="offer:${o.id}">${partPicture(o.slot, o.part)}<div class="price">${credits(o.price)}</div>${partHead(o)}
-    <div class="blurb">${ad ? `"${escapeHtml(ad.text)}" <span class="seller">${escapeHtml(ad.seller)}</span>` : escapeHtml(part.blurb)}</div>
-    <div class="against">${escapeHtml(slotName(o.slot))}, on your frame:</div>${changeLines(changeFrom(career, o))}${same}${wreck}${entryWarnings(career, specWith(career, o.slot, o), [o.slot])}
-    <div class="buttons">${hull ? `<button class="buy" data-do="trade" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}</button>`
-      : `<button class="buy" data-do="buyfit" data-id="${o.id}"${short || locked ? ' disabled' : ''}>Buy and fit</button>
-    <button data-do="${inBasket ? 'drop' : 'add'}" data-id="${o.id}">${inBasket ? 'In basket: take out' : 'Add to basket'}</button>`}${short ? `<span class="sub"> ${credits(net - career.credits)} short</span>` : ''}</div></div>`;
+  const short = net > career.credits, locked = !canFit(career, o.slot, o), ad = used ? adText(o) : null;
+  return {
+    id: o.id, name: `${o.wreck ? 'Wrecked ' : ''}${itemTitle(o)}`, note: `${shop.site === YARD ? `${slotName(o.slot)} · ${condWords(o).toLowerCase()}` : isRoom(shop.site) ? condWords(o) : `${MAKERS[part.maker].short} · ${condWords(o).toLowerCase()}`}${inBasket ? ' · in your basket' : ''}`,
+    picture: partPicture(o.slot, o.part), gain: change.rating[1] - change.rating[0], side: credits(o.price), poor: short || locked, preview: `offer:${o.id}`,
+    acts: hull ? [{ do: 'trade', id: o.id, label: `Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}`, off: short || locked }]
+      : [{ do: 'buyfit', id: o.id, label: 'Buy and fit', off: short || locked }, { do: inBasket ? 'drop' : 'add', id: o.id, label: inBasket ? 'Take out of the basket' : 'Add to basket' }],
+    why: locked ? 'It doesn\'t go on the frame on your stands.' : short ? `You are ${credits(net - career.credits)} short.` : '',
+    details: (all) => ({
+      picture: partPicture(o.slot, o.part), says: ad ? `"${ad.text}" ${ad.seller}` : part.blurb, facts: [...changeFacts(change, all), ...(all ? itemFacts(o) : [])],
+      warn: [...(!used && fitted?.part === o.part ? [`The same part as on your frame, which is at ${Math.round(fitted.cond * 100)}%.`] : []), ...(o.wreck ? [`Its ${o.wreck} is good, the rest is scrap. For the engine bench.`] : []),
+        ...entryWarnings(career, specWith(career, o.slot, o), [o.slot])],
+    }),
+  };
+}
+
+/** Where it came from and how it came out. @returns {Fact[]} */
+function itemFacts(it) {
+  const part = PARTS[it.slot][it.part], roll = it.build ? null : rollQuality(part, it.roll);
+  return [['Made by', MAKERS[part.maker].name], ['Condition', `${condWords(it)}${roll ? `, rolled ${roll.word}` : ''}`]];
+}
+
+/** Something of yours to sell: a part off the rack, or a loose piece of an engine. @returns {Item} */
+function spareItem(career, it) {
+  const price = sellPrice(it), change = it.kind ? null : changeFrom(career, it), slot = it.slot ?? 'engines', picture = partPicture(slot, it.part);
+  return { id: it.id, name: itemTitle(it), note: `${it.kind ? 'A piece of an engine' : slotName(slot)} · ${it.kind ? `${Math.round(it.cond * 100)}%` : condWords(it).toLowerCase()}`, picture,
+    side: credits(price), ...(change ? { gain: change.rating[1] - change.rating[0], preview: `item:${it.id}` } : {}), acts: [{ do: it.kind ? 'piecesell' : 'sell', id: it.id, label: `Sell for ${credits(price)}` }],
+    details: (all) => ({ picture, says: change ? 'On your rack. This is what it would do on your frame.' : 'Left over from the engine bench.', facts: change ? [...changeFacts(change, all), ...(all ? itemFacts(it) : [])] : [] }) };
+}
+
+/** Everything you mean to buy, what it comes to and what your frame would be with all of it on. @returns {Item[]} */
+function basketItems(career) {
+  const offers = basketOffers(career), total = totalPrice(offers), short = total - career.credits;
+  if (!offers.length) return [];
+  const after = basketSpec(career), change = compareBuilds(garageSpec(career), after), twice = new Set(offers.map((o) => o.slot)).size < offers.length;
+  const fits = offers.some((o) => canFit(career, o.slot, o)), why = short > 0 ? `You are ${credits(short)} short.` : '';
+  const orderLine = (action, name, note, off) => ({ id: action, name, note, group: 'One order, every shop', gain: action === 'orderfit' ? change.rating[1] - change.rating[0] : 0, side: credits(total), poor: short > 0, preview: 'basket', why,
+    acts: [{ do: action, label: name, off }],
+    details: (all) => ({ says: twice ? 'Two parts here are for the same slot. The lower one goes on the frame, the other on the rack.' : 'All of it on your frame:', facts: changeFacts(change, all), warn: entryWarnings(career, after, offers.map((o) => o.slot)) }) });
+  return [orderLine('orderfit', 'Order and fit', `${offers.length} part${offers.length === 1 ? '' : 's'}, all on your frame`, short > 0 || !fits), orderLine('order', 'Order for the rack', 'To fit later', short > 0),
+    ...offers.map((o) => ({ ...partItem(career, o), group: 'In the basket', why: '', poor: false, acts: [{ do: 'drop', id: o.id, label: 'Take it out' }] }))];
 }
 
 /* ---------- Clicks ---------- */
@@ -204,7 +199,7 @@ function order(career, ids, fit) {
  * @type {Record<string, (career: any, id: string) => any>}
  */
 export const shopActions = {
-  site: (_, id) => { openSite(id); return 'page'; },
+  site: (_, id) => { openSite(id, shop.slot); return 'page'; },         // from one maker's engines to the next's
   shopslot: (_, id) => { shop.slot = id; return 'page'; },
   add: (_, id) => { if (!shop.basket.includes(id)) shop.basket.push(id); },
   drop: (_, id) => { shop.basket = shop.basket.filter((other) => other !== id); },

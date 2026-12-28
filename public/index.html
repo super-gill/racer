@@ -151,47 +151,29 @@
       <h2>Settings</h2>
       <div class="sub">Saved as you go. You can change them before every race and on the pause screen too.</div>
       <div id="settings-slot">
+      <!-- One line a setting: its name, and what is picked between two arrows (settingsPanel.js). Before a race and on the
+           pause screen the first three are on show, and the rest are behind More settings. -->
       <div id="settings-panel">
-      <h2>Controls [M]</h2>
-      <div class="menu-tabs setting-row" id="set-control"></div>
-      <div class="sub" id="set-control-note"></div>
-      <div id="set-pad">
-        <h2>Controller layout</h2>
-        <div class="menu-tabs setting-row" id="set-pad-layout"></div>
-        <div class="sub" id="set-pad-note"></div>
-        <div id="set-pad-triggers-row">
-        <h2>What L2 and R2 do</h2>
-        <div class="menu-tabs setting-row" id="set-pad-triggers"></div>
-        <div class="sub" id="set-pad-triggers-note"></div>
+        <div id="set-main">
+          <div class="set-line"><span>Controls<kbd>M</kbd></span><div class="setting-row" id="set-control"></div><div class="sub" id="set-control-note" hidden></div></div>
+          <div class="set-line" id="set-pad"><span>Controller layout</span><div class="setting-row" id="set-pad-layout"></div><div class="sub" id="set-pad-note" hidden></div></div>
+          <div class="set-line"><span>Camera<kbd>C, V</kbd></span><div class="setting-row" id="set-camera"></div></div>
+          <button class="set-line" id="set-more-open"><span>More settings</span><small>dead zones, steering, display, sound</small></button>
         </div>
-        <div id="set-pad-vents-row">
-        <h2>Cooling vents [Square]</h2>
-        <div class="menu-tabs setting-row" id="set-pad-vents"></div>
-        <div class="sub">By hand, an engine's vents are shut unless you hold its bumper, and a shut engine only gets hotter.</div>
+        <div id="set-more">
+          <h2>More settings</h2>
+          <div class="set-line" id="set-pad-triggers-row"><span>What L2 and R2 do</span><div class="setting-row" id="set-pad-triggers"></div><div class="sub" id="set-pad-triggers-note" hidden></div></div>
+          <div class="set-line" id="set-pad-vents-row"><span>Cooling vents</span><div class="setting-row" id="set-pad-vents"></div><div class="sub" hidden>By hand, an engine's vents are shut unless you hold its bumper, and a shut engine only gets hotter. Square changes it in a race.</div></div>
+          <div id="set-feel"></div>
+          <div class="set-line" id="set-steer-circuit-row"><span>Steering, grounds</span><div class="setting-row" id="set-steer-circuit"></div><div class="sub" hidden>Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting. The mouse's scroll wheel changes it in a race.</div></div>
+          <div class="set-line" id="set-steer-sprint-row"><span>Steering, sprints</span><div class="setting-row" id="set-steer-sprint"></div><div class="sub" hidden>Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting. The mouse's scroll wheel changes it in a race.</div></div>
+          <div class="set-line"><span>Head movement</span><div class="setting-row" id="set-head"></div><div class="sub" hidden>How much your head moves about in the cockpit view.</div></div>
+          <div class="set-line"><span>Display size<kbd>U</kbd></span><div class="setting-row" id="set-hud"></div></div>
+          <div class="set-line"><span>Alarm volume<kbd>L</kbd></span><div class="setting-row" id="set-alarms"></div></div>
+          <div class="set-line"><span>Music volume<kbd>B</kbd></span><div class="setting-row" id="set-music"></div></div>
+          <button class="set-line" id="set-more-back"><span>Back</span></button>
         </div>
-      </div>
-      <div id="set-feel"></div>
-      <div id="set-steer">
-        <div id="set-steer-circuit-row">
-        <h2>Steering amount, grounds [mouse: scroll wheel]</h2>
-        <div class="menu-tabs setting-row" id="set-steer-circuit"></div>
-        </div>
-        <div id="set-steer-sprint-row">
-        <h2>Steering amount, sprints [mouse: scroll wheel]</h2>
-        <div class="menu-tabs setting-row" id="set-steer-sprint"></div>
-        </div>
-        <div class="sub">Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting.</div>
-      </div>
-      <h2>Camera [C, V]</h2>
-      <div class="menu-tabs setting-row" id="set-camera"></div>
-      <h2>Head movement in the cockpit</h2>
-      <div class="menu-tabs setting-row" id="set-head"></div>
-      <h2>HUD size [U]</h2>
-      <div class="menu-tabs setting-row" id="set-hud"></div>
-      <h2>Alarm volume [L]</h2>
-      <div class="menu-tabs setting-row" id="set-alarms"></div>
-      <h2>Music volume [B]</h2>
-      <div class="menu-tabs setting-row" id="set-music"></div>
+        <div class="sub" id="settings-note"></div>
       </div>
       </div>
       <h2>Career</h2>
@@ -417,14 +399,17 @@
 <div id="ready-screen" class="overlay settings-screen">
   <div class="card">
     <div class="settings-head">
-      <h1>Race setup</h1>
-      <div class="sub" id="ready-track"></div>
-      <div class="menu-buttons ready-buttons">
+      <div class="sub" id="ready-kind"></div>
+      <h1 id="ready-track"></h1>
+      <div class="menu-buttons">
         <button class="primary" id="ready-go">Start the race</button>
-        <button class="back" id="ready-leave">Back</button>
       </div>
     </div>
     <div id="ready-slot"></div>
+    <div class="menu-buttons">
+      <button class="back" id="ready-leave">Back</button>
+    </div>
+    <div class="prompt sub" id="ready-keys"></div>
   </div>
 </div>
 
@@ -432,10 +417,16 @@
   <div class="card">
     <div class="settings-head">
       <h1>Paused</h1>
-      <div class="prompt" id="pause-resume">Press P or Esc to resume</div>
-      <div class="prompt sub" id="pause-quit"></div>
+      <div class="menu-buttons">
+        <button class="primary" id="pause-go">Resume</button>
+      </div>
     </div>
     <div id="pause-slot"></div>
+    <div class="menu-buttons">
+      <button class="back" id="pause-restart">Start again</button>
+      <button class="back" id="pause-leave">Main menu</button>
+    </div>
+    <div class="prompt sub" id="pause-keys"></div>
   </div>
 </div>
 

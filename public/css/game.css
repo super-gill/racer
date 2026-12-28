@@ -212,15 +212,42 @@ body.in-cockpit #hud-middle > #hud-balance:not(:has(.free)) { display: none; }
   font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; padding: 6px 10px; cursor: pointer; }
 .menu-small button:hover { background: rgba(255, 207, 138, 0.12); }
 .menu-small button:focus { outline: none; border-color: var(--hud-fg); color: #fff2dc; background: rgba(255, 207, 138, 0.18); }
+/* A setting on one line: its name, and what is picked between two arrows. The lit line is the one Left and Right change. */
+.set-line { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; min-height: 46px; box-sizing: border-box; margin-top: 7px; padding: 0 8px 0 16px; border: 1px solid var(--hud-line); background: rgba(0, 0, 0, 0.35); color: #fff2dc; font-family: var(--mono); font-size: 15px; text-align: left; }
+.set-line:is(:focus-within, :focus) { background: var(--hud-fg); color: #20140a; outline: 3px solid #fff2dc; outline-offset: -1px; }
+button.set-line { cursor: pointer; padding-right: 16px; }
+.set-line small { color: var(--hud-dim); font-size: 13px; }
+.set-line:is(:focus-within, :focus) small { color: #5a4226; }
+.set-line kbd { margin-left: 9px; color: var(--hud-dim); font-family: inherit; font-size: 12px; }
+.set-line:focus-within kbd, body:has(#set-pad:not([style*="none"])) .set-line kbd { display: none; }
+.set-line .setting-row { flex: none; display: flex; align-items: center; justify-content: flex-end; }
+.set-line .setting-row button { display: none; min-width: 210px; height: 44px; padding: 0 4px; text-align: center; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.set-line .setting-row button.on, .set-line .setting-row [data-step] { display: block; }
+.set-line .setting-row [data-step] { min-width: 38px; opacity: 0.7; }
+.set-line .setting-row [data-step]:hover { opacity: 1; }
+.set-line .setting-row button:focus { outline: none; }
+.menu-card .set-line { padding-left: 11px; font-size: 13px; }
+.menu-card .set-line .setting-row button.on { min-width: 178px; }
+.menu-card .set-line .setting-row [data-step] { min-width: 28px; }
+#settings-note { min-height: 5.6em; margin-top: 12px; line-height: 1.4; }
+#settings-panel:not(.brief) :is(#set-more-open, #set-more-back, #set-more > h2), #settings-panel.brief:not(.more) #set-more, #settings-panel.brief.more #set-main { display: none; }
+#set-more > h2 { margin-top: 12px; }
+.settings-screen.more .menu-buttons { display: none; }
 /* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
 .setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
 /* The setup page before a race and the pause screen: the settings scroll under a heading that stays put. */
 .settings-screen .card { width: 640px; max-width: 94vw; min-width: 0; max-height: 92vh; box-sizing: border-box; overflow-y: auto; padding-top: 0;
-  scrollbar-width: thin; scrollbar-color: var(--hud-dim) transparent; scroll-padding-top: 190px; }
+  scrollbar-width: thin; scrollbar-color: var(--hud-dim) transparent; scroll-padding: 190px 0 20px; }
 .settings-head { position: sticky; top: 0; z-index: 1; margin: 0 -28px; padding: 18px 28px 12px; background: rgb(24, 16, 10); border-bottom: 1px solid var(--hud-line); }
-.settings-head .prompt { margin-top: 10px; }
-.ready-buttons { flex-direction: row; margin-top: 12px; }
-.ready-buttons .primary { flex: 1; }
+.settings-head h1 { letter-spacing: 0.06em; }
+.settings-head .menu-buttons { margin-top: 14px; }
+.settings-head .menu-buttons .primary { padding: 15px 16px; font-size: 19px; letter-spacing: 0.06em; text-transform: none; }
+.settings-screen .menu-buttons button:focus { outline: 3px solid #fff2dc; outline-offset: -1px; }
+.settings-screen .menu-buttons button:focus::before { content: none; }
+.settings-screen .card > .menu-buttons .back:focus { background: var(--hud-fg); color: #20140a; }
+.settings-screen .card > .menu-buttons { margin-top: 8px; gap: 7px; }
+.settings-screen .card > .menu-buttons .back { min-height: 40px; padding: 0 16px; font-size: 14px; letter-spacing: 0; text-transform: none; }
+.settings-screen .card > .prompt { margin-top: 14px; letter-spacing: 0; white-space: pre-wrap; }
 .menu-buttons button:disabled, .menu-tabs button:disabled { opacity: 0.4; cursor: default; }
 /* What a track tests, on its button. */
 .menu-buttons button span.tags, .track-row span.tags { color: var(--hud-fg); opacity: 0.8; }

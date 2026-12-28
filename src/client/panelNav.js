@@ -93,7 +93,7 @@ export function adjust(el, step) {
 export function rowKeys(page, pressed) {
   if (pressed.has('ArrowUp') || pressed.has('ArrowDown')) {
     // A row of setting buttons is one stop: its picked button. Everything else on show is a stop of its own.
-    const stops = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled && b.offsetParent
+    const stops = [...page.querySelectorAll('button:not([data-tab], [data-step]), select')].filter((b) => !b.disabled && b.offsetParent
       && (!b.closest('.setting-row') || b.classList.contains('on') || b === document.activeElement));
     const k = stops.indexOf(document.activeElement);
     const step = pressed.has('ArrowUp') ? -1 : 1;
@@ -103,7 +103,8 @@ export function rowKeys(page, pressed) {
   }
   const row = document.activeElement?.closest?.('.setting-row');
   if (row && page.contains(row) && (pressed.has('ArrowLeft') || pressed.has('ArrowRight'))) {
-    const buttons = [...row.querySelectorAll('button')].filter((b) => !b.disabled);
+    /** @type {any[]} */
+    const all = [...row.querySelectorAll('button:not([data-step])')], buttons = all.filter((b) => !b.disabled);
     const k = buttons.indexOf(focused());
     const next = buttons[(k + (pressed.has('ArrowLeft') ? -1 : 1) + buttons.length) % buttons.length];
     next.click();

@@ -190,9 +190,9 @@
 #hangar .stay { position: sticky; bottom: -20px; margin: 10px -18px 0; padding: 10px 18px 14px; background: #1c130b; border-top: 1px solid var(--hud-line); }
 #hangar .rating { font-size: 13px; }
 
-/* The computer and the junk yard (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
-#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
-#hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-bar { display: none; }
+/* The computer, the junk yard (client/shopPages.js) and the sponsors board: pages of paper, in the colours of whoever they are from. */
+#hangar[data-panel="sponsors"] #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
+#hangar[data-panel="sponsors"] #hangar-bar { display: none; }
 #hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
 #hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hangar .address b { white-space: nowrap; }
@@ -225,27 +225,97 @@
 #hangar .shop-page button:focus { outline: 2px solid var(--brand); }
 #hangar .shop-page button.on, #hangar .shop-page button.buy { background: var(--brand); color: var(--on-brand); }
 #hangar .shop-page > button { padding: 9px 16px; margin-top: 12px; }
-/* The makers page: a card for each showroom, in its own colours. A tile is a way into one category. */
-.rooms, .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
-.tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-#hangar .rooms .room, #hangar .tiles .tile { display: flex; flex-direction: column; margin: 0; padding: 0 0 10px; text-align: left; line-height: 1.4; overflow: hidden; }
-#hangar .rooms .room { background: var(--page); }
-#hangar .rooms .room:is(:hover, :focus), #hangar .tiles .tile:is(:hover, :focus) { outline: 3px solid var(--brand); }
-#hangar .room .masthead { display: flex; flex-direction: column; justify-content: center; height: 52px; margin: 0; padding: 0 12px; box-sizing: border-box; text-align: left; }
-#hangar .room .masthead .name { font-size: 18px; line-height: 1.15; }
-.room .photo, .tile .photo { margin: 0 0 8px; border-width: 0 0 1px; }
-.room > :is(.says, b), .tile > :is(b, span) { padding: 0 12px; }
-.room .says { flex: 1; margin-bottom: 4px; }
-.tile b { font-size: 14px; }
-.tile span { color: var(--soft); }
-/* A showroom's categories stay in reach while the page scrolls under them. */
-.shop-page .categories { position: sticky; top: -16px; z-index: 1; margin: -12px -18px 14px; padding: 9px 18px; background: var(--page); border-bottom: 1px solid var(--rule); }
-.categories .menu-tabs { margin: 0; }
-.shop-page:has(.categories) :is(button, .card-part) { scroll-margin-top: 90px; }
-.shop-page .bill { width: 100%; border-collapse: collapse; margin-bottom: 12px; background: var(--paper); }
-.shop-page .bill td { padding: 8px 10px; border: 1px solid var(--rule); }
-#hangar .shop-page .bill button { padding: 5px 10px; }
-.shop-page .bill .total { font-weight: bold; }
+/* A list and the lit thing on it (client/listPage.js): the computer, the junk yard and your frames. It fills the screen. */
+#hangar:has(.list-page) #hangar-panel { width: 100%; padding: 0; border: 0; overflow: hidden; background: #1c130b; }
+#hangar:has(.list-page) :is(#hangar-bar, #hangar-stats) { display: none; }
+#hangar:has(.list-page.all) #hangar-stats { display: block; top: 132px; right: 16px; background: #1c130b; max-height: calc(100% - 206px); }
+.list-page { height: 100%; display: flex; flex-direction: column; font-size: 16px; }
+.list-top, .list-foot { flex: none; display: flex; align-items: center; gap: 14px; padding: 0 32px; overflow: hidden; white-space: nowrap; }
+.list-top { height: 72px; }
+.list-top h1 { margin-right: 12px !important; font-size: 20px !important; }
+.list-top .purse { margin-left: auto; font-size: 20px; font-weight: normal; color: #fff2dc; }
+.list-page .menu-tabs { display: flex; flex-wrap: nowrap; gap: 0; margin: 0; }
+#hangar .list-top .menu-tabs button { height: 72px; padding: 0 13px; font-size: 17px; color: var(--hud-dim); background: none; border: 0; border-bottom: 4px solid transparent; }
+#hangar .list-top .menu-tabs button.on { color: #fff2dc; border-color: var(--hud-fg); }
+#hangar .list-top .menu-tabs button:hover { color: #fff2dc; }
+.list-foot { height: 64px; gap: 10px; padding: 0 20px; }
+.list-foot .hint { padding: 0 14px 0 10px; color: #f0e2ca; }
+#hangar .list-foot button { height: 44px; padding: 0 14px 0 10px; font-size: 16px; background: none; border-color: transparent; color: #f0e2ca; }
+#hangar .list-foot button:hover { border-color: var(--hud-line); }
+#hangar .list-foot button:focus { background: none; border-color: transparent; }
+.sign { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 7px; margin-right: 9px; border: 2px solid currentColor; border-radius: 14px; font: bold 13px var(--mono); vertical-align: middle; }
+#hangar .sign.key-only { border-radius: 5px; border-width: 1px; color: var(--hud-dim); }
+#hangar.on-pad .sign.pad-only { display: inline-flex; }
+#hangar .sign.pad-only.x { color: #8fb4ff; } #hangar .sign.pad-only.o { color: #ff8f86; } #hangar .sign.pad-only.t { color: #86dcb4; } #hangar .sign.pad-only.s { color: #f0a3d8; }
+:is(.list-top, .list-kinds) .sign { margin: 0; color: var(--hud-dim); }
+.list-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 !important; font-size: 16px; }
+.list-body > .masthead { flex: none; display: flex; align-items: baseline; gap: 20px; margin: 0; padding: 9px 32px; text-align: left; white-space: nowrap; overflow: hidden; }
+.shop-page.list-body > .masthead .name { font-size: 24px; }
+.list-kinds { flex: none; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 32px; border-bottom: 1px solid var(--rule); overflow: hidden; }
+.list-kinds .menu-tabs { overflow: hidden; }
+#hangar .shop-page .list-kinds .menu-tabs button { padding: 7px 11px; font-size: 15px; white-space: nowrap; background: none; border: 0; color: var(--soft); outline: none; }
+#hangar .shop-page .list-kinds .menu-tabs button.on { background: var(--brand); color: var(--on-brand); }
+#hangar .shop-page .list-kinds .menu-tabs button:not(.on):hover { color: var(--ink); }
+.list-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 14fr); }
+#hangar:has(.list-page.all) .list-columns { padding-right: 316px; }
+.list-rows { overflow-y: auto; padding: 10px 14px 14px 28px; scroll-padding: 8px; }
+#hangar .list-rows h2 { margin: 14px 8px 6px; color: var(--soft); font-size: 13px; font-weight: normal; }
+#hangar .list-rows h2:first-child { margin-top: 2px; }
+.list-rows .about { margin: 20px 8px; font-size: 17px; }
+#hangar .shop-page .list-row { display: flex; align-items: center; gap: 14px; width: 100%; height: 66px; box-sizing: border-box; padding: 0 14px 0 6px; text-align: left; font-family: inherit; font-size: 17px; line-height: 1.25; background: none; border: 0; border-bottom: 1px solid var(--rule); }
+#hangar .shop-page .list-row:hover { background: var(--paper); }
+#hangar .shop-page .list-row.on { position: relative; background: #fffdf7; color: #262019; border-color: transparent; outline: 4px solid #e08a1e; outline-offset: -2px; }
+#hangar .list-row .photo { flex: none; width: 104px; height: 54px; margin: 0; border: 0; }
+#hangar .list-row:not(:has(.photo)) { padding-left: 14px; }
+.list-row .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+.list-row .side { min-width: 92px; text-align: right; font-weight: bold; white-space: nowrap; }
+.list-row.poor .side { font-weight: normal; color: var(--soft); opacity: 0.75; }
+.list-lit { min-height: 0; overflow-y: auto; padding: 14px 32px 14px 14px; }
+.lit-card { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 0; background: none; font-size: 16px; line-height: 1.4; }
+.lit-card > * { flex: none; }
+.lit-card:has(> .masthead) { padding: 0 18px 16px; background: var(--page); outline: 1px solid var(--rule); outline-offset: -1px; }
+.lit-card > .masthead { margin: 0 -18px 14px; }
+/* The picture gives way to the words, so that a pad never has to scroll them. */
+.lit-card > .photo { flex: 0 1 auto; min-height: 60px; height: min(340px, 40vh); aspect-ratio: auto; object-fit: contain; margin-bottom: 14px; }
+#hangar .shop-page .part-name { font-size: 26px; line-height: 1.2; }
+.lit-card .says { margin: 5px 0 0; color: var(--soft); }
+.lit-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 20px; margin: 16px 0 0; }
+.lit-card dt { color: var(--soft); }
+.lit-card dd { margin: 0; font-weight: bold; }
+.list-page.all .lit-card dd { font-weight: normal; }
+.lit-card .cost { margin-top: 10px; }
+.lit-card dl .cost { margin: 0; }
+.lit-card .notice { margin: 14px 0 0; padding: 10px 14px; }
+.lit-card .ask p { margin: 0 0 8px; }
+#hangar .shop-page .lit-card .ask button { display: block; width: 100%; margin-top: 7px; padding: 11px 14px; text-align: left; font-size: 16px; }
+#hangar .shop-page .lit-card .ask button:focus { outline: 4px solid #e08a1e; outline-offset: -2px; background: #fffdf7; color: #262019; }
+.nudge { animation: nudge 0.3s; }
+@keyframes nudge { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+@media (max-width: 1450px) { #hangar .list-page.all .list-row .photo { display: none; } }
+@media (max-width: 1250px), (max-height: 680px) {
+  .list-top { height: 52px; padding: 0 16px; gap: 8px; }
+  .list-top h1 { font-size: 16px !important; margin-right: 4px !important; }
+  #hangar .list-top .menu-tabs button { height: 52px; padding: 0 9px; font-size: 14px; }
+  .list-top .purse { font-size: 16px; }
+  .list-foot { height: 48px; padding: 0 8px; }
+  #hangar .list-foot button { height: 38px; font-size: 14px; }
+  .list-kinds { height: 40px; padding: 0 16px; }
+  #hangar .shop-page .list-kinds .menu-tabs button { padding: 5px 7px; font-size: 12px; }
+  .list-body > .masthead { padding: 5px 16px; }
+  .list-rows { padding-left: 14px; }
+  #hangar .shop-page .list-row { height: 54px; font-size: 15px; gap: 10px; }
+  #hangar .list-row .photo { width: 80px; height: 44px; }
+  .list-row small { font-size: 12px; }
+  .list-row .side { min-width: 74px; }
+  .list-lit { padding: 10px 16px 10px 8px; }
+  .lit-card { font-size: 14px; line-height: 1.35; }
+  .lit-card > .photo { height: 32vh; margin-bottom: 8px; }
+  #hangar .shop-page .part-name { font-size: 20px; }
+  .lit-card dl { margin-top: 10px; gap: 4px 14px; }
+  #hangar:has(.list-page.all) #hangar-stats { top: 98px; right: 8px; max-height: calc(100% - 152px); }
+  #hangar:has(.list-page.all) .list-columns { padding-right: 300px; }
+}
 
 /* Each shop's own look. */
 .site-garrison { --page: #cfcdb4; --paper: #e2e0ca; --rule: #8e8f6c; --soft: #535436; --brand: #4a5230; }
@@ -260,7 +330,6 @@
 .site-yard { --page: #e6dcc3; --paper: #f1e8d2; --rule: #7a6c50; --soft: #5d5038; --brand: #3a2413; --on-brand: #ffcf8a; font-family: Georgia, "DejaVu Serif", serif; }
 .site-yard .masthead { background: none; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); margin: 0 0 12px; }
 .site-yard .masthead .name { font-size: 34px; }
-.site-yard .photo { filter: grayscale(1) sepia(0.35); }
 
 .site-shipyard { --page: #d3dcdf; --paper: #edf2f3; --rule: #869aa1; --soft: #45565c; --brand: #1f4450; }
 .site-shipyard .masthead { border-bottom: 5px solid #a8452c; }
@@ -291,7 +360,6 @@
 .site-luxury .masthead .name { font-family: Georgia, "DejaVu Serif", serif; font-weight: normal; letter-spacing: 0.08em; }
 .site-team { --page: #e2dccf; --paper: #f4efe4; --rule: #9a8f79; --soft: #5b513d; --brand: #5a2f6b; --on-brand: #ffd9a0; }
 .site-team .masthead .name { font-family: "Courier New", monospace; }
-.rooms .room { --hud-dim: var(--soft); --hud-line: var(--rule); }
 
 /* The sponsors board (client/sponsorPage.js): the makers' letters in their own colours, then the small sponsors' stickers. */
 .site-board { --page: #cdb48c; --paper: #f7f0e0; --rule: #9c8358; --soft: #5c4a2e; --brand: #3a2413; --on-brand: #ffcf8a; padding-top: 4px; }
