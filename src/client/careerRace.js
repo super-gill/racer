@@ -176,7 +176,7 @@ export function eventLines({ cup, special, place, points, prize, purse, loaner, 
   if (title) lines.push(`You are the ${named(title)}!`);
   const first = title && isCupId(title) ? cupDef(title).first : null;
   const whole = first && c.parked.some((p) => (first.legend ? p.body === first.legend : p.name === first.pod?.name));
-  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the season board.' : whole ? 'It waits with your other frames.' : 'It is on the rack.'}`);
+  if (gift) lines.push(`Your prize: ${gift}. ${title && c.prizes.owed.includes(title) ? 'Pick it on the calendar.' : whole ? 'It waits with your other frames.' : 'It is on the rack.'}`);
   lines.push(...deal);
   if (special) return [...lines, 'It is held again next season.'];
   if (!season) {
