@@ -41,6 +41,10 @@
  *                          too dark to read without (client/trackMarks.js, looks only)
  *   look                   colours and set dressing for the client (see scene.js). wideScenery: spread the mesas over
  *                          the whole track's ground (a big circuit). lake: water inside the lap { color, inset }
+ *   landmarks              what stands beside the road, looks only (client/landmarks.js): { kind, at (lap fraction), side
+ *                          (1 or -1), out (from the wall to its middle), turn (degrees from the way the road runs) },
+ *                          and what else its kind takes
+ *   runways                straights painted as a runway, looks only: { from, to, number }
  *
  *   fuelLoad               fuel for the race, as a fraction of a full tank. Below 1 (a sprint): everyone starts part
  *                          full. Above 1 (a long race): everyone gets extra tanks strapped on, in proportion to
@@ -179,6 +183,79 @@ const SALT_SPRINT_LOOK = {
   dust: [0.95, 0.95, 0.93],
 };
 
+/** An airfield nobody lands at any more: grey concrete on the edge of the salt, under a big sky. */
+const AIRFIELD_LOOK = {
+  sky: 0xcadfeb, fogNear: 420, fogFar: 1700,
+  hemiSky: 0xffffff, hemiGround: 0xa8a48c, hemiIntensity: 1.05, sunColor: 0xfff3dc, sunIntensity: 2.3,
+  ground: { base: '#c9bf9c', speckles: [['#a79f74', 1000, 1.8], ['#dfd8bd', 600, 1.4], ['#8d8a5c', 260, 2.4]] },
+  surface: { base: '#8b8a86', streak: '#3a3937', band: '#6d6b66', speckles: [['#75736f', 700, 1.4], ['#a3a19b', 400, 1.1]] },
+  walls: 'drums',
+  wallLow: [0.56, 0.55, 0.52], wallHigh: [0.74, 0.73, 0.69], wallTop: [0.84, 0.83, 0.79],
+  scenery: 'mountains', sceneryColor: 0x8c97a6,
+  rock: 0xa9a59b,
+  dust: [0.80, 0.76, 0.64],
+};
+/** Standby Field: two runways and the perimeter road that joins them. */
+const STANDBY_LEGS = [
+  ['straight', 420], ['left', 120, 85], ['straight', 330], ['right', 60, 120], ['straight', 140], ['left', 150, 80], ['straight', 576.8],
+  ['left', 60, 150], ['straight', 260.9], ['left', 90, 85], ['straight', 200],
+];
+
+/** The bed of the old harbour, pale and hazy, with weed that dried where it lay. */
+const HARBOUR_LOOK = {
+  sky: 0xc6d6d6, fogNear: 420, fogFar: 1900,
+  hemiSky: 0xf4fbff, hemiGround: 0x94907e, hemiIntensity: 1.05, sunColor: 0xfff0d6, sunIntensity: 2.2,
+  ground: { base: '#b9ae97', speckles: [['#8f8a70', 1100, 2.0], ['#d3cab4', 600, 1.4], ['#66704f', 300, 2.8]] },
+  surface: { base: '#7f8480', streak: '#343a3a', band: '#626a68', speckles: [['#6a706d', 700, 1.4], ['#9aa09a', 400, 1.1]] },
+  walls: 'quay',
+  wallLow: [0.42, 0.44, 0.40], wallHigh: [0.66, 0.66, 0.60], wallTop: [0.80, 0.79, 0.73],
+  scenery: 'mountains', sceneryColor: 0x8b9aa0,
+  rock: 0x9a978a,
+  dust: [0.74, 0.70, 0.60],
+};
+/** Low Tide: in through the harbour mouth, round the docks and home along the sea wall. */
+const LOW_TIDE_LEGS = [
+  ['straight', 520], ['left', 90, 85], ['straight', 330], ['right', 60, 140], ['straight', 120], ['left', 45, 170], ['straight', 300],
+  ['right', 75, 90], ['straight', 60], ['left', 150, 80], ['straight', 300], ['left', 75, 120], ['straight', 1429.9],
+  ['left', 60, 220], ['straight', 56.7], ['left', 75, 78], ['straight', 260],
+];
+
+/** Garrison's testing yard: bare concrete in dusty scrub. */
+const YARD_LOOK = {
+  sky: 0xd9d6c0, fogNear: 400, fogFar: 1600,
+  hemiSky: 0xfffbe8, hemiGround: 0x8f8a68, hemiIntensity: 1.0, sunColor: 0xffecc8, sunIntensity: 2.3,
+  ground: { base: '#aa9d80', speckles: [['#827d5a', 1200, 2.2], ['#c6bb9c', 600, 1.4], ['#5f6238', 420, 2.8]] },
+  surface: { base: '#a19e94', streak: '#4a463c', band: '#7d7a70', speckles: [['#86837a', 700, 1.4], ['#bab7ac', 400, 1.1]] },
+  walls: 'traps',
+  wallLow: [0.52, 0.51, 0.46], wallHigh: [0.70, 0.69, 0.63], wallTop: [0.80, 0.79, 0.73],
+  scenery: 'mountains', sceneryColor: 0x9a937c,
+  rock: 0xa8a394,
+  dust: [0.72, 0.66, 0.48],
+};
+/** Proving Ground: slow bends and short straights, with a hairpin round Tank Turn at the far end. */
+const PROVING_LEGS = [
+  ['straight', 300], ['left', 90, 72], ['straight', 330], ['left', 90, 72], ['straight', 230], ['right', 90, 75], ['straight', 130],
+  ['left', 180, 70], ['straight', 604], ['left', 90, 75], ['straight', 70],
+];
+
+/** A country road in the last of the evening sun. */
+const EVENING_LOOK = {
+  sky: 0xf0c49a, fogNear: 420, fogFar: 1900,
+  hemiSky: 0xffe2c4, hemiGround: 0x7d7058, hemiIntensity: 0.95, sunColor: 0xffd3a4, sunIntensity: 2.4,
+  ground: { base: '#ad9d78', speckles: [['#828054', 1300, 2.2], ['#cbbb93', 600, 1.4], ['#646b3c', 480, 2.8]] },
+  surface: { base: '#9c8c7a', streak: '#4a3d34', band: '#e6dac2', speckles: [['#80715f', 700, 1.4], ['#b7a691', 400, 1.1]] },
+  walls: 'hedge',
+  wallLow: [0.50, 0.44, 0.36], wallHigh: [0.70, 0.62, 0.50], wallTop: [0.78, 0.70, 0.58],
+  scenery: 'mountains', sceneryColor: 0xa9808a,
+  rock: 0xa8937a,
+  dust: [0.78, 0.66, 0.48],
+};
+/** The Long Way Home: from the chapel to the hotel, and nobody in a hurry to get there. */
+const LONG_WAY_LEGS = [
+  ['straight', 380], ['left', 70, 150], ['straight', 260], ['right', 60, 180], ['straight', 180], ['left', 130, 130], ['straight', 300],
+  ['right', 70, 170], ['straight', 160], ['left', 120, 140], ['straight', 380.8], ['left', 60, 220], ['straight', 1120.5], ['left', 110, 130], ['straight', 200],
+];
+
 /** Centrelines of the bigger circuits, as legs for layout(). Each ends back where it starts. */
 const MIRROR_LEGS = [
   ['straight', 450], ['left', 30, 700], ['straight', 500], ['left', 140, 300], ['straight', 23], ['left', 30, 800], ['straight', 1003], ['left', 160, 270], ['straight', 150],
@@ -230,7 +307,7 @@ const BADLANDS_LEGS = [
 export const KINDS = { 'all-rounder': 'All-rounder', technical: 'Technical', speed: 'Speed', sprint: 'Sprint', 'long-haul': 'Long haul',
   endurance: 'Endurance', hazard: 'Hazard', heat: 'Heat' };
 /** Track styles: how it is laid out and looks, whatever it tests. */
-export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point' };
+export const STYLES = { canyon: 'Canyon', berms: 'Wide berms', stadium: 'Stadium', 'open-course': 'Open course', 'point-to-point': 'Point to point', airfield: 'Airfield', harbour: 'Harbour', yard: 'Yard', road: 'Country road' };
 
 export const TRACKS = [
   {
@@ -651,6 +728,155 @@ export const TRACKS = [
   },
 
   {
+    // A day out: nothing to hit, nothing to jump and room for seven machines side by side. Three slow bends at the end of long
+    // straights, so there is always somewhere to pass, and carrying weight costs more here than nearly anywhere.
+    id: 'standby',
+    kinds: ['all-rounder'],
+    style: 'airfield',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Standby Field',
+    blurb: 'An old airfield, on standby for a sea that never came back. Long runways, three slow bends and room to pass at every one.',
+    halfWidth: 34,
+    laps: 4,
+    dryLapSeconds: 34,
+    controlPoints: layout([-130, -420], 0, STANDBY_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    runways: [{ from: 0.945, to: 0.125, number: 9 }, { from: 0.55, to: 0.69, number: 21 }],
+    landmarks: [
+      // What is left of the concrete: the apron by the start, and the old main runway right across the middle.
+      { kind: 'slab', at: 0.05, side: 1, out: 52, long: 330, wide: 92 }, { kind: 'slab', at: 0.32, side: 1, out: 215, turn: 62, long: 400, wide: 46 },
+      // Down the start straight: hangars and tents outside, parked airliners inside.
+      { kind: 'hangar', at: 0.015, side: -1, out: 42, turn: 90, livery: 0 }, { kind: 'hangar', at: 0.032, side: -1, out: 42, turn: 90, livery: 1 }, { kind: 'hangar', at: 0.049, side: -1, out: 42, turn: 90, livery: 3 },
+      { kind: 'tents', at: 0.08, side: -1, out: 14 }, { kind: 'tents', at: 0.975, side: -1, out: 14 },
+      { kind: 'airliner', at: 0.02, side: 1, out: 52, turn: -115, livery: 0 }, { kind: 'airliner', at: 0.05, side: 1, out: 52, turn: -115, livery: 1 }, { kind: 'airliner', at: 0.08, side: 1, out: 52, turn: -115, livery: 2 },
+      { kind: 'windsock', at: 0.155, side: -1, out: 18 },
+      // Round the back: one that never got to its gate, and one that nearly did.
+      { kind: 'airliner', at: 0.285, side: -1, out: 50, turn: 20, livery: 3 },
+      { kind: 'airliner', at: 0.475, side: -1, out: 56, turn: 100, livery: 1 }, { kind: 'windsock', at: 0.43, side: -1, out: 16 },
+      { kind: 'airliner', at: 0.62, side: -1, out: 52, turn: 160, livery: 0 },
+      { kind: 'tower', at: 0.754, side: 1, out: 40, turn: 90 }, { kind: 'tents', at: 0.72, side: 1, out: 14 },
+      { kind: 'hangar', at: 0.84, side: -1, out: 42, turn: 90, livery: 2 }, { kind: 'windsock', at: 0.905, side: -1, out: 18 },
+    ],
+    look: AIRFIELD_LOOK,
+  },
+
+  {
+    // Quick bends in a rhythm, with a heavy braking zone at the harbour mouth, the dry dock and the last bend. The road is
+    // wide because it has to be: on a narrower one nobody can get past.
+    id: 'low-tide',
+    kinds: ['technical'],
+    style: 'harbour',
+    music: 'flats',      // playlist in public/music/playlist.json
+    name: 'Low Tide',
+    blurb: 'The harbour the sea left ninety years ago. In between the stranded ferries, round the dry dock and flat out home along the old sea wall.',
+    halfWidth: 40,
+    laps: 4,
+    dryLapSeconds: 56,
+    controlPoints: layout([-400, -685], 0, LOW_TIDE_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      // The start is on the quayside: cranes and containers on the outside, boats on the mud inside.
+      { kind: 'crane', at: 0.012, side: -1, out: 24, turn: 0, livery: 2 }, { kind: 'crane', at: 0.05, side: -1, out: 24, turn: 180, livery: 0 },
+      { kind: 'containers', at: 0.031, side: -1, out: 22, rows: 3 }, { kind: 'containers', at: 0.072, side: -1, out: 24, rows: 4, livery: 2 }, { kind: 'containers', at: 0.985, side: -1, out: 24, rows: 4, livery: 1 },
+      { kind: 'boat', at: 0.02, side: 1, out: 30, turn: 35, lean: 16, livery: 1 }, { kind: 'boat', at: 0.045, side: 1, out: 44, turn: -20, lean: -14, livery: 0 }, { kind: 'boat', at: 0.07, side: 1, out: 28, turn: 60, lean: 18, livery: 3 },
+      // The harbour mouth, with the light that used to mark it, then the gap between the two ferries.
+      { kind: 'lighthouse', at: 0.128, side: -1, out: 26 },
+      { kind: 'ferry', at: 0.18, side: -1, out: 27, turn: 5, lean: 5, livery: 0 }, { kind: 'ferry', at: 0.186, side: 1, out: 27, turn: 185, lean: 6, livery: 1 },
+      { kind: 'boat', at: 0.255, side: 1, out: 30, turn: 70, lean: 15, livery: 2 }, { kind: 'boat', at: 0.32, side: -1, out: 34, turn: -40, lean: -17, livery: 0 }, { kind: 'boat', at: 0.345, side: 1, out: 26, turn: 15, lean: 16, livery: 1 },
+      // The dry dock: a ferry that never got her new paint, and the cranes that stood over her.
+      { kind: 'slab', at: 0.427, side: -1, out: 62, turn: 90, long: 112, wide: 40 }, { kind: 'ferry', at: 0.427, side: -1, out: 62, turn: 90, livery: 2 }, { kind: 'crane', at: 0.408, side: -1, out: 30, turn: -60, livery: 2 }, { kind: 'crane', at: 0.45, side: -1, out: 46, turn: 60, livery: 1 },
+      { kind: 'containers', at: 0.48, side: -1, out: 28, rows: 4 }, { kind: 'boat', at: 0.532, side: -1, out: 26, turn: 90, lean: 15, livery: 0 },
+      // The sea wall, with what the last tide put down on both sides of it.
+      { kind: 'seawall', at: 0.704, side: -1, out: 12, long: 1300 },
+      { kind: 'boat', at: 0.6, side: 1, out: 30, turn: 30, lean: 16, livery: 2 }, { kind: 'ferry', at: 0.67, side: -1, out: 78, turn: 25, lean: 9, livery: 3 }, { kind: 'boat', at: 0.655, side: 1, out: 44, turn: -50, lean: -15, livery: 1 },
+      { kind: 'ferry', at: 0.7, side: 1, out: 90, turn: 150, lean: -8, livery: 0 }, { kind: 'boat', at: 0.79, side: 1, out: 30, turn: 10, lean: 17, livery: 3 },
+      { kind: 'lighthouse', at: 0.885, side: -1, out: 30 }, { kind: 'crane', at: 0.955, side: -1, out: 24, turn: 0, livery: 3 },
+    ],
+    look: HARBOUR_LOOK,
+  },
+
+  {
+    // Nothing but slow bends, with only just time between them to get alongside. Wide enough for two lines through each, and
+    // slow enough that leaning on somebody costs a dent and not the machine.
+    id: 'proving',
+    kinds: ['technical'],
+    style: 'yard',
+    music: 'foundry',      // playlist in public/music/playlist.json
+    name: 'Proving Ground',
+    blurb: "Where Garrison finds out what its tanks can take. Five slow bends, five short straights, and nobody gets through a lap without leaning on somebody.",
+    halfWidth: 32,
+    laps: 5,
+    dryLapSeconds: 34,
+    controlPoints: layout([-114, -374], 0, PROVING_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      // Past the tank sheds at the start, with a few on parade across the way.
+      { kind: 'hangar', at: 0.02, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'hangar', at: 0.042, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'watchtower', at: 0.075, side: -1, out: 14 },
+      { kind: 'slab', at: 0.045, side: 1, out: 40, long: 200, wide: 64 },
+      ...[0.012, 0.028, 0.044, 0.06, 0.076].map((at) => ({ kind: 'tank', at, side: 1, out: 34, turn: -90 })),
+      { kind: 'bunker', at: 0.152, side: -1, out: 24, turn: 45 },
+      // The ranges down the east side.
+      { kind: 'targets', at: 0.225, side: -1, out: 50, turn: 90, count: 5 }, { kind: 'tank', at: 0.225, side: 1, out: 44, turn: -90, aim: 8 }, { kind: 'targets', at: 0.29, side: -1, out: 50, turn: 90 },
+      { kind: 'watchtower', at: 0.34, side: -1, out: 20 }, { kind: 'containers', at: 0.41, side: -1, out: 26, livery: 3 }, { kind: 'containers', at: 0.445, side: -1, out: 26, rows: 4, livery: 1 },
+      { kind: 'bunker', at: 0.54, side: -1, out: 24, turn: 90 },
+      // Tank Turn, round the one that never got any further.
+      { kind: 'tank', at: 0.615, side: -1, out: 22, turn: -100, aim: 25 }, { kind: 'watchtower', at: 0.585, side: -1, out: 16 }, { kind: 'tank', at: 0.65, side: -1, out: 26, turn: 60, aim: -30 },
+      // The long side, back past the depot.
+      { kind: 'tents', at: 0.72, side: -1, out: 12 }, { kind: 'hangar', at: 0.78, side: -1, out: 42, turn: 90, livery: 3 }, { kind: 'hangar', at: 0.802, side: -1, out: 42, turn: 90, livery: 0 },
+      { kind: 'bunker', at: 0.87, side: -1, out: 22, turn: 90 }, { kind: 'watchtower', at: 0.945, side: -1, out: 16 }, { kind: 'windsock', at: 0.985, side: -1, out: 16 },
+    ],
+    look: YARD_LOOK,
+  },
+
+  {
+    // Quick and flowing: every bend is a breath and none of them a stop, so weight hardly matters and nobody has to strip
+    // anything out to enjoy it.
+    id: 'long-way',
+    kinds: ['all-rounder'],
+    style: 'road',
+    music: 'desert',      // playlist in public/music/playlist.json
+    name: 'The Long Way Home',
+    blurb: 'The road from the chapel to the hotel, on a warm evening. There is a shorter one. Quick, flowing bends, and nothing to brake hard for.',
+    halfWidth: 38,
+    laps: 3,
+    dryLapSeconds: 54,
+    controlPoints: layout([-352, -718], 0, LONG_WAY_LEGS),
+    obstacles: [],
+    shortcuts: [],
+    ramps: [],
+    hotZones: [],
+    crust: [],
+    landmarks: [
+      { kind: 'cypresses', at: 0.04, side: -1, out: 12, count: 18 }, { kind: 'cypresses', at: 0.04, side: 1, out: 12, count: 18 },
+      { kind: 'tents', at: 0.985, side: -1, out: 14 }, { kind: 'villa', at: 0.1, side: -1, out: 30, turn: 40, livery: 0 },
+      { kind: 'villa', at: 0.135, side: 1, out: 26, turn: 20, livery: 1 }, { kind: 'cypresses', at: 0.15, side: -1, out: 14, count: 10 }, { kind: 'villa', at: 0.2, side: 1, out: 30, turn: 80, livery: 2 },
+      // The chapel stands on the outside of its bend, so you see it all the way up the road to it.
+      { kind: 'chapel', at: 0.289, side: -1, out: 36, turn: 180 }, { kind: 'cypresses', at: 0.24, side: -1, out: 13, count: 7 }, { kind: 'cypresses', at: 0.345, side: -1, out: 13, count: 9 },
+      { kind: 'villa', at: 0.37, side: 1, out: 28, turn: -15, livery: 3 }, { kind: 'villa', at: 0.41, side: 1, out: 30, turn: 60, livery: 1 },
+      // And so does the hotel.
+      { kind: 'hotel', at: 0.498, side: -1, out: 42, turn: 90 }, { kind: 'cypresses', at: 0.448, side: -1, out: 13, count: 6 }, { kind: 'cypresses', at: 0.56, side: -1, out: 13, count: 14 },
+      { kind: 'villa', at: 0.585, side: 1, out: 30, turn: 10, livery: 0 }, { kind: 'villa', at: 0.636, side: -1, out: 30, turn: 10, livery: 2 },
+      // The long road back, an avenue at first and then open country.
+      { kind: 'cypresses', at: 0.715, side: -1, out: 12, count: 24 }, { kind: 'cypresses', at: 0.715, side: 1, out: 12, count: 24 },
+      { kind: 'villa', at: 0.8, side: 1, out: 34, turn: -25, livery: 1 }, { kind: 'villa', at: 0.835, side: -1, out: 30, turn: 15, livery: 3 }, { kind: 'cypresses', at: 0.875, side: -1, out: 14, count: 8 },
+      { kind: 'villa', at: 0.93, side: -1, out: 32, turn: 90, livery: 0 },
+    ],
+    look: EVENING_LOOK,
+  },
+
+  {
     // The Sprint: a long run down the lake bed, a lane each, with a few gentle kinks where the course
     // follows the firm salt. Flat out the whole way, if the engines and the fuel will stand it.
     id: 'salt-mile',
@@ -885,5 +1111,5 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
 /** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
-export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon)$/, '')} Trial`;
+export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);

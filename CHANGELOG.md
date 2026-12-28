@@ -5,6 +5,19 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.111.0] - 2026-12-28
+
+### Added
+- **Four new tracks,** in practice, single races and the career. All of them are wide, with room to pass and no jumps, rocks or shortcuts:
+  - **Standby Field** (Yard League). An old airfield on standby for a sea that never came back: wide runways and three slow bends between parked airliners, hangars and a control tower
+  - **The Long Way Home** (Yard League). The road from the chapel to the hotel on a warm evening: quick, flowing bends between hedges and cypresses, with nothing to brake hard for
+  - **Proving Ground** (Territory Series). Garrison's tank testing yard: five slow bends, short straights, and nobody gets round without leaning on somebody
+  - **Low Tide** (Homeworld Championship). The bed of a harbour ninety years after the sea left: quick bends between stranded ferries, heavy braking for the dry dock, and flat out home along the old sea wall
+- Tracks can have landmarks beside the road and runway markings on it, set in the track's own data
+
+### Fixed
+- The ground no longer shows through the road in the far distance
+
 ## [0.109.0] - 2026-12-28
 
 ### Added
