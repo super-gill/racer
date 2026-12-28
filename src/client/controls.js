@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey, setControlMode } from './input.js';
-import { pollPad, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, ignoreHeld, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -123,9 +123,10 @@ export function padButtons(dt) {
   if (step) pressKey(step);
   if (menu) scrollMenu(hangar ? $('hangar-panel') : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card'), padSticks().right.y, dt);
   if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);
+  const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
+  if (menu || !driving) ignoreHeld();
   if (!pressed.size) return;
   if (client.replay) { for (const key of replayKeysOf(pressed)) pressKey(key); return; }
-  const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
   if (client.screen === 'ready' && pressed.has('options')) { pressKey('KeyP'); return; }
   if (!driving) {
     for (const key of hangar ? hangarKeysOf(pressed) : menuKeysOf(pressed)) {

@@ -5,6 +5,13 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.108.0] - 2026-12-28
+
+### Added
+- **Set throttle, a fifth controller layout.** Hold Cross for more thrust and Circle for less, and it stays where you leave it. L2 and R2 turn you to their side, and both together slow you down
+- What L2 and R2 do on it is your choice: pull that engine's thrust back, open its air brake, or the brake first and the thrust on a deeper pull. Picked before a race or on the pause screen, and remembered
+- A trigger dead zone for every controller layout, and how fast the set throttle moves
+
 ## [0.107.0] - 2026-12-28
 
 ### Added
