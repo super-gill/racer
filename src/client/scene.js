@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { WALL_PLATEAU } from '../shared/config.js';
 import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
+import { LIGHTS } from '../shared/race.js';
 import { buildHazards } from './hazardView.js';
 import { buildTrackMarks } from './trackMarks.js';
 import { buildLandmarks, buildRunways } from './landmarks.js';
@@ -370,6 +371,7 @@ function buildLake() {
     add(mesh);
   };
   pool(lake.inset, 0.02, new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 1 }));
+  world.children.at(-1).userData.lake = true;
   pool(lake.inset + 10, 0.1, new THREE.MeshStandardMaterial({ color: lake.color, roughness: 0.12, metalness: 0.35 }));
 }
 
@@ -396,10 +398,38 @@ function buildObstacles() {
  */
 function buildGates() {
   buildGate(track.pts[startIndex], 0xd8572a);
+  buildLights(track.pts[startIndex]);
   if (track.closed) return;
   buildGate(track.pts[finishIndex], 0x2a7bd8, true);
   buildLanes();
   for (const i of [0, track.count - 1]) buildEndBarrier(track.pts[i]);
+}
+
+let lamps = [];
+/** The starting lights: a row of lamps hung under the middle of the start gantry, facing the grid. */
+function buildLights(p) {
+  const middle = (wallAt(track, startIndex, 1) - wallAt(track, startIndex, -1)) / 2, group = new THREE.Group();
+  group.position.set(p.x + p.nx * middle, 0, p.y + p.ny * middle);
+  group.rotation.y = -p.angle;
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3, LIGHTS * 2.7 + 0.8), new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 0.7 }));
+  housing.position.set(-0.4, 12.6, 0);
+  housing.castShadow = true;
+  group.add(housing);
+  lamps = Array.from({ length: LIGHTS }, (_, i) => {
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 20).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: LAMP_OFF, roughness: 0.4, emissive: LAMP_ON, emissiveIntensity: 0 }));
+    lamp.position.set(-1.4, 12.6, (i - (LIGHTS - 1) / 2) * 2.7);
+    group.add(lamp);
+    return lamp;
+  });
+  add(group);
+}
+const LAMP_OFF = 0x2c0d0a, LAMP_ON = 0xff2a14;
+/** How many of the starting lights are lit. */
+export function showLights(count) {
+  lamps.forEach((lamp, i) => {
+    lamp.material.emissiveIntensity = i < count ? 1.6 : 0;
+    lamp.material.color.set(i < count ? LAMP_ON : LAMP_OFF);
+  });
 }
 
 /** Lane lines down a sprint, dashed, from the grid to the finish (tracks.js lanes). */
@@ -1241,6 +1271,14 @@ function clearWorld() {
     for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.dispose(); }
   });
   world.clear();
+}
+
+const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+/** How high the top of the scenery is at a point, or null in the lake. Slow: it looks through everything there is. */
+export function heightAt(x, z) {
+  ray.set(from.set(x, 400, z), DOWN);
+  const hits = ray.intersectObjects(world.children);
+  return hits.some((hit) => hit.object.userData.lake) ? null : hits[0]?.point.y ?? 0;
 }
 
 let builtFor = null;

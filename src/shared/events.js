@@ -13,7 +13,9 @@
  *   kick        pod, other, x, y     kicked itself free of another pod (tangle.js)
  *   hop         pod, over, x, y, speed   flew over a pod whose engines are off (rideOver.js; x, y = the middle of that one)
  *   lap         pod, lap, time        completed lap number and its time
- *   finish      pod
+ *   finish      pod                   over the line for the last time (in qualifying: both runs are over)
+ *   run         pod, run, time        qualifying: run number `run` is over, time null if it was lost to a crash
+ *   backToStart pod                   qualifying: put back before the line for the next run
  *   dry         pod                   tank empty: engines off, coasting, still in the race until it stops
  *   out         pod, reason           out of the race, e.g. 'Out of fuel'
  *   grounded    pod                   engines off, and it hits the ground

@@ -18,7 +18,9 @@ import { LEGENDS } from '../shared/legends.js';
 import { cupDef, isCupId } from '../shared/cups.js';
 import { DIFFICULTY_NAMES } from '../shared/ai.js';
 import { racerDef } from '../shared/racers.js';
+import { flyHarder } from '../shared/raceDay.js';
 import { $, showLines, ordinal } from './dom.js';
+import { settleQualifying } from './raceDay.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 
 /** Season event: the pod for its next race, 'garage' or 'loaner' (shared/career.js cupPod). */
@@ -116,7 +118,7 @@ function testLines(out) {
 
 /** Restarting or leaving a solo career race part way: no prize, and the damage so far stays on the pod. */
 export function settleAbandoned() {
-  if (client.mode !== 'solo' || client.screen !== 'race' || client.paid || client.test || race.phase === 'countdown' || careerPod() !== 'garage') return;
+  if (client.mode !== 'solo' || client.screen !== 'race' || client.paid || client.test || race.phase === 'countdown' || race.session === 'qualifying' || careerPod() !== 'garage') return;
   client.paid = true;
   const c = loadCareer();
   settleRace(c, { ...raceOutcome(), abandoned: true });
@@ -125,7 +127,7 @@ export function settleAbandoned() {
 }
 
 // A replay stands in for the race while it is watched, so it is put away first: the race itself is what counts.
-addEventListener('pagehide', () => { client.replay?.leave(); settleAbandoned(); settleSeasonRace(); });
+addEventListener('pagehide', () => { client.replay?.leave(); settleQualifying(); settleAbandoned(); settleSeasonRace(); });
 
 /**
  * Leaving a season race that has started, by quitting or closing the page: it counts. Out part way, you
@@ -133,7 +135,7 @@ addEventListener('pagehide', () => { client.replay?.leave(); settleAbandoned(); 
  * Returns what scoreSeason does.
  */
 export function settleSeasonRace() {
-  if (!client.season || client.scored || client.screen !== 'race' || race.phase === 'countdown') return null;
+  if (!client.season || client.scored || !['race', 'day'].includes(client.screen) || race.phase === 'countdown' || race.session === 'qualifying') return null;
   const order = standings();
   if (client.localPod.active) {
     client.localPod.dnf = 'Retired';
@@ -197,5 +199,5 @@ export function seasonTitles() {
 /** Who you race in the season event that is next: five racers from your league. Now and then a legendary pod takes the last one's place in an open race. */
 export function eventDrivers(c) {
   const event = nextEvent(c.season), field = rivals(c.season), guest = event.open && !isCallout(event) ? legendGuest(c, event.open) : null;
-  return guest ? [...field.slice(0, -1), guest] : field;
+  return flyHarder(c.season, guest ? [...field.slice(0, -1), guest] : field);
 }

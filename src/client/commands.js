@@ -15,6 +15,8 @@ import { $ } from './dom.js';
 import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
 import { podiumKeys } from './celebration.js';
+import { dayKeys } from './dayScenes.js';
+import { skipFinish, inQualifying } from './raceDay.js';
 import { raceAgain, leaveResults, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
 import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
@@ -43,6 +45,7 @@ export function handleCommands() {
   }
   if (client.screen === 'hangar') { hangarKeys(pressed); return; }
   if (client.screen === 'podium') { podiumKeys(pressed); return; }
+  if (client.screen === 'day') { dayKeys(pressed); return; }
   if (client.screen === 'ready') {
     // Enter is the browser's own: it presses the button the keyboard is on, which is Start until you move.
     if (pressed.has('Escape') || pressed.has('Backspace')) { if (!closeMore()) leaveRace(); }
@@ -72,11 +75,13 @@ export function handleCommands() {
     if (client.tournament) scoreTournamentRace({ podium: false }); else if (client.lesson) finishLesson(); else leaveRace();
     return;
   }
+  if (skipFinish(pressed)) return;
   if (client.paused && pressed.has('Escape') && closeMore()) return;
   if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }
   if (client.mode === 'solo' && client.tournament) {
     // No restarts in a tournament: the result stands. Quit from the pause screen instead.
     if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { scoreTournamentRace(); return; }
+    if (pressed.has('KeyR') && client.paused && inQualifying()) { setPaused(false); raceAgain(); return; }
     if (pressed.has('KeyR')) toast(client.season ? 'No restarts in a career race' : 'No restarts in a tournament');
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);

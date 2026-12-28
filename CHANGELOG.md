@@ -5,6 +5,19 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.118.0] - 2026-12-28
+
+### Added
+- **Race day.** A race in your season is now somewhere you go. You come in over the track, walk past everybody's tents and look out of your own. One press moves on from each of these, or skips to the next thing you have to do
+- **Qualifying** at every trial and invitation and before the first race of a championship: two laps with the track to yourself, and the best one sets where you start. Your rivals fly theirs for real, with the same rules. A crash loses that lap, but your crew mends it for nothing. Miss it and you start last
+- **The grid.** The camera runs down the line-up to you. In the rest of a championship everyone lines up as they finished the race before
+- **Starting lights** in place of the countdown: five red lights come on one by one, and when they go out you go. They hang over every start, and show on the screen too
+- **The finish.** A trackside camera takes over as you cross the line, with your place and the gap. Then you are back at your tent, engines smoking, to see what the race cost you
+- Crowds along the start at every track
+
+### Changed
+- You no longer always start at the back. That makes races easier to win, so your rivals fly harder in the ones with a grid to fight for
+
 ## [0.115.0] - 2026-12-28
 
 ### Added

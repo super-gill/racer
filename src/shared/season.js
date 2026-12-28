@@ -28,7 +28,7 @@
  *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
  *                    through them they are goes by how far through yours you are
  *   field            the five racers on your grid for the next event
- *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked, owes, purse, spared }), or null: whether the
+ *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked, owes, purse, spared, qualified }), or null: whether the
  *                    loaner has raced in it for you, whether your pod was destroyed, what is left of the entry fee, the prize money
  *                    a championship holds until it is over, and the id of the pod you left for your spare one (or null)
  *   pack             what goes with you to the next championship: { parts: [ids], spare: a parked pod's id or null }
@@ -406,9 +406,22 @@ export function startEvent(s, rand = Math.random) {
     const event = nextEvent(s);
     letBy(s, nextAt(s), rand);
     if (!event.in) sign(s, event);
-    s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null };
+    s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null, qualified: null };
   }
   return s.run;
+}
+
+/**
+ * Keeps what qualifying for the event under way came to, the front of the grid first: [{ key, time }], keys as racers' ids and YOU, time null
+ * for no time. Everyone is in it.
+ */
+export function setQualified(s, times) { s.run.qualified = times.map(({ key, time }) => ({ key, time })); }
+
+/** Who starts where in the next race of the event under way, from the front: as the last race ended, or as you all qualified. Null for you at the back, as if nobody had. */
+export function startingGrid(s) {
+  const { t, qualified } = s.run;
+  if (t.round) return [...t.entries].sort((a, b) => a.results[t.round - 1].pos - b.results[t.round - 1].pos).map((e) => e.key);
+  return qualified?.map((q) => q.key) ?? null;
 }
 
 /** An event's empty table. */
@@ -630,6 +643,13 @@ function withOpens(calendar, at, started, opens, rand) {
   return left.length ? [...calendar.slice(0, from), ...mixIn(left, opens.slice(0, 2 * left.length), rand)] : calendar;
 }
 
+/** What qualifying came to, if everyone who races is in it once; otherwise null, and it is held again. */
+function savedTimes(raw, known) {
+  const times = Array.isArray(raw) ? raw : [];
+  if (times.length !== known.length || !known.every((key) => times.some((q) => q?.key === key))) return null;
+  return times.map(({ key, time }) => ({ key, time: Number.isFinite(time) && time > 0 ? time : null }));
+}
+
 /** The event under way, if every part of it still makes sense; otherwise null, and it starts again. */
 function sanitizeRun(s, raw) {
   const t = raw?.t, event = s.calendar[s.at], { tracks } = eventInfo(event), names = new Map([[YOU, 'You'], ...rivals(s).map((r) => [r.id, r.name])]), known = [...names.keys()];
@@ -645,5 +665,5 @@ function sanitizeRun(s, raw) {
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.
   return { t: { ...runTable(event), round: t.round, entries }, loaner: raw.loaner === true, wrecked: raw.wrecked === true, owes: isCount(raw.owes) ? raw.owes : 0,
-    purse: isCount(raw.purse) ? raw.purse : 0, spared: typeof raw.spared === 'string' ? raw.spared : null };
+    purse: isCount(raw.purse) ? raw.purse : 0, spared: typeof raw.spared === 'string' ? raw.spared : null, qualified: t.round ? null : savedTimes(raw.qualified, known) };
 }

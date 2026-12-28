@@ -58,7 +58,7 @@ export function startTape() { tape.clear(); after = 0; }
 export function stepAndRecord(inputs) {
   const before = simEvents.length;
   simStep(FIXED_DT, inputs);
-  if (client.lesson === 'flight') return;        // no results, so nowhere to watch it from
+  if (client.lesson === 'flight' || race.session === 'qualifying') return;        // no results, so nowhere to watch it from
   if (!client.localPod.active) after += FIXED_DT;
   if (after < AFTER_YOU) tape.record(race, pods, simEvents.slice(before));
 }

@@ -32,6 +32,8 @@
   <div class="label" id="hud-laptime-label">Lap</div><div id="hud-laptime">0:00.000</div>
   <div class="label" id="hud-best-label">Best</div><div id="hud-best">--</div>
 </div>
+<div id="best-laps" class="hud panel"><div class="label">Best laps</div><table id="best-laps-table"></table></div>
+<div id="start-lights"><i></i><i></i><i></i><i></i><i></i></div>
 <canvas id="minimap" width="180" height="180"></canvas>
 <div id="hud-damage" class="hud panel">
   <div class="label">Condition</div>
@@ -480,6 +482,17 @@
     <div id="podium-line"></div>
   </div>
   <div class="prompt" id="podium-keys"></div>
+</div>
+
+<!-- The scenes round a race of the season (dayScenes.js), and the words as you cross the line. -->
+<div id="day-screen">
+  <div class="panel" id="day-side" hidden></div>
+  <div class="day-words">
+    <h1 id="day-title"></h1>
+    <div id="day-line"></div>
+    <div id="day-note"></div>
+    <div id="day-keys"></div>
+  </div>
 </div>
 
 <div id="standings-screen" class="overlay">

@@ -132,7 +132,7 @@ export function padButtons(dt) {
   const page = hangar ? hangarScroller() : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card');
   if (menu) scrollMenu(page, padSticks().right.y, dt);
   if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);
-  const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
+  const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen', 'day-screen'].some((id) => $(id).classList.contains('show'));
   if (menu || !driving) ignoreHeld();
   if (!pressed.size) return;
   if (client.replay) { for (const key of replayKeysOf(pressed)) pressKey(key); return; }

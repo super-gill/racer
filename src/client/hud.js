@@ -9,7 +9,7 @@ import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
 import { track, trackInfo, shortcuts, ramps, routes, routePoint, heatAt, raceLaps, raceFraction, lapSamples, startIndex, finishIndex, openCourse, courseLo, courseHi, gates, pitLane, pitBox, wallAt, faults, gardens, vents, rockfalls, indexDelta } from '../shared/track.js';
 import { inVent, gardenDepth } from '../shared/hazards.js';
 import { inPitLimiter } from '../shared/pits.js';
-import { race, pods, standings } from '../shared/race.js';
+import { race, pods, standings, bestRun } from '../shared/race.js';
 import { clamp, formatTime } from '../shared/utils.js';
 import { wreckSpeed } from '../shared/damage.js';
 import { tankLevel } from '../shared/fuelTanks.js';
@@ -90,7 +90,7 @@ let localPod = null;
 /** Sets which pod the HUD shows. */
 export function hudFollow(pod) { localPod = pod; }
 
-export function showCentre(text, seconds) { $('center-msg').textContent = text; centreTimer = seconds; }
+export function showCentre(text, seconds) { setText('center-msg', text); centreTimer = seconds; }
 export function showWarning(text, seconds) { $('warn-msg').textContent = text; warnTimer = seconds; }
 /** Your engine just stalled (a 'stall' event): flag it on the HUD for a moment, long enough to read. */
 export function showStall(engineKey, smoke) {
@@ -271,13 +271,14 @@ function updateBalance(m) {
 
 /**
  * Updates everything on screen. modes: { control, camera, onGrid, mouse, pad, handVents } names for the mode panel;
- * onGrid is true on the race screen during the countdown. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
+ * onGrid is true on the race screen during the countdown, and lights is how many of the starting lights are on. qualifying: the runs so far (raceDay.js), or null. mouse: { wheel, balance, limit, rateName, dead, locked, paused } while
  * racing on mouse steering (or a steadied controller layout), otherwise null. pad is true with a controller.
  */
 export function updateHud(dt, modes) {
   const me = localPod;
   if (!me) return;
-  setText('hud-pos', `${standings().indexOf(me) + 1}/${pods.length}`);
+  const runs = modes.qualifying ?? null;             // qualifying: { place, of, run, runs } (raceDay.js)
+  setText('hud-pos', runs ? `${runs.place}/${runs.of}` : `${standings().indexOf(me) + 1}/${pods.length}`);
   setText('hud-time', formatTime(race.time));
   if (isSprint(trackInfo)) {
     // A sprint: distance to the finish, your top speed so far, and your speed through the trap.
@@ -287,14 +288,15 @@ export function updateHud(dt, modes) {
     setText('hud-laptime', `${Math.round(me.topSpeed * SPEED_DISPLAY)} km/h`);
     setText('hud-best-label', 'Trap');
     setText('hud-best', me.trapSpeed == null ? '--' : `${Math.round(me.trapSpeed * SPEED_DISPLAY)} km/h`);
+    if (runs) { setText('hud-lap-label', 'Qualifying'); setText('hud-lap', `${runs.run}/${runs.runs}`); setText('hud-best-label', 'Your best'); setText('hud-best', formatTime(bestRun(me))); }
   } else {
     const lap = clamp(me.highestLine + 1, 1, raceLaps);
-    setText('hud-lap-label', 'Lap');
-    setText('hud-lap', `${lap}/${raceLaps}`);
+    setText('hud-lap-label', runs ? 'Qualifying' : 'Lap');
+    setText('hud-lap', runs ? `${runs.run}/${runs.runs}` : `${lap}/${raceLaps}`);
     setText('hud-laptime-label', 'Lap');
-    setText('hud-laptime', formatTime(me.highestLine >= 0 && !me.finished ? race.time - me.lapStart : 0));
-    setText('hud-best-label', 'Best');
-    setText('hud-best', formatTime(me.bestLap));
+    setText('hud-laptime', formatTime(me.highestLine >= 0 && !me.finished && !me.fresh ? race.time - me.lapStart : 0));
+    setText('hud-best-label', runs ? 'Your best' : 'Best');
+    setText('hud-best', formatTime(runs ? bestRun(me) : me.bestLap));
   }
   setText('hud-spd', String(Math.round(me.speed * SPEED_DISPLAY)));
   setText('mode-ctrl', modes.control);
@@ -430,8 +432,13 @@ export function updateHud(dt, modes) {
     if (warning) { $('warn-msg').textContent = warning; $('warn-msg').classList.add('blink'); warnTimer = 0.1; }
   }
 
+  // The starting lights, as on the gantry (scene.js), for the views that don't have it in the picture.
+  const lights = $('start-lights'), lit = modes.onGrid ? modes.lights : 0;
+  lights.classList.toggle('show', modes.onGrid === true);
+  if (hudCache.lights !== lit) { hudCache.lights = lit; [...lights.children].forEach((lamp, i) => lamp.classList.toggle('on', i < lit)); }
   if (modes.onGrid) {
-    setText('center-msg', String(Math.max(1, Math.ceil(race.countdown))));
+    setText('center-msg', '');
+    centreTimer = 0;
   } else if (me.pit && me.pit.phase !== 'done' && me.state === 'racing') {
     // In the pit box: the crew's countdown.
     setText('center-msg', me.pit.phase === 'service' ? `Pit crew ${Math.max(0, me.pit.total - me.pit.time).toFixed(1)}` : 'Pit stop');

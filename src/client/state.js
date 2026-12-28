@@ -42,7 +42,7 @@ const savedControlMode = () => {
 export const client = {
   mode: 'solo',              // 'solo' | 'lan'
   controlMode: savedControlMode(), // 'point' (default) | 'mouse' | 'steady' | 'linked' | 'manual' | 'pad', saved in this browser
-  screen: 'title',           // 'title' | 'hangar' | 'ready' (the setup page before a race) | 'race' | 'podium' (celebration.js) | 'standings' | 'lobby' (LAN only)
+  screen: 'title',           // 'title' | 'hangar' | 'ready' (the setup page before a race) | 'day' (the scenes round a race of the season, dayScenes.js) | 'race' | 'podium' (celebration.js) | 'standings' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,
@@ -52,6 +52,8 @@ export const client = {
   views: new Map(),          // pod id to its model on screen (podView.js)
   tournament: null,          // solo cup or season event in progress (shared/tournament.js), or null
   season: false,             // that is a career season event: its progress is in the career save (shared/season.js run)
+  day: null,                 // a race of the season: what goes on around it (shared/raceDay.js), or null for any other race
+  qualifying: false,         // on the track alone for the times that set its grid
   scored: false,             // this race of it has been scored
   drivers: null,             // who the AI drives as: racers from your league (shared/racers.js), or null for the usual five
   league: null,              // with drivers: that league (shared/season.js LEAGUES), which sets how well they drive and what a win pays

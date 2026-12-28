@@ -8,7 +8,7 @@
  *
  * Each step's words come from the control scheme in use, read every frame, so changing scheme part way changes them too.
  */
-import { race } from '../shared/race.js';
+import { race, COUNTDOWN } from '../shared/race.js';
 import { track, lapSamples, indexDelta, raceLaps } from '../shared/track.js';
 import { SPEED_DISPLAY } from '../shared/config.js';
 import { fuelCapacity, redLineOf } from '../shared/podBuild.js';
@@ -232,7 +232,7 @@ export function updateLesson(dt) {
 function updateFlight(dt) {
   const me = client.localPod, s = lesson.notes, step = STEPS[lesson.step];
   if (step.skip?.()) { nextStep(); return; }         // the controls were changed
-  if (step.grid) race.countdown = Math.max(race.countdown, 3);
+  if (step.grid) race.countdown = Math.max(race.countdown, COUNTDOWN);
   keepGoing(me);
   s.time += dt;
   const far = clamp(step.done(me, dt, s), 0, 1), wait = step.read ? clamp(s.time / step.read, 0, 1) : 1;

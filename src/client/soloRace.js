@@ -30,6 +30,7 @@ import { $, focused, showLines } from './dom.js';
 import { showSettings } from './settingsPanel.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { celebrate } from './celebration.js';
+import { planDay, gridToday, arrive, backAtTheTent, endQualifying, settleQualifying, inQualifying, leaveDay } from './raceDay.js';
 import { raceOccasion, seriesOccasion, prizeOccasion, seasonOccasion } from '../shared/occasions.js';
 import { garageSpec } from '../shared/garage.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
@@ -43,6 +44,7 @@ import {
  * the season's calendar, once each.
  */
 export function raceAgain() {
+  if (inQualifying()) { finishQualifying(); return; }
   settleAbandoned();
   if (client.lesson === 'flight') { startLesson(); return; }
   if (client.challenge || (client.myPod.garage && !canRace(loadCareer()))) { goHangar(); return; }    // another try is another fee
@@ -80,8 +82,7 @@ export function startRace({ ask = !client.lesson } = {}) {
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-leave').textContent = client.lesson === 'flight' ? 'Leave the lesson' : client.challenge ? 'Give up, back to the hangar' : client.season ? 'Retire from this race' : client.tournament ? `Quit the ${client.tournament.name}` : careerPod() ? 'Back to the hangar' : 'Main menu';
-  $('pause-restart').hidden = !!client.tournament || !!client.challenge;      // there the result stands
+  namePauseButtons();
   restart();
   if (!ask) { beginRace(); return; }
   client.screen = 'ready';
@@ -96,11 +97,45 @@ export function startRace({ ask = !client.lesson } = {}) {
   $('ready-go').focus();
 }
 
-/** Off the setup page and onto the grid. */
+/** What the pause screen offers besides the settings. */
+function namePauseButtons() {
+  $('pause-leave').textContent = client.lesson === 'flight' ? 'Leave the lesson' : client.challenge ? 'Give up, back to the hangar' : inQualifying() ? 'Leave, and race later' : client.season ? 'Retire from this race' : client.tournament ? `Quit the ${client.tournament.name}` : careerPod() ? 'Back to the hangar' : 'Main menu';
+  $('pause-restart').hidden = (!!client.tournament || !!client.challenge) && !inQualifying();      // there the result stands
+  $('pause-restart').textContent = inQualifying() ? 'End qualifying now' : 'Start again';
+}
+
+/** Off the setup page: to the track on a race day, otherwise straight onto the grid. */
 export function beginRace() {
   $('ready-screen').classList.remove('show');
+  if (client.day) arrive({ qualify: startQualifying, grid: formGrid, race: takeTheStart }); else takeTheStart();
+}
+
+/** Alone on the track, for the times that set the grid. */
+function startQualifying() {
+  client.qualifying = true;
+  rebuildSoloRace();
+  restart();
+  takeTheStart();
+}
+
+/** The whole field again, each where they start. */
+function formGrid() {
+  client.qualifying = false;
+  rebuildSoloRace();
+  restart();
+}
+
+/** Enough of qualifying, or it is over. */
+function finishQualifying() {
+  putResultsAway();
+  endQualifying();
+}
+
+/** On the track, with the race display. */
+function takeTheStart() {
   focused()?.blur();
   client.screen = 'race';
+  namePauseButtons();
   snapCamera();
 }
 
@@ -114,8 +149,12 @@ function resultsPrompt() {
   return `Enter: ${next}${challenge || tournament ? '' : again}`;
 }
 
-/** The race is over for you: the results. */
+/** The race is over for you: the results, on a race day by way of your tent. After qualifying, the grid. */
 export function showResults() {
+  if (inQualifying()) finishQualifying(); else if (client.day) backAtTheTent(putResultsUp); else putResultsUp();
+}
+
+function putResultsUp() {
   showKeys($('results-prompt'), resultsPrompt());
   $('results-screen').classList.add('show');
 }
@@ -219,8 +258,10 @@ export function startTournamentRace() {
     client.drivers = eventDrivers(c);
     client.league = eventPay(c.season);
   }
+  client.qualifying = false;
   loadTrack(nextTrack(client.tournament));
   rebuildSoloRace();
+  if (client.season) client.day = planDay();
   startRace();
 }
 
@@ -255,8 +296,11 @@ function showStandings(view, lines = []) {
 
 /** Puts away a solo race or tournament, finished or quit. Returns the season that quitting it ended, if it did. */
 function closeRace() {
+  settleQualifying();
   settleAbandoned();
   const ended = settleSeasonRace()?.season;
+  leaveDay();
+  client.qualifying = false;
   putLessonAway();
   client.lesson = null;
   client.tournament = null;
@@ -329,7 +373,8 @@ export function backToMenu() {
 /** Sets up the solo race again on the loaded track with the current pod, and puts the camera on it. */
 export function rebuildSoloRace() {
   const autodrive = client.localPod.autodrive;
-  [client.localPod] = setupRace([{ name: 'You', spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(), { alone: client.test || client.lesson === 'flight', drivers: client.drivers ?? undefined });
+  [client.localPod] = setupRace([{ name: 'You', key: SOLO_KEY, spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(),
+    { alone: client.test || client.qualifying || client.lesson === 'flight', drivers: client.drivers ?? undefined, grid: client.season ? gridToday() : null, qualifying: client.qualifying });
   client.localPod.training = client.lesson === 'flight';
   const title = client.lesson ? null : seasonTitles();
   for (const pod of pods) pod.title = pod.ai.title ?? title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;

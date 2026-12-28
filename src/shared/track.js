@@ -157,6 +157,9 @@ export let openCourse, courseLo, courseHi, gates, pitLane, pitBox, pitLimiter;
 /** How far either side of the marked course a gate's posts stand. */
 export const GATE_SLACK = 3;
 
+/** Another race distance than the track's own, for a session that isn't a race (race.js), or null: the track's. Fuel, the AI and the display all go by it. */
+export function setLaps(laps) { raceLaps = laps ?? trackInfo.laps ?? LAPS; }
+
 /** A main track sample. On a circuit it wraps round the loop; on a sprint it stops at either end. */
 export const wrapIndex = (i) => (track.closed ? ((i % N) + N) % N : Math.max(0, Math.min(N - 1, i)));
 /** Signed number of samples from a to b, taking the short way round the loop (straight along a sprint). */
@@ -590,7 +593,7 @@ export function loadTrack(id = DEFAULT_TRACK) {
   track = buildMainTrack(def);
   N = track.count;
   crossings = findCrossings();
-  raceLaps = def.laps ?? LAPS;
+  setLaps(null);
   startIndex = track.closed ? 0 : Math.round(def.startAt / SAMPLE_SPACING);
   finishIndex = track.closed ? 0 : N - 1 - Math.round(def.runOff / SAMPLE_SPACING);
   lapSamples = track.closed ? N : finishIndex - startIndex;
