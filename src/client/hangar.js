@@ -22,7 +22,6 @@ import { findOffer } from '../shared/shops.js';
 import { canRace, missingSlots, skipLeagueEvent, joinSpecial, fitPart, budget, repairPart, replacePart, fixPod, sparesHere, packPart, packPod, sparePod, switchToSpare, choosePrize, setHome, hireCrew, LOANER_SPEC } from '../shared/career.js';
 import { crewDef } from '../shared/crew.js';
 import { viewOf } from '../shared/podBays.js';
-import { openDuel } from '../shared/callouts.js';
 import { BRANDS } from '../shared/brands.js';
 import { YOU, LEAGUES, TITLES, leagueTable, standingOf, eventInfo, eventEntry, leagueEntry, isOpen, onRoad, wearTitle } from '../shared/season.js';
 import { entryFaults } from '../shared/entry.js';
@@ -32,14 +31,16 @@ import { SPEC_SCHEMA, clone } from '../shared/podPresets.js';
 import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, changeFrom } from './partCards.js';
-import { shopPage, shopActions, openSite, resetShops, basketSpec } from './shopPages.js';
+import { shopPage, shopActions, openSite, isSite, resetShops, basketSpec } from './shopPages.js';
+import { INBOX, inboxActions, mailStrip, newCount, openInbox } from './inboxPage.js';
+import { waiting } from '../shared/inbox.js';
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isList, lightRow, listKeys, listPlace, listStops, litPreview, litView, lightNext, closesTo, overRoom, pressRow, scrollerOf, settle, showValue, toggleNumbers } from './listPage.js';
 import { goToPage, partsPage, crewPage, homePage, workbenchPage, benchValue, isColour, fixLabel, podSummary, repaired, slotNote } from './garagePages.js';
 import { seasonPage, seasonTabs } from './seasonPages.js';
 import { calendarPage, calendarActions, calendarKeys, isCalendar, litEvent, openCalendar, settleCalendar, resultText } from './calendarPage.js';
-import { racerName, shortName, calloutText, whenText, todayText } from './eventWords.js';
+import { racerName, shortName, whenText, todayText } from './eventWords.js';
 import { dateOf, monthOf, nextEvent, isLate, MONTHS } from '../shared/calendar.js';
 import { restore } from '../shared/roadWork.js';
 import { benchPage, benchActions, benchDraft, benchHead, benchPieces, benchSound, openBench, nameEngine } from './engineBench.js';
@@ -62,7 +63,7 @@ const percent = (v) => `${Math.round(v * 100)}%`;
 
 const PLACES = { season: ['Standings', '7'], board: ['Calendar', 'R'], home: ['Home track', 'H'], shop: ['Junk yard', '1'], bench: ['Workbench', '2'], mail: ['Computer', '3'], crew: ['Crew', '4'], sponsors: ['Sponsors', '5'], pods: ['Frames', '6'], build: ['Engine bench', '8'], leave: ['Main menu', 'Esc'] };
 /** The list of places says what each is for. */
-const PLACE_NOTES = { season: 'Your league, the ranking and the titles', board: 'Every event of the season: sign up, get ready and race', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'New machines and parts, from every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
+const PLACE_NOTES = { season: 'Your league, the ranking and the titles', board: 'Every event of the season: sign up, get ready and race', home: 'Test runs against the clock', shop: 'Used parts, and selling yours', bench: 'Trims and paint', mail: 'Your messages, and every maker\'s showroom', crew: 'Who mends your frame', sponsors: 'Fly for a maker, or wear a sticker', pods: 'Your other frames, and legendary ones to win', build: 'Build an engine of your own' };
 /** What there is at the road garage. */
 const ROAD_PLACES = ['season', 'board', 'bench', 'leave'];
 /** Is a place there now? At home all but the engine bench while it is shut. */
@@ -158,8 +159,6 @@ export function enterHangar(panel = null) {
   refresh(true);
   room.stand();
   openPanel(panel);
-  const duel = openDuel(career.season);
-  if (duel) toast(calloutText(career.season, duel));
   // Someone new gets shown round (hangarTour.js).
   beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } });
   feet();
@@ -233,7 +232,9 @@ function openPanel(panel, slot = null, item = null) {
   if (panel === 'sponsors') openSponsors();
   if (panel === 'pods') openPods(slot ?? undefined);
   showOnStand();
-  if (panel === 'mail') openSite(slot ? 'index' : 'makers', slot ?? '');
+  if (panel === 'mail' && slot === INBOX) readMail();
+  else if (panel === 'mail' && slot === 'makers') openSite('makers');       // you came to buy: the messages can wait
+  else if (panel === 'mail') { if (!slot && waiting(career).length) readMail(); else openSite(slot ? 'index' : 'makers', slot ?? ''); }
   if (panel === 'slot') lightNext(`parts:${slot ?? ''}`, item ?? 'on');
   if (!state.panel || !panel) takeDetour(null);
   Object.assign(state, { panel, slot, page: panel === 'board' ? 'calendar' : 'league' });
@@ -299,6 +300,7 @@ const fills = (panel) => isList(panel) || isCalendar(panel);
 
 function renderPanel() {
   const panel = $('hangar-panel');
+  showMail();
   if (!state.panel) { panel.innerHTML = ''; return; }
   const at = focused(), key = panel.contains(at) ? `[data-do="${at.dataset.do}"]${at.dataset.id ? `[data-id="${at.dataset.id}"]` : ''}` : null;
   if (['season', 'board'].includes(state.panel) && state.page === 'calendar') { panel.innerHTML = calendarPage(career, seasonTabs(state.page), pick.pod); settleCalendar(panel); return; }
@@ -315,8 +317,26 @@ const LISTS = { shop: shopPage, mail: shopPage, pods: podPage, sponsors: sponsor
 /** What the right stick scrolls, and where the highlight has to be in view. */
 export const hangarScroller = () => $('hangar-panel').querySelector('.cal-about') ?? scrollerOf($('hangar-panel'));
 
+/** The messages are opened, so they are no longer new. */
+function readMail() {
+  openSite(INBOX);
+  openInbox(career);
+  saveCareer(career);
+}
+
+/** The strip along the top while there is something new, wherever you are in the hangar, and the computer's own screen in the room. */
+function showMail() {
+  const reading = ['mail', 'shop'].includes(state.panel) && isSite(INBOX), html = reading || onTour() || !isThere('mail') || state.panel === 'build' ? '' : mailStrip(career);
+  if ($('hangar-mail').innerHTML !== html) $('hangar-mail').innerHTML = html;
+  $('hangar').classList.toggle('has-mail', !!html);
+  room.showMail(newCount(career));
+}
+
+/** What a place says of itself in the list, and in the prompt when you stand at it. */
+const noteOf = (kind) => { const n = kind === 'mail' ? newCount(career) : 0; return n ? `${n} message${n === 1 ? '' : 's'} waiting` : PLACE_NOTES[kind] ?? ''; };
+
 /** Every place there is now, for the page that lists them. */
-const placesNow = () => Object.entries(PLACES).filter(([kind]) => kind !== 'leave' && isThere(kind)).map(([kind, [label]]) => /** @type {[string, string, string]} */ ([kind, label, PLACE_NOTES[kind]])).concat([['leave', 'Main menu', 'Your career is saved as you go']]);
+const placesNow = () => Object.entries(PLACES).filter(([kind]) => kind !== 'leave' && isThere(kind)).map(([kind, [label]]) => /** @type {[string, string, string]} */ ([kind, label, noteOf(kind)])).concat([['leave', 'Main menu', 'Your career is saved as you go']]);
 
 /** The engine bench: the plan on it (engineBench.js), over the engine in pieces (benchView.js). */
 const enginePanel = () => ['Engine bench', benchPage(career), benchHead(career)];
@@ -375,7 +395,7 @@ const actions = {
   close: () => closePanel(),
   leave: () => handlers.leave(),
   tournext: () => { if (!nextStop(career)) focusFirst(); },
-  tourskip: () => { endTour(); openPanel(null); feet(); },
+  tourskip: () => { endTour(); openPanel(null); showMail(); feet(); },
   list: () => openPanel('list'),
   numbers: () => { toggleNumbers(); renderPanel(); preview(null); },
   open: (id) => openPanel(id),
@@ -399,9 +419,12 @@ const actions = {
   prize: (id) => { state.page = 'calendar'; changed(choosePrize(career, career.prizes.owed[0], ...id.split(':')), true); $('hangar-panel').scrollTop = 0; },
   wear: (id) => { wearTitle(career.season, id || null); changed({ ok: true, text: id ? `You go by ${TITLES.find((t) => t.key === id).name}` : 'No title worn' }); },
   seasongo: () => handlers.seasonRace(pick.pod),
+  mail: () => openPanel('mail', INBOX),
+  msgcal: (id) => { openPanel('board'); showEvent(career.season.calendar[Number(id)]); },
+  msgterms: (id) => { openPanel('sponsors'); openSponsors('makers'); lightNext('sponsors:makers', `${id}:cash`); renderPanel(); preview(null); },
   joinspecial: (id) => { const result = joinSpecial(career, id); if (result.ok) { state.page = 'calendar'; openCalendar(career, result.event); } changed(result, true); $('hangar-panel').scrollTop = 0; },
   roadwork: () => openPanel('pods', 'road'),
-  podsale: () => openPanel('mail'),
+  podsale: () => openPanel('mail', 'makers'),
   putback: () => changed(restore(career, career.pod.id), true),
   skipyes: () => {
     const event = nextEvent(career.season), { name } = eventInfo(event), dns = isLate(career.season, event), done = skipLeagueEvent(career);
@@ -418,7 +441,7 @@ const actions = {
   hire: (id) => { hireCrew(career, id); changed({ ok: true, text: `${crewDef(id).name}: hired` }); },
 };
 // The shops', the sponsors board's and the pods page's own buttons: buying, selling and signing change the career, the rest only the page.
-for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ...podActions })) {
+for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ...podActions, ...inboxActions })) {
   actions[name] = (id) => {
     const at = $('hangar-panel').scrollTop, result = act(career, id);
     if (result?.challenge) { saveCareer(career); handlers.challenge(result.challenge); return; }
@@ -433,6 +456,9 @@ for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ..
     } else { $('hangar-panel').querySelector(`[data-do="add"][data-id="${id}"], [data-do="drop"][data-id="${id}"]`)?.focus({ preventScroll: true }); $('hangar-panel').scrollTop = at; }
   };
 }
+// Turning to the messages by the computer's tabs reads them too.
+const turnSite = actions.site;
+actions.site = (id) => { if (id === INBOX) { readMail(); renderPanel(); } else turnSite(id); };
 // The calendar's: signing up and pulling out change the career.
 for (const [name, act] of Object.entries(calendarActions)) {
   actions[name] = (id, mouse) => {
@@ -490,8 +516,7 @@ function renderTags() {
 /** The next season event, and whether your pod is let in. */
 function nextNote() {
   const s = career.season, event = nextEvent(s), { name } = eventInfo(event), faults = missingSlots(career).length ? [] : entryFaults(garageSpec(career), eventEntry(s));
-  const duel = openDuel(s);
-  return `${duel ? `${escapeHtml(calloutText(s, duel))}: your answer is on the calendar. ` : ''}${event.in ? 'Signed up for' : 'Next on'}: ${escapeHtml(name)}, ${whenText(s, event)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
+  return `${event.in ? 'Signed up for' : 'Next on'}: ${escapeHtml(name)}, ${whenText(s, event)}.${faults.length ? ` <span class="cost">Your frame can't enter: ${escapeHtml(faults.map((f) => f.text[0].toLowerCase() + f.text.slice(1)).join(' '))}</span>` : ''}`;
 }
 
 function renderBar() {
@@ -603,9 +628,10 @@ export function hangarKeys(pressed) {
     if (used) return;
   }
   if (pressed.has('Escape') || pressed.has('Backspace')) {
-    if (onTour()) { endTour(); feet(); } else if (!closePanel() && pressed.has('Escape')) handlers.leave();     // Backspace and Circle only close
+    if (onTour()) { endTour(); showMail(); feet(); } else if (!closePanel() && pressed.has('Escape')) handlers.leave();     // Backspace and Circle only close
     return;
   }
+  if (pressed.has('KeyM') && !onTour() && isThere('mail')) { openPanel('mail', INBOX); return; }
   const walking = onFoot();
   if (pressed.has('KeyG') || (walking && pressed.has('Tab'))) { if (!onTour()) openPanel('list'); return; }
   if (walking && (pressed.has('KeyE') || pressed.has('Enter')) && aimed) { openSpot(aimed.spot); return; }
@@ -690,7 +716,7 @@ function showAim() {
     const spare = career.items.find((it) => it.id === spot.item);
     const spares = sparesHere(career, spot.slot).length;
     what = spare ? `${escapeHtml(itemTitle(spare))} <span>${onRoad(career.season) ? 'packed' : 'on the rack'}</span>` : spot.rack ? `${escapeHtml(slotName(spot.slot))} rack <span>${spares || 'No'} spare${spares === 1 ? '' : 's'}</span>` : `${escapeHtml(slotName(spot.slot))} <span>${escapeHtml(slotNote(career, spot.slot))}</span>`;
-  } else if (spot) what = `${PLACES[spot.kind][0]} <span>${escapeHtml(PLACE_NOTES[spot.kind] ?? '')}</span>`;
+  } else if (spot) what = `${PLACES[spot.kind][0]} <span>${escapeHtml(noteOf(spot.kind))}</span>`;
   const html = what && `<b>${padInHand() ? 'Cross' : state.aiming ? 'E' : 'Click'}</b>${what}`;
   if (html !== shownAim) $('hangar-use').innerHTML = shownAim = html;
   $('hangar-use').classList.toggle('show', !!what);

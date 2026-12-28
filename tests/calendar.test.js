@@ -56,7 +56,8 @@ for (const [league, { name }] of LEAGUES.entries()) for (let i = 0; i < 80; i++)
   check(by.map((e) => e.how).join() === 'dns,offer,free,missed' && by[0].cost === 50, `what goes by: ${by.map((e) => `${e.how} ${e.cost}`)}`);
   check(c.credits === had && nextEvent(s) === s.calendar[0], 'looking at what goes by changes something');
   check(goToEvent(c, there).ok && nextEvent(s) === there && c.credits === had - 50 && s.calendar[0].dns && !s.calendar[2].in && !s.calendar[2].dns, 'going to a later event does not pull out of the ones before');
-  check(!goesBy(c, s.calendar[0]).length && !goToEvent(c, s.calendar[3]).ok, 'going to one you are not signed up for');
+  check(goesBy(c, s.calendar[0]).map((e) => e.how).join() === 'offer', 'a showdown on the same day runs out without a word');
+  check(!goToEvent(c, s.calendar[3]).ok, 'going to one you are not signed up for');
 }
 
 /* ---------- The next one that scores ---------- */

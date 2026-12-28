@@ -1,10 +1,10 @@
 /**
- * The sponsors board in the hangar, as lists (listPage.js): letters from the makers who might sign you, the deal you have, and the small
- * sponsors with their stickers. The rules are in shared/deals.js. hangar.js shows the page in its panel and passes on
+ * The sponsors board in the hangar, as lists (listPage.js): the makers who might sign you and all their terms, the deal you have, and the
+ * small sponsors' stickers on your frame. Who has written to you is on the computer (inboxPage.js). The rules are in shared/deals.js. hangar.js shows the page in its panel and passes on
  * the clicks (sponsorActions), like the parts shops.
  */
 import { BRANDS, sponsorDef } from '../shared/brands.js';
-import { MAKER_DEALS, MISSES_ALLOWED, SPONSOR_PAY, SPONSOR_RACES, SPOTS, freeSpots, sponsorLetters, sponsorPay, signSponsor, dropSponsor,
+import { MAKER_DEALS, MISSES_ALLOWED, SPONSOR_PAY, SPONSOR_RACES, SPOTS, freeSpots, sponsorLetters, sponsorPay, dropSponsor,
   makerOffers, signDeal, leaveDeal, loanItems, podiumBonus, worksSpec, WORKS_DRIVES } from '../shared/deals.js';
 import { PARTS, describeStats, partStats } from '../shared/parts.js';
 import { withShape } from '../shared/shapes.js';
@@ -25,8 +25,8 @@ const page = {
   leaving: false,                        // asked to walk out on a maker, not yet sure
 };
 
-/** Opened again: the small sponsors, and nothing half decided. */
-export function openSponsors() { Object.assign(page, { tab: 'small', leaving: false }); }
+/** Opened again: the small sponsors or the makers, and nothing half decided. */
+export function openSponsors(tab = 'small') { Object.assign(page, { tab, leaving: false }); }
 
 /** A maker's works pod, as a spec, set up for the next event. */
 export const worksPodSpec = (career, maker) => worksSpec(maker, eventEntry(career.season).rule);
@@ -44,7 +44,7 @@ export function sponsorPage(career) {
 /* ---------- The makers ---------- */
 
 /** What a maker's cash covers, in words. */
-function cashWords(career, maker) {
+export function cashWords(career, maker) {
   const { cash, win } = MAKER_DEALS[maker];
   return `${cash === 'fees' ? 'Pays every entry fee' : 'Pays for your home track and your crew, up to the crew your league uses'}${win ? `, and ${Math.round(win * 100)}% on top of the prize when you win` : ''}.`;
 }
@@ -100,7 +100,7 @@ function dealItem(career) {
 
 /* ---------- The small sponsors ---------- */
 
-/** Whose stickers are on, and who else has written. @returns {Item[]} */
+/** Whose stickers are on, and the way to the letters from others. @returns {Item[]} */
 function smallItems(career) {
   const free = freeSpots(career), n = career.shop.racesLeft, races = (k) => `${k} race${k === 1 ? '' : 's'}`;
   const line = (id, group, more) => {
@@ -109,8 +109,9 @@ function smallItems(career) {
       facts: [['Pays', fee ? when : `${worth} for ${when}`, 'gain'], ['For', fee ? 'One entry fee' : `${SPONSOR_RACES} career races in your own frame, not the loaner`], ...(more.left ? [/** @type {Fact} */ (['Left', more.left])] : [])] }) });
   };
   const on = career.sponsors.map(({ id, races: k }) => { const left = sponsorDef(id).pays === 'fee' ? 'Until it has paid' : `${races(k)} left`; return line(id, 'On your frame', { mark: left, left, acts: [{ do: 'peel', id, label: 'Peel it off' }] }); });
-  const letters = sponsorLetters(career).map((id) => line(id, `Letters. New ones in ${races(n)}`, { acts: [{ do: 'stick', id, label: 'Stick it on', off: !free }], why: free ? '' : 'No room for more. Peel one off, or wait for one to run out.' }));
-  return [...on, ...(letters.length ? letters : [/** @type {Item} */ ({ id: 'none', name: 'No letters', details: () => ({ says: `You have signed everybody who wrote. New letters come with the junk yard's new ads, in ${races(n)}.` }) })])];
+  const wrote = sponsorLetters(career).length;
+  return [...on, /** @type {Item} */ ({ id: 'letters', name: wrote ? `${wrote} letter${wrote === 1 ? '' : 's'} from sponsors` : 'No letters', note: wrote ? 'On the computer, with your messages' : `New ones in ${races(n)}`, group: free ? `Room for ${free} more` : 'No room for more', goes: !!wrote,
+    acts: wrote ? [{ do: 'mail', label: 'Read them' }] : [], details: () => ({ says: wrote ? 'Small sponsors write to you. Read their letters on the computer, and stick on the ones you like.' : `You have signed everybody who wrote. New letters come with the junk yard's new ads, in ${races(n)}.` }) })];
 }
 
 /**
@@ -123,6 +124,5 @@ export const sponsorActions = {
   leavedeal: () => { page.leaving = true; },
   leaveno: () => { page.leaving = false; },
   leaveyes: (career) => { page.leaving = false; return leaveDeal(career); },
-  stick: (career, id) => signSponsor(career, id),
   peel: (career, id) => dropSponsor(career, id),
 };

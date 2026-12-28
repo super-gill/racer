@@ -1009,7 +1009,8 @@ const parts = {
     const [SQUARE, TRIANGLE, R1, R2] = [2, 3, 5, 7];
     const listed = async (name, button) => { await press(button); const now = await lit(); went[name] = now.does; if (!now.ok) wrong.push(`${name}: ${now.does}`); };
     const downTo = (id) => page.evaluate((i) => /** @type {any} */ (document.querySelector(`#hangar-panel .list-row[data-id="${i}"]`)).focus(), id);
-    await openPlace('sponsors'); await listed('stick', CROSS); await listed('sponsortab', R1);
+    await openPlace('sponsors'); await listed('letters', CROSS); await downTo(await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel .list-row[data-id^="sponsor:"]')).dataset.id)); await listed('stick', CROSS);
+    await openPlace('sponsors'); await listed('sponsortab', R1);
     await openPlace('board'); await press(12); await listed('skip', CROSS); await listed('keepit', CIRCLE); await listed('standings', R1);
     await openPlace('crew'); await press(DOWN); await listed('hire', CROSS);
     await openPlace('home'); await press(DOWN); await listed('loaner', CROSS); await press(DOWN); await listed('sethome', SQUARE);
@@ -1291,9 +1292,11 @@ const parts = {
     await past('#hangar');
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="sponsors"]').click());
+    await line('letters');
+    await page.locator('#hangar-panel .list-row[data-id^="sponsor:"]').first().click();
     await click('#hangar-panel [data-do="stick"]');
     const [sticker] = (await career()).sponsors;
-    check('a small sponsor is stuck on the pod', !!sticker && (await text('#hangar-panel')).includes('6 races left'));
+    check('a small sponsor is stuck on the pod', !!sticker && sticker.races === 6);
     await click('#hangar-panel [data-do="close"]');
 
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="crew"]').click());
@@ -1516,8 +1519,7 @@ const parts = {
     });
     await go('?menu=hangar&autodrive');
     await shown('#hangar');
-    await toast('wants a showdown for 400 cr');
-    check('a rival who calls you out says so in the hangar', true, await text('#toast'));
+    check('a rival who calls you out says so in the hangar', (await text('#hangar-mail')).includes('wants a showdown for 400 cr'), await text('#hangar-mail'));
     const { press, frames } = await madeUpPad(page);
     const CROSS = 0, SQUARE = 2, DOWN = 13;
     const shot = async (name) => { if (process.env.CALLOUT_SHOT) await page.screenshot({ path: `${process.env.CALLOUT_SHOT}-${name}.png` }); };
@@ -1567,6 +1569,68 @@ const parts = {
     const refused = await career();
     check('Square turns one down, for nothing', refused.credits === 1000 && !refused.season.calendar.some((e) => e.duel && !e.how) && !(await side()).includes('showdown'), await side());
     await pad.frames();
+  },
+
+  /** The messages on the computer, answered with a controller: the strip that says there are some, a race that waits for an answer, and each kind of letter. */
+  async messages(browser, errors) {
+    const { page, go, text, shown, career } = await open(browser, '?menu=hangar', errors);
+    await page.evaluate(async () => {
+      const [C, store] = await Promise.all(['shared/career.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = C.newCareer(3), [yard, territory] = c.season.leagues;
+      [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
+      Object.assign(c.season, { at: 1, day: 97, results: [null], last: { n: 1, league: 1, place: 2, to: 1, bonus: 0 } });
+      c.season.calendar = [
+        { open: 'desert', day: 9 }, { track: 'flats', day: 100, in: true, signed: 40 }, { open: 'mesa', duel: territory[3], stake: 400, day: 100 },
+        { open: 'foundry', invite: 'winners', day: 149 }, { cup: 'dash-trophy', day: 210 }, { cup: 'canyon-cup', day: 322 },
+      ];
+      c.credits = 980;
+      store.saveCareer(c);
+    });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    const { press } = await madeUpPad(page);
+    const CROSS = 0, CIRCLE = 1, SQUARE = 2, TOUCHPAD = 17;
+    const strip = () => text('#hangar-mail'), foot = () => text('#hangar-panel .list-foot'), lit = () => text('#hangar-panel .list-lit');
+    const at = (id) => page.evaluate((i) => /** @type {any} */ (document.querySelector(`#hangar-panel .list-row[data-id^="${i}"]`)).focus(), id);
+    const place = (name) => page.evaluate((p) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${p}"]`)).click(), name);
+    check('a strip says who has written, and that there is more', /^\d+ new messages.*wants a showdown for 400 cr\. Answer by/.test(await strip()), await strip());
+    await place('season');
+    check('over a page too, and covers none of it', await page.evaluate(() => document.querySelector('#hangar-mail').getBoundingClientRect().bottom <= document.querySelector('#hangar-panel').getBoundingClientRect().top && document.querySelector('#hangar-panel .list-foot').getBoundingClientRect().bottom <= innerHeight));
+    await press(TOUCHPAD);
+    check('the touchpad opens the messages on the showdown', (await lit()).includes('wants a showdown') && (await lit()).includes('Answer by') && (await foot()).includes('Turn it down') && await page.locator('.list-row .mid').count() > 3, await lit());
+    check('and there is no strip over them', !await strip());
+    await press(CIRCLE);
+    check('read but not answered, the showdown still says so', (await strip()).includes('Waiting for your answer'), await strip());
+    await place('board');
+    await page.locator('#hangar-panel .cal-event.points:not(.past)').first().click();
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-panel [data-do="calgo"]')).click());
+    check('racing the trial on its day says first that the answer is no', (await text('#hangar-panel .cal-side')).includes('your answer is no') && await page.locator('#hangar.show').count() === 1, await text('#hangar-panel .cal-side'));
+    await press(TOUCHPAD);
+    await at('invite:');
+    await press(SQUARE);
+    check('an invitation opens on the calendar', (await text('#hangar-panel .cal-side')).includes('Winners\' Table'));
+    await press(TOUCHPAD);
+    await at('maker:');
+    await press(CROSS);
+    check('a maker with more than one offer asks which', (await lit()).includes('Cash') && (await lit()).includes('Not yet'), await lit());
+    await page.locator('#hangar-panel [data-do="sign"][data-id$=":cash"]').focus();
+    await press(CROSS);
+    check('and you can sign on the spot', (await career()).deal?.kind === 'cash' && !await page.locator('.list-row[data-id^="maker:"]').count());
+    await at('sponsor:');
+    await press(CROSS);
+    check('so can a small sponsor', (await career()).sponsors.length === 1);
+    await at('duel:');
+    await press(CROSS);
+    check('taking on a showdown that costs a DNS asks first', (await lit()).includes('is a DNS') && !(await career()).season.calendar[2].in, await lit());
+    await page.locator('#hangar-panel [data-do="msgyes"]').focus();
+    await press(CROSS);
+    const taken = await career();
+    check('and then it is on', taken.season.calendar[2].in && taken.season.calendar[1].dns && !await page.locator('.list-row[data-id^="duel:"]').count(), `${taken.credits} cr`);
+    await press(CIRCLE);
+    check('with everything read and answered there is no strip', !await strip(), await strip());
+    await go('?menu=hangar');
+    await shown('#hangar');
+    check('nor after the game was closed', !await strip(), await strip());
   },
 
   /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */

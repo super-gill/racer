@@ -56,6 +56,7 @@ import { findOffer } from './shops.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, turnDown, callOut, LEAGUES } from './season.js';
 import { canSign, clash, isLate, lastDay, nextAt, nextEvent } from './calendar.js';
 import { CREWS, crewDef } from './crew.js';
+import { newMail, savedMail, runsOut } from './inbox.js';
 import { loadLot, openLot, turnLot } from './usedLot.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed, feePayer } from './deals.js';
 
@@ -94,7 +95,7 @@ const newPrizes = () => ({ given: [], owed: [] });
 
 /** A career is a garage plus a record of results, your home track, your crew, your test times, the season, its prizes, what you owe your crew (tab), your deals and the used lot (usedLot.js). */
 function withCareer(garage, record = newRecord(), home = FREE_TRACK, crew = CREWS[0].id, times = {}, season = newSeason(), prizes = newPrizes()) {
-  const c = { ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, tab: 0, ...newDeals(), lot: [] };
+  const c = { ...garage, v: CAREER_VERSION, record, home, crew, times, season, prizes, tab: 0, ...newDeals(), lot: [], mail: newMail() };
   openLot(c);
   return c;
 }
@@ -130,6 +131,7 @@ export function sanitizeCareer(raw) {
   const c = withCareer(garage, record, isTrackId(raw.home) ? raw.home : FREE_TRACK, crewDef(raw.crew).id, times, season, prizes);
   c.tab = isCount(raw.tab) ? raw.tab : 0;
   loadDeals(c, raw);
+  c.mail = savedMail(raw.mail);
   loadLot(c, raw.lot);
   grantPrizes(c);                          // a championship won before there were prizes pays out now
   return c;
@@ -418,12 +420,13 @@ export function joinEvent(c, event) {
 /**
  * What going to an event you signed up for would let go by: every event before it that you could still race, as
  * [{ event, how, cost }]. how: 'dns' or 'free' for one you signed up for, which you would be pulled out of, 'offer' for a
- * showdown you haven't answered, and 'missed' for the rest. cost: the credits a DNS takes.
+ * showdown you haven't answered, one on the event's own day too, and 'missed' for the rest. cost: the credits a DNS takes.
  */
 export function goesBy(c, event) {
   const s = c.season;
   if (s.run) return [];
-  return s.calendar.slice(s.at, s.calendar.indexOf(event)).filter((e) => !e.dns && (e.duel || lastDay(e) < event.day)).map((e) => {
+  const offer = runsOut(s, event), end = s.calendar.indexOf(event);
+  return s.calendar.filter((e, i) => e !== event && ((e === offer) || (i >= s.at && i < end && !e.dns && (e.duel || lastDay(e) < event.day)))).map((e) => {
     const how = e.in ? (isLate(s, e) ? 'dns' : 'free') : e.duel ? 'offer' : 'missed';
     return { event: e, how, cost: how === 'dns' ? dnsCost(c, e) : 0 };
   });

@@ -5,6 +5,18 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.123.0] - 2026-12-28
+
+### Added
+- **Messages, on the hangar's computer.** Rivals who want a showdown, invitations, makers who would sign you and small sponsors all write to you there, and you answer from the letter: take it on or turn it down, sign up, sign the deal, stick the sticker on. Each says what it is worth and when it runs out
+- **You can't miss a new one.** A line along the top of the hangar says who has written, over every page, and stays until you have read it. For a showdown it stays until you have answered. M opens it, or the touchpad on a controller (or Create). The computer in the room blinks too
+
+### Changed
+- The sponsors board keeps the stickers you have on and all the makers' terms. The small sponsors' letters are with your messages
+
+### Fixed
+- A showdown on the same day as another event ran out without a word when you raced that one. Now you are told first that your answer would be no
+
 ## [0.122.0] - 2026-12-28
 
 ### Changed
