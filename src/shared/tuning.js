@@ -21,9 +21,10 @@ export const TUNING_DEFAULTS = {
   angularDamping: 4.0,     // how quickly spin settles when thrust evens out
   lateralGrip: 3.5,        // how fast sideways sliding is killed (low = drifty)
   linearDrag: 0.25,
-  quadDrag: 0.004,         // drag that grows with speed, sets top speed
-  wallDrag: 0.0025,        // the wall of air: extra drag for each unit/s past it, squared (podBuild.js wallDrag)
-  wallSpeed: 106,          // speed where the stock frame meets it (units/s, 742 km/h on the HUD); others sooner or later, by their shape (shapes.js)
+  quadDrag: 0.0037,        // drag that grows with speed
+  thickAir: 0.07,          // thick air: the extra drag it has built up to at thickAirSpeed (podBuild.js thickAirDrag)
+  thickAirPower: 8,        // how steeply it builds up: low is gentle but slows everybody everywhere, high feels like hitting a wall
+  thickAirSpeed: 106,      // for the stock frame (units/s, 742 km/h on the HUD); others sooner or later, by their shape (shapes.js)
   turnDrag: 0.06,          // extra drag while rotating: a turning pod is not aerodynamic
   buildEffect: 1,          // how much a pod's parts change its handling; 0 = all the same (podBuild.js, parts.js)
   // Aero (aero.js): slipstream, jet wash, compressor stalls, air brakes
@@ -193,8 +194,9 @@ export const TUNING_META = [
   ['Handling', 'quadDrag', 'Drag (speed)', 0, 0.02, 0.0005],
   ['Handling', 'turnDrag', 'Turn drag', 0, 0.3, 0.005],
   ['Handling', 'buildEffect', 'Frame build effect', 0, 2, 0.05],
-  ['Aero', 'wallDrag', 'Wall of air: drag past it', 0, 0.01, 0.0001],
-  ['Aero', 'wallSpeed', 'Wall of air: from speed', 50, 200, 1],
+  ['Aero', 'thickAir', 'Thick air: drag', 0, 0.5, 0.01],
+  ['Aero', 'thickAirPower', 'Thick air: how steep', 1, 12, 0.5],
+  ['Aero', 'thickAirSpeed', 'Thick air: at speed', 50, 200, 1],
   ['Aero', 'draftDrag', 'Slipstream: drag saved', 0, 0.6, 0.01],
   ['Aero', 'slipLength', 'Slipstream: length', 10, 150, 1],
   ['Aero', 'slipWidth', 'Slipstream: width behind', 1, 10, 0.1],

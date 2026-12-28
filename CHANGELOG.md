@@ -17,6 +17,13 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 ### Added
 - **Every event says whether it scores.** A filled gold bar means league points, and how many for the win. An outlined one means money only, and names the next event that does score. In the month, events that score have their points written on them
 
+## [0.120.0] - 2026-12-28
+
+### Changed
+- **The wall of air is gone.** Drag used to switch on hard at one speed, so a frame on the afterburner shot up to its top speed and stuck there. Now the air gets thicker bit by bit all the way up, and a frame runs out of breath instead: the afterburner takes nearly twice as long to give you everything, and tails off slower when you let go. Top speed on dry thrust hardly moves; on the afterburner most frames get a little more
+- Bulky frames still fall behind league by league, as before: they are in thick air sooner. Cards and comparisons say where the air gets thick
+- Frame ratings are fitted again, and rivals' frames are chosen again to match. Lap times on 0.119 and before don't compare exactly: a frame alone is mostly within 1.5% of what it was, either way
+
 ## [0.119.0] - 2026-12-28
 
 ### Added
