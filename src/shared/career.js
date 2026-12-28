@@ -54,7 +54,7 @@ import { entryFaults, entryProblems } from './entry.js';
 import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, turnDown, callOut, LEAGUES } from './season.js';
-import { canSign, clash, isLate, nextAt, nextEvent } from './calendar.js';
+import { canSign, clash, isLate, lastDay, nextAt, nextEvent } from './calendar.js';
 import { CREWS, crewDef } from './crew.js';
 import { loadLot, openLot, turnLot } from './usedLot.js';
 import { newDeals, loadDeals, billsPaid, sponsorFee, paySponsors, noteRace, settleDeal, podiumBonus, isSealed, feePayer } from './deals.js';
@@ -413,6 +413,27 @@ export function joinEvent(c, event) {
   signUp(c.season, event);
   if (event.duel) c.credits -= event.stake;
   return { ok: true, text: `${event.duel ? `It is on, for ${event.stake} cr` : `Signed up: ${eventInfo(event).name}`}${left ? `. ${left.text}` : ''}` };
+}
+
+/**
+ * What going to an event you signed up for would let go by: every event before it that you could still race, as
+ * [{ event, how, cost }]. how: 'dns' or 'free' for one you signed up for, which you would be pulled out of, 'offer' for a
+ * showdown you haven't answered, and 'missed' for the rest. cost: the credits a DNS takes.
+ */
+export function goesBy(c, event) {
+  const s = c.season;
+  if (s.run) return [];
+  return s.calendar.slice(s.at, s.calendar.indexOf(event)).filter((e) => !e.dns && (e.duel || lastDay(e) < event.day)).map((e) => {
+    const how = e.in ? (isLate(s, e) ? 'dns' : 'free') : e.duel ? 'offer' : 'missed';
+    return { event: e, how, cost: how === 'dns' ? dnsCost(c, e) : 0 };
+  });
+}
+
+/** Makes an event you signed up for the next one, by pulling out of the ones before it. { ok, text }. */
+export function goToEvent(c, event) {
+  if (!event.in) return { ok: false, text: 'You aren\'t signed up for that' };
+  const left = goesBy(c, event).filter(({ how }) => how === 'dns' || how === 'free').map((e) => leaveEvent(c, e.event).text);
+  return { ok: true, text: left.join('. ') };
 }
 
 /** One ranked event win in this many also brings a used part. */

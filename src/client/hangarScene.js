@@ -282,7 +282,7 @@ function buildRack(steel) {
       area.position.copy(centre);
       area.userData.spot = { kind: 'slot', slot, rack: true };
       scene.add(area);
-      const backing = new THREE.MeshStandardMaterial({ color: 0x2b2119, roughness: 0.95, emissive: 0xffa040, emissiveIntensity: 0 });
+      const backing = new THREE.MeshStandardMaterial({ color: 0x2b2119, roughness: 0.95 });
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, row.height), backing);
       panel.position.set(centre.x, centre.y, BACK + 0.25);
       scene.add(panel);
@@ -290,7 +290,7 @@ function buildRack(steel) {
       label.mesh.position.set(centre.x, row.y + row.height + 0.2, z + RACK_DEPTH / 2 + 0.09);
       label.mesh.userData.spot = { kind: 'slot', slot, rack: true };
       scene.add(label.mesh);
-      bays[slot] = { centre, width, cols, rows, height: row.height, floor: row.y, backing, label, area, count: 0 };
+      bays[slot] = { centre, width, cols, rows, height: row.height, floor: row.y, label, area, count: 0 };
       x += width;
     }
   }
@@ -631,7 +631,7 @@ export function showSpares(items) {
     const mine = items.filter((it) => it.slot === slot);
     bay.count = mine.length;
     bay.name = name;
-    paintLabel(bay, false);
+    paintLabel(bay);
     const long = bay.rows > 1, cols = Math.max(1, Math.min(bay.cols, long ? bay.cols : mine.length));
     const room = { x: (bay.width - 0.3) / bay.cols, y: bay.height / bay.rows };
     mine.slice(0, bay.cols * bay.rows).forEach((item, i) => {
@@ -666,19 +666,8 @@ function onCrate(item, i, all) {
   spareModels.push(model);
 }
 
-function paintLabel(bay, lit) {
-  bay.label.paint((g, w, h) => plate(g, w, h, `${bay.name}${bay.count ? ` x${bay.count}` : ''}`.toUpperCase(), lit ? '#ffcf8a' : '#2a1d12', lit ? '#20140a' : bay.count ? '#ffcf8a' : '#8f7250'));
-}
-
-/** Lights up a slot's bay on the rack (null for none). */
-export function lightBay(slot) {
-  for (const [key, bay] of Object.entries(bays)) {
-    const lit = key === slot;
-    if (bay.lit === lit) continue;
-    bay.lit = lit;
-    bay.backing.emissiveIntensity = lit ? 0.3 : 0;
-    paintLabel(bay, lit);
-  }
+function paintLabel(bay) {
+  bay.label.paint((g, w, h) => plate(g, w, h, `${bay.name}${bay.count ? ` x${bay.count}` : ''}`.toUpperCase(), '#2a1d12', bay.count ? '#ffcf8a' : '#8f7250'));
 }
 
 /** Where you stand for a place, facing it: [x, y, z] and what you look at. @returns {[number, number, number][]} */
@@ -728,17 +717,11 @@ export function walk(on) {
   onFoot = on;
 }
 
-/** Where the camera goes: 'pod', another of VIEWS, a place, or a slot's bay on the rack (the pod, for the hull). */
-export function lookAt(view, slot = null) {
-  if (bays[slot] && !road) {
-    const x = bays[slot].centre.x;
-    wantPos.set(x * 0.3, 7.6, 18.2);
-    wantLook.set(x * 0.22, 3.3, -3);
-  } else {
-    const [at, to] = PLACES[view] ? before(view) : VIEWS[view];
-    wantPos.set(...at);
-    wantLook.set(...to);
-  }
+/** Where the camera goes: 'pod', another of VIEWS, or a place. */
+export function lookAt(view) {
+  const [at, to] = PLACES[view] ? before(view) : VIEWS[view];
+  wantPos.set(...at);
+  wantLook.set(...to);
 }
 export function snap() { if (onFoot) { settled = 1; followWalker(); } camPos.copy(wantPos); camLook.copy(wantLook); inset.left = inset.wantLeft; inset.right = inset.wantRight; }
 

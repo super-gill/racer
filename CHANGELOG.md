@@ -5,6 +5,23 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.117.0] - 2026-12-28
+
+### Changed
+- **Every page in the hangar now looks and works alike.** The list of places, your frame's parts, the crew, the sponsors, the test tracks, the workbench and the season pages are lists like the shops: what there is on the left, and the lit one written out on the right
+- **The same buttons everywhere.** Cross does the main thing, Square the other one, Circle goes back, L1 / R1 turn the page, L2 / R2 change what the list is of, and Triangle shows all the numbers. Triangle no longer throws you out of a page to the list of places: that is only for when you are walking about
+- The box of bars about your frame stays away until you ask for all the numbers
+- The list of places fits on one screen without scrolling, and the room beside it shows the one that is lit
+- The next race is the first line of the season. If your frame can't enter, what puts it right comes above it, a line each
+- Your frame has a page with every part and its condition on it, and one for each part
+- On the workbench, left and right change the lit setting, with your frame in view beside it
+- The league and the ranking open on you, and the d-pad goes through the pilots in them
+
+## [0.116.0] - 2026-12-28
+
+### Added
+- **Race an event straight from the calendar.** Sign up, press the same button again and you are off to it, however far ahead it is. If anything goes by on the way, the calendar lists it first: what becomes a DNS and what it costs, what scores points, and how many races for money
+
 ## [0.115.0] - 2026-12-28
 
 ### Added
