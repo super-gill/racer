@@ -5,6 +5,18 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.121.0] - 2026-12-28
+
+### Changed
+- **The calendar is now the one place for a race.** Light an event and everything about it is beside the month: sign up, race it, pick your own frame or the loaner, fix everything, pack for a championship, see who you race, or pull out. The separate Next race page is gone, and the season has three pages: Calendar, Standings and Road cups
+- On a controller, Cross signs you up, Cross again goes in to the event with the race lit, and once more takes you to the race
+- What keeps your frame out of an event is at the top of it, with the button that puts it right. If that takes you to another page, closing it brings you back to the event
+- Between a championship's races the calendar opens on the next one, with how it is going and your winnings so far
+- The board on the wall that was the season's now opens the standings
+
+### Added
+- **Every event says whether it scores.** A filled gold bar means league points, and how many for the win. An outlined one means money only, and names the next event that does score. In the month, events that score have their points written on them
+
 ## [0.120.0] - 2026-12-28
 
 ### Changed

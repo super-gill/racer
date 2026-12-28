@@ -72,7 +72,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Frame Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the season board, the calendar, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the calendar, the standings, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -688,8 +688,8 @@ The keys in brackets go straight to a place:
 |---|---|
 | A part on the frame | That slot's page of your frame: what is fitted and its condition, repair it, the spares you own, and the way to every shop's parts for it. Its first page has every part and fixes the lot |
 | A spare on the racks | The same page, on that spare, ready to fit |
-| Season board (7) | The next race, whether your frame can enter it, its rivals and prizes and what to pack for a championship. Its other pages are the calendar, the standings (your league, the ranking of 60 and the titles) and the road cups (section 5.8.3) |
-| Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and signing up for the ones to come (section 5.8.3) |
+| Standings (7) | Your league, the ranking of 60 and the titles. Beside them are the calendar and the road cups (section 5.8.3) |
+| Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and for the ones to come everything from signing up to the race itself (section 5.8.3) |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
 | Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
@@ -761,11 +761,14 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
   Every season starts with an open race, and every championship but a closing one is followed by one, so there is money to be made for repairs. The shapes are `season` in `LEAGUES` (`src/shared/season.js`): to change one, change its counts there. A track added to a league's `tracks` joins its trials and the open races by itself. A track and its reverse don't both turn up among a season's trials, or its open races, while there are other places to go.
 - **The calendar** is a year, January to November, with 29 to 40 events on it in any league. Besides the trials and championships there are open races on most race weekends, usually two on one day, so you can't do everything. A championship takes a day for each race and ends on a Sunday. The dates are in `src/shared/calendar.js`.
 - **Signing up:** pick the events you want, as far ahead as you like, one at a time on any day. The next race is the first one you signed up for, and the events before it go by. With nothing signed up it is the next one there is, and racing it signs you up.
-- **Going to a race:** Cross on an event you signed up for goes straight to it from the calendar. If anything would go by on the way, it lists that first: what becomes a DNS and its cost, what scores, and how many others. A championship you could pack spares for, or a frame that can't enter, takes you to the next race's page instead.
+- **An event is one place.** Beside the month is the lit event: whether it scores league points, what it pays and costs, its tracks, whether your frame can enter, and under that every line of what you can do about it. Sign up, or for one you are in: race it, pick your own frame or the loaner, fix everything, pack for a championship, see who you race, pull out. What keeps your frame out comes first, with a line that puts it right. If that takes you to another page, closing it comes back to the event. Between a championship's races the same place shows how it is going and has the next race. The lines are in `src/client/eventDesk.js`.
+- **What scores** is said first, in a filled bar for league points and an outlined one for money only, which also names the next event that does score. In the month, events that score have their points on them.
+- **Going to a race** further on lists what would go by on the way first: what becomes a DNS and its cost, what scores, and how many others. If you have spares to pack for a championship, it is made your next event so that you can.
+- **Letting an event go by:** with nothing signed up for, the next event there is has a line for that.
 - **A DNS:** pulling out is free until a week before (and on the day you signed up). After that it is a DNS: no points, the entry fee is gone, and you can't go back in. The same goes for swapping to something else on that day. The game says so and asks first.
 - **Showdowns:** now and then a rival near you in the league calls you out. One race, just the two of you, for a stake of one to two race wins and never more than half of what you have. The offer says what it costs before you say yes, and turning it down is free. Take it on and your stake is handed over; the winner takes both, and if neither gets home you both have your money back. Half of them come three days before your next event, on its day, so taking one can mean a DNS there. Not turning up loses the stake.
 - **Invitations** aren't on the calendar until you have earned one, and the game doesn't say how. There are four, each once a season at most, and they pay two to four times an ordinary race. They come at least ten days ahead and never on the day of something that scores. How they are earned is in `INVITES` in `src/shared/callouts.js`, with the chances and stakes of showdowns.
-- **On a controller,** the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year. On the keyboard: the arrows, [ and ], Enter, B and G. The page is `src/client/calendarPage.js`.
+- **On a controller,** the d-pad goes from event to event, L2 / R2 turn the months, Cross signs up, Square pulls out and Triangle shows the full year. On an event you signed up for Cross goes in to its lines, with the race lit first; Square does on one you haven't. In there up and down go through the lines, Cross does the lit one, left and right change frame, and Circle goes back to the month. On the keyboard: the arrows, [ and ], Enter, B and G. The page is `src/client/calendarPage.js`.
 - **Open races** are for money: the same prize for a win as a trial, no entry fee and no points. Skipping one costs nothing. Their tracks come from your league, those below and up to two above it, and they are where a legendary frame may turn up.
 - **Ranking points** for 1st to 6th: 100, 80, 60, 50, 40, 30 for a championship, by its final table; 25, 20, 15, 12, 10, 8 for a trial. Short championships of two races (Prospectors' Double, Gorge and Salt, Rockhopper Trophy) are worth 60 for the win, the Long Road 150 and the Grand Championship 200, with the other places in proportion (`worth` in `src/shared/cups.js`). Out of every race of an event scores nothing. Nothing else scores: not open races, Practice or LAN. Level on points with a rival, you lead.
 - **Each event splits the league into two grids of six.** You race five of the other eleven, the same five all through a championship. The other grid is settled by each racer's skill and some luck. So are the other leagues, which race their own seasons alongside yours.
@@ -776,7 +779,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **The spare frame** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own frame goes back on the stands when you are home. A spare can't be used while you race a maker's frame or parts.
 - **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
 - **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: from 375 cr for a Yard League championship to about 3,700 cr for the Grand Championship. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
-- **If your frame can't enter,** the season board lists each rule and what your frame has, with what puts it right at the top of the list. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the calendar says it of every event to come. Racing the loaner instead is a line of its own. Enter on a championship's standings goes to the road garage.
+- **If your frame can't enter,** the event on the calendar says which rule it breaks, with what puts it right at the top of its lines. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the calendar says it of every event to come. The race line then says that you race the loaner. Enter on a championship's standings goes to the road garage.
 - **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
 
@@ -824,8 +827,8 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **Rivals race on the hull they look like,** and fit its maker's parts first (`KITS` in `src/shared/racers.js`, `hullOf` in `src/shared/kitbash.js`). Each machine has a ladder of up to ten builds from 472 to 608, in `src/shared/rivalPods.js`, and a racer's league decides the rung. Two machines on the same hull need different parts, as they are not the same to the air. To change how quick a league is, change its rungs in `LEAGUE_FIELDS`. After changing a part's numbers, or to add a rung, run `node tools/rival-pods.mjs`, which works the ladders out again (about three minutes).
 - **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. In the Homeworld Championship it goes on the frame one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
-- **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole frame. The season board shows it. Later wins pay the money only. One trial win in three brings a used part.
-- **The loaner** earns full ranking points, but still half the prize money.
+- **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole frame. The event on the calendar shows it. Later wins pay the money only. One trial win in three brings a used part.
+- **The loaner** earns full league points, but still half the prize money.
 - Quitting after the start, or closing the page, retires you from that race only. A championship under way is saved after each race.
 
 The rules are in `src/shared/season.js`, the racers in `src/shared/racers.js`.
@@ -927,7 +930,7 @@ Coupés, two-seaters and grand tourers become GTs that way. Everything else race
 
 Engines and other parts come on top, from any maker: a Straight Eight brings a finished one to about 523. A road machine is its hull, so the hull can't be traded in.
 
-**Road cups** (the season board) open when you own a road machine. Each is held once a season and scores no ranking points. Sign up for one and it goes on the calendar, on the next free weekend.
+**Road cups** (a page beside the calendar) open when you own a road machine. Each is held once a season and scores no league points. Sign up for one and it goes on the calendar, on the next free weekend.
 
 | Event | Lets in | Races | Entry | A win pays | Prizes |
 |---|---|---|---|---|---|
@@ -1297,12 +1300,14 @@ racer/
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
     hangar.js             the hangar's panels, at home and on the road: which page is open, and what the buttons on it do
     garagePages.js        the hangar's own pages: every place there is, your frame part by part, the crew, the test tracks, the workbench
-    seasonPages.js        the season's pages: the next race and what goes with it, the standings, the road cups
+    seasonPages.js        the season's lists: the standings, the road cups, and what the calendar leads to (rivals, packing, prizes)
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
     machineCards.js       whole machines for sale, as lines for those lists
-    calendarPage.js       the season's calendar: a month, the full year, signing up and pulling out
+    calendarPage.js       the season's calendar: a month, the full year, and the lit event beside it
+    eventDesk.js          everything you can do about an event: sign up, get ready, race, pull out
+    eventWords.js         how events and their dates are said
     trackMap.js           a track's shape as a small map
     listPage.js           a list and the lit thing on it: drawing it, its buttons and getting about in it
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers

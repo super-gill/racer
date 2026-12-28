@@ -130,6 +130,8 @@ export function nextAt({ calendar, at, run }) {
   return open >= 0 ? open : at;
 }
 export const nextEvent = (s) => s.calendar[nextAt(s)];
+/** The next event to come that scores league points and that you can still be in, or null. */
+export const nextScoring = (s) => s.calendar.find((e, i) => i >= s.at && !e.dns && !e.open && !e.special) ?? null;
 
 /** The other events still to come that share a day with this one, but not the ones already lost. */
 export const sharing = (s, event) => s.calendar.filter((e, i) => i >= s.at && e !== event && !e.dns && meets(e, event));
