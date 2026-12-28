@@ -190,18 +190,20 @@
 #hangar .stay { position: sticky; bottom: -20px; margin: 10px -18px 0; padding: 10px 18px 14px; background: #1c130b; border-top: 1px solid var(--hud-line); }
 #hangar .rating { font-size: 13px; }
 
-/* The parts shops (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
+/* The computer and the junk yard (client/shopPages.js): pages in an old browser, wide enough to leave only your pod's stats in view. */
 #hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
 #hangar:is([data-panel="shop"], [data-panel="mail"], [data-panel="sponsors"], [data-panel="pods"]) #hangar-bar { display: none; }
 #hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
 #hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hangar .address b { white-space: nowrap; }
 .shop-page { --page: #e9e4d8; --ink: #262019; --soft: #655b4c; --rule: #b3a88f; --paper: #f7f3ea; --brand: #41515f; --on-brand: #ffffff; --hud-dim: var(--soft); --hud-line: var(--rule); --hud-fg: var(--ink);
-  background: var(--page); color: var(--ink); padding: 0 18px 22px; font-family: Verdana, "DejaVu Sans", sans-serif; }
+  background: var(--page); color: var(--ink); min-height: calc(100vh - 134px); box-sizing: border-box; padding: 0 18px 22px; font-family: Verdana, "DejaVu Sans", sans-serif; }
 .shop-page .masthead { margin: 0 -18px 12px; padding: 16px 18px 14px; background: var(--brand); color: var(--on-brand); }
 .shop-page .masthead .name { font-size: 26px; font-weight: bold; }
 .shop-page .masthead .slogan { margin-top: 3px; font-size: 13px; }
 .shop-page .about { margin: 0 0 10px; line-height: 1.5; }
+.shop-page .notice .buttons { display: flex; gap: 8px; margin-top: 7px; }
+#hangar .shop-page .notice button { padding: 6px 12px; font-size: 12px; }
 #hangar .shop-page h2 { color: var(--ink); font-size: 14px; font-weight: bold; letter-spacing: 0; }
 .shop-page .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
 .shop-page .card-part { position: relative; display: flex; flex-direction: column; margin: 0; background: var(--paper); }
@@ -223,9 +225,23 @@
 #hangar .shop-page button:focus { outline: 2px solid var(--brand); }
 #hangar .shop-page button.on, #hangar .shop-page button.buy { background: var(--brand); color: var(--on-brand); }
 #hangar .shop-page > button { padding: 9px 16px; margin-top: 12px; }
-.shop-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
-#hangar .shop-link { text-align: left; padding: 12px 14px; }
-.shop-link b { display: block; font-size: 15px; text-decoration: underline; margin-bottom: 4px; }
+/* The makers page: a card for each showroom, in its own colours. A tile is a way into one category. */
+.rooms, .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+#hangar .rooms .room, #hangar .tiles .tile { display: flex; flex-direction: column; margin: 0; padding: 0 0 10px; text-align: left; line-height: 1.4; overflow: hidden; }
+#hangar .rooms .room { background: var(--page); }
+#hangar .rooms .room:is(:hover, :focus), #hangar .tiles .tile:is(:hover, :focus) { outline: 3px solid var(--brand); }
+#hangar .room .masthead { display: flex; flex-direction: column; justify-content: center; height: 52px; margin: 0; padding: 0 12px; box-sizing: border-box; text-align: left; }
+#hangar .room .masthead .name { font-size: 18px; line-height: 1.15; }
+.room .photo, .tile .photo { margin: 0 0 8px; border-width: 0 0 1px; }
+.room > :is(.says, b), .tile > :is(b, span) { padding: 0 12px; }
+.room .says { flex: 1; margin-bottom: 4px; }
+.tile b { font-size: 14px; }
+.tile span { color: var(--soft); }
+/* A showroom's categories stay in reach while the page scrolls under them. */
+.shop-page .categories { position: sticky; top: -16px; z-index: 1; margin: -12px -18px 14px; padding: 9px 18px; background: var(--page); border-bottom: 1px solid var(--rule); }
+.categories .menu-tabs { margin: 0; }
+.shop-page:has(.categories) :is(button, .card-part) { scroll-margin-top: 90px; }
 .shop-page .bill { width: 100%; border-collapse: collapse; margin-bottom: 12px; background: var(--paper); }
 .shop-page .bill td { padding: 8px 10px; border: 1px solid var(--rule); }
 #hangar .shop-page .bill button { padding: 5px 10px; }
@@ -245,6 +261,37 @@
 .site-yard .masthead { background: none; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); margin: 0 0 12px; }
 .site-yard .masthead .name { font-size: 34px; }
 .site-yard .photo { filter: grayscale(1) sepia(0.35); }
+
+.site-shipyard { --page: #d3dcdf; --paper: #edf2f3; --rule: #869aa1; --soft: #45565c; --brand: #1f4450; }
+.site-shipyard .masthead { border-bottom: 5px solid #a8452c; }
+.site-shipyard .masthead .name { font-family: Impact, "Arial Narrow", sans-serif; font-weight: normal; letter-spacing: 0.06em; }
+.site-boneyard { --page: #e7e2d6; --paper: #f7f4ec; --rule: #b9ab8d; --soft: #665b45; --brand: #2f5f8a; }
+.site-boneyard .masthead { border-bottom: 6px solid #d98a3a; }
+.site-boneyard .masthead .name { font-style: italic; letter-spacing: 0.04em; }
+.site-coach { --page: #f1e9da; --paper: #fbf6ec; --rule: #c3a97c; --soft: #6b5836; --brand: #2c3f2f; --on-brand: #e9cf94; }
+.site-coach .masthead .name { font-family: Georgia, "DejaVu Serif", serif; font-weight: normal; }
+.site-lab { --page: #e8eeee; --paper: #ffffff; --rule: #a9bdbd; --soft: #4d6262; --brand: #0f6b6b; }
+.site-lab .masthead .name { font-family: "Courier New", monospace; }
+.site-mabbott { --page: #e4e8ea; --paper: #f8f9f9; --rule: #a3b0b8; --soft: #505d66; --brand: #48657a; }
+.site-sixpenny { --page: #f6efdc; --paper: #fffaf0; --rule: #a9cdbf; --soft: #5b6b5f; --brand: #8fc7b5; --on-brand: #21433a; }
+.site-sixpenny .masthead .name { font-family: "Trebuchet MS", Verdana, sans-serif; }
+.site-sixpenny .masthead { border-bottom: 5px dotted #f6efdc; }
+.site-nettle { --page: #f3f6dc; --paper: #fdfef2; --rule: #a9bd6a; --soft: #525f2c; --brand: #3f7a22; --on-brand: #fff27a; }
+.site-nettle .masthead .name { font-family: "Comic Sans MS", "Trebuchet MS", cursive; }
+.site-fairweather { --page: #f5ead3; --paper: #fff9ec; --rule: #cfa566; --soft: #6d5226; --brand: #a84f14; --on-brand: #fff3d9; }
+.site-fairweather .masthead { border-bottom: 8px solid #4c9aa8; }
+.site-tuckwell { --page: #e9e4d2; --paper: #f8f4e6; --rule: #a8a78f; --soft: #565742; --brand: #2f4d7a; --on-brand: #f0e6cc; }
+.site-tuckwell .masthead .name { font-family: Georgia, "DejaVu Serif", serif; }
+.site-redline { --page: #ececec; --paper: #ffffff; --rule: #b5b5b5; --soft: #575757; --brand: #1d1f22; }
+.site-redline .masthead { border-bottom: 5px solid #d2201a; }
+.site-redline .masthead .name { font-style: italic; text-transform: uppercase; letter-spacing: 0.05em; }
+.site-eisling { --page: #f4f6f7; --paper: #ffffff; --rule: #c4d0d5; --soft: #56666e; --brand: #dfe6e9; --on-brand: #24343b; }
+.site-eisling .masthead .name { font-weight: normal; letter-spacing: 0.2em; text-transform: lowercase; }
+.site-luxury { --page: #ece5d8; --paper: #f9f5ec; --rule: #bda77a; --soft: #665636; --brand: #1f3a34; --on-brand: #e6c878; }
+.site-luxury .masthead .name { font-family: Georgia, "DejaVu Serif", serif; font-weight: normal; letter-spacing: 0.08em; }
+.site-team { --page: #e2dccf; --paper: #f4efe4; --rule: #9a8f79; --soft: #5b513d; --brand: #5a2f6b; --on-brand: #ffd9a0; }
+.site-team .masthead .name { font-family: "Courier New", monospace; }
+.rooms .room { --hud-dim: var(--soft); --hud-line: var(--rule); }
 
 /* The sponsors board (client/sponsorPage.js): the makers' letters in their own colours, then the small sponsors' stickers. */
 .site-board { --page: #cdb48c; --paper: #f7f0e0; --rule: #9c8358; --soft: #5c4a2e; --brand: #3a2413; --on-brand: #ffcf8a; padding-top: 4px; }

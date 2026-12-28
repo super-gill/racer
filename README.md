@@ -654,11 +654,11 @@ The keys in brackets go straight to a place:
 | Calendar (R) | The whole season in order: what is behind you and how it went, what is next, what is to come, and whether you are going up or down as it stands |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
-| Mail order terminal (3) | The parts index: every shop, or everything for sale for one slot |
+| Computer (3) | The makers and a showroom for each, every new machine, every part for a slot, used machines and your basket |
 | Map on the wall (H) | Your home track, and test runs anywhere |
 | Bots (4) | Your pit crew: who you have and who you could hire |
 | Sponsors' cork board (5) | Flying for a maker, and small sponsors' stickers (section 5.8.5) |
-| Roller door to the bays (6) | Your other frames, whole frames for sale, and the legendary ones to race for (section 5.8.6) |
+| Roller door to the bays (6) | Your other frames, making a racer of a road machine, and the legendary ones to race for (section 5.8.6) |
 
 **What a part would do** is spelled out before you fit or buy it: for your frame as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your frame show the before and after. Fitting it says the same again.
 
@@ -668,9 +668,11 @@ The keys in brackets go straight to a place:
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-**The parts shops** are pages in an old web browser. Each shows a photo of the part, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. Pick a slot to see only parts for it.
+**The computer** is an old web browser with everything there is to buy. It opens on the **makers**: a card for each, in its own colours. Behind the card is that maker's **showroom**, with a bar of categories along the top: everyday machines, sports and grand tourers, racing frames, formula frames, then each kind of part it makes. The front page has its machines and a tile for each kind of part. If every bay is full you can clear one out from there.
 
-- **Eight makers sell by mail order:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
+Along the very top are **All machines** and **All parts**, which put every maker's side by side, cheapest first, **Used machines** (the used lot and the wreck), the **Junk yard** and your **Basket**. L1 and R1 go along these on a controller. A part shows a photo, its price and what it would do to your frame, and warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`.
+
+- **Eight makers sell parts:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second frame and a bay for it (section 5.8.6).
 - **The junk yard** runs 12 small ads for **used** parts (35% to 90% condition) from any maker, at least one for every slot, and it is the only place for **Backyard** scrap. New ads come after every 3 career races. Sellers say what they like, but the condition is always the true one. It also buys your spares, for half what they would sell for.
 - **The basket** takes parts from every shop. It shows the total and what your frame would be with all of it on, then you order it for the frame or for the rack. It is emptied when you close the game.
@@ -1138,7 +1140,8 @@ racer/
     garage.js             credits, owned parts, repairs, prices, prize money, the junk yard and building engines
     engineBuild.js        what an engine's two pieces do, airflow and settings
     oldSaves.js           turns saves from before hulls into ones with them
-    shops.js              the makers' mail order range, orders, and the junk yard's ad texts
+    showrooms.js          the makers' showrooms: who they are, and which machines and parts stand in each
+    shops.js              the makers' ranges of parts, orders, and the junk yard's ad texts
     career.js             the career save: lasting damage, towing, the loaner, running costs, results, home track
     crew.js               the pit crews: wages, what they mend and how quick they are
     deals.js              flying for a maker and small sponsors: who offers what, what it pays, how it ends
@@ -1228,9 +1231,10 @@ racer/
     hangar.js             the hangar's panels, at home and on the road: parts, season board, calendar, packing, workbench, home track
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
-    shopPages.js          the parts shops' pages: index, makers, junk yard, basket
+    shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
+    machineCards.js       whole machines for sale, written up as cards
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
-    podPage.js            your frames, whole frames for sale and the legendary ones
+    podPage.js            your frames, road machines on their way to racers, and the legendary ones
     adverts.js            paints makers' names and sponsors' stickers on a frame
     partCards.js          how a part is written up: name, condition, what it would change
     partPictures.js       photos of parts and whole frames for the hangar's pages, taken from their 3D models

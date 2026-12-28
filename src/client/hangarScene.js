@@ -1,7 +1,7 @@
 /**
  * The hangar in 3D: your pod on stands under the work lights, a rack along the back wall with every spare
  * you own (one bay per slot, but none for hulls: those are pods, not spares), the season's table, the calendar, the workbench, your home track's map,
- * the mail order terminal, the junk yard door, the door to your other pods and the way out. You walk about in it
+ * the computer, the junk yard door, the door to your other pods and the way out. You walk about in it
  * (hangarWalk.js), and the camera goes to look at whatever you open.
  * Between a championship's races the same pod stands in a tent at the track instead (setRoad), with the boards, the workbench,
  * what you packed on crates, and your spare pod if you brought one.
@@ -16,6 +16,7 @@ import { renderer } from './scene.js';
 import { PodFactory } from './podFactory.js';
 import { SLOTS } from '../shared/parts.js';
 import { sponsorDef } from '../shared/brands.js';
+import { ROOM_IDS } from '../shared/showrooms.js';
 import { drawSticker } from './adverts.js';
 import { EYE, walker, placeWalker, looking } from './hangarWalk.js';
 
@@ -341,7 +342,7 @@ function buildPlaces(steel, darkSteel) {
   glow.position.set(0, 2.6, 2);
   d.add(glow);
 
-  // Mail order terminal, front left: a fat old screen on a steel desk.
+  // The computer, front left: a fat old screen on a steel desk.
   const t = place('mail');
   box(3, 0.16, 1.6, steel, 0, 1.75, 0, t);
   for (const x of [-1.3, 1.3]) box(0.16, 1.7, 1.3, steel, x, 0.85, 0, t);
@@ -352,10 +353,10 @@ function buildPlaces(steel, darkSteel) {
   screen.paint((g, w, h) => {
     g.fillStyle = '#0d1f16'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#8df0a8'; g.textAlign = 'center';
-    g.font = `700 34px ${STENCIL}`; g.fillText('PARTS INDEX', w / 2, 58);
+    g.font = `700 34px ${STENCIL}`; g.fillText('THE MAKERS', w / 2, 58);
     g.fillRect(24, 76, w - 48, 3);
-    g.font = `400 22px ${STENCIL}`; g.fillText('mail order', w / 2, 112);
-    g.fillText('5 shops online_', w / 2, 144);
+    g.font = `400 22px ${STENCIL}`; g.fillText('showrooms & parts', w / 2, 112);
+    g.fillText(`${ROOM_IDS.length} makers online_`, w / 2, 144);
   });
   t.add(screen.mesh);
 

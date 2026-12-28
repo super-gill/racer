@@ -8,7 +8,9 @@ import { RANGE, ROAD_MAKERS, STYLES, SIZES, ENGINES, TRIMS } from '../src/shared
 import { CUPS, RACERS } from '../src/shared/roadCups.js';
 import { roadMachines, stepsFor, doStep, restore, restorePrice, stepPrice } from '../src/shared/roadWork.js';
 import { SPECIALS, specialField, openedBy } from '../src/shared/specials.js';
-import { ROAD_FRAMES, factorySpec, factoryPrice, buyFactory, switchPod, sellPod, podSellPrice } from '../src/shared/podBays.js';
+import { ROOM_IDS, roomCategories, machineCategories, roomDef } from '../src/shared/showrooms.js';
+import { SHOPS, catalogue } from '../src/shared/shops.js';
+import { FACTORY, FORMULA_FRAMES, ROAD_FRAMES, factorySpec, factoryPrice, buyFactory, switchPod, sellPod, podSellPrice } from '../src/shared/podBays.js';
 import { garageSpec, addItem, fitItem, fittedItem, fixCost, replacementPart } from '../src/shared/garage.js';
 import { newCareer, sanitizeCareer, joinSpecial, specialTrouble, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, tabLimit, tradeHull, cupPod, settleCup } from '../src/shared/career.js';
 import { YOU, eventEntry, eventInfo, isOpen, isAway, onRoad, rivals, specialState } from '../src/shared/season.js';
@@ -120,6 +122,16 @@ for (const { id } of ROAD_FRAMES) {
   check(sellPod(c, id).ok && c.credits < 20000, 'buying, stripping and selling pays');
 }
 check(!roadMachines(newCareer(5)).length && classOf(PRESETS['Redline Special']) === null, 'an ordinary frame is a road machine');
+
+/* ---------- The showrooms ---------- */
+
+{
+  const offers = [...ROAD_FRAMES, ...FACTORY, ...FORMULA_FRAMES], stood = ROOM_IDS.flatMap((id) => roomCategories(id).flatMap((c) => c.machines.map((m) => m.offer.id)));
+  check(new Set(ROOM_IDS).size === ROOM_IDS.length && same([...stood].sort(), offers.map((o) => o.id).sort()), 'a machine for sale is in no showroom, or in two');
+  check(Object.keys(SHOPS).every((id) => ROOM_IDS.includes(id) && roomCategories(id).reduce((n, c) => n + c.parts.length, 0) === catalogue(id).length), 'a maker\'s parts are not all in its showroom');
+  check(machineCategories().reduce((n, c) => n + c.machines.length, 0) === offers.length, 'the list of every machine leaves some out');
+  for (const id of ROOM_IDS) check(['name', 'address', 'slogan', 'about', 'sells'].every((key) => roomDef(id)[key]), `the ${id} showroom has nothing to say for itself`);
+}
 
 /* ---------- The events ---------- */
 
