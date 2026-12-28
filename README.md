@@ -262,7 +262,7 @@ The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30
 
 Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pages, so there it works on the host's own machine (localhost) but not for a player joining by address.
 
-**On the grid:** the engines run during the countdown but the frame is held. Spool up before "Go".
+**On the grid:** the engines run while the red lights come on but the frame is held. Spool up before they go out.
 
 ### 4.3 Other keys
 
@@ -471,6 +471,25 @@ The trackside cameras are placed by the game from the shape of the track, so a n
 | You beat a legendary frame | You on the stage with it |
 
 They come between the results and the standings. Enter or Esc (Cross or Circle), or a click, leaves each one, and Esc on the results goes past the podium of a single race. Test runs, LAN races and a season that takes you down have none. Who stands where is worked out in `src/shared/occasions.js` from results that are settled already, `src/client/celebration.js` is the screen, and `src/client/podiumScene.js` draws it, with the ground and sky of the track you are on.
+
+### 5.1.6 Race day
+
+What goes on around a race of your season. Enter (Cross) moves on, and Esc (Circle) goes straight to the next thing you have to do.
+
+| Race | Getting there | The tents | Qualifying | Who starts where | Down the grid | Back at your tent |
+|---|---|---|---|---|---|---|
+| Trial, invitation, first race of a championship or road cup | Yes | Yes | Two laps (two runs of a sprint) | Your best laps | Yes | Yes |
+| The rest of a championship | Yes | | | As the last race ended | Yes | Yes |
+| Showdown | Yes | Yes, two | | Side by side | Yes | Yes |
+| Open race | Yes | | | You at the back | | |
+
+- **Qualifying** is flown alone, with a run-up to the line. A lap you crash in doesn't count: the crew mends the frame and puts it back before the line for the next one. Nothing that happens in it costs money or is kept. **Pause** has a button to end it early. Leave after a lap and your time stands when you come back.
+- **Your rivals' times** are flown by the same AI, in their own machines, alone on the track (`src/shared/qualifying.js`), while you look around the pits.
+- **The start:** five red lights come on one after another, stay on a second and go out. That is the start, in every kind of race. How long it takes is `COUNTDOWN` in `src/shared/race.js`, and the lights follow it.
+- **The finish:** the trackside cameras of the replays film you for five seconds, or until you press a button. Then come your tent, the results and the podium.
+- **Rivals fly harder** in a race with a grid to fight for (`flyHarder` in `src/shared/raceDay.js`), since starting further up makes it easier to win. In simulated races between equals you now win about one in seven of those; always starting last, it was about one in fifty.
+
+Practice, test runs, the flying lesson, races for a legendary frame and LAN races go straight to the grid. What each race has is `SHOWS` in `src/shared/raceDay.js`, the order of things is `src/client/raceDay.js`, `src/client/dayScenes.js` shows the scenes, and `src/client/paddock.js` finds level ground for the tents at any track, so a new one needs no work.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -1187,6 +1206,8 @@ racer/
     brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a frame must meet to be let into a career race
+    raceDay.js            what goes on around each race of the season: which have qualifying, the words
+    qualifying.js         the rivals' qualifying times, and the grid they make
     occasions.js          what there is to celebrate, and who stands on the podium
     callouts.js           showdowns and invitations: when they come, for whom, and what is at stake
     calendar.js           the year: which days the events are on, signing up, clashes and the DNS
@@ -1221,6 +1242,10 @@ racer/
     workshopPad.js        the workshop on a controller
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
+    raceDay.js            race day in order: arriving, the pits, qualifying, the grid, the finish, your tent
+    dayScenes.js          shows those scenes one at a time, with the words over them
+    paddock.js            the tents, the parked machines and the crowd, at any track
+    stagecraft.js         boards, boxes and pilots, for the podium and the paddock
     celebration.js        the podium's screen: what is shown after a race, a championship or a season, and leaving it
     podiumScene.js        the podium in 3D: machines, pilots, crowd, confetti, fireworks
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the frames
@@ -1304,6 +1329,7 @@ racer/
     workshop.js           the Free build workshop page
     careerStore.js        keeps the career in the browser; the garage frame and the loaner
   tests/sim.test.js       headless race test
+  tests/raceday.test.js   the starting lights, qualifying, and who starts where
   tests/podium.test.js    who stands on the podium, and when there is one
   tests/lan.test.js       LAN race room test
   tests/app.test.js       the desktop app

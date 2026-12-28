@@ -4,6 +4,7 @@
  */
 import { SPEED_DISPLAY } from '../shared/config.js';
 import { drainEvents } from '../shared/events.js';
+import { race } from '../shared/race.js';
 import { track, trackInfo, raceLaps } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp, formatTime } from '../shared/utils.js';
@@ -17,6 +18,8 @@ import { client } from './state.js';
 import { thump } from './cockpitHead.js';
 import { knockWindow, chipWindow, newWindow } from './windowCracks.js';
 import { payRace } from './careerRace.js';
+import { overTheLine } from './raceDay.js';
+import { snapCamera } from './camera.js';
 
 /** On a test run: how a lap compares with your best on this track. */
 function lapGap(time) {
@@ -42,7 +45,7 @@ export function handleEvents() {
     const aboard = !!seat && (e.pod === seat || e.other === seat);   // it happened to the pod you're in
     switch (e.type) {
       case 'go':
-        if (!client.replay) showCentre('Go', 0.8);
+        if (!client.replay && race.session === 'race') showCentre('Go', 0.8);
         newWindow();
         break;
       case 'crash':
@@ -97,18 +100,28 @@ export function handleEvents() {
         if (mine && e.lap < raceLaps) toast(`Lap ${e.lap}: ${formatTime(e.time)}${lapGap(e.time)}`);
         break;
       case 'finish':
-        if (mine) {
+        if (mine && race.session === 'qualifying') {
+          showCentre('Qualifying over', 2.5);
+          client.resultsTimer = 2;
+        } else if (mine) {
           // A sprint's finish is a speed trap: show what you crossed it at.
           showCentre(track.closed ? 'Finish' : `Trap ${Math.round(e.pod.trapSpeed * SPEED_DISPLAY)} km/h`, 2.5);
-          client.resultsTimer = 1.5;
+          client.resultsTimer = client.day ? overTheLine() : 1.5;
           payRace(false);
         }
+        break;
+      case 'run':
+        if (mine) toast(e.time == null ? 'That one doesn\'t count' : `${track.closed ? 'Lap' : 'Run'} ${e.run}: ${formatTime(e.time)}`);
+        break;
+      case 'backToStart':
+        client.views.get(e.pod.id)?.resetPieces();
+        if (e.pod === seat) snapCamera();
         break;
       case 'dry':
         if (mine) { showWarning('Out of fuel: going down', 3); alarms.powerDown(); }
         break;
       case 'out':
-        if (mine) {
+        if (mine && race.session === 'race') {
           client.wrecked = e.part ?? null;
           showWarning(e.reason, 3);
           client.resultsTimer = 1.5;

@@ -8,7 +8,7 @@
  */
 import { AI_DRIVERS, GRID, HUMAN_AI, FIXED_DT } from './config.js';
 import { PRESETS, DEFAULT_PLAYER_POD, sanitizeSpec, specColor, clone } from './podPresets.js';
-import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps, gates, pitLane } from './track.js';
+import { track, wrapIndex, indexDelta, loadTrack, trackInfo, startIndex, lapSamples, raceLaps, setLaps, roadCentre, gates, pitLane } from './track.js';
 import { updatePit, inService, leaveGarage } from './pits.js';
 import { tuning } from './tuning.js';
 import { Pod } from './pod.js';
@@ -26,29 +26,46 @@ import { updateHazards } from './hazards.js';
 export const race = {
   phase: 'countdown',   // 'countdown' | 'racing' | 'finished' (every human finished or out; AI may still be going)
   countdown: 0,
+  session: 'race',      // 'race' | 'qualifying' (alone on the track, each run timed: see endRun)
   time: 0,
   finishOrder: [],
 };
 
-/** All pods in grid order. */
+/** Seconds on the grid from the pods being held there to the start. */
+export const COUNTDOWN = 4.2;
+/** The starting lights: how many there are, the seconds between one coming on and the next, and how long all of them stay on. They go out at the start. */
+export const LIGHTS = 5;
+const LIGHT_EVERY = 0.7, LIGHTS_HOLD = 1;
+/** How many of them are on now. */
+export const lightsOn = () => (race.phase === 'countdown' && race.session === 'race' ? Math.max(0, Math.min(LIGHTS, Math.floor((LIGHTS_HOLD - race.countdown) / LIGHT_EVERY + LIGHTS + 1e-9))) : 0);
+
+/** Qualifying: timed runs each, the best of them counts. A run is a lap, or a sprint from end to end. */
+export const QUALIFYING_RUNS = 2;
+/** Samples before the line that a lap's run-up starts, seconds between the sprints of qualifying. */
+const RUN_UP = 30, BACK_AFTER = 4;
+
+/** All pods, in grid order unless setupRace was given another. Pod.slot is where each one starts. */
 export const pods = [];
 /** Set up for a test run: on a track with a pit lane it starts there, not on the grid. */
 let testRun = false;
 
 /**
  * Creates the field: AI drivers first, then the humans at the back of the grid.
- * humans: [{ name, spec, crew }] where spec is a Pod Workshop spec (sanitised here) and crew, if any, a pit crew (crew.js).
+ * humans: [{ name, spec, crew, key }] where spec is a Pod Workshop spec (sanitised here) and crew, if any, a pit crew (crew.js).
  * trackId: which track (tracks.js) to race on; left out, the track already loaded.
  * difficulty: how well the AI drives, 'easy' | 'normal' | 'hard' (ai.js).
  * drivers: who the AI drives as, [{ name, spec (or pod, a preset's name), lane, pace, ... }], instead of AI_DRIVERS.
  *   One with a level (ai.js) drives at that, whatever the difficulty.
  * alone: no AI field, just the humans against the clock (a test run). With a pit lane, they pull out of their garage.
+ * grid: who starts where, from the front: AI drivers by id (or name), humans by key. Left out, or with someone missing, the humans start at the back.
+ * qualifying: timed runs instead of a race, for one pod with the track to itself. A crash is mended for nothing, but that run is lost.
  * Returns the human pods in the same order.
  */
-export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY, { alone = false, drivers = AI_DRIVERS } = {}) {
+export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY, { alone = false, drivers = AI_DRIVERS, grid = null, qualifying = false } = {}) {
   difficulty = sanitizeDifficulty(difficulty);
   loadTrack(trackId);
   testRun = alone;
+  race.session = qualifying ? 'qualifying' : 'race';
   pods.length = 0;
   const aiCount = alone ? 0 : Math.max(0, GRID.length - humans.length);
   drivers.slice(0, aiCount).forEach((d, i) => {
@@ -61,6 +78,8 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
     pods.push(pod);
     return pod;
   });
+  const keys = [...drivers.slice(0, aiCount).map((d) => d.id ?? d.name), ...humans.map((h) => h.key)];
+  if (grid && keys.every((key) => grid.includes(key))) pods.forEach((pod, i) => { pod.slot = grid.filter((key) => keys.includes(key)).indexOf(keys[i]); });
   resetRace();
   return humanPods;
 }
@@ -72,6 +91,7 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
 export function setupRaceFromRoster(roster, trackId) {
   loadTrack(trackId);
   testRun = false;
+  race.session = 'race';
   pods.length = 0;
   for (const r of roster) {
     const spec = sanitizeSpec(r.spec);
@@ -83,16 +103,56 @@ export function setupRaceFromRoster(roster, trackId) {
 
 export function resetRace() {
   // A sprint lines the field up abreast, one pod to a lane (tracks.js grid); a circuit uses rows of two.
-  const grid = trackInfo.grid ?? GRID;
-  pods.forEach((pod, i) => {
-    if (testRun && pitLane) leaveGarage(pod);
+  const grid = trackInfo.grid ?? GRID, qualifying = race.session === 'qualifying';
+  setLaps(qualifying && track.closed ? QUALIFYING_RUNS : null);
+  pods.forEach((pod, k) => {
+    const i = pod.slot ?? k;
+    pod.training = qualifying || pod.training;     // nothing broken in qualifying is kept
+    if (qualifying) { pod.runs = []; toStart(pod); }
+    else if (testRun && pitLane) leaveGarage(pod);
     else pod.reset(wrapIndex(startIndex + grid[i][0]), grid[i][1]);
     // On a sprint with lanes the AI keeps to the one it started in; without, it moves over to the racing line (ai.js).
     pod.ai.sprintLane = !track.closed && trackInfo.lanes ? grid[i][1] : null;
     pod.ai.gridLane = !track.closed && !trackInfo.lanes ? grid[i][1] : null;
   });
-  Object.assign(race, { phase: 'countdown', countdown: 3.2, time: 0, finishOrder: [] });
+  Object.assign(race, { phase: 'countdown', countdown: qualifying ? 0 : COUNTDOWN, time: 0, finishOrder: [] });
 }
+
+/* ---------- Qualifying ---------- */
+
+/** Before the line, as new, ready for its next run: with a run-up on a circuit, on the grid of a sprint. */
+function toStart(pod) {
+  const back = track.closed ? -RUN_UP : (trackInfo.grid ?? GRID)[0][0], index = wrapIndex(startIndex + back), done = track.closed ? pod.runs.length : 0;
+  pod.reset(index, roadCentre(0, index));
+  pod.progress += done * lapSamples;
+  pod.highestLine = done - 1;
+  pod.fresh = true;
+  pod.again = 0;
+}
+
+/** A run is over, time null if there is none. The last one ends qualifying for that pod. */
+function endRun(pod, time) {
+  pod.runs.push(time);
+  emit('run', { pod, run: pod.runs.length, time });
+  if (pod.runs.length < QUALIFYING_RUNS) return;
+  pod.finished = true;
+  pod.finishTime = race.time;
+  race.finishOrder.push(pod);
+  emit('finish', { pod });
+}
+
+/** That run is lost, and the crew puts the pod back for the next one if there is one. */
+function loseRun(pod) {
+  endRun(pod, null);
+  if (!pod.finished) backToStart(pod);
+}
+function backToStart(pod) {
+  toStart(pod);
+  emit('backToStart', { pod });
+}
+
+/** Its best time in qualifying, or null. */
+export const bestRun = (pod) => pod.runs.reduce((best, t) => (t != null && (best == null || t < best) ? t : best), null);
 
 /** A pod with a dry tank slower than this (units/s) has stopped, and is out of the race. */
 const STOPPED = 1;
@@ -108,11 +168,17 @@ function updateProgress(pod, index) {
   if (line <= pod.highestLine) return;            // only count each line crossing once, going forwards
   pod.highestLine = line;
   if (pod.dnf) return;
-  if (line === 0) { pod.lapStart = race.time; return; }   // first crossing starts lap 1
+  if (line === 0 || pod.fresh) { pod.lapStart = race.time; pod.fresh = false; return; }   // first crossing starts lap 1
   const lapTime = race.time - pod.lapStart;
   pod.lapTimes.push(lapTime);
   pod.lapStart = race.time;
   if (pod.bestLap == null || lapTime < pod.bestLap) pod.bestLap = lapTime;
+  if (race.session === 'qualifying') {
+    if (pod.finished || pod.again) return;
+    endRun(pod, lapTime);
+    if (!track.closed && !pod.finished) pod.again = BACK_AFTER;       // it stops in the run-off, then goes back for another
+    return;
+  }
   emit('lap', { pod, lap: line, time: lapTime });
   if (line >= raceLaps && !pod.finished) {
     pod.finished = true;
@@ -153,8 +219,11 @@ export function standings() {
   });
 }
 
+/** Is it past the finish, for good or until its next qualifying run? */
+const over = (pod) => pod.finished || pod.again > 0;
+
 /** Who is driving this pod right now: its human, or the AI. */
-const aiDriven = (pod) => !pod.human || pod.autodrive || !pod.active;
+const aiDriven = (pod) => !pod.human || pod.autodrive || !pod.active || pod.again > 0;
 
 /**
  * One fixed physics step for the whole race.
@@ -173,10 +242,12 @@ export function simStep(dt, inputs = new Map()) {
   // Furnace vents and falling rocks (hazards.js).
   updateHazards(pods, race.time, dt);
 
+  const qualifying = race.session === 'qualifying';
   for (const pod of pods) {
+    if (qualifying && pod.again > 0 && (pod.again -= dt) <= 0) backToStart(pod);
     if (pod.state === 'crashed') {
       pod.crashTimer -= dt;
-      if (pod.crashTimer <= 0) pod.respawn();
+      if (pod.crashTimer <= 0) { if (qualifying && !pod.finished && !(pod.again > 0)) loseRun(pod); else pod.respawn(); }
       continue;
     }
     if (pod.state === 'dead') { stepDeadPod(pod, dt); continue; }
@@ -188,8 +259,8 @@ export function simStep(dt, inputs = new Map()) {
     let controls;
     if (aiDriven(pod)) {
       // Past the line it eases off for a cool-down lap; after a sprint it shuts down and brakes in the run-off.
-      controls = aiDrive(pod, race.time, dt, !pod.finished ? 1 : track.closed ? 0.5 : 0, pods);
-      if (pod.finished && !track.closed) controls = { ...controls, left: -1, right: -1, boost: false };   // both reversers to stop
+      controls = aiDrive(pod, race.time, dt, !over(pod) ? 1 : track.closed ? 0.5 : 0, pods);
+      if (over(pod) && !track.closed) controls = { ...controls, left: -1, right: -1, boost: false };   // both reversers to stop
     } else {
       const input = inputs.get(pod.id) ?? IDLE_INPUT;
       if (input.recover && raceStarted()) pod.recover();
@@ -201,7 +272,7 @@ export function simStep(dt, inputs = new Map()) {
     stepPodPhysics(pod, controls, dt, race.phase === 'countdown' || inService(pod));
     updatePit(pod, dt);
     if (pod.active && raceStarted()) pod.topSpeed = Math.max(pod.topSpeed, pod.speed);
-    if (pod.finished && !track.closed && pod.state === 'racing' && pod.speed < 8) pod.park();
+    if (over(pod) && !track.closed && pod.state === 'racing' && pod.speed < 8) pod.park();
     else if (pod.fuel <= 0 && pod.active) pod.runOutOfFuel();
     else if (pod.fuel <= 0 && pod.finished && pod.state === 'racing') pod.settleAfterFinish();
   }
@@ -214,7 +285,7 @@ export function simStep(dt, inputs = new Map()) {
     updateProgress(pod, collideWithTrack(pod, raceStarted()));
     if (pod.state !== 'crashed') collideWithObstacles(pod, raceStarted(), race.time);
     // Out of fuel and rolled to a stop short of the finish.
-    if (pod.state === 'dead' && pod.active && pod.speed < STOPPED) pod.endCoast();
+    if (pod.state === 'dead' && pod.active && !(pod.again > 0) && pod.speed < STOPPED) { if (qualifying) loseRun(pod); else pod.endCoast(); }
   }
   for (let i = 0; i < pods.length; i++) for (let j = i + 1; j < pods.length; j++) collidePods(pods[i], pods[j], raceStarted());
 

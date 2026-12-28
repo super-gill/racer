@@ -53,7 +53,9 @@ export class Pod {
     this.ai = ai;
     this.crew = crew;
     this.autodrive = false;          // a human pod driven by the AI (testing, or after finishing)
-    this.training = false;           // on the flying lesson: a crash that would destroy it only wrecks it, and it comes back as new
+    this.training = false;           // on the flying lesson, and in qualifying: a crash that would destroy it only wrecks it, and it comes back as new
+    this.slot = null;                // where on the grid it starts, null: by its place in the list (race.js)
+    this.runs = [];                  // qualifying: a time for each run it has made, null for one lost to a crash
     this.reset(0, 0);
   }
 
@@ -101,6 +103,8 @@ export class Pod {
     this.highestLine = -1;
     this.lapStart = 0;
     this.lapTimes = [];
+    this.fresh = false;             // qualifying: before the line, its next run not yet started
+    this.again = 0;                 // qualifying a sprint: seconds until it goes back for its next run
     this.bestLap = null;
     this.finished = false;
     this.finishTime = null;

@@ -11,6 +11,7 @@
  *   careerRace.js  what a race pays and costs the career
  *   lanPlay.js     LAN races, this browser's side
  *   replay.js      the race on tape, and watching it back
+ *   raceDay.js     what goes on around a race of the season: getting there, the pits, qualifying, the grid, the finish
  *   celebration.js  the podium after a race, a championship or a promotion
  *   raceEvents.js  what happened in the race, as effects, sound and messages
  *   flightLesson.js, hangarTour.js  the tutorial: flying, then round the hangar
@@ -23,11 +24,11 @@
  * Both feed the same pods, events, HUD and pod drawing, so a LAN race looks and feels the same.
  */
 import { FIXED_DT, GAME_TITLE, VERSION } from '../shared/config.js';
-import { setupRace, pods, race } from '../shared/race.js';
+import { setupRace, pods, race, lightsOn } from '../shared/race.js';
 import { track, trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { clamp } from '../shared/utils.js';
-import { renderer, scene, camera } from './scene.js';
+import { renderer, scene, camera, showLights } from './scene.js';
 import { updateHazardView } from './hazardView.js';
 import { particles, COLORS } from './effects.js';
 import { grit } from './grit.js';
@@ -57,6 +58,8 @@ import { initMainMenu, showLessonPad } from './menuPages.js';
 import { updateLesson, heldOnGrid } from './flightLesson.js';
 import { handleCommands } from './commands.js';
 import { drawCelebration } from './celebration.js';
+import { drawScene } from './dayScenes.js';
+import { filmFinish, showBestLaps } from './raceDay.js';
 import { stepAndRecord, playReplay, replayPaused } from './replay.js';
 
 loadSavedTuning();
@@ -143,16 +146,16 @@ function frame(now) {
     if (client.resultsTimer <= 0) showResults();
   }
 
-  const inHangar = client.screen === 'hangar', onPodium = client.screen === 'podium';
+  const inHangar = client.screen === 'hangar', onPodium = client.screen === 'podium', aroundIt = client.screen === 'day';
   if (client.replay) playReplay(dt);
-  else if (!inHangar && !onPodium) {
+  else if (!inHangar && !onPodium && !aroundIt) {
     const visualDt = running ? dt : 0;
     visualTime += visualDt;
     makeRoom(client.views.values());
     for (const v of client.views.values()) v.update(visualDt, visualTime);
     updateHazardView(race.time, visualDt, camera, { particles, COLORS });
     particles.update(visualDt);
-    updateCamera(client.screen === 'race' ? dt : 0.016, client.screen === 'race' && client.followed ? client.views.get(client.followed.id) : null);
+    if (!filmFinish(dt)) updateCamera(client.screen === 'race' ? dt : 0.016, client.screen === 'race' && client.followed ? client.views.get(client.followed.id) : null);
     grit.update(visualDt);
   }
   updateHud(dt, {
@@ -161,17 +164,21 @@ function frame(now) {
     handVents: client.controlMode === 'pad' && client.screen === 'race' && ventsByHand(),
     mouse: client.screen !== 'race' || client.replay ? null : client.controlMode === 'pad' ? padPanel() : usesMouse(client.controlMode) ? { wheel: mouse.wheel, balance: client.controlMode === 'point' && client.localPod ? pointWheel(client.localPod) : wheelBalance(), rateName: steerRateName(mouse.rate), limit: steerLimit(mouse.rate), dead: client.controlMode === 'point' ? 0 : tuning.mouseDeadZone, locked: mouse.locked, paused: client.paused } : null,
     camera: cameraName(),
+    qualifying: showBestLaps(),
+    lights: lightsOn(),
     onGrid: client.screen === 'race' && race.phase === 'countdown' && !heldOnGrid(),
   });
   audio.update(client.followed, client.paused || replayPaused() || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
   // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
   alarms.update(client.localPod, !client.paused && client.screen === 'race' && client.followed === client.localPod ? hudWarnings : null);
   // Menus, hangar, lobby and standings: menu music. Racing (results and podium included): the track's own.
-  music.play(client.screen === 'race' || onPodium ? settingForTrack(trackInfo.id) : 'menu');
+  music.play(client.screen === 'race' || onPodium || aroundIt ? settingForTrack(trackInfo.id) : 'menu');
   music.ducked = client.paused;
   if (inHangar) { drawHangarFrame(dt); return; }
   if (onPodium) { drawCelebration(dt); return; }
   showWorld();
+  showLights(lightsOn());
+  if (aroundIt) { drawScene(dt); return; }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

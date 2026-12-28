@@ -122,7 +122,11 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   const toast = (part) => page.waitForFunction((p) => document.getElementById('toast').textContent.includes(p), part);
   const career = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
   /** Past the setup page that comes before a race, as it stands. */
-  const ready = async () => { await shown('#ready-screen'); await click('#ready-go'); await hidden('#ready-screen'); };
+  const ready = async () => { await shown('#ready-screen'); await click('#ready-go'); await hidden('#ready-screen'); await toGrid(); };
+  /** On a race day: past everything before the race, qualifying too. */
+  const toGrid = async () => {
+    while (await page.locator('#day-screen.show').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
+  };
   /** Sets a setting, wherever its panel is: only the picked value shows on its line, so the rest can't be clicked on. */
   const setTo = (setting, value) => page.evaluate(([s, v]) => {
     const button = /** @type {any} */ (document.querySelector(`#settings-panel [data-setting="${s}"][data-value="${v}"]`));
@@ -138,7 +142,13 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
     for (let i = 0; i < 60; i++) {
       if (await page.evaluate(() => { __dev.fastForward(20); return __dev.race.phase === 'finished'; })) break;
     }
-    await shown('#results-screen');
+    // On a race day the finish and your tent come first.
+    for (;;) {
+      await page.waitForFunction(() => !!document.querySelector('#results-screen.show, #day-screen.show'));
+      if (await page.locator('#results-screen.show').count()) return;
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(250);
+    }
   };
   /** Enter, and again past the podium if there is one, until this is up. */
   const past = async (sel) => {
@@ -1958,12 +1968,12 @@ const parts = {
 
   /** The podium: after a race, after a championship, and going up a league, left with a controller. PODIUM_SHOT=path saves pictures. */
   async podium(browser, errors) {
-    const { page, go, text, shown, hidden, career, finish, toast } = await open(browser, '?solo&autodrive', errors);
+    const { page, go, text, shown, hidden, career, ready, finish, toast } = await open(browser, '?solo&autodrive', errors);
     const CROSS = 0, CIRCLE = 1;
     const onPad = async () => { const { press } = await madeUpPad(page); await toast('Controller found'); return press; };
     /** Puts you just short of the line on the last lap, so that you win however the race was going. */
     const win = async () => {
-      if (await page.locator('#ready-screen.show').count()) { await page.evaluate(() => document.getElementById('ready-go').click()); await hidden('#ready-screen'); }
+      if (await page.locator('#ready-screen.show').count()) { await ready(); }
       await page.evaluate(async () => {
         const t = await import(new URL('shared/track.js', document.baseURI).href);
         __dev.fastForward(8);
@@ -2032,8 +2042,7 @@ const parts = {
       if (quit) {
         await page.evaluate(() => document.querySelector('#hangar-panel [data-do="seasongo"]').click());
         await hidden('#hangar');
-        await page.evaluate(() => { document.getElementById('ready-go').click(); });
-        await hidden('#ready-screen');
+        await ready();
         await page.evaluate(() => __dev.fastForward(8));
         await page.keyboard.press('p'); await shown('#pause-screen');
         await page.keyboard.press('q');
@@ -2054,9 +2063,96 @@ const parts = {
     }
   },
 
+  /** A championship's first race with all that goes on around it, and the way to its second. DAY_SHOT=path saves pictures. */
+  async raceday(browser, errors) {
+    const { page, go, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
+    const shot = async (name) => { if (process.env.DAY_SHOT) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.DAY_SHOT}-${name}.png` }); } };
+    const says = (what) => page.waitForFunction((t) => document.querySelector('#day-screen.show')?.textContent.includes(t), what);
+    const enter = () => page.keyboard.press('Enter');
+    await shown('#hangar');
+    // The next thing on is a championship.
+    await page.evaluate(async () => {
+      const [C, S, store] = await Promise.all(['shared/career.js', 'shared/season.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      const c = C.newCareer(3);
+      while (!c.season.calendar[c.season.at].cup) S.skipEvent(c.season);
+      store.saveCareer(c);
+    });
+    const race = async () => {
+      await page.evaluate(() => /** @type {any} */ (document.querySelector('#hangar-tags [data-tag="season"]')).click());
+      await click('#hangar-panel [data-do="seasongo"]');
+      await shown('#ready-screen'); await click('#ready-go');
+    };
+    await go('?menu=hangar&autodrive');
+    await race();
+    await says('Race 1 of 3');
+    check('getting there says what it is and what is at stake', /in the Yard League/.test(await text('#day-note')), await text('#day-screen .day-words'));
+    await shot('arrive');
+    await enter(); await says('In the pits');
+    check('everybody is in the pits, you among them', await page.locator('#day-side tr').count() === 6 && await page.locator('#day-side tr.me').count() === 1);
+    await shot('pits');
+    await enter(); await says('Qualifying');
+    const had = (await career()).credits;
+    await shot('tent');
+    await enter(); await hidden('#day-screen');
+    check('out alone, with the others\' times up', await page.evaluate(() => __dev.race.session === 'qualifying' && __dev.pods.length === 1) && await page.locator('#best-laps.show tr').count() === 6);
+
+    // A wreck: mended, back before the line, and no time for it. Then a good one.
+    const wreck = await page.evaluate(() => {
+      __dev.fastForward(12);
+      __dev.pods[0].crash();
+      __dev.fastForward(3);
+      const [me] = __dev.pods;
+      return { runs: me.runs, state: me.state, dnf: me.dnf, short: me.fresh };
+    });
+    check('a wreck loses that lap and nothing else', wreck.runs.length === 1 && wreck.runs[0] === null && wreck.state === 'racing' && !wreck.dnf, JSON.stringify(wreck));
+    await page.evaluate(() => { for (let i = 0; i < 40 && !__dev.pods[0].finished; i++) __dev.fastForward(5); });
+    await says('Starts');
+    const { season: { run }, credits, record } = await career(), mine = run.qualified.findIndex((q) => q.key === 'you');
+    check('the best lap sets the grid', run.qualified.length === 6 && run.qualified[mine].time > 0 && run.qualified.every((q, i, all) => !i || (q.time ?? 1e9) >= (all[i - 1].time ?? 1e9)), JSON.stringify(run.qualified));
+    check('qualifying pays nothing and costs nothing', record.races === 0 && credits === had && !run.t.round);
+    await shot('grid');
+    await enter(); await hidden('#day-screen');
+    await page.waitForFunction(() => document.querySelectorAll('#start-lights.show i.on').length >= 2);
+    check('you line up where you qualified, and the lights come on', await page.evaluate((place) => __dev.pods.at(-1).slot === place && __dev.race.phase === 'countdown', mine));
+    await shot('lights');
+    await page.evaluate(() => { const me = __dev.pods.at(-1); for (let i = 0; i < 80 && me.active; i++) __dev.fastForward(5); });
+    const home = await page.evaluate(() => __dev.pods.at(-1).finished);
+    if (home) {
+      await page.waitForFunction(() => !!document.querySelector('#day-screen.finish'));
+      check('over the line, your place comes up', /^\d(st|nd|rd|th)$/.test(await text('#day-title')) && /wins by|ahead of|You win/.test(await text('#day-line')), await text('#day-line'));
+      await shot('finish');
+      await says('Back in the pits');
+      check('then your tent, and what it cost', await page.locator('#day-side .day-bar').count() === 3);
+      await shot('back');
+      await enter();
+    }
+    await shown('#results-screen');
+    await enter();
+    for (;;) {
+      await page.waitForFunction(() => !!document.querySelector('#standings-screen.show, #podium-screen.show'));
+      if (await page.locator('#standings-screen.show').count()) break;
+      await enter(); await page.waitForTimeout(300);
+    }
+    const order = (await career()).season.run.t.entries.map((e) => [e.key, e.results[0].pos]).sort((a, b) => a[1] - b[1]).map(([key]) => key);
+    await enter(); await shown('#hangar');
+
+    // The next race of it: no qualifying, and the grid is how the last one ended.
+    await race();
+    await says('Race 2 of 3');
+    check('between races it says how you stand', /point|level/.test(await text('#day-note')), await text('#day-note'));
+    await page.keyboard.press('Escape'); await says('Starts');
+    const second = await page.evaluate(() => [...__dev.pods].sort((a, b) => a.slot - b.slot).map((p) => (p.human ? 'you' : p.ai.id)));
+    check('and you line up as you finished', second.join() === order.join(), second.join());
+    // Leaving before the lights go out costs nothing.
+    await enter(); await hidden('#day-screen');
+    await page.keyboard.press('p'); await shown('#pause-screen'); await page.keyboard.press('q'); await shown('#hangar');
+    check('leaving on the grid costs nothing', (await career()).season.run?.t.round === 1);
+  },
+
+  /** Coasting over the line on an empty tank. */
   async coast(browser, errors) {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
-    const { page, text, shown, hidden, click, career, ready, past, use } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, text, shown, hidden, click, career, ready, past, use, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await skipOpens({ career, click, use });
@@ -2075,7 +2171,7 @@ const parts = {
       });
       __dev.fastForward(12);
     });
-    await shown('#results-screen');
+    await finish();
     const row = await text('#results-table tr:first-child');
     check('coasting over the line first on an empty tank is a win', row.startsWith('1. You') && !row.includes('Out'), row);
     check('with the prize for 1st', (await text('#results-pay')).includes('for 1st'), await text('#results-pay'));

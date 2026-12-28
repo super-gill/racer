@@ -66,6 +66,9 @@ const LEVELS = {
   club: between(DIFFICULTIES.easy, DIFFICULTIES.normal, 0.5),
   pro: between(DIFFICULTIES.normal, DIFFICULTIES.hard, 0.5),
 };
+/** Those a career's rivals have, worst first, and the one above each. */
+const LADDER = ['easy', 'club', 'normal', 'pro', 'hard'];
+export const nextLevel = (level) => LADDER[Math.min(LADDER.indexOf(level) + 1, LADDER.length - 1)];
 export const DIFFICULTY_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const DIFFICULTY_BLURBS = {
   easy: 'Relaxed: they wander about the road, brake early and hardly use the afterburner.',
