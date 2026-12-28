@@ -69,6 +69,11 @@ export function burnerSpin(pod) {
   return tuning.boostTurn * burnerPull(pod) * build.thrust * tuning.turnGain * build.turn / (podMass(pod) * tuning.angularDamping * build.damping);
 }
 
+/** Jet thrust climbs steeply with revs: the push an engine settles at with its lever this far forward (0 to 1), as a share of full. */
+export const pushAt = (/** @type {number} */ lever) => lever ** 1.5;
+/** And the other way round: where the lever has to be for that much push. */
+export const leverFor = (/** @type {number} */ push) => Math.max(0, push) ** (1 / 1.5);
+
 /**
  * One jet engine for one physics step: reverser, revs, heat, fuel, thrust.
  * lever: -1 (full reverse) to 1 (full forward). Below zero the reverser deploys.
@@ -128,7 +133,7 @@ export function updateEngine(pod, engine, lever, dt) {
 
   // Thrust. Jet thrust climbs steeply with revs. The reverser turns it backwards at reduced power.
   if (!running) { engine.thrust = 0; engine.dryThrust = 0; return 0; }
-  const dry = (T.idleThrust + (1 - T.idleThrust) * Math.pow(engine.power, 1.5)) * map.power;
+  const dry = (T.idleThrust + (1 - T.idleThrust) * pushAt(engine.power)) * map.power;
   const direction = 1 - 2 * engine.reverser;                      // 1 forward, -1 fully reversed
   const reverserLoss = direction < 0 ? Math.min(1, T.reverseThrust * build.reverse) : 1;
   // Damage cuts dry thrust on both engines alike, set by the worse engine, so a damaged pod is

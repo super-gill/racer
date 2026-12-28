@@ -1,7 +1,9 @@
 /**
  * Getting round a panel of buttons without a mouse: which one is next in the direction pressed, and changing a slider, a
- * list, a number or a colour from Left and Right. Used by the hangar for the arrow keys and a controller.
+ * list, a number or a colour from Left and Right. Used by the hangar, and by the screens made of rows of buttons (the main
+ * menu, the setup page before a race and the pause screen), for the arrow keys and a controller.
  */
+import { focused } from './dom.js';
 
 /** Colours to step through where a mouse would open the browser's colour picker, which a controller can't work. */
 const COLOURS = ['#b8261c', '#d8572a', '#e08a1e', '#d9a21b', '#f2d24a', '#7a9a3a', '#4a5230', '#2f7d5b', '#3aa6a0', '#3d7fc1', '#27408b', '#5b3a8c', '#a0457e', '#f2e6d0', '#b8ab8c', '#8a8f94', '#4d5a5e', '#1a1410'];
@@ -47,4 +49,31 @@ export function adjust(el, step) {
   else return false;
   for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
   return true;
+}
+
+/**
+ * The arrow keys on a screen made of rows: Up / Down move between buttons, Left / Right pick along a row of setting
+ * buttons. Returns whether it used them.
+ */
+export function rowKeys(page, pressed) {
+  if (pressed.has('ArrowUp') || pressed.has('ArrowDown')) {
+    // A row of setting buttons is one stop: its picked button. Everything else on show is a stop of its own.
+    const stops = [...page.querySelectorAll('button:not([data-tab]), select')].filter((b) => !b.disabled && b.offsetParent
+      && (!b.closest('.setting-row') || b.classList.contains('on') || b === document.activeElement));
+    const k = stops.indexOf(document.activeElement);
+    const step = pressed.has('ArrowUp') ? -1 : 1;
+    const next = k < 0 ? (step > 0 ? 0 : stops.length - 1) : (k + step + stops.length) % stops.length;
+    stops[next]?.focus();
+    return true;
+  }
+  const row = document.activeElement?.closest?.('.setting-row');
+  if (row && page.contains(row) && (pressed.has('ArrowLeft') || pressed.has('ArrowRight'))) {
+    const buttons = [...row.querySelectorAll('button')].filter((b) => !b.disabled);
+    const k = buttons.indexOf(focused());
+    const next = buttons[(k + (pressed.has('ArrowLeft') ? -1 : 1) + buttons.length) % buttons.length];
+    next.click();
+    next.focus();
+    return true;
+  }
+  return false;
 }

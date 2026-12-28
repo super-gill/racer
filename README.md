@@ -148,7 +148,7 @@ Two schemes, with the same buttons and keys. **Point to steer** (the default, 4.
 | Q / E | Cooler: target heat down / up 5% during the race, up to the cooler's own limit (section 5.4.1) |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich (section 5.5.1) |
 | Space / X | Both levers full / cut |
-| Esc | Free the mouse. Solo, that also pauses; click the game, P or Esc to carry on. In a LAN race the wheel goes back to centre |
+| Esc | Free the mouse. Solo, that also pauses; click the game outside the pause box, P or Esc to carry on. In a LAN race the wheel goes back to centre |
 
 The steering wheel runs through assisted steering (section 4.2): the wheel position replaces the A / D demand, unramped, so 20% of the wheel asks for 20% of the full turn rate and the assist works the levers to get it, catching the spin the engines' lag would otherwise cause. Hold a gentle 20% through a long sweeper; centre the wheel and the frame straightens. The "Assisted steering" tuning applies to it too. A panel above the speed shows where the wheel sits, like `[<<<<<<<< O ··········]`, with a red tick for the exact spot. Tuning panel, "Mouse steering": **Sensitivity** (1 = 400 pixels from centre to full lock), **Dead zone** (default 0.15: the middle 15% of each side gives no turn, about 60 pixels either way, and the turn builds from zero past it so full lock is still at the end; shown as a dim band under the indicator) and **Self-centre** (0 = off, the default; higher drifts the wheel back to centre on its own). All three are this player's own, even in a LAN race.
 
@@ -212,12 +212,12 @@ Full control of each engine. Set a cruising thrust, then nudge one lever down to
 
 ### 4.2.3 Controller: one hand per engine
 
-A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then press the **touchpad** in a race. M and the Settings page pick it too. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle.
+A trial. No stick steers: each hand runs one engine, and the frame turns by the difference, as in section 4. Plug in (or pair) a PS5 DualSense, or any pad the browser reports in its standard layout, press a button so the browser shows it to the page, then pick Controller on the setup page before a race, on the pause screen or on the Settings page. Unlike the keys, a stick or trigger **is** the lever: let go and that engine drops to idle.
 
 | Layout | Left engine | Right engine | Turning |
 |---|---|---|---|
 | Twin sticks | Left stick, forward to back | Right stick | Steadied: how far apart the sticks are asks the steering assist (4.2) for a turn rate, and it works the engines to get it |
-| Twin sticks, raw | Left stick | Right stick | None: the sticks are the levers. Easing one back for 0.4 s turns the frame about 105 degrees more after you bring it back, against 15 steadied |
+| Twin sticks, raw | Left stick | Right stick | Nothing catches the spin: only the engines' difference in push is evened out (below). Pulling one back to the middle for 0.4 s turns the frame about 34 degrees more after you bring it back, against 11 steadied |
 | Twin triggers | L2, and L1 for reverse | R2, and R1 for reverse | Steadied, as Twin sticks |
 | Twin sticks, all by hand | Left stick | Right stick | Steadied, as Twin sticks, with an afterburner and cooling vents to work for each engine. A lot to do at once |
 
@@ -236,9 +236,19 @@ A trial. No stick steers: each hand runs one engine, and the frame turns by the 
 
 **Vents by hand** (all by hand): shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. With this layout picked, the choice of automatic vents is on the Settings page too, and is saved.
 
-In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, the touchpad the next layout, Create recovers and Options pauses. When paused, Cross carries on, Square leaves the race and Triangle restarts. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Cross carries on, Square leaves the race, Triangle restarts and the d-pad moves round the settings. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
-The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.15: how far apart two thumbs can be and still go straight) and **Steering curve** (1.3: above 1, small differences turn more gently). They are this player's own in a LAN race.
+**How hard a stick turns:** ease one back from full and the turn grows evenly with it, so no part of the travel bites. One stick forward and the other in the middle is a good fast bend, about as hard as an engine's air brake wide open. Pulling it past the middle turns harder, for a hairpin. In degrees a second on the stock frame:
+
+| Stick eased back by | 20% | 50% | To the middle | Right back |
+|---|---|---|---|---|
+| Steadied | 3 | 26 | 63 | 83 |
+| Raw | 10 | 35 | 68 | 224 |
+| Raw before 0.104.2 | 32 | 100 | 151 | 225 |
+
+Raw used to put the sticks straight onto the levers, and an engine's push falls away steeply as its lever comes back. Now the easing engine is kept higher in its revs, where it also answers quicker. Making the engines slower to answer was tried on a simulated pilot (0.2 s to react, thumbs that wobble) and made it harder to hold a line, not easier.
+
+The steering amounts (4.1) apply to the steadied layouts, so sprints start at 30%. Tuning panel, "Controller": **Stick dead zone** (0.1), **Straight-on band** (0.08: how far apart two thumbs can be and still go straight) and **Steering curve** (1.15: above 1, small differences turn more gently) for the steadied layouts, and how hard one stick in the middle turns: **Steadied** (0.75 of full steering) and **Raw** (0.45 of one engine's push). Lower is calmer. They are this player's own in a LAN race.
 
 Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pages, so there it works on the host's own machine (localhost) but not for a player joining by address.
 
@@ -252,7 +262,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | G (hold) | Slide catch, in every scheme (section 4.4) |
 | F (hold) | Water injection, in every scheme, on a frame with a kit fitted (section 5.4.2) |
 | U | HUD size: cycles Small, Big (default), Bigger, Huge. Saved in this browser; capped to what fits the window |
-| M | Switch control scheme: mouse point to steer (default), mouse steering wheel, steadied keys, linked levers, manual levers, controller if one is connected (saved in this browser; also on the main menu's Settings page) |
+| M | Pause with the controls to pick from: mouse point to steer (default), mouse steering wheel, steadied keys, linked levers, manual levers, controller. In a LAN race, which can't pause, it goes to the next one |
 | 1 / 2 / 3 | Fuel map: Lean / Normal / Rich, in every scheme (section 5.5.1) |
 | Q / E | Cooler: target heat down / up, in every scheme (section 5.4.1). On the pause screen Q still goes to the main menu |
 | C | Switch camera: chase (default) or north-up |
@@ -260,7 +270,7 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only). Q on the pause screen goes back to the main menu |
+| P / Esc | Pause (solo only), with all the settings: the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
@@ -1012,7 +1022,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 | Jumps | Gravity | 50 | How fast a frame in the air falls back |
 | Jumps | Grip in the air | 0.12 | Sideways grip in the air as a fraction of grip on the ground |
 | Visual | Hover height, bob, bank, frame sway, engine shake, turn roll, head movement | 2.2 / 0.25 / 0.12 / 1 / 1 / 0.45 / 1 | Cosmetic only. Frame sway: how far the engines and cockpit swing on their tethers. Engine shake: how hard the engines buck at high revs. Turn roll: how far the engine pair rolls over in a hard turn, with the cockpit following about half as far; 1 stacks the engines one over the other. Head movement: how much your head moves in the cockpit view with bumps, acceleration and braking (also on the Settings page). 0 turns any of them off |
-| Controller | Stick dead zone, straight-on band, steering curve | 0.1 / 0.15 / 1.3 | Section 4.2.3 |
+| Controller | Stick dead zone, straight-on band, steering curve, turn with one stick in the middle (steadied / raw) | 0.1 / 0.08 / 1.15 / 0.75 / 0.45 | Section 4.2.3 |
 | Camera | Camera height, zoom with speed | 70 / 0.25 | View distance |
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
@@ -1157,6 +1167,7 @@ racer/
     commands.js           what each key does on each screen
     controls.js           control schemes, pausing, capturing the mouse, live engine settings
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
+    settingsPanel.js      the settings (controls, dead zones, camera, sound), wherever they are shown: main menu, before a race, paused
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
     lessons.js            which parts of the tutorial this player has had

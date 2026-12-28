@@ -121,14 +121,17 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   const menuPage = (name) => shown(`.menu-page[data-page="${name}"]`);
   const toast = (part) => page.waitForFunction((p) => document.getElementById('toast').textContent.includes(p), part);
   const career = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
+  /** Past the setup page that comes before a race, as it stands. */
+  const ready = async () => { await shown('#ready-screen'); await click('#ready-go'); await hidden('#ready-screen'); };
   /** Runs the race on until the results are up. */
   const finish = async () => {
+    if (await page.locator('#ready-screen.show').count()) await ready();
     for (let i = 0; i < 60; i++) {
       if (await page.evaluate(() => { __dev.fastForward(20); return __dev.race.phase === 'finished'; })) break;
     }
     await shown('#results-screen');
   };
-  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, finish };
+  return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish };
 }
 
 /**
@@ -209,7 +212,7 @@ const parts = {
   },
 
   async replay(browser, errors) {
-    const { page, text, shown, hidden, click, finish } = await open(browser, '?solo&autodrive', errors);
+    const { page, text, shown, hidden, click, ready, finish } = await open(browser, '?solo&autodrive', errors);
     await finish();
     const real = () => page.evaluate(() => ({ pods: [...__dev.pods], order: document.getElementById('results-table').textContent.match(/\d\. [A-Z][a-z]+/g).join() }));
     const before = await page.evaluateHandle(() => __dev.pods.slice());
@@ -281,7 +284,7 @@ const parts = {
   },
 
   async race(browser, errors) {
-    const { page, text, shown, hidden, click, menuPage, toast, finish } = await open(browser, '?autodrive', errors);
+    const { page, text, shown, hidden, click, menuPage, toast, ready, finish } = await open(browser, '?autodrive', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="practice"]');
     await menuPage('setup');
@@ -290,13 +293,14 @@ const parts = {
     await page.locator('#title-pod').selectOption({ index: 1 });
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
     check('a practice race starts on the track picked', await page.evaluate(() => __dev.track.count > 0 && __dev.pods.length === 6));
     const lap = await text('#hud-lap');
     check('the race display shows the lap', /^1\/\d/.test(lap), lap);
     await page.evaluate(() => __dev.fastForward(12));
     await page.waitForFunction(() => Number(document.getElementById('hud-spd').textContent) > 50);
     check('and the speed', true);
-    for (const [key, says] of [['c', 'Camera'], ['v', 'Camera'], ['u', 'HUD size'], ['2', 'Fuel map'], ['m', 'Controls'], ['l', 'larm'], ['n', 'Sound off']]) {
+    for (const [key, says] of [['c', 'Camera'], ['v', 'Camera'], ['u', 'HUD size'], ['2', 'Fuel map'], ['l', 'larm'], ['n', 'Sound off']]) {
       await page.keyboard.press(key);
       await toast(says);
     }
@@ -323,13 +327,63 @@ const parts = {
     check('Q leaves for the main menu', true);
   },
 
+  /** The setup page before a race: what it offers, that it holds the race, and that it remembers. */
+  async ready(browser, errors) {
+    const { page, go, text, shown, hidden, click, menuPage } = await open(browser, '', errors);
+    const toReady = async (mode, track) => {
+      await click('[data-go="practice"]'); await click(`[data-mode="${mode}"]`); await menuPage('setup');
+      await click(`[data-track="${track}"]`); await click('#setup-start'); await shown('#ready-screen');
+    };
+    const lit = (setting) => page.evaluate((s) => /** @type {any} */ (document.querySelector(`[data-setting="${s}"].on`))?.dataset.value, setting);
+    const pick = (setting, value) => click(`#ready-screen [data-setting="${setting}"][data-value="${value}"]`);
+    await toReady('practice', 'flats');
+    check('a race asks for its setup first, on Start', await page.evaluate(() => document.activeElement.id === 'ready-go'), await text('#ready-track'));
+    await page.waitForTimeout(500);
+    check('and waits for it', await page.evaluate(() => __dev.race.phase === 'countdown' && __dev.race.time === 0));
+    check('the race display stays out of the way', !await page.locator('#hud-speed').isVisible());
+    check('only the steering amount for this track is there', await page.locator('#set-steer-circuit').isVisible() && !await page.locator('#set-steer-sprint').isVisible());
+    await pick('control', 'mouse'); await pick('mouseDeadZone', '0.05'); await pick('mouseSensitivity', '1.5');
+    check('a dead zone and a sensitivity can be set', await page.evaluate(() => __dev.tuning.mouseDeadZone === 0.05 && __dev.tuning.mouseSensitivity === 1.5));
+    await pick('control', 'pad'); await pick('pad-layout', 'sticks'); await pick('padDeadZone', '0.2'); await pick('padIdleTurn', '0.6');
+    check('and the controller\'s, connected or not', await page.evaluate(() => __dev.tuning.padDeadZone === 0.2) && (await text('#set-control-note')).includes('No controller found'));
+    if (process.env.READY_SHOT) await page.screenshot({ path: process.env.READY_SHOT });
+    await page.keyboard.press('Escape'); await menuPage('home');
+    await go('');
+    await toReady('sprint', 'salt-dash');
+    check('all remembered next time', String(await Promise.all(['control', 'pad-layout', 'padDeadZone', 'padIdleTurn'].map(lit))) === 'pad,sticks,0.2,0.6');
+    check('a sprint shows the sprint amount', !await page.locator('#set-steer-circuit').isVisible() && await page.locator('#set-steer-sprint').isVisible());
+    await page.evaluate(() => { __dev.tuning.padDeadZone = 0.13; });
+    await pick('hud', '1');
+    check('a value set with the tuning slider is shown as it is', (await lit('padDeadZone')) === '0.13');
+    const stops = [];
+    await page.evaluate(() => document.getElementById('ready-go').focus());
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowDown');
+      await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+      stops.push(await page.evaluate(() => { const e = /** @type {any} */ (document.activeElement); return e.id || e.dataset.setting; }));
+      if (stops.at(-1) === 'ready-go') break;
+    }
+    check('Down goes through every row and round to Start', stops.at(-1) === 'ready-go' && stops.includes('padCurve') && stops.includes('music') && new Set(stops).size === stops.length, stops.join(' '));
+    await page.keyboard.press('Enter'); await hidden('#ready-screen');
+    await page.waitForFunction(() => __dev.race.phase === 'racing');
+    check('Enter starts the race', true);
+    await page.keyboard.press('p'); await shown('#pause-screen');
+    check('the pause screen has the same settings', await page.locator('#pause-screen [data-setting="padDeadZone"]').first().isVisible());
+    if (process.env.PAUSE_SHOT) await page.screenshot({ path: process.env.PAUSE_SHOT });
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => __dev.race.phase === 'countdown');
+    check('a restart goes straight back to the grid', !await page.locator('#ready-screen.show').count() && !await page.locator('#pause-screen.show').count());
+  },
+
   /** The two easier ways to steer, in a race alone on the salt. */
   async steering(browser, errors) {
-    const { page, hidden, click, menuPage, toast, text } = await open(browser, '', errors);
+    const { page, shown, hidden, click, menuPage, toast, text, ready } = await open(browser, '', errors);
     await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
     await click('[data-track="flats"]');
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
+    const focusedSetting = () => page.evaluate(() => { const { setting, value } = /** @type {any} */ (document.activeElement).dataset; return `${setting}:${value}`; });
     check('a new player points the mouse to steer', (await text('#mode-ctrl')) === 'Mouse: point to steer', await text('#mode-ctrl'));
     // Everything here waits for the game, not the clock: a slow machine draws few frames a second.
     // On the road at speed with the levers at full. What it has turned since is __turned().
@@ -356,9 +410,16 @@ const parts = {
     await page.waitForFunction(() => __turned() > 0.2);
     check('moving it right turns the pod right', true);
     if (process.env.STEER_SHOT) await page.screenshot({ path: process.env.STEER_SHOT });
-    await page.keyboard.press('m'); await toast('steering wheel');
-    await page.keyboard.press('m'); await toast('steadied');
-    check('M goes on to the wheel and the steadied keys', true);
+    await page.keyboard.press('m'); await shown('#pause-screen');
+    check('M pauses with the controls to pick from', (await focusedSetting()) === 'control:point', await focusedSetting());
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.activeElement.dataset.value === 'mouse');
+    check('the wheel has a dead zone to set', await page.locator('#pause-screen [data-setting="mouseDeadZone"]').first().isVisible());
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.activeElement.dataset.value === 'steady');
+    check('Right goes on to the wheel and the steadied keys, which have none', await page.locator('[data-setting="mouseDeadZone"]').count() === 0);
+    await page.keyboard.press('m'); await hidden('#pause-screen');
+    check('and the race carries on with them', (await text('#mode-ctrl')) === 'Keys: steadied', await text('#mode-ctrl'));
     await setOff();
     await page.keyboard.down('a');
     await page.waitForFunction(() => __turned() < -0.1);
@@ -371,7 +432,7 @@ const parts = {
   },
 
   async cockpit(browser, errors) {
-    const { page, go, text, shown, hidden, click, menuPage, toast } = await open(browser, '?menu=settings', errors);
+    const { page, go, text, shown, hidden, click, menuPage, toast, ready } = await open(browser, '?menu=settings', errors);
     await menuPage('settings');
     await page.locator('[data-setting="camera"]', { hasText: 'Cockpit' }).click();
     const headOf = () => page.evaluate(() => __dev.tuning.headMovement);
@@ -389,6 +450,7 @@ const parts = {
     await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
     await inside(true);
     const hudUp = () => page.evaluate(() => ['hud-damage', 'hud-speed', 'hud-heat', 'hud-levers', 'hud-modes'].filter((id) => getComputedStyle(document.getElementById(id)).display !== 'none').length);
     const raceUp = () => page.evaluate(() => ['hud-top', 'hud-right', 'minimap'].every((id) => getComputedStyle(document.getElementById(id)).display !== 'none'));
@@ -451,10 +513,11 @@ const parts = {
   },
 
   async roll(browser, errors) {
-    const { page, hidden, click, menuPage } = await open(browser, '?autodrive', errors);
+    const { page, hidden, click, menuPage, ready } = await open(browser, '?autodrive', errors);
     await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
     // The rig on its own, held in a steady turn (right is positive), with the shaking off.
     const held = (turnRoll, angVel) => page.evaluate(([amount, turn]) => {
       Object.assign(__dev.tuning, { turnRoll: amount, engineShake: 0 });
@@ -516,7 +579,7 @@ const parts = {
   },
 
   async scrape(browser, errors) {
-    const { page, shown, finish } = await open(browser, '?solo&autodrive', errors);
+    const { page, shown, ready, finish } = await open(browser, '?solo&autodrive', errors);
     // A stretch of race with the models moved at 60 frames a second, whatever this computer manages.
     const flown = await page.evaluate(() => {
       const { views } = __dev, seen = { touches: 0, lowest: 0 };
@@ -624,13 +687,14 @@ const parts = {
   },
 
   async water(browser, errors) {
-    const { page, shown, hidden, click, menuPage, text, toast } = await open(browser, '', errors);
+    const { page, shown, hidden, click, menuPage, text, toast, ready } = await open(browser, '', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="practice"]');
     await menuPage('setup');
     await click('[data-track="flats"]');
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
     check('no water bar without a kit', !await page.locator('#water-row').isVisible());
     // Paused, so only fastForward moves the race: left to run on a slow machine, the engines overheat and cut out.
     await page.keyboard.press('p'); await shown('#pause-screen');
@@ -658,12 +722,14 @@ const parts = {
   },
 
   async padReplay(browser, errors) {
-    const { page, text, shown, hidden, toast, finish } = await open(browser, '?solo&autodrive', errors);
+    const { page, text, shown, hidden, toast, ready, finish } = await open(browser, '?solo&autodrive', errors);
     const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, L1 = 4, R1 = 5, OPTIONS = 9, R3 = 11, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     const pauseShown = () => page.evaluate(() => document.getElementById('pause-screen').classList.contains('show'));
     await toast('Controller found');
-    await press(TOUCHPAD); await toast('Controller: Twin sticks');       // so that losing the controller matters
+    await press(TOUCHPAD); await shown('#pause-screen');
+    await page.locator('#pause-screen [data-setting="control"][data-value="pad"]').click();
+    await press(TOUCHPAD); await hidden('#pause-screen');       // so that losing the controller matters
     await finish();
     const wrong = [];
     for (const [name, go] of [['Circle', () => press(CIRCLE)], ['Options', () => press(OPTIONS)], ['P', () => page.keyboard.press('p')], ['Esc', () => page.keyboard.press('Escape')]]) {
@@ -714,7 +780,7 @@ const parts = {
     check('and they come once you carry on', !await pauseShown());
   },
   async pad(browser, errors) {
-    const { page, text, shown, hidden, click, menuPage, toast } = await open(browser, '', errors);
+    const { page, text, shown, hidden, click, menuPage, toast, ready } = await open(browser, '', errors);
     const { frames, press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, R1 = 5, L2 = 6, R2 = 7, OPTIONS = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, RIGHT = 15, TOUCHPAD = 17;
     await toast('Controller found');
@@ -724,8 +790,18 @@ const parts = {
     await click('[data-go="practice"]'); await click('[data-mode="practice"]'); await menuPage('setup');
     await click('[data-track="flats"]');
     await press(CROSS);
-    await hidden('#title-screen');
-    await press(TOUCHPAD); await toast('Controller: Twin sticks');
+    await hidden('#title-screen'); await shown('#ready-screen');
+    await click('#ready-screen [data-setting="control"][data-value="pad"]');
+    await press(DOWN);
+    check('the d-pad moves round the setup page', await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.value) === 'sticks');
+    await press(OPTIONS); await hidden('#ready-screen');
+    check('Options starts the race from anywhere on it', (await text('#mode-ctrl')) === 'Twin sticks', await text('#mode-ctrl'));
+    /** Another layout, from the pause screen. */
+    const layout = async (name) => {
+      await press(TOUCHPAD); await shown('#pause-screen');
+      await click(`#pause-screen [data-setting="pad-layout"][data-value="${name}"]`);
+      await press(TOUCHPAD); await hidden('#pause-screen');
+    };
     const me = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { l: p.levers.left, r: p.levers.right, base: p.levers.base, map: p.fuelMap, turn: p.angVel, speed: p.speed }; });
     // Race time runs on between steps, longer on a slow machine, and nobody is watching the road. So between checks the
     // pod is held still, cool and whole, and each driving check starts from the middle of the track, up to speed. It
@@ -767,9 +843,7 @@ const parts = {
     const plain = await cruise(0.8);
     check('and pressing a stick in lights nothing', plain.burnL === 0 && plain.burnR === 0, JSON.stringify(plain));
     // All by hand: each stick press switches its own afterburner on, and it stays on.
-    await press(TOUCHPAD); await toast('raw');
-    await press(TOUCHPAD); await toast('Twin triggers');
-    await press(TOUCHPAD); await toast('all by hand');
+    await layout('hands');
     await press(L3);
     const left = await cruise(0.8);
     check('pressing the left stick in lights the left afterburner', left.burnL > 0.9 && left.burnR === 0, JSON.stringify(left));
@@ -792,7 +866,7 @@ const parts = {
     check('the right one back turns right', turning.r < turning.l && turning.turn > 0.1, JSON.stringify(turning));
     await press(RIGHT); await toast('Fuel map: Rich');
     await press(UP); await toast('Heat target');
-    for (const name of ['Twin sticks', 'raw', 'Twin triggers']) { await press(TOUCHPAD); await toast(name); }
+    await layout('triggers');
     await page.evaluate(([l, r]) => { __pad.axes[1] = __pad.axes[3] = 0; __pad.set(l, 0.5); __pad.set(r, 0.5); }, [L2, R2]); await frames();
     await page.evaluate(() => __dev.fastForward(0.5));
     const half = await me();
@@ -817,7 +891,7 @@ const parts = {
 
   /** The tutorial, as someone new on the keyboard: every step of the lesson, the race after it, and round the hangar. */
   async lesson(browser, errors) {
-    const { page, go, text, shown, hidden, click, menuPage, career, finish } = await open(browser, '', errors, { fresh: true });
+    const { page, go, text, shown, hidden, click, menuPage, career, ready, finish } = await open(browser, '', errors, { fresh: true });
     check('someone new is offered the lesson first', await page.evaluate(() => document.activeElement.id === 'menu-lesson'));
     await page.keyboard.press('Enter');
     await menuPage('lesson');
@@ -898,11 +972,12 @@ const parts = {
   },
 
   async cup(browser, errors) {
-    const { page, text, shown, hidden, click, finish } = await open(browser, '?autodrive', errors);
+    const { page, text, shown, hidden, click, ready, finish } = await open(browser, '?autodrive', errors);
     await click('[data-go="practice"]');
     await click('[data-mode="cup"]');
     await click('#setup-start');
     await hidden('#title-screen');
+    await ready();
     await finish();
     await page.keyboard.press('Enter');
     await shown('#standings-screen');
@@ -910,6 +985,7 @@ const parts = {
     check('and the next one is offered', (await text('#standings-prompt')).includes('race 2 of'));
     await page.keyboard.press('Enter');
     await hidden('#standings-screen');
+    await ready();
     check('which starts', await page.evaluate(() => __dev.race.phase !== 'finished'));   // the countdown may be over already
   },
 
@@ -957,7 +1033,7 @@ const parts = {
   },
 
   async career(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     const start = await career();
     check('the hangar opens on a new career', (await text('#hangar-bar .purse')).includes(String(start.credits)), await text('#hangar-bar .purse'));
@@ -1079,6 +1155,7 @@ const parts = {
     await skipOpens({ career, click });
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
+    await ready();
     await page.evaluate(() => __dev.fastForward(8));
     await page.keyboard.press('r');
     check('a season race cannot be restarted', await page.evaluate(() => __dev.race.phase !== 'countdown'));
@@ -1092,6 +1169,7 @@ const parts = {
     await go('?menu=hangar&autodrive');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await click('#hangar-panel [data-do="seasongo"]');
+    await ready();
     await page.evaluate(() => __dev.fastForward(8));
     const before = (await career()).season;
     await page.keyboard.press('p'); await shown('#pause-screen');
@@ -1142,7 +1220,7 @@ const parts = {
 
   /** A championship away from home: packing for it, the road garage between its races, the crew's tab, the spare pod and the winnings at the end. */
   async road(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     await shown('#hangar');
@@ -1260,7 +1338,7 @@ const parts = {
 
   /** A road machine all the way: bought, raced as it was sold, made into a racer a step at a time, and raced as a GT. ROAD_SHOT=path saves pictures. */
   async showroom(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     const place = (name) => page.evaluate((p) => document.querySelector(`#hangar-tags [data-tag="${p}"]`).click(), name);
     const shot = async (name) => { if (process.env.ROAD_SHOT) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.ROAD_SHOT}-${name}.png` }); } };
     const cups = async () => { await place('season'); await click('#hangar-panel [data-do="page"][data-id="special"]'); };
@@ -1477,7 +1555,7 @@ const parts = {
   },
 
   async pods(browser, errors) {
-    const { page, go, text, shown, hidden, click, career, finish } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, go, text, shown, hidden, click, career, ready, finish } = await open(browser, '?menu=hangar&autodrive', errors);
     const openPods = async (tab) => {
       await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="pods"]').click());
       await click(`#hangar-panel [data-do="podtab"][data-id="${tab}"]`);
@@ -1542,6 +1620,7 @@ const parts = {
       await openPods('legends');
       await click(`[data-do="challenge"][data-id="${id}"]`);
       await hidden('#hangar');
+      await ready();
     };
     check('there are six legendary pods', await openPods('legends').then(() => page.locator('.goods .card-part').count()) === 6);
     await race('bathtub');
@@ -1571,13 +1650,14 @@ const parts = {
 
   async coast(browser, errors) {
     // A season race: the tank runs dry just short of the line and the pod coasts over it first.
-    const { page, text, shown, hidden, click, career } = await open(browser, '?menu=hangar&autodrive', errors);
+    const { page, text, shown, hidden, click, career, ready } = await open(browser, '?menu=hangar&autodrive', errors);
     await shown('#hangar');
     await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="season"]').click());
     await skipOpens({ career, click });
     const before = await career();
     await click('#hangar-panel [data-do="seasongo"]');
     await hidden('#hangar');
+    await ready();
     await page.evaluate(async () => {
       const t = await import('./shared/track.js');
       __dev.fastForward(8);

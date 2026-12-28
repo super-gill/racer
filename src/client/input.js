@@ -8,7 +8,8 @@ import { FIXED_DT } from '../shared/config.js';
 import { mouse, wheelBalance, pointSteer, centreWheel } from './mouse.js';
 import { KeySteer } from './steadySteer.js';
 import { steerLimit } from './steerRate.js';
-import { usesMouse } from './state.js';
+import { CONTROL_MODE_KEY, client, usesMouse } from './state.js';
+import { storage } from './storage.js';
 import { readPad, resetPad } from './gamepad.js';
 
 const keysDown = new Set();
@@ -67,6 +68,13 @@ export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget 
 const keySteer = new KeySteer();
 /** Forgets any turn asked for: the mouse wheel in the centre, no nose held. */
 export function resetSteering() { centreWheel(); keySteer.reset(); }
+
+/** Picks a control scheme and remembers it in this browser. */
+export function setControlMode(mode) {
+  client.controlMode = mode;
+  try { storage.setItem(CONTROL_MODE_KEY, mode); } catch { /* not saved, still applied */ }
+  resetSteering();
+}
 
 /**
  * The local player's raw input for this frame.

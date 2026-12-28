@@ -156,8 +156,10 @@ export const TUNING_DEFAULTS = {
   mouseSelfCentre: 0,      // how fast the wheel drifts back to centre on its own (1 / seconds); 0 = off, it stays where you leave it
   // Controller (client/gamepad.js): this player's own as well
   padDeadZone: 0.1,        // the middle of a stick that counts as idle, as a fraction of its travel
-  padMatchBand: 0.15,      // how far apart the two levers can be and still mean straight on
-  padCurve: 1.3,           // above 1, small differences turn more gently and big ones the same
+  padMatchBand: 0.08,      // steadied: how far apart the two levers can be and still mean straight on
+  padCurve: 1.15,          // steadied: above 1, small differences turn more gently and big ones the same
+  padIdleTurn: 0.75,       // steadied: the share of full steering with one stick forward and the other in the middle; pulling it back gives the rest
+  padRawTurn: 0.45,        // raw: how far apart the engines' push gets with one stick forward and the other in the middle, as a share of one engine's; pulling it back gives the rest
   // Camera
   // Fuel mapping (fuelMap.js), 1 / 2 / 3 in a race: dry engine only, the afterburner is the same on every map
   fuelMapRichPower: 0.04,  // rich: extra dry thrust (0.04 = 4%)
@@ -312,6 +314,8 @@ export const TUNING_META = [
   ['Controller', 'padDeadZone', 'Stick dead zone', 0, 0.4, 0.01],
   ['Controller', 'padMatchBand', 'Straight-on band', 0, 0.5, 0.01],
   ['Controller', 'padCurve', 'Steering curve', 1, 3, 0.05],
+  ['Controller', 'padIdleTurn', 'Steadied: turn with one stick in the middle', 0.3, 1, 0.05],
+  ['Controller', 'padRawTurn', 'Raw: turn with one stick in the middle', 0.1, 1, 0.05],
   ['Camera', 'cameraHeight', 'Camera height', 30, 200, 1],
   ['Camera', 'cameraZoomWithSpeed', 'Zoom out with speed', 0, 1, 0.01],
 ];
