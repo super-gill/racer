@@ -6,15 +6,20 @@
  * Cross signs up, Square pulls out and Triangle shows the year. The mouse lights an event, and the buttons along the
  * bottom work it. What would cost something, a DNS, asks first with the free answer lit.
  *
+ * A rival's showdown and an invitation (shared/callouts.js) are on it in a colour of their own. A showdown that waits for
+ * an answer is what the calendar opens on: Cross takes it on and Square turns it down.
+ *
  * The rules are in shared/calendar.js and career.js. This only shows them. hangar.js calls calendarPage to draw it and
  * calendarActions for its buttons, like the other pages'.
  */
 import { MONTHS, monthOf, dateOf, weekday, lastDay, nextEvent, clash, sharing, canSign, isLate, meets } from '../shared/calendar.js';
-import { LEAGUES, leagueOf, eventInfo, eventEntry, eventPay, entryFee, isOpen, isSeries } from '../shared/season.js';
-import { joinEvent, leaveEvent, dnsCost, missingSlots } from '../shared/career.js';
+import { isCallout, inviteDef, openDuel } from '../shared/callouts.js';
+import { YOU, LEAGUES, leagueOf, leagueTable, eventInfo, eventEntry, eventPay, entryFee, isOpen, isSeries } from '../shared/season.js';
+import { joinEvent, leaveEvent, declineDuel, stakeTrouble, dnsCost, missingSlots } from '../shared/career.js';
 import { feePayer } from '../shared/deals.js';
 import { garageSpec } from '../shared/garage.js';
 import { entryFaults } from '../shared/entry.js';
+import { racerDef } from '../shared/racers.js';
 import { trackDef, isSprint } from '../shared/tracks.js';
 import { escapeHtml, ordinal } from './dom.js';
 import { credits, row } from './partCards.js';
@@ -38,12 +43,16 @@ export const todayText = (s) => plain(s.day);
 /** How long until it starts. */
 export const awayText = (s, event) => { const n = event.day - s.day; return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
 /** An event's name where its kind shows some other way. */
-export const shortName = (event) => (event.open ? trackDef(event.open).name : eventInfo(event).name);
+export const shortName = (event) => (event.duel ? 'Showdown' : event.invite ? inviteDef(event.invite).name : event.open ? trackDef(event.open).name : eventInfo(event).name);
+/** What a rival's showdown or an invitation says when it comes. */
+export const calloutText = (s, event) => (event.duel ? `${racerDef(event.duel).name} wants a showdown for ${credits(event.stake)}, ${whenText(s, event)}` : `You are invited: ${shortName(event)}, ${whenText(s, event)}`);
 
-const kindOf = (event) => (event.special ? 'road' : isOpen(event) ? 'open' : 'points');
+const kindOf = (event) => (isCallout(event) ? 'call' : event.special ? 'road' : isOpen(event) ? 'open' : 'points');
 function saysOf(event) {
   const { cup, special, tracks } = eventInfo(event), sprints = tracks.every((id) => isSprint(trackDef(id)));
   if (cup) return `A championship of ${tracks.length} ${sprints ? 'sprints' : 'races'}.${cup.rule ? ` ${cup.rule.text}` : ''}`;
+  if (event.duel) return `One race, just the two of you, at ${trackDef(event.open).name}.`;
+  if (event.invite) return `${inviteDef(event.invite).blurb} You are invited for ${inviteDef(event.invite).for}.`;
   if (special) return `A road cup of ${tracks.length} races, for money.`;
   return event.open ? `One open ${sprints ? 'sprint' : 'race'}, for money.` : `One ${sprints ? 'sprint' : 'race'} for ranking points.`;
 }
@@ -52,6 +61,7 @@ function saysOf(event) {
 export function resultText(s, event) {
   const at = s.calendar.indexOf(event), r = s.results[at];
   if (event.dns) return 'DNS';
+  if (event.how) return { won: `Won, +${credits(event.stake)}`, lost: `Lost, -${credits(event.stake)}`, drawn: 'Drawn' }[event.how];
   if (at >= s.at) return s.run && at === s.at ? 'Now' : '';
   return r ? `${ordinal(r.place)}${r.points ? `, +${r.points}` : ''}` : '';
 }
@@ -92,7 +102,7 @@ function monthHtml(s) {
 
 /** The months, each with a mark for every day something is on. */
 function stripHtml(s) {
-  const marks = (m) => s.calendar.filter((e) => monthOf(e.day) === m && !sharing(s, e).some((x) => x.in || (!e.in && kindOf(x) === kindOf(e) && s.calendar.indexOf(x) < s.calendar.indexOf(e))))
+  const marks = (m) => s.calendar.filter((e) => monthOf(e.day) === m && (isCallout(e) || !sharing(s, e).some((x) => x.in || (!e.in && kindOf(x) === kindOf(e) && s.calendar.indexOf(x) < s.calendar.indexOf(e)))))
     .map((e) => `<i class="cal-dot ${classes(s, e).replace(' on', '')}${isSeries(e) ? ' long' : ''}"></i>`).join('');
   return `<div class="cal-strip"><i class="sign pad-only">L2</i>${MONTHS.map(({ name }, m) => `<button data-do="calmonth" data-id="${m}"${m === view.month ? ' class="on"' : ''} tabindex="-1">${name.slice(0, 3)}<span>${marks(m)}</span></button>`).join('')}<i class="sign pad-only">R2</i></div>`;
 }
@@ -103,7 +113,7 @@ function yearHtml(s) {
   return `<div class="cal-year">${MONTHS.map(({ name, days, first }, m) => {
     const cells = Array.from({ length: days }, (_, i) => {
       const day = first + i, on = s.calendar.filter((e) => e.day <= day && lastDay(e) >= day);
-      const event = on.find((e) => e.in) ?? on.find((e) => !isOpen(e)) ?? on[0], end = event && (event.day === lastDay(event) ? '' : day === event.day ? ' first' : day === lastDay(event) ? ' last' : ' middle');
+      const event = on.find((e) => e.in) ?? on.find(isCallout) ?? on.find((e) => !isOpen(e)) ?? on[0], end = event && (event.day === lastDay(event) ? '' : day === event.day ? ' first' : day === lastDay(event) ? ' last' : ' middle');
       return `<i class="${day === s.day ? 'today' : ''}"${i ? '' : ` style="grid-column:${weekday(first, s.n) + 1}"`}>${event ? `<u class="${classes(s, event).replace(' on', '')}${end}">${i + 1}</u>` : i + 1}</i>`;
     }).join('');
     return `<button data-do="calopen" data-id="${m}" class="${m === view.month ? 'on' : ''}${first + days <= s.day ? ' past' : ''}" tabindex="-1"><b>${name}</b><span>${cells}</span></button>`;
@@ -115,7 +125,7 @@ function monthList(s) {
   const events = s.calendar.filter((e) => inMonth(e, view.month));
   return `<div class="cal-when">Season ${s.n}, ${escapeHtml(LEAGUES[leagueOf(s)].name)}</div><div class="cal-name">${MONTHS[view.month].name}</div>
     ${events.map((e) => `<div class="cal-line"><b>${dateOf(e.day)}${lastDay(e) > e.day ? `-${dateOf(lastDay(e))}` : ''}</b><i class="cal-dot ${classes(s, e).replace(' on', '')}"></i>${escapeHtml(shortName(e))}<em>${resultText(s, e) || (e.in ? 'signed up' : '')}</em></div>`).join('') || `<p>${NOTHING}</p>`}
-    <div class="cal-key">${[['points in', 'Ranking points'], ['open in', 'Money'], ['road in', 'Road cup'], ['in', 'Signed up'], ['', 'Open to you']].map(([cls, says]) => `<span><i class="cal-dot ${cls}"></i>${says}</span>`).join('')}</div>`;
+    <div class="cal-key">${[['points in', 'Ranking points'], ['open in', 'Money'], ['road in', 'Road cup'], ['call in', 'Challenge'], ['in', 'Signed up'], ['', 'Open to you']].map(([cls, says]) => `<span><i class="cal-dot ${cls}"></i>${says}</span>`).join('')}</div>`;
 }
 const NOTHING = 'Nothing on. The season ends in November.';
 
@@ -130,41 +140,51 @@ function trackMap(id) {
 }
 
 function eventHtml(c) {
-  const s = c.season, event = view.event;
+  const s = c.season, event = view.event, duel = event?.duel;
   if (!event) return `<div class="cal-name">${MONTHS[view.month].name}</div><p>${NOTHING}</p>`;
   const { cup, points, prize, tracks } = eventInfo(event), over = s.calendar.indexOf(event) < s.at, result = resultText(s, event);
-  const maps = [...new Set(tracks)], head = `<div class="cal-when">${whenText(s, event)}</div><div class="cal-name">${escapeHtml(eventInfo(event).special || cup || event.track ? eventInfo(event).name : shortName(event))}</div>
-    <p>${escapeHtml(saysOf(event))}</p><div class="cal-maps${maps.length > 4 ? ' many' : ''}">${maps.map((id) => `<div>${trackMap(id)}<span>${escapeHtml(trackDef(id).name.replace(/ (Grounds|Stadium|Oval)$/, ''))}</span></div>`).join('')}</div>`;
-  if (over || event.dns) return `${head}<p class="${event.dns ? 'cost' : ''}">${event.dns ? 'DNS. You signed up and didn\'t turn up.' : result ? `You came ${result}${result.includes('+') ? ' points' : ''}.` : 'It went by without you.'}</p>`;
+  const maps = [...new Set(tracks)], head = `<div class="cal-when">${whenText(s, event)}</div><div class="cal-name">${escapeHtml(duel ? (over || event.in ? eventInfo(event).name : `${racerDef(duel).name} wants a showdown`) : eventInfo(event).special || cup || event.track ? eventInfo(event).name : shortName(event))}</div>
+    <p>${escapeHtml(saysOf(event))}</p>${view.ask ? '' : `<div class="cal-maps${maps.length > 4 ? ' many' : ''}">${maps.map((id) => `<div>${trackMap(id)}<span>${escapeHtml(trackDef(id).name.replace(/ (Grounds|Stadium|Oval)$/, ''))}</span></div>`).join('')}</div>`}`;
+  if (over || event.dns) return `${head}<p class="${event.dns ? 'cost' : ''}">${event.dns ? `DNS. ${duel ? `You didn't turn up, and your ${credits(event.stake)} is gone.` : 'You signed up and didn\'t turn up.'}` : result ? event.how ? `${result}.` : `You came ${result}${result.includes('+') ? ' points' : ''}.` : 'It went by without you.'}</p>`;
   const fee = entryFee(s, event), payer = fee && feePayer(c, event), win = eventPay(s, event).win;
   const pays = [points.length && `${points[0]} points`, credits(prize ? prize[0] : win)].filter(Boolean).join(', ');
-  const facts = [['Win it', pays], ...(prize ? [['Each race', credits(win)]] : []), ['Entry', payer ? `Paid by ${payer}` : fee ? credits(fee) : 'Free']];
+  const facts = duel ? [['You put up', credits(event.stake)], ['Winner takes', credits(2 * event.stake)], ['Up against', standing(s, duel)]] : [['Win it', pays], ...(prize ? [['Each race', credits(win)]] : []), ['Entry', payer ? `Paid by ${payer}` : fee ? credits(fee) : 'Free']];
   const faults = missingSlots(c).length ? ['It has an empty slot.'] : entryFaults(garageSpec(c), eventEntry(s, event)).map((f) => f.text), other = clash(s, event);
   const also = sharing(s, event).filter((e) => e !== other);
-  const enter = `<p class="${faults.length ? 'cost' : 'gain'}">${faults.length ? `Your frame can't enter yet. ${escapeHtml(faults.join(' '))}` : '&#10003; Your frame can enter'}</p>`;
+  const short = duel && !event.in ? stakeTrouble(c, event) : null;
+  const enter = `${duel ? '<p class="even">If neither of you gets home, you both have your money back.</p>' : ''}${short ? `<p class="cost">${escapeHtml(short)}.</p>` : ''}<p class="${faults.length ? 'cost' : 'gain'}">${faults.length ? `Your frame can't enter yet. ${escapeHtml(faults.join(' '))}` : '&#10003; Your frame can enter'}</p>`;
   return `${head}<dl>${facts.map(([label, text]) => `<dt>${label}</dt><dd>${escapeHtml(text)}</dd>`).join('')}</dl>${view.ask ? askHtml(c, event, other) : `${enter}${other ? clashHtml(c, event, other)
     : also.length ? `<p class="even">${escapeHtml(`Also that ${lastDay(event) > event.day ? 'weekend' : 'day'}: ${also.map(shortName).join(', ')}. You can only do one.`)}</p>` : ''}${ownNote(c, event)}`}`;
 }
 
-const feeGone = (c, event) => { const cost = dnsCost(c, event); return cost ? `no points, and you lose the ${credits(cost)} fee` : isOpen(event) ? 'you can\'t go back in' : 'no points, and you can\'t go back in'; };
+/** Where a rival is in the league, against you. */
+function standing(s, id) {
+  const rows = leagueTable(s, leagueOf(s)), at = rows.findIndex((r) => r.id === id), gap = rows[at].points - (s.points[YOU] ?? 0);
+  return `${ordinal(at + 1)} in the league, ${gap ? `${Math.abs(gap)} points ${gap > 0 ? 'ahead of' : 'behind'} you` : 'level with you'}`;
+}
+
+const feeGone = (c, event) => { const cost = dnsCost(c, event); return event.duel ? `your ${credits(cost)} stays with ${racerDef(event.duel).name}` : cost ? `no points, and you lose the ${credits(cost)} fee` : isOpen(event) ? 'you can\'t go back in' : 'no points, and you can\'t go back in'; };
+
+/** An event in the middle of a sentence. */
+const the = (event) => (event.duel ? 'the showdown' : event.invite || event.open ? shortName(event) : `the ${shortName(event)}`);
 
 /** It clashes with one you signed up for: that comes before you choose. */
-const clashHtml = (c, event, other) => `<div class="cal-clash"><b>Clashes with the ${escapeHtml(shortName(other))}.</b> ${canSign(c.season, event)
-  ? `You're signed up for that. ${isLate(c.season, other) ? `Swapping now is a DNS there: ${feeGone(c, other)}.` : 'You can still swap for free.'}` : 'You are in the middle of that.'}</div>`;
+const clashHtml = (c, event, other) => `<div class="cal-clash"><b>Clashes with ${escapeHtml(the(other))}.</b> ${canSign(c.season, event)
+  ? `You're signed up for that. ${isLate(c.season, other) ? `${event.duel ? 'Taking this on' : 'Swapping'} now is a DNS there: ${feeGone(c, other)}.` : 'You can still swap for free.'}` : 'You are in the middle of that.'}</div>`;
 
 /** One you signed up for: until when you can change your mind. */
 const ownNote = (c, event) => (!event.in ? '' : `<p class="even">${c.season.run && event === nextEvent(c.season) ? 'You are in the middle of it.' : isLate(c.season, event) ? `You're signed up. Pulling out now is a DNS: ${feeGone(c, event)}.` : 'You\'re signed up. You can still pull out for free.'}</p>`);
 
 function askHtml(c, event, other) {
   const lost = view.ask === 'swap' ? other : event;
-  return `<div class="cal-ask"><p>${view.ask === 'swap' ? 'Swap' : 'Pull out'} now and the ${escapeHtml(shortName(lost))} is a DNS: ${feeGone(c, lost)}.</p>
-    <button data-do="calyes">${view.ask === 'swap' ? `Race at ${escapeHtml(shortName(event))} instead` : 'Pull out'}</button><button data-do="calno">Keep the ${escapeHtml(shortName(lost))}</button></div>`;
+  return `<div class="cal-ask"><p>${view.ask === 'swap' ? (event.duel ? 'Take it on' : 'Swap') : 'Pull out'} now and ${escapeHtml(the(lost))} is a DNS: ${feeGone(c, lost)}.</p>
+    <button data-do="calyes">${view.ask === 'swap' ? event.duel ? `Take the showdown, for ${credits(event.stake)}` : `Race at ${escapeHtml(shortName(event))} instead` : 'Pull out'}</button><button data-do="calno">Keep ${escapeHtml(the(lost))}</button></div>`;
 }
 
 /* ---------- The page ---------- */
 
-/** Opens it on the event that is next, or on this one. */
-export function openCalendar(c, event = nextEvent(c.season)) {
+/** Opens it on the showdown that waits for an answer, the event that is next, or on this one. */
+export function openCalendar(c, event = openDuel(c.season) ?? nextEvent(c.season)) {
   Object.assign(view, { event, month: monthOf(event.day), year: false, ask: null });
 }
 
@@ -173,6 +193,7 @@ function acts(s) {
   const { event } = view;
   if (view.year) return [{ do: 'calopen', id: String(view.month), label: `Open ${MONTHS[view.month].name}` }];
   if (!event || s.calendar.indexOf(event) < s.at) return [];
+  if (event.duel && canSign(s, event)) return [{ do: 'calsign', label: `Take it on for ${credits(event.stake)}` }, { do: 'calrefuse', label: 'Turn it down' }];
   if (canSign(s, event)) return [{ do: 'calsign', label: clash(s, event) ? 'Swap to this one' : 'Sign up' }];
   if (!event.in) return [];
   const next = event === nextEvent(s);
@@ -195,6 +216,7 @@ export const isCalendar = (panel) => !!panel.querySelector('.cal-page');
 /** After it is drawn: the highlight is on the lit event, the lit month, or the answer that costs nothing. */
 export function settleCalendar(panel) {
   /** @type {any} */ (panel.querySelector('.cal-ask [data-do="calno"]') ?? panel.querySelector('.cal-year .on') ?? panel.querySelector('.cal-event.on') ?? panel.querySelector('.cal-strip .on'))?.focus({ preventScroll: true });
+  panel.querySelector('.cal-ask')?.scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- Getting about in it ---------- */
@@ -255,12 +277,17 @@ export const calendarActions = {
   calyear: () => { view.year = !view.year; view.ask = null; },
   calsign: (c) => {
     const other = clash(c.season, view.event);
-    if (other && isLate(c.season, other)) { view.ask = 'swap'; return null; }
+    if (other && !stakeTrouble(c, view.event) && isLate(c.season, other)) { view.ask = 'swap'; return null; }
     return joinEvent(c, view.event);
   },
   calleave: (c) => {
     if (isLate(c.season, view.event)) { view.ask = 'leave'; return null; }
     return leaveEvent(c, view.event);
+  },
+  calrefuse: (c) => {
+    const { event } = view, on = clash(c.season, event) ?? nextEvent(c.season), result = declineDuel(c, event);
+    if (result.ok) openCalendar(c, on);
+    return result;
   },
   calno: () => { view.ask = null; },
   calyes: (c) => {
