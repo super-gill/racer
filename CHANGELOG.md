@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.105.0] - 2026-12-27
+
+### Added
+- **All 18 road machines to try without a career,** in the frame list of a practice race and of the workshop: each one as it is sold, and again in race trim, with every step done and the parts its best trophy racer has
+
 ## [0.104.1] - 2026-12-27
 
 ### Fixed
