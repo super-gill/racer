@@ -3309,7 +3309,9 @@ function openCourseChecks() {
     }
   }
   check(overlaps === 0, `walls clear of the rest of the course (${overlaps} overlaps)`);
-  check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
+  // A stadium with a grass edge (Plinth Park) is rough beside the course too, but it has no open country and no gates.
+  const country = gates.length > 0;
+  if (country) check(Math.max(...track.edgeN, ...track.edgeP) > 3 * Math.max(...Array.from(courseHi, (h, i) => (h - courseLo[i]) / 2)), 'the open ground is several times wider than the marked course');
 
   /** A pod on a straight bit, at a lateral offset, at speed, flat out for some seconds. */
   const straight = clearStraight();
@@ -3347,9 +3349,11 @@ function openCourseChecks() {
     const events = drainEvents().filter((e) => e.type === 'gate').length;
     return { pod, events };
   };
-  const through = pastGate((gate.lo + gate.hi) / 2), missed = pastGate(gate.hi + 15);
-  check(through.events === 0 && through.pod.penalty === 0, 'through the gate: no penalty');
-  check(missed.events === 1 && missed.pod.penalty > 0 && missed.pod.gatesMissed === 1, `round the gate: missed, engines held back (${missed.pod.penalty.toFixed(1)} s left)`);
+  if (country) {
+    const through = pastGate((gate.lo + gate.hi) / 2), missed = pastGate(gate.hi + 15);
+    check(through.events === 0 && through.pod.penalty === 0, 'through the gate: no penalty');
+    check(missed.events === 1 && missed.pod.penalty > 0 && missed.pod.gatesMissed === 1, `round the gate: missed, engines held back (${missed.pod.penalty.toFixed(1)} s left)`);
+  }
 
   // The ravine shortcut is quicker for good drivers on their racing line.
   for (const s of shortcuts.filter((r) => !r.pit)) {
