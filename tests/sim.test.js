@@ -35,7 +35,7 @@ import { shapeStats } from '../src/shared/shapes.js';
 import { KITS, KITBASHES, PROTOTYPES, FORMULA, hullOf, makerOfBody } from '../src/shared/kitbash.js';
 import { MIX, kindOf, machinesIn } from '../src/shared/machines.js';
 import { applyHumanInput, Levers } from '../src/shared/levers.js';
-import { stickLever, padSteer, rawLevers } from '../src/client/gamepad.js';
+import { stickLever, padSteer, rawLevers, triggerSide, TRIGGER_JOBS } from '../src/client/gamepad.js';
 import { STEER_RATES, steerKind, steerLimit, steerTravel, steerRate, stepSteerRate } from '../src/client/steerRate.js';
 import { PointSteer, pointBalance, KeySteer } from '../src/client/steadySteer.js';
 import { sanitizeInput, packPod, unpackPod } from '../src/shared/netState.js';
@@ -290,6 +290,26 @@ function steeringChecks() {
   for (let l = -1; l <= 1; l += 0.05) for (let r = -1; r <= 1; r += 0.05) {
     const [a, b] = rawLevers(l, r), [c, d] = rawLevers(r, l), [, near] = rawLevers(l, r - 0.001);
     if (Math.abs(a - d) > 1e-9 || Math.abs(b - c) > 1e-9 || Math.abs(Math.max(a, b) - Math.max(l, r)) > 1e-9 || Math.min(a, b) < Math.min(l, r) - 1e-9 || (l > r && Math.abs(near - b) > 0.03)) { errors.push(`raw sticks at ${l.toFixed(2)}, ${r.toFixed(2)} give levers ${a.toFixed(2)}, ${b.toFixed(2)}`); break; }
+  }
+  // Set throttle: with nothing pulled both engines are where the buttons put them. A trigger turns the frame to its side, harder
+  // the further it goes and with no jumps, and never pushes its engine harder than the throttle set.
+  for (const job of Object.keys(TRIGGER_JOBS)) {
+    const pulled = (pull) => {
+      const pod = new Pod({ id: 0, name: 'test', spec: PRESETS['Redline Special'], color: 0, ai: {} }), rest = triggerSide(1, 0, job), side = triggerSide(1, pull, job);
+      for (let t = 0; t < 6; t += FIXED_DT) {
+        const r = t > 4 ? side : rest;
+        stepPodPhysics(pod, applyHumanInput(pod.levers, { ...keys('sticks', 0), leverL: rest.lever, leverR: r.lever, balance: padSteer(rest.lever, r.lever), brakeL: rest.brake, brakeR: r.brake }, FIXED_DT, pod), FIXED_DT);
+      }
+      return pod.angVel * 180 / Math.PI;
+    };
+    const turns = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(pulled);
+    console.log(`  set throttle, ${job}: right trigger half in turns ${turns[5].toFixed(0)} deg/s, all the way ${turns[10].toFixed(0)}`);
+    if (Math.abs(turns[0]) > 0.1 || !(turns[10] > 45)) errors.push(`set throttle, ${job}: turns ${turns[0].toFixed(1)} with nothing pulled, ${turns[10].toFixed(0)} deg/s fully`);
+    for (let i = 1; i < turns.length; i++) if (!(turns[i] - turns[i - 1] > -1.5 && turns[i] - turns[i - 1] < 25)) errors.push(`set throttle, ${job}: from ${i - 1} to ${i} tenths of the trigger goes from ${turns[i - 1].toFixed(0)} to ${turns[i].toFixed(0)} deg/s`);
+    for (const set of [-0.5, 0, 0.4, 1]) for (let pull = 0; pull <= 1; pull += 0.05) {
+      const { lever, brake } = triggerSide(set, pull, job);
+      if (lever > set || lever < -1 || brake < 0 || brake > 1 || (pull === 0 && (lever !== set || brake))) { errors.push(`set throttle, ${job}: at ${set}, ${pull.toFixed(2)} pulled gives lever ${lever}, brake ${brake}`); break; }
+    }
   }
   // One engine's air brake: a turn towards that side with the afterburner still lit and both levers at full, that
   // stops when it is let go. Both at once only slow the pod, and a pod with none fitted doesn't turn.

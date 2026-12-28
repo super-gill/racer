@@ -156,6 +156,8 @@ export const TUNING_DEFAULTS = {
   mouseSelfCentre: 0,      // how fast the wheel drifts back to centre on its own (1 / seconds); 0 = off, it stays where you leave it
   // Controller (client/gamepad.js): this player's own as well
   padDeadZone: 0.1,        // the middle of a stick that counts as idle, as a fraction of its travel
+  padThrottleRate: 1.25,   // set throttle: how fast its buttons move it (idle to full in 0.8 s)
+  padTriggerDead: 0.04,    // the first part of a trigger's pull that does nothing, as a fraction of its travel
   padMatchBand: 0.08,      // steadied: how far apart the two levers can be and still mean straight on
   padCurve: 1.15,          // steadied: above 1, small differences turn more gently and big ones the same
   padIdleTurn: 0.75,       // steadied: the share of full steering with one stick forward and the other in the middle; pulling it back gives the rest
@@ -312,6 +314,8 @@ export const TUNING_META = [
   ['Mouse steering', 'mouseDeadZone', 'Dead zone', 0, 0.5, 0.01],
   ['Mouse steering', 'mouseSelfCentre', 'Self-centre (0 = off)', 0, 3, 0.05],
   ['Controller', 'padDeadZone', 'Stick dead zone', 0, 0.4, 0.01],
+  ['Controller', 'padThrottleRate', 'Set throttle: speed of its buttons', 0.25, 8, 0.25],
+  ['Controller', 'padTriggerDead', 'Trigger dead zone', 0, 0.4, 0.01],
   ['Controller', 'padMatchBand', 'Straight-on band', 0, 0.5, 0.01],
   ['Controller', 'padCurve', 'Steering curve', 1, 3, 0.05],
   ['Controller', 'padIdleTurn', 'Steadied: turn with one stick in the middle', 0.3, 1, 0.05],

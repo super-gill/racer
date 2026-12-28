@@ -1,4 +1,6 @@
 # The game as a website on GitHub Pages. Pull requests build and check it; a merge to main also publishes it.
+# Only main's newest commit is published. Two merges close together build side by side, and the older can finish last.
+# If the newest one's build fails, the site stays as it was until that is fixed or run again.
 # Needs Pages switched on once: the repository's Settings > Pages > Source: GitHub Actions.
 name: Website
 
@@ -14,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.main.outputs.newest }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,12 +30,27 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist/site
+      # An older build stops here, so it never joins the publishing queue, where it could push out a newer one that is waiting.
+      - name: Is this still main's newest commit?
+        id: main
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not published: main has moved on to $head, which publishes itself."
+          fi
 
   publish:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: needs.build.outputs.newest == 'true'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     # One at a time, and never stopped halfway.
@@ -42,5 +61,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Asked again, because main can move on while this waits its turn, and someone can run an old publish again.
+      - name: Is this still main's newest commit?
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not published: main has moved on to $head, which publishes itself."
+          fi
       - id: deployment
+        if: steps.main.outputs.newest == 'true'
         uses: actions/deploy-pages@v5
