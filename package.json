@@ -1,6 +1,6 @@
 {
   "name": "jet-racer-prototype",
-  "version": "0.118.0",
+  "version": "0.120.0",
   "description": "Top-down twin-engine jet racing prototype (working title). Served by a small Node host for LAN play.",
   "license": "MIT",
   "private": true,
@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server/server.js",
     "app": "electron .",
-    "test": "node tests/words.test.js && node tests/split.test.js && node tests/shapes.test.js && node tests/road.test.js && node tests/podium.test.js && node tests/calendar.test.js && node tests/callouts.test.js && node tests/raceday.test.js && node tests/sim.test.js && node tests/lan.test.js",
+    "test": "node tests/words.test.js && node tests/split.test.js && node tests/shapes.test.js && node tests/road.test.js && node tests/podium.test.js && node tests/calendar.test.js && node tests/callouts.test.js && node tests/inbox.test.js && node tests/raceday.test.js && node tests/sim.test.js && node tests/lan.test.js",
     "test:ui": "node tests/ui.test.js",
     "test:app": "node tests/app.test.js",
     "check": "tsc",

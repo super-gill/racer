@@ -1,6 +1,6 @@
 /**
  * The hangar's computer, with everything there is to buy: the makers and a showroom for each, every new machine and every
- * new part on pages of their own, used machines, the junk yard's small ads and your basket. Each page is a list
+ * new part on pages of their own, used machines, the junk yard's small ads and your basket, and before all of those your messages (inboxPage.js). Each page is a list
  * (listPage.js), one for each kind of thing on it. What stands where is in shared/showrooms.js, and what is for sale and
  * what it costs in shared/shops.js, podBays.js and garage.js.
  *
@@ -20,6 +20,7 @@ import { ROOM_GROUPS, ROOM_IDS, machineCategories, roomCategories, roomDef } fro
 import { factorySpec, wreckAd } from '../shared/podBays.js';
 import { newMachine, usedMachine, wreckMachine } from './machineCards.js';
 import { listPage, resetLists } from './listPage.js';
+import { INBOX, inboxPage, newCount } from './inboxPage.js';
 import { partPicture, podPicture } from './partPictures.js';
 import { changeFacts, changeFrom, credits, slotName } from './partCards.js';
 
@@ -36,6 +37,8 @@ const shop = {
 
 /** Opens a page, on one kind of thing or on its first. */
 export function openSite(site, slot = '') { Object.assign(shop, { site, slot }); }
+/** Is this the page that is open? */
+export const isSite = (site) => shop.site === site;
 /** A new career starts with an empty basket. */
 export function resetShops() { Object.assign(shop, { site: ROOMS, slot: '', basket: [] }); resetLists(); }
 
@@ -71,13 +74,15 @@ function kindsOf(career) {
 /** The page that is open, for listPage.js to draw. */
 export function shopPage(career) {
   const n = basketOffers(career).length, kinds = kindsOf(career), kind = kinds.find(([id]) => id === shop.slot)?.[0] ?? kinds[0]?.[0] ?? 'all';
-  const sites = [[ROOMS, 'Makers'], [MACHINE_LIST, 'Machines'], [INDEX, 'Parts'], [USED, 'Used'], [YARD, 'Junk yard'], ...(n || shop.site === BASKET ? [[BASKET, `Basket (${n})`]] : [])];
+  const letters = newCount(career), inbox = shop.site === INBOX ? inboxPage(career) : null;
+  const sites = [[INBOX, `Messages${letters ? ` (${letters})` : ''}`], [ROOMS, 'Makers'], [MACHINE_LIST, 'Machines'], [INDEX, 'Parts'], [USED, 'Used'], [YARD, 'Junk yard'], ...(n || shop.site === BASKET ? [[BASKET, `Basket (${n})`]] : [])];
   const room = isRoom(shop.site) ? roomDef(shop.site) : null;
-  const items = room ? roomItems(career, shop.site, kind) : {
+  const items = inbox ? inbox.items : room ? roomItems(career, shop.site, kind) : {
     [ROOMS]: makerItems, [MACHINE_LIST]: machineItems, [INDEX]: () => offersFor(career, kind).map((o) => partItem(career, o)), [USED]: usedItems, [YARD]: yardItems, [BASKET]: basketItems }[shop.site](career, kind);
   return listPage({
     key: `${shop.site}:${kind}`, title: shopTitle(), look: `site-${shop.site}`, purse: credits(career.credits), items, empty: EMPTY[`${shop.site}:${kind}`] ?? EMPTY[shop.site] ?? '',
     tabs: ['site', sites, room ? ROOMS : shop.site], kinds: ['shopslot', kinds, kind],
+    ...(inbox ?? {}),
     ...(room ? { masthead: { name: room.name, slogan: room.slogan }, back: { do: 'site', id: ROOMS, label: 'All makers' } } : {}),
   });
 }

@@ -83,6 +83,7 @@ let road = false;                        // is it the tent at the track?
 /** What is only there at home, and only on the road. */
 const homeOnly = [], roadOnly = [];
 const groups = {};                       // the places: kind to its group
+let screen = null, mailLight = null, mail = -1, blink = 0;      // the computer's, and how many messages it says there are
 const crates = new THREE.Group();
 let sparePod = null;
 const outline = new THREE.BoxHelper(new THREE.Object3D(), 0xffcf8a);
@@ -348,17 +349,13 @@ function buildPlaces(steel, darkSteel) {
   for (const x of [-1.3, 1.3]) box(0.16, 1.7, 1.3, steel, x, 0.85, 0, t);
   box(2, 1.5, 1.1, std(0xb8ab8c, 0.7, 0), 0, 2.75, -0.15, t);
   box(1.5, 0.1, 0.5, std(0x9d9176, 0.8, 0), 0, 1.88, 0.55, t);
-  const screen = sign(1.6, 1.1, 160);
+  screen = sign(1.6, 1.1, 160);
   screen.mesh.position.set(0, 2.78, 0.42);
-  screen.paint((g, w, h) => {
-    g.fillStyle = '#0d1f16'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#8df0a8'; g.textAlign = 'center';
-    g.font = `700 34px ${STENCIL}`; g.fillText('THE MAKERS', w / 2, 58);
-    g.fillRect(24, 76, w - 48, 3);
-    g.font = `400 22px ${STENCIL}`; g.fillText('showrooms & parts', w / 2, 112);
-    g.fillText(`${ROOM_IDS.length} makers online_`, w / 2, 144);
-  });
   t.add(screen.mesh);
+  mailLight = new THREE.PointLight(0xffb84d, 0, 9, 2);
+  mailLight.position.set(0, 3, 1.6);
+  t.add(mailLight);
+  showMail(0);
 
   // Workbench, front right: trims and paint.
   const w = place('bench');
@@ -490,6 +487,26 @@ function plate(g, w, h, text, back, front) {
   let size = h * 0.72;
   do { g.font = `700 ${size}px ${STENCIL}`; size -= 1; } while (g.measureText(text).width > w * 0.94 && size > 8);
   g.fillText(text, w / 2, h * 0.54);
+}
+
+/** The computer's screen: what it is for, or an envelope on a bright screen that blinks while there are messages. */
+export function showMail(count) {
+  if (!screen || count === mail) return;
+  mail = count;
+  screen.paint((g, w, h) => {
+    g.fillStyle = count ? '#ffb84d' : '#0d1f16'; g.fillRect(0, 0, w, h);
+    g.fillStyle = count ? '#1c130b' : '#8df0a8'; g.textAlign = 'center';
+    g.font = `700 34px ${STENCIL}`; g.fillText(count ? `${count} WAITING` : 'THE MAKERS', w / 2, count ? 162 : 58);
+    if (count) {
+      g.strokeStyle = '#1c130b'; g.lineWidth = 7; g.lineJoin = 'round';
+      g.strokeRect(w / 2 - 66, 26, 132, 88);
+      g.beginPath(); g.moveTo(w / 2 - 66, 26); g.lineTo(w / 2, 78); g.lineTo(w / 2 + 66, 26); g.stroke();
+      return;
+    }
+    g.fillRect(24, 76, w - 48, 3);
+    g.font = `400 22px ${STENCIL}`; g.fillText('showrooms & parts', w / 2, 112);
+    g.fillText(`${ROOM_IDS.length} makers online_`, w / 2, 144);
+  });
 }
 
 /** The credits sign. */
@@ -875,6 +892,12 @@ export function drawHangar(dt) {
     brakesOpen = Math.max(0, brakesOpen - dt * 1.6);
     for (const e of pod.engines) for (const hinge of e.airBrakes) hinge.rotation.z = -brakesOpen * PodFactory.AIR_BRAKE_SWING;
     for (const e of pod.engines) e.vents?.set(brakesOpen, 0);
+  }
+  if (screen) {
+    blink = mail ? (blink + dt) % 1.2 : 0;
+    const on = blink < 0.8;
+    screen.mesh.material.color.setScalar(on ? 1 : 0.35);
+    mailLight.intensity = mail && on ? 30 : 0;
   }
   renderer.render(scene, camera);
 }
