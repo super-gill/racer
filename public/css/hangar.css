@@ -56,17 +56,6 @@
 .card-part.slim .part-name { flex: 1 1 100%; }
 .card-part.slim .cond { flex: 1; }
 #hangar .card-part.slim button { margin: 0; }
-#hangar .track-row { margin-top: 6px; }
-#hangar .tags { color: var(--hud-fg); opacity: 0.8; }
-#hangar .times { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
-#hangar .times td { padding: 3px 0; color: var(--hud-dim); }
-#hangar .times td:last-child { text-align: right; color: #fff2dc; }
-
-/* Workbench rows. */
-.bench-row { display: grid; grid-template-columns: 1fr 130px 44px; gap: 8px; align-items: center; margin: 5px 0; }
-.bench-row input, .bench-row select { width: 130px; box-sizing: border-box; background: #2a1d12; color: #fff2dc; border: 1px solid var(--hud-line); font-family: var(--mono); font-size: 12px; accent-color: #ffb347; }
-.bench-row input[type=color] { height: 24px; padding: 0; }
-.bench-row .val { text-align: right; color: #fff2dc; }
 
 /* The engine bench (client/engineBench.js) fills the screen: three columns, one per piece, each drawn in 3D in its .bench-spot. */
 #hangar[data-panel="build"] :is(#hangar-stats, #hangar-bar) { display: none; }
@@ -157,34 +146,13 @@
 
 /* Along the bottom: credits, the pod's state, repairs and the way out. */
 #hangar-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: linear-gradient(transparent, rgba(10, 6, 3, 0.85) 45%); pointer-events: auto; }
-#hangar[data-panel]:not([data-panel=""]) #hangar-bar { left: 370px; }
 #hangar-bar .purse { color: #fff2dc; font-size: 20px; white-space: nowrap; }
 #hangar-bar .sub { flex: 1; }
-#hangar[data-panel]:not([data-panel=""]) #hangar-bar .sub { visibility: hidden; height: 0; }
 #hangar-bar button { padding: 8px 14px; font-size: 12px; white-space: nowrap; }
 
-/* The season board: the league table, the ranking and the titles. */
-#hangar .league { width: 100%; border-collapse: collapse; margin: 8px 0; line-height: 1.35; }
-#hangar .league td { padding: 3px 6px 3px 0; color: #e8d9c0; vertical-align: top; }
-#hangar .league td:first-child { width: 2.6em; color: var(--hud-dim); }
-#hangar .league td:last-child { text-align: right; white-space: nowrap; }
-#hangar .league .me td { color: var(--hud-fg); background: rgba(255, 207, 138, 0.1); }
-#hangar .league .up td:first-child { color: var(--hud-ok); }
-#hangar .league .down td:first-child { color: #ff7a55; }
-#hangar .league .cut td { border-top: 1px dashed var(--hud-line); }
-#hangar .league .head td { padding-top: 12px; color: var(--hud-dim); letter-spacing: 0.1em; text-align: left; }
-#hangar .league.titles td:first-child { width: auto; color: #e8d9c0; }
-#hangar .done { opacity: 0.55; }
-#hangar .worn-title { color: var(--hud-dim); font-size: 10px; }
-#hangar .stay { position: sticky; bottom: -20px; margin: 10px -18px 0; padding: 10px 18px 14px; background: #1c130b; border-top: 1px solid var(--hud-line); }
 #hangar .rating { font-size: 13px; }
 
-/* The computer, the junk yard (client/shopPages.js) and the sponsors board: pages of paper, in the colours of whoever they are from. */
-#hangar[data-panel="sponsors"] #hangar-panel { width: calc(100% - 316px); background: #1c130b; }
-#hangar[data-panel="sponsors"] #hangar-bar { display: none; }
-#hangar .address { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; background: #f4efe4; color: #4a4338; border: 2px inset #b8ab8c; }
-#hangar .address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#hangar .address b { white-space: nowrap; }
+/* The computer and the junk yard (client/shopPages.js): pages of paper, in the colours of whoever they are from. */
 .shop-page { --page: #e9e4d8; --ink: #262019; --soft: #655b4c; --rule: #b3a88f; --paper: #f7f3ea; --brand: #41515f; --on-brand: #ffffff; --hud-dim: var(--soft); --hud-line: var(--rule); --hud-fg: var(--ink);
   background: var(--page); color: var(--ink); min-height: calc(100vh - 134px); box-sizing: border-box; padding: 0 18px 22px; font-family: Verdana, "DejaVu Sans", sans-serif; }
 .shop-page .masthead { margin: 0 -18px 12px; padding: 16px 18px 14px; background: var(--brand); color: var(--on-brand); }
@@ -194,27 +162,21 @@
 .shop-page .notice .buttons { display: flex; gap: 8px; margin-top: 7px; }
 #hangar .shop-page .notice button { padding: 6px 12px; font-size: 12px; }
 #hangar .shop-page h2 { color: var(--ink); font-size: 14px; font-weight: bold; letter-spacing: 0; }
-.shop-page .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
 .shop-page .card-part { position: relative; display: flex; flex-direction: column; margin: 0; background: var(--paper); }
 .shop-page .card-part.slim { flex-direction: row; }
 .shop-page .card-part > .buttons { margin-top: auto; }
 #hangar .shop-page .buttons .sub { display: block; margin-top: 6px; }
 .shop-page .photo { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; background: #d8d2c6; margin-bottom: 8px; border: 1px solid var(--rule); box-sizing: border-box; }
-.shop-page .price { position: absolute; top: 9px; right: 11px; padding: 4px 9px; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: bold; }
 #hangar .shop-page .part-name { color: var(--ink); font-weight: bold; }
 #hangar .shop-page .gain { color: #2c6318; }
 #hangar .shop-page .cost, #hangar .shop-page .cond.bad { color: #a32a10; }
 #hangar .shop-page .cond.worn { color: #8a4b00; }
-.shop-page .seller { white-space: nowrap; font-weight: bold; }
-.shop-page .seller::before { content: '- '; }
-.shop-page .have { margin-top: 4px; font-style: italic; }
-.shop-page .notice, .shop-page .bill ~ .about { margin: 10px 0; padding: 7px 10px; background: #fff3c4; color: #4a3500; border: 1px solid #c9a227; }
 #hangar .shop-page button { font-family: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); }
 #hangar .shop-page button:hover, #hangar .shop-page button:focus { background: #fff; border-color: var(--brand); }
 #hangar .shop-page button:focus { outline: 2px solid var(--brand); }
 #hangar .shop-page button.on, #hangar .shop-page button.buy { background: var(--brand); color: var(--on-brand); }
 #hangar .shop-page > button { padding: 9px 16px; margin-top: 12px; }
-/* A list and the lit thing on it (client/listPage.js): the computer, the junk yard and your frames. It fills the screen. */
+/* A list and the lit thing on it (client/listPage.js): every panel but the calendar. It fills the screen. */
 #hangar:has(.list-page, .cal-page) #hangar-panel { width: 100%; padding: 0; border: 0; overflow: hidden; background: #1c130b; }
 #hangar:has(.list-page, .cal-page) :is(#hangar-bar, #hangar-stats) { display: none; }
 #hangar:has(.list-page.all) #hangar-stats { display: block; top: 132px; right: 16px; background: #1c130b; max-height: calc(100% - 206px); }
@@ -306,6 +268,47 @@
   #hangar:has(.list-page.all) .list-columns { padding-right: 300px; }
 }
 
+/* The hangar's own pages, dark like the calendar: everything but the shops. */
+.site-hangar { --page: #211710; --ink: #fff2dc; --soft: #c9ab80; --rule: #4a3722; --paper: #2f2116; --brand: #ffcf8a; --on-brand: #1c130b; }
+#hangar .site-hangar .gain { color: var(--hud-ok); }
+#hangar .site-hangar .cost { color: #ff9a7a; }
+#hangar .site-hangar button:is(:hover, :focus) { background: var(--paper); }
+#hangar .site-hangar .list-row.on small { color: #655b4c; }
+#hangar .site-hangar .list-row.on .gain { color: #2c6318; }
+#hangar .site-hangar .list-row.on .cost { color: #a32a10; }
+.site-hangar .notice { background: #3a2817; color: #ffe2b0; border-color: #7a5a2c; }
+
+/* A setting: its value between two arrows, and the control that sets it on the right. */
+.list-row .set { display: flex; justify-content: flex-end; align-items: center; gap: 12px; min-width: 190px; }
+.list-row .set i { font-style: normal; color: var(--soft); }
+.list-row.on .set i { color: #b0620a; }
+.list-row .value { min-width: 104px; text-align: center; }
+.swatch { display: inline-block; width: 74px; height: 26px; border: 2px solid var(--rule); vertical-align: middle; }
+.lit-card :is(input, select) { width: 100%; height: 40px; margin: 14px 0 4px; box-sizing: border-box; background: #2a1d12; color: #fff2dc; border: 1px solid var(--rule); font: inherit; font-size: 17px; accent-color: #ffb347; }
+
+/* Track maps and stickers where a photo would be. */
+.photo.maps { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; background: #140d07; }
+.photo.maps .track-map { flex: 1 1 22%; min-width: 0; min-height: 0; max-height: 100%; }
+.track-map :is(polyline, polygon) { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.track-map .road { stroke: #5b4630; stroke-width: 8px; } .track-map .middle { stroke: #fff2dc; stroke-width: 2.5px; }
+.photo.sticker-shot { display: flex; align-items: center; justify-content: center; }
+.sticker-shot .sticker { max-width: 80%; height: 76%; object-fit: contain; }
+
+/* The room beside a list: the frame you paint, the crew, the place to go. What is lit is written over the bottom of it. */
+#hangar:has(.over-room) #hangar-panel { background: none; pointer-events: none; }
+.over-room > * { pointer-events: auto; }
+.over-room :is(.list-top, .list-foot) { background: #1c130b; }
+.over-room .list-body { background: none; pointer-events: none; }
+.over-room .list-rows { background: var(--page); pointer-events: auto; }
+/* Every place at once, without scrolling: its lines close up on a small screen. */
+.list-page[data-key="goto"] .list-rows { display: flex; flex-direction: column; }
+#hangar .list-page[data-key="goto"] .list-row { flex: 0 1 auto; min-height: 34px; }
+/* A page for every part is a long row of them. */
+@media (max-width: 1450px) { #hangar .list-top .menu-tabs:has(button:nth-child(9)) button { padding: 0 9px; font-size: 15px; } }
+@media (max-width: 1250px) { #hangar .list-top .menu-tabs:has(button:nth-child(9)) button { padding: 0 6px; font-size: 13px; } }
+.over-room .list-lit { display: flex; align-items: flex-end; }
+.over-room .lit-card { height: auto; max-height: 100%; width: 100%; padding: 14px 20px 18px; background: rgba(24, 16, 10, 0.9); pointer-events: auto; }
+
 /* Each shop's own look. */
 .site-garrison { --page: #cfcdb4; --paper: #e2e0ca; --rule: #8e8f6c; --soft: #535436; --brand: #4a5230; }
 .site-garrison .masthead { border-bottom: 4px double #cfcdb4; }
@@ -350,40 +353,12 @@
 .site-team { --page: #e2dccf; --paper: #f4efe4; --rule: #9a8f79; --soft: #5b513d; --brand: #5a2f6b; --on-brand: #ffd9a0; }
 .site-team .masthead .name { font-family: "Courier New", monospace; }
 
-/* The sponsors board (client/sponsorPage.js): the makers' letters in their own colours, then the small sponsors' stickers. */
-.site-board { --page: #cdb48c; --paper: #f7f0e0; --rule: #9c8358; --soft: #5c4a2e; --brand: #3a2413; --on-brand: #ffcf8a; padding-top: 4px; }
-.letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; align-items: start; }
-.letter { --hud-dim: var(--soft); --hud-line: var(--rule); background: var(--page); padding: 0 14px 14px; box-shadow: 0 2px 6px rgba(40, 25, 8, 0.45); }
-.letter > .masthead { margin: 0 -14px 10px; padding: 10px 14px; text-align: left; }
-.shop-page .letter > .masthead .name { font-size: 21px; }
-.letter .card-part { margin-bottom: 10px; }
-#hangar .site-board .card-part button { align-self: flex-start; }
-.site-board .against { color: var(--ink) !important; }
-.specials { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; font-size: 11px; max-width: 460px; }
-.specials .photo { margin-bottom: 4px; }
-.site-board .sticker { width: 150px; transform: rotate(-1.5deg); margin: 2px 0 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
-.site-board .goods .card-part:nth-child(even) .sticker { transform: rotate(2deg); }
-.site-board .pays { margin-top: 6px; }
-.site-board .goods + .about { margin-top: 12px; }
-#hangar .site-board .buttons { margin-top: auto; padding-top: 6px; }
-#hangar .site-board .card-part.picked { outline: 3px solid var(--brand); }
-
-/* To enter: a yes or no for your pod, and a tick or a cross for each rule. */
-#hangar .event-name { color: #fff2dc; font-size: 20px; margin: 2px 0 6px; }
-#hangar .entry { margin: 14px 0 12px; padding: 10px 12px 11px; border: 1px solid var(--hud-ok); background: rgba(159, 220, 106, 0.07); }
-#hangar .entry.no { border-color: #ff7a55; background: rgba(255, 122, 85, 0.09); }
-#hangar .entry .verdict { font-size: 15px; margin-bottom: 7px; color: var(--hud-ok); }
-#hangar .entry.no .verdict { color: #ff7a55; }
-#hangar .check { display: flex; gap: 9px; margin-top: 5px; line-height: 1.4; }
-#hangar .check b { width: 1em; }
-#hangar .check span { color: #fff2dc; }
-#hangar .check i { display: block; font-style: normal; color: var(--hud-dim); }
-
 /* The tour (client/hangarTour.js), over the bar at the bottom, clear of an open panel and the stats. */
 #hangar-tour { position: absolute; bottom: 74px; --w: min(460px, 45vw); width: var(--w); left: min(50% - var(--w) / 2, 100% - 316px - var(--w)); pointer-events: auto; z-index: 2; }
 /* While it is about the pod, up over the shelves: the pod's name tags are lower down. */
 #hangar-tour.high { bottom: auto; top: 12%; }
-#hangar:has(#hangar-panel.show) #hangar-tour { left: 386px; right: 320px; width: auto; max-width: 460px; }
+/* Over a page it stands on the picture at the right, clear of the list and of what the lit line says. */
+#hangar:has(#hangar-panel.show) #hangar-tour { top: 84px; bottom: auto; left: 46%; right: 32px; width: auto; background: #1c130b; }
 #hangar #hangar-tour h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: 0; color: var(--hud-fg); }
 #hangar #hangar-tour button { margin: 2px 8px 0 0; padding: 8px 18px; font-size: 14px; }
 
@@ -445,15 +420,14 @@
 .cal-maps > div { flex: 1; min-width: 0; padding-bottom: 7px; background: #140d07; border: 1px solid var(--hud-line); text-align: center; font-size: 13px; }
 .cal-maps span { display: block; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-maps svg { display: block; width: 100%; height: min(130px, 15vh); }
-.cal-maps :is(polyline, polygon) { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.cal-maps .road { stroke: #5b4630; stroke-width: 8px; } .cal-maps .middle { stroke: #fff2dc; stroke-width: 2.5px; }
 .cal-side dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 22px; margin: 14px 0; }
 .cal-side dt { color: var(--hud-dim); } .cal-side dd { margin: 0; color: #fff2dc; }
 .cal-clash { margin-top: 14px; padding: 11px 14px; border: 2px solid #ff7a55; }
 .cal-clash b { color: #ff9a7a; font-weight: normal; }
 #hangar .cal-ask button { display: block; width: 100%; margin-top: 9px; padding: 13px 16px; font-size: 16px; text-align: left; }
 #hangar .cal-ask button:focus { outline: 3px solid #fff2dc; }
-.cal-ask p { color: #ff9a7a; }
+.cal-ask p:not(.even) { color: #ff9a7a; }
+.cal-ask ul { margin: 8px 0; padding-left: 20px; } .cal-ask .cost { color: #ff9a7a; }
 .cal-year { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 18px; }
 #hangar .cal-year button { display: flex; flex-direction: column; min-height: 0; padding: 7px 11px; overflow: hidden; background: none; border: 1px solid var(--hud-line); color: #e8d9c0; text-align: left; }
 #hangar .cal-year button.on { outline: 4px solid #fff2dc; outline-offset: 0; background: #2a1c10; }

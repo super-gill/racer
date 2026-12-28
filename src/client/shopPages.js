@@ -21,7 +21,7 @@ import { factorySpec, wreckAd } from '../shared/podBays.js';
 import { newMachine, usedMachine, wreckMachine } from './machineCards.js';
 import { listPage, resetLists } from './listPage.js';
 import { partPicture, podPicture } from './partPictures.js';
-import { changeFrom, credits, slotName } from './partCards.js';
+import { changeFacts, changeFrom, credits, slotName } from './partCards.js';
 
 /** @typedef {import('./listPage.js').Item} Item
  *  @typedef {import('./listPage.js').Fact} Fact */
@@ -116,17 +116,6 @@ const yardItems = (career, kind) => (kind === 'yours' ? toSell(career).map((it) 
   : career.shop.stock.map((o) => ({ ...partItem(career, o), group: `The yard checks every part itself. New ads in ${races(career.shop.racesLeft)}` })));
 
 /* ---------- Parts ---------- */
-
-/**
- * What a part would do to your frame: its rating, and the best and worst of the rest, or all of it.
- * @param {ReturnType<typeof compareBuilds>} change @param {boolean} all @returns {Fact[]}
- */
-function changeFacts({ better, worse, rating }, all) {
-  const [was, is] = rating;
-  const some = (rows) => rows.slice(0, all ? rows.length : 2).map((r) => r.text).join(', ');
-  return [['Frame rating', was === is ? `${is}, the same` : `${was} to ${is}`, is > was ? 'gain' : is < was ? 'cost' : undefined],
-    ...(better.length ? [/** @type {Fact} */ (['Better', some(better), 'gain'])] : []), ...(worse.length ? [/** @type {Fact} */ (['Worse', some(worse), 'cost'])] : [])];
-}
 
 /** Warnings if a build would be over your league's limit with its parts as new, or these slots' parts break your next event's rule. */
 export function entryWarnings(career, spec, slots) {

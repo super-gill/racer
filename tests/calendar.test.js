@@ -4,7 +4,7 @@
  */
 import { MONTHS, NOTICE, monthOf, dateOf, weekday, lastDay, meets, nextEvent, clash, sharing, canSign, isLate } from '../src/shared/calendar.js';
 import { LEAGUES, YOU, newSeason, sanitizeSeason, isOpen, entryFee, leagueOf } from '../src/shared/season.js';
-import { newCareer, sanitizeCareer, joinEvent, leaveEvent, joinSpecial, dnsCost, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, packPart, packedItems } from '../src/shared/career.js';
+import { newCareer, sanitizeCareer, joinEvent, leaveEvent, joinSpecial, dnsCost, enterEvent, scoreLeagueRace, settleRace, skipLeagueEvent, goesBy, goToEvent, packPart, packedItems } from '../src/shared/career.js';
 import { addItem } from '../src/shared/garage.js';
 import { buyFactory } from '../src/shared/podBays.js';
 import { seededRandom } from '../src/shared/utils.js';
@@ -44,6 +44,19 @@ for (const [league, { name }] of LEAGUES.entries()) for (let i = 0; i < 80; i++)
   check(cal.every((e) => sharing(s, e).every((x) => !e.open || x.open !== e.open)), `${name}: the same open race twice in a day`);
   const months = MONTHS.slice(0, monthOf(closing.day) + 1).map((_, m) => cal.filter((e) => monthOf(e.day) === m || monthOf(lastDay(e)) === m).length);
   check(months.every((k, m) => k >= (m === months.length - 1 ? 1 : 2)), `${name}: a thin month (${months})`);
+}
+
+/* ---------- Going to one further on ---------- */
+
+{
+  const c = careerIn(1), s = c.season;
+  s.calendar = [{ track: 'flats', day: 100, in: true, signed: 20 }, { open: 'mesa', duel: s.leagues[1].find((id) => id !== YOU), stake: 100, day: 100 }, { open: 'foundry', day: 107, in: true, signed: 20 }, { open: 'desert', day: 114 }, { open: 'flats', day: 121, in: true, signed: 20 }, { open: 'mesa', day: 121 }, { cup: 'canyon-cup', day: 321 }];
+  Object.assign(s, { at: 0, results: [], day: 97 });
+  const there = s.calendar[4], had = c.credits, by = goesBy(c, there);
+  check(by.map((e) => e.how).join() === 'dns,offer,free,missed' && by[0].cost === 50, `what goes by: ${by.map((e) => `${e.how} ${e.cost}`)}`);
+  check(c.credits === had && nextEvent(s) === s.calendar[0], 'looking at what goes by changes something');
+  check(goToEvent(c, there).ok && nextEvent(s) === there && c.credits === had - 50 && s.calendar[0].dns && !s.calendar[2].in && !s.calendar[2].dns, 'going to a later event does not pull out of the ones before');
+  check(!goesBy(c, s.calendar[0]).length && !goToEvent(c, s.calendar[3]).ok, 'going to one you are not signed up for');
 }
 
 /* ---------- Signing up ---------- */
@@ -109,7 +122,10 @@ for (let league = 0; league < LEAGUES.length; league++) {
 }
 {
   // Letting an event you signed up for go by, with others before it: you are out of it, and no time has passed.
-  const c = careerIn(2), s = c.season, later = s.calendar.find((e) => e.cup);
+  // A year may open with a race that is alone on its day, which is no use for the second half of this.
+  let c = careerIn(2);
+  while (c.season.calendar[0].day !== c.season.calendar[1].day) c = careerIn(2);
+  const s = c.season, later = s.calendar.find((e) => e.cup);
   joinEvent(c, later);
   check(skipLeagueEvent(c) === null && s.at === 0 && !later.in && !later.dns, 'pulling out of a later event moved the calendar');
   // One of two on a day: the other can still be raced.

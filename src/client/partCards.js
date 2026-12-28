@@ -39,3 +39,14 @@ export function changeFrom(career, item, slot = item.slot) {
   const empty = career.fitted[slot] === null;
   return compareBuilds(empty ? specWith(career, slot, { part: BASE_PARTS[slot], cond: 1 }) : garageSpec(career), specWith(career, slot, item));
 }
+
+/**
+ * What a part would do to your frame: its rating, and the best and worst of the rest, or all of it.
+ * @param {ReturnType<typeof compareBuilds>} change @param {boolean} [all] @returns {import('./listPage.js').Fact[]}
+ */
+export function changeFacts({ better, worse, rating }, all = false) {
+  const [was, is] = rating;
+  const some = (rows) => rows.slice(0, all ? rows.length : 2).map((r) => r.text).join(', ');
+  return [['Frame rating', was === is ? `${is}, the same` : `${was} to ${is}`, is > was ? 'gain' : is < was ? 'cost' : undefined],
+    ...(better.length ? [/** @type {import('./listPage.js').Fact} */ (['Better', some(better), 'gain'])] : []), ...(worse.length ? [/** @type {import('./listPage.js').Fact} */ (['Worse', some(worse), 'cost'])] : [])];
+}
