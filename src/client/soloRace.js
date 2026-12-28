@@ -13,6 +13,7 @@ import { trackDef, SCHOOL_TRACK } from '../shared/tracks.js';
 import { clearGroundMarks } from './effects.js';
 import { snapCamera } from './camera.js';
 import { takePressed, resetSystems } from './input.js';
+import { showKeys } from './gamepad.js';
 import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
@@ -28,10 +29,13 @@ import { startTape } from './replay.js';
 import { $, focused, showLines } from './dom.js';
 import { showSettings } from './settingsPanel.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
+import { celebrate } from './celebration.js';
+import { raceOccasion, seriesOccasion, prizeOccasion, seasonOccasion } from '../shared/occasions.js';
+import { garageSpec } from '../shared/garage.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
 import {
   nextCupPod, settleAbandoned, settleSeasonRace, scoreSeason, tableRows, eventLines, seasonTitles,
-  eventDrivers,
+  eventDrivers, podiumOrder,
 } from './careerRace.js';
 
 /**
@@ -75,9 +79,8 @@ function refreshCareerPod() {
 export function startRace({ ask = !client.lesson } = {}) {
   $('title-screen').classList.remove('show');
   $('standings-screen').classList.remove('show');
-  $('results-prompt').textContent = client.lesson ? 'Enter: on to your hangar   R: race again' : client.challenge ? 'Enter: back to the hangar' : openRace() ? 'Enter: back to the hangar' : client.tournament ? 'Press Enter for the standings' : careerPod() ? 'Enter: back to the hangar   R: again' : 'Press Enter or R to race again';
   $('mode-keys').innerHTML = client.tournament || client.challenge ? 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B]' : 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';
-  $('pause-quit').textContent = client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu';
+  showKeys($('pause-quit'), client.lesson === 'flight' ? 'Q: leave the lesson   R: start it again' : client.challenge ? 'Q: give up, back to the hangar' : client.season ? 'Q: retire from this race, back to the hangar' : client.tournament ? `Q: quit the ${client.tournament.name}` : careerPod() ? 'Q: back to the hangar' : 'Q: main menu');
   restart();
   if (!ask) { beginRace(); return; }
   client.screen = 'ready';
@@ -96,6 +99,61 @@ export function beginRace() {
   focused()?.blur();
   client.screen = 'race';
   snapCamera();
+}
+
+/** What the results say comes next. It goes by how you did, so it is written as they come up. */
+function resultsPrompt() {
+  const { lesson, challenge, tournament } = client, again = '   R: race again', free = !careerPod() && !challenge && !tournament;
+  const next = lesson ? 'on to your hangar' : challenge || openRace() ? 'back to the hangar' : tournament ? 'the standings' : careerPod() ? 'back to the hangar' : 'race again';
+  if (seriesEnds()) return 'Enter: the podium';
+  if (raceToShow()) return `Enter: the podium   Esc: ${free ? 'main menu' : next}`;
+  if (free && !lesson) return 'Enter: race again   Esc: main menu';
+  return `Enter: ${next}${challenge || tournament ? '' : again}`;
+}
+
+/** The race is over for you: the results. */
+export function showResults() {
+  showKeys($('results-prompt'), resultsPrompt());
+  $('results-screen').classList.add('show');
+}
+
+/* ---------- The podium ---------- */
+
+/** The last race of a series: the podium after it is for the whole of it. */
+const seriesEnds = () => client.tournament?.tracks.length > 1 && client.tournament.round === client.tournament.tracks.length - 1;
+/** This race's podium, if you are on it. Nobody can pass you once you are over the line, so it holds before the rest are home, but for who else is there. */
+const raceToShow = () => (client.test || seriesEnds() ? null : client.challenge ? wonChallenge() : raceOccasion(podiumOrder(standings()), trackInfo.name));
+const wonChallenge = () => {
+  const guest = pods.find((pod) => pod.ai.guest);
+  return client.localPod.finished && standings()[0] === client.localPod ? prizeOccasion(LEGENDS[client.challenge].name, guest.ai.id) : null;
+};
+/** The machines of this race, by whose they are. */
+const machineOf = () => {
+  const specs = new Map(podiumOrder(standings()).map(({ key, spec }) => [key, spec]));
+  return (key) => specs.get(key);
+};
+
+/** Enter on the results of a single race: past the podium, if you are on it, to wherever that goes. */
+export function leaveResults(then) {
+  if (!raceToShow()) { then(); return; }
+  finishField(FINISH_FIELD_LIMIT);                 // to see who else is
+  drainEvents();
+  const show = raceToShow(), spec = machineOf();
+  putResultsAway();
+  celebrate([show], spec, () => { client.screen = 'race'; then(); });     // still in the race, if it is to be flown again
+}
+
+function putResultsAway() {
+  $('results-screen').classList.remove('show');
+  client.resultsTimer = 0;
+}
+
+/** From the hangar: a season ended there, with its last event skipped. */
+export function celebrateSeason(season) {
+  const show = seasonOccasion(season);
+  if (!show) return;
+  leaveHangar();
+  celebrate([show], () => garageSpec(loadCareer()), () => { client.screen = 'hangar'; enterHangar('season'); });
 }
 
 /** Is this an open race of the season: no points, and so no table to show after it? */
@@ -164,18 +222,19 @@ export function startTournamentRace() {
 /**
  * After the results: race the rest of the field to the line, score it and show the standings.
  * Nothing more happens in this race, so the field doesn't need drawing on the way.
+ * podium: false goes past the podium of a single race. The end of a championship or a season always has its own.
  */
-export function scoreTournamentRace() {
+export function scoreTournamentRace({ podium = true } = {}) {
   if (client.scored) { leaveRace(); return; }      // it was settled when the page was put away
   finishField(FINISH_FIELD_LIMIT);
   drainEvents();
+  const race = podium ? raceToShow() : null, last = seriesEnds(), spec = machineOf();
   let done = null;
   if (client.season) done = scoreSeason(standings());
   else scoreRace(client.tournament, tableRows(standings()));
-  if (openRace()) { leaveRace(); return; }
-  $('results-screen').classList.remove('show');
-  client.resultsTimer = 0;
-  showStandings(standingsView(client.tournament), done ? eventLines(done) : []);
+  const view = standingsView(client.tournament), then = openRace() ? leaveRace : () => showStandings(view, done ? eventLines(done) : []);
+  putResultsAway();
+  celebrate([race, last ? seriesOccasion(view, SOLO_KEY) : null, seasonOccasion(done?.season)], spec, then);
 }
 
 /** lines: what a season event brought you, once it is over. */
@@ -184,15 +243,15 @@ function showStandings(view, lines = []) {
   $('standings-title').textContent = view.name;
   $('standings-summary').textContent = standingsSummary(view);
   $('standings-table').innerHTML = standingsTableHtml(view, SOLO_KEY, seasonTitles());
-  $('standings-prompt').textContent = view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : client.season ? 'Enter: to the road garage' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`;
+  showKeys($('standings-prompt'), view.over ? `Enter: back to the ${careerPod() ? 'hangar' : 'title screen'}` : client.season ? 'Enter: to the road garage' : `Enter: race ${view.round + 1} of ${view.tracks.length}, ${view.tracks[view.round].name}`);
   showLines($('standings-pay'), lines);
   $('standings-screen').classList.add('show');
 }
 
-/** Puts away a solo race or tournament, finished or quit. */
+/** Puts away a solo race or tournament, finished or quit. Returns the season that quitting it ended, if it did. */
 function closeRace() {
   settleAbandoned();
-  settleSeasonRace();
+  const ended = settleSeasonRace()?.season;
   putLessonAway();
   client.lesson = null;
   client.tournament = null;
@@ -202,6 +261,7 @@ function closeRace() {
   client.paused = false;
   client.resultsTimer = 0;
   for (const id of ['standings-screen', 'ready-screen', 'pause-screen', 'results-screen']) $(id).classList.remove('show');
+  return ended;
 }
 
 /** After a solo race, finished or quit: a career goes back to its hangar, practice to the main menu. */
@@ -210,10 +270,11 @@ export function leaveRace() { if (careerPod()) goHangar(); else backToMenu(); }
 /** To the hangar, from the main menu or a career race. */
 export function goHangar() {
   const from = client.season ? 'season' : client.challenge ? 'pods' : null;   // back to where the race was picked
-  closeRace();
+  const ended = closeRace();
   client.screen = 'hangar';
   $('title-screen').classList.remove('show');
   enterHangar(from);
+  celebrateSeason(ended);
 }
 
 /** A test run, in your own pod or the loaner. Away from home it pays for the visit; running it again there is free. */
@@ -252,6 +313,7 @@ export function backToMenu() {
   client.drivers = null;
   leaveHangar();
   client.screen = 'title';
+  document.documentElement.classList.remove('solo-start');      // a page opened straight into a race hides the menu
   $('title-screen').classList.add('show');
   showPage('home');
   $('mode-keys').innerHTML = 'Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]';

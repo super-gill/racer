@@ -246,7 +246,7 @@ A trial. No stick steers: each hand runs one engine, and the frame turns by the 
 
 **Vents by hand** (all by hand): shut, an engine only gets hotter (a hot engine pushes harder): from cold, flat out, it flames out after about 23 s, and from half heat on the afterburner after under 4 s, against about 6 s with the vents held open. There is no thermostat behind you, so listen for the overheat alarm. With this layout picked, the choice of automatic vents is on the Settings page too, and is saved.
 
-In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Cross carries on, Square leaves the race, Triangle restarts and the d-pad moves round the settings. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
+In every layout: d-pad up / down is the heat target (for automatic vents), left / right the fuel map, Create recovers, and Options or the touchpad pauses, which is where the layout can be changed (in a LAN race, which can't pause, the touchpad goes to the next layout). When paused, Cross or Circle carries on, Square leaves the race, Triangle restarts and the d-pad moves round the settings. On the setup page before a race, Options starts it. In the menus the d-pad or the left stick moves (hold it to keep going), the right stick scrolls, Cross picks and Circle goes back, from the results too. Where a page has more to read than to press, the d-pad scrolls it, and if you scroll away from the lit button, the next press lights one you can see. Left and Right change a slider, a list or a colour, and the hangar you walk about in (section 5.8.1); in the LAN lobby Cross is ready, but picking a frame or track there still needs the mouse or keyboard. If the controller drops out, a solo race pauses.
 
 **How hard a stick turns:** ease one back from full and the turn grows evenly with it, so no part of the travel bites. One stick forward and the other in the middle is a good fast bend, about as hard as an engine's air brake wide open. Pulling it past the middle turns harder, for a hairpin. In degrees a second on the stock frame:
 
@@ -280,12 +280,12 @@ Use Chrome, Edge or the desktop app. Firefox only gives controllers to secure pa
 | I | On the results: watch the replay (section 5.1.4) |
 | T | Show or hide the tuning panel |
 | H | Help |
-| P / Esc | Pause (solo only), with all the settings: the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu |
+| P / Esc | Pause (solo only), with all the settings: the same panel (`settingsPanel.js`) as the Settings page and the setup page that comes up before every race but the tutorial's. A restart goes straight to the grid. Q on the pause screen goes back to the main menu. On the results, Esc goes back to where the race was picked, past the podium |
 | N | Mute all sound (engines and music), also on the main menu |
 | B | Music volume: off, 20% ... 100% (default 60%). Saved in this browser. Also on the main menu's Music button and the workshop's |
 | L | Alarm volume: off, quiet, normal (default), loud. Saved in this browser (section 5.10) |
 | R | Restart race (solo only) |
-| Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: race again |
+| Enter | Menu: press the highlighted button. Lobby: ready / not ready. Solo results: the podium if you are on it (section 5.1.5), then race again |
 | Esc | Menu: back a page |
 
 ### 4.4 Slide catch
@@ -382,7 +382,7 @@ All three follow the race clock, so they are the same for everyone in a LAN race
 - Points for 1st to 6th: 10, 8, 6, 5, 4, 3. A frame that is out of the race (wrecked, out of fuel) scores nothing.
 - Once you have finished or are out, the rest of the field is raced to the line off screen (up to 90 s more) before scoring, so the AI's places are real finishes, not guesses. Anyone still going after that is placed by how far they got.
 - Ties on points go to more wins, then more seconds, and so on, then to the better result in the latest race.
-- Solo: after the results, Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
+- Solo: after the results (and the podium, section 5.1.5), Enter shows the standings, Enter again starts the next race. No restarts in a tournament; quit from the pause screen with Q.
 - In a career championship the final top three also win its prize (half if any race was in the loaner). Damage carries over between the races, and you repair it in the road garage (section 5.8.3). If your frame is destroyed, the rest of the cup is in your spare frame or the loaner, unless you fix everything on your frame first.
 
 ### 5.1.2.1 Sprint
@@ -460,6 +460,17 @@ Every solo race is recorded, from the countdown to when you leave the results (o
 **Ground** is a small camera lying beside the road just where the frame is about to pass, moved on each time it has gone by. Close up through a wide lens the frames look their biggest. With a longer lens it lies further off.
 
 The trackside cameras are placed by the game from the shape of the track, so a new track needs no work. A replay is a recording of what the frames did, not of what the pilots pressed, so it is always exact. Smoke, sparks and the way wreckage tumbles are made up afresh each time. A replay is gone once the next race starts, and the flying lesson and LAN races have none.
+
+### 5.1.5 Podiums and celebrations
+
+| When | What you see |
+|---|---|
+| A race you finish in the top three (practice, career or a cup) | The podium: three pilots, their machines, the winner's trophy |
+| The last race of a championship or cup | The podium of its final standings, wherever you came. Fireworks if you won |
+| The season ends and you go up a league, or win yours | You alone on the stage, under the new league's name, with the most fireworks |
+| You beat a legendary frame | You on the stage with it |
+
+They come between the results and the standings. Enter or Esc (Cross or Circle), or a click, leaves each one, and Esc on the results goes past the podium of a single race. Test runs, LAN races and a season that takes you down have none. Who stands where is worked out in `src/shared/occasions.js` from results that are settled already, `src/client/celebration.js` is the screen, and `src/client/podiumScene.js` draws it, with the ground and sky of the track you are on.
 
 ### 5.2 Engines: afterburning low-bypass jets
 - **Spool:** revs chase the lever. They climb slowly from idle and faster near the top, and fall faster than they rise. Thrust climbs steeply with revs, so the last part of the spool matters most.
@@ -1160,6 +1171,7 @@ racer/
     brands.js             the makers' and small sponsors' names, colours and lettering
     cups.js               the championships and cups: tracks, prizes, entry rules and titles
     entry.js              entry rules: what a frame must meet to be let into a career race
+    occasions.js          what there is to celebrate, and who stands on the podium
     season.js             the career's seasons: leagues, ranking, calendar, what a championship is owed, going up and down, titles
     kitbash.js            frames bolted together from the workshops' pieces: which pieces, where
     kitPieces.js          the same pieces by maker, for machines nobody designed, and the recipes such machines are saved as
@@ -1191,6 +1203,8 @@ racer/
     workshopPad.js        the workshop on a controller
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
+    celebration.js        the podium's screen: what is shown after a race, a championship or a season, and leaving it
+    podiumScene.js        the podium in 3D: machines, pilots, crowd, confetti, fireworks
     replay.js             records each solo race and plays it back: the bar, its keys, stand-ins for the frames
     tracksideCamera.js    the replay's cameras that stand still: trackside and on the ground
     replayLens.js         the lens of the replay's cameras
@@ -1267,6 +1281,7 @@ racer/
     workshop.js           the Free build workshop page
     careerStore.js        keeps the career in the browser; the garage frame and the loaner
   tests/sim.test.js       headless race test
+  tests/podium.test.js    who stands on the podium, and when there is one
   tests/lan.test.js       LAN race room test
   tests/app.test.js       the desktop app
   tests/ui.test.js        the screens in a real browser (section 7.8)

@@ -42,7 +42,7 @@ const savedControlMode = () => {
 export const client = {
   mode: 'solo',              // 'solo' | 'lan'
   controlMode: savedControlMode(), // 'point' (default) | 'mouse' | 'steady' | 'linked' | 'manual' | 'pad', saved in this browser
-  screen: 'title',           // 'title' | 'hangar' | 'ready' (the setup page before a race) | 'race' | 'standings' | 'lobby' (LAN only)
+  screen: 'title',           // 'title' | 'hangar' | 'ready' (the setup page before a race) | 'race' | 'podium' (celebration.js) | 'standings' | 'lobby' (LAN only)
   paused: false,
   resultsTimer: 0,           // counts down to showing results after the local pod finishes or is out
   recoverRequested: false,

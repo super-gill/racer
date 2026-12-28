@@ -5,7 +5,7 @@ import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
 import { systems, pressKey, setControlMode } from './input.js';
-import { pollPad, ignoreHeld, padConnected, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
+import { pollPad, ignoreHeld, padConnected, padInHand, buttonWords, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
 import { waterCapacity } from '../shared/water.js';
 import { FUEL_MAP_NAMES } from '../shared/fuelMap.js';
@@ -14,7 +14,7 @@ import { steerKind, steerRate, steerRateName, stepSteerRate } from './steerRate.
 import { $, focused } from './dom.js';
 import { CONTROL_MODE_NAMES, client, usesMouse } from './state.js';
 import { onFoot } from './hangar.js';
-import { adjust } from './panelNav.js';
+import { adjust, inView } from './panelNav.js';
 import { showSettings, refreshSettings, focusSetting } from './settingsPanel.js';
 
 /** The scheme in use as the race display names it: a controller by its layout. */
@@ -45,7 +45,7 @@ export function systemsKeys(pressed) {
 
 /** The pause screen's line on how to carry on: it depends on the scheme, which can change while it is up. */
 function showPauseKeys() {
-  $('pause-resume').textContent = client.controlMode === 'pad' ? 'Cross: resume   Square: leave the race   Triangle: restart' : usesMouse(client.controlMode) ? 'Click outside this box, P or Esc to resume' : 'Press P or Esc to resume';
+  $('pause-resume').textContent = client.controlMode === 'pad' || padInHand() ? `Cross or Circle: resume${client.tournament || client.challenge || client.lesson ? '' : '   Triangle: restart'}` : usesMouse(client.controlMode) ? 'Click outside this box, P or Esc to resume' : 'Press P or Esc to resume';
 }
 
 /** Pauses the race, with the settings to change, or carries on. With the results up or a replay on there is no race to pause, whatever asks for it. */
@@ -105,6 +105,10 @@ let hadPad = false;
  */
 export function padButtons(dt) {
   const pressed = pollPad();
+  for (const el of document.querySelectorAll('[data-keys]')) {
+    const says = buttonWords(/** @type {HTMLElement} */ (el).dataset.keys);
+    if (el.textContent !== says) el.textContent = says;
+  }
   if (padConnected() !== hadPad) {
     hadPad = padConnected();
     if (hadPad && client.controlMode !== 'pad') toast('Controller found: pick it in the race setup, or on the pause screen');
@@ -121,7 +125,8 @@ export function padButtons(dt) {
   const hangar = client.screen === 'hangar', menu = !client.replay && (client.screen === 'title' || client.screen === 'ready' || client.paused || (hangar && !onFoot()));
   const step = menuStep(menu, dt);
   if (step) pressKey(step);
-  if (menu) scrollMenu(hangar ? $('hangar-panel') : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card'), padSticks().right.y, dt);
+  const page = hangar ? $('hangar-panel') : document.querySelector(client.paused ? '#pause-screen .card' : client.screen === 'ready' ? '#ready-screen .card' : '#title-screen .menu-card');
+  if (menu) scrollMenu(page, padSticks().right.y, dt);
   if (menu) for (const name of [...pressed]) if (isDpad(name)) pressed.delete(name);
   const driving = client.screen === 'race' && !['results-screen', 'help-screen', 'lesson-screen'].some((id) => $(id).classList.contains('show'));
   if (menu || !driving) ignoreHeld();
@@ -130,7 +135,7 @@ export function padButtons(dt) {
   if (client.screen === 'ready' && pressed.has('options')) { pressKey('KeyP'); return; }
   if (!driving) {
     for (const key of hangar ? hangarKeysOf(pressed) : menuKeysOf(pressed)) {
-      if (key === 'Enter' && menu) pickFocused();
+      if (key === 'Enter' && menu) pickFocused(page);
       else pressKey(key);
     }
   } else if (client.paused) for (const key of pauseKeysOf(pressed)) pressKey(key);
@@ -148,10 +153,12 @@ export function padButtons(dt) {
 }
 
 /** Cross on a menu: what Enter does there. A list goes to its next choice, as the browser won't open one for a pad. */
-function pickFocused() {
+function pickFocused(page) {
   const at = focused();
-  if (at?.matches('select')) { adjust(at, 1); at.focus(); }
-  else if (at?.matches('button, a')) at.click();
+  // Nothing lit, or it was scrolled out of sight: show where you are before pressing anything.
+  if (!at?.matches('button, a, select, input') || (page.contains(at) && !inView(page, at))) pressKey('ArrowDown');
+  else if (at?.matches('select')) { adjust(at, 1); at.focus(); }
+  else if (at.matches('button, a')) at.click();
 }
 
 const SCROLL_SPEED = 1100;     // pixels a second with the stick at its end

@@ -14,7 +14,7 @@
  * you packed, the workbench and the two boards (ROAD_PLACES), and nothing else.
  *
  * The career itself is in shared/career.js and garage.js. soloRace.js runs the races: this calls
- * handlers.seasonRace(pod), handlers.testRun(trackId, pod), handlers.challenge(legend) and handlers.leave().
+ * handlers.seasonRace(pod), handlers.testRun(trackId, pod), handlers.challenge(legend), handlers.seasonOver(season) and handlers.leave().
  */
 import { SLOTS, PARTS, TRIMS, describeStats, partStats, startCondition } from '../shared/parts.js';
 import { withShape } from '../shared/shapes.js';
@@ -53,7 +53,7 @@ import { beginTour, nextStop, endTour, onTour, tourLooksAway, light } from './ha
 import { toast } from './hud.js';
 import * as room from './hangarScene.js';
 import { stepWalk } from './hangarWalk.js';
-import { nextStop as nextButton, adjust } from './panelNav.js';
+import { nextStop as nextButton, adjust, inView, moveTo, nearestTo } from './panelNav.js';
 import { padSticks, padInHand } from './gamepad.js';
 import { isDown } from './input.js';
 import { renderer } from './scene.js';
@@ -217,9 +217,7 @@ function refresh(rebuild = false) {
 function changed(result, rebuild) {
   if (result.ok) saveCareer(career);
   toast(result.text);
-  const at = focused()?.dataset?.do;
   refresh(rebuild && result.ok);
-  if (focused() === document.body && at) focusFirst();
 }
 
 /* ---------- Panels ---------- */
@@ -264,6 +262,28 @@ function focusFirst() {
   const panel = $('hangar-panel');
   (panel.querySelector('.picked button:not(:disabled)') ?? panel.querySelector('button.primary:not(:disabled)')
     ?? panel.querySelector('button:not(:disabled):not([data-do="close"])') ?? panel.querySelector('button'))?.focus();
+}
+
+/** The open panel's buttons to move between. A row of choices is one stop: the lit one. @returns {any[]} */
+const panelStops = (at = null) => [...$('hangar-panel').querySelectorAll('button:not(:disabled), input, select')].filter((b) => !b.closest('.setting-row') || b.classList.contains('on') || b === at);
+
+/** Buttons that open another page or take you on to one: the highlight starts at its top, not where the button was. */
+const NEW_PAGE = new Set(['prize', 'joinspecial', 'skipyes']);
+/**
+ * After a button in the panel has done its work: if that took the button away, the highlight goes to the safe answer of
+ * the question it asked, or to whatever is nearest to where it was. Without one Cross does nothing, which feels stuck.
+ */
+function keepPlace({ do: action, id }, was) {
+  const panel = $('hangar-panel');
+  if (!state.open || !state.panel || panel.contains(focused()) || onTour()) return;
+  const safe = panel.querySelector('[data-do="podno"], [data-do="leaveno"]');
+  if (safe) safe.focus();
+  else if (NEW_PAGE.has(action) || (action === 'page' && id === 'next')) { focusFirst(); if (action !== 'page') panel.scrollTop = 0; }
+  else if (action === 'page') /** @type {any} */ (panel.querySelector('.setting-row .on'))?.focus();
+  else {
+    const stops = panelStops().filter((b) => !['close', 'restore'].includes(b.dataset.do));      // never the one that undoes it, for money
+    (nearestTo(stops, was) ?? /** @type {any} */ (panel.querySelector('button')))?.focus();
+  }
 }
 
 function renderPanel() {
@@ -767,6 +787,7 @@ const actions = {
     const { season, deal, open } = done;
     changed({ ok: true, text: [season ? `Season ${season.n} is over: ${ordinal(season.place)} in the ${LEAGUES[season.league].name}` : open ? 'Skipped' : 'Skipped: the league raced without you', ...deal].join('. ').replaceAll('..', '.') });
     $('hangar-panel').scrollTop = 0;
+    if (season) handlers.seasonOver(season);
   },
   sethome: (id) => { setHome(career, id); state.track = null; changed({ ok: true, text: `${trackDef(id).name} is home` }); focusFirst(); },
   tracks: () => { state.choosing = true; renderPanel(); focusFirst(); },
@@ -811,7 +832,10 @@ function fitNow(slot, id, change, text) {
 
 function onClick(e) {
   const button = e.target.closest('[data-do]');
-  if (button && !button.disabled) actions[button.dataset.do]?.(button.dataset.id);
+  if (!button || button.disabled) return;
+  const { ...what } = button.dataset, was = button.getBoundingClientRect(), inPanel = $('hangar-panel').contains(button);
+  actions[what.do]?.(what.id);
+  if (inPanel) keepPlace(what, was);
 }
 
 /* ---------- Tags and the bar along the bottom ---------- */
@@ -947,7 +971,9 @@ export function hangarKeys(pressed) {
   const across = pressed.has('ArrowRight') ? 1 : pressed.has('ArrowLeft') ? -1 : 0;
   const along = across || (pressed.has('ArrowDown') || pressed.has('Tab') ? 1 : pressed.has('ArrowUp') ? -1 : 0);
   if (!along) return;
-  const at = focused(), inRow = at?.closest?.('.setting-row');
+  const at = focused(), inRow = at?.closest?.('.setting-row'), panel = $('hangar-panel');
+  // The page has been scrolled away from the highlight: bring that along before anything else.
+  if (across && !onTour() && panel.contains(at) && !inView(panel, at)) { moveTo(panel, panelStops(at), at, null, 0); return; }
   if (across && $('hangar-panel').contains(at) && adjust(at, across)) { at.focus(); return; }
   if (across && inRow) {
     /** @type {any[]} */
@@ -961,11 +987,11 @@ export function hangarKeys(pressed) {
   }
   // With a panel open the arrows stay in it. On the tour they go round the name tags, left to right.
   const stops = state.panel
-    ? [...$('hangar-panel').querySelectorAll('button:not(:disabled), input, select')].filter((b) => !b.closest('.setting-row') || b.classList.contains('on') || b === at)
+    ? panelStops(at)
     : [...$('hangar-tags').querySelectorAll('.tag:not(.hide)')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
       .concat([...$('hangar-bar').querySelectorAll('button:not(:disabled)')]);
   if (onTour()) stops.unshift(...$('hangar-tour').querySelectorAll('button'));
-  else if (!pressed.has('Tab')) { nextButton(stops, at, across, across ? 0 : along)?.focus(); return; }
+  else if (!pressed.has('Tab')) { moveTo(panel, stops, at, nextButton(stops, at, across, across ? 0 : along), across ? 0 : along); return; }
   const k = stops.indexOf(at);
   stops[k < 0 ? (along > 0 ? 0 : stops.length - 1) : (k + along + stops.length) % stops.length]?.focus();
 }

@@ -11,6 +11,7 @@
  *   careerRace.js  what a race pays and costs the career
  *   lanPlay.js     LAN races, this browser's side
  *   replay.js      the race on tape, and watching it back
+ *   celebration.js  the podium after a race, a championship or a promotion
  *   raceEvents.js  what happened in the race, as effects, sound and messages
  *   flightLesson.js, hangarTour.js  the tutorial: flying, then round the hangar
  *   raceView.js    the scenery and pod models
@@ -48,13 +49,14 @@ import { $ } from './dom.js';
 import { client, usesMouse } from './state.js';
 import { makeRoom } from './podRig.js';
 import { showWorld, buildViews, setFollowed, onResize } from './raceView.js';
-import { startRace, startSeasonEvent, goHangar, startTestRun, startChallenge, backToMenu } from './soloRace.js';
+import { showResults, celebrateSeason, startRace, startSeasonEvent, goHangar, startTestRun, startChallenge, backToMenu } from './soloRace.js';
 import { stepLan } from './lanPlay.js';
 import { handleEvents } from './raceEvents.js';
 import { mouseWanted, updateSteerRate, padButtons, controlName } from './controls.js';
 import { initMainMenu, showLessonPad } from './menuPages.js';
 import { updateLesson, heldOnGrid } from './flightLesson.js';
 import { handleCommands } from './commands.js';
+import { drawCelebration } from './celebration.js';
 import { stepAndRecord, playReplay, replayPaused } from './replay.js';
 
 loadSavedTuning();
@@ -82,6 +84,7 @@ initHangar({
   testRun: (id, pod) => startTestRun(id, pod),
   seasonRace: (pod) => startSeasonEvent(pod),
   challenge: (id) => startChallenge(id),
+  seasonOver: (season) => celebrateSeason(season),
   leave: () => backToMenu(),
 });
 
@@ -137,12 +140,12 @@ function frame(now) {
 
   if (client.resultsTimer > 0 && !client.paused) {
     client.resultsTimer -= dt;
-    if (client.resultsTimer <= 0) $('results-screen').classList.add('show');
+    if (client.resultsTimer <= 0) showResults();
   }
 
-  const inHangar = client.screen === 'hangar';
+  const inHangar = client.screen === 'hangar', onPodium = client.screen === 'podium';
   if (client.replay) playReplay(dt);
-  else if (!inHangar) {
+  else if (!inHangar && !onPodium) {
     const visualDt = running ? dt : 0;
     visualTime += visualDt;
     makeRoom(client.views.values());
@@ -163,10 +166,11 @@ function frame(now) {
   audio.update(client.followed, client.paused || replayPaused() || client.screen !== 'race', client.followed ? client.views.get(client.followed.id)?.splutter.voice : 1);
   // Alarms only for your own pod, and only while it's on screen and the race isn't paused.
   alarms.update(client.localPod, !client.paused && client.screen === 'race' && client.followed === client.localPod ? hudWarnings : null);
-  // Menus, hangar, lobby and standings: menu music. Racing (results included): the track's own.
-  music.play(client.screen === 'race' ? settingForTrack(trackInfo.id) : 'menu');
+  // Menus, hangar, lobby and standings: menu music. Racing (results and podium included): the track's own.
+  music.play(client.screen === 'race' || onPodium ? settingForTrack(trackInfo.id) : 'menu');
   music.ducked = client.paused;
   if (inHangar) { drawHangarFrame(dt); return; }
+  if (onPodium) { drawCelebration(dt); return; }
   showWorld();
   renderer.render(scene, camera);
 }

@@ -456,8 +456,8 @@
     <h1>Results</h1>
     <table id="results-table"></table>
     <div class="sub" id="results-pay"></div>
-    <div class="prompt" id="results-prompt">Press Enter or R to race again</div>
-    <div class="menu-small" id="results-replay-row"><button id="results-replay" tabindex="-1">Watch the replay [I]</button></div>
+    <div class="prompt" id="results-prompt"></div>
+    <div class="menu-small" id="results-replay-row"><button id="results-replay" tabindex="-1" data-keys="Watch the replay [I]">Watch the replay [I]</button></div>
   </div>
 </div>
 
@@ -481,6 +481,14 @@
     <button data-key="Escape">Leave</button>
   </div>
   <div id="replay-keys">Space: pause &nbsp; Left Right: skip &nbsp; Up Down: speed &nbsp; C: camera &nbsp; [ ]: lens (L: auto) &nbsp; Tab: frame &nbsp; Home: start &nbsp; H: hide or show this &nbsp; Esc: leave</div>
+</div>
+
+<div id="podium-screen">
+  <div class="podium-words">
+    <h1 id="podium-title"></h1>
+    <div id="podium-line"></div>
+  </div>
+  <div class="prompt" id="podium-keys"></div>
 </div>
 
 <div id="standings-screen" class="overlay">

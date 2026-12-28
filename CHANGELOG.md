@@ -5,6 +5,15 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.112.0] - 2026-12-28
+
+### Added
+- **A podium.** Finish a race in the top three and Enter on the results takes you to it: the three pilots on the steps, their machines behind them, the winner's trophy, a grandstand and confetti
+- **The end of a championship** has a podium of its own, for the final standings, wherever you finished. Win it and there are fireworks
+- **Going up a league** is celebrated, with your machine alone on the stage, and so is winning your league. That goes for a season that ends because you skipped or retired from its last race too
+- Beating a legendary frame puts you on the stage with it
+- One press of Enter or Esc (Cross or Circle) leaves any of them. Esc on the results of a single race goes past its podium
+
 ## [0.111.0] - 2026-12-28
 
 ### Added
@@ -17,6 +26,16 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 
 ### Fixed
 - The ground no longer shows through the road in the far distance
+
+## [0.109.1] - 2026-12-28
+
+### Fixed
+- **Places where a controller got stuck.** Selling, stripping or converting a frame, selling a part, opening the details of an event or walking out on a sponsor took the lit button away and left Cross with nothing to press. The next button is now lit: the safe answer if you are being asked something, or else the nearest one
+- The practice results had no way back to the menu on a controller, only another race. Circle or Esc leaves now, from every results page
+- The d-pad scrolls pages with more to read than to press, such as the calendar and the ranking. Before, only the right stick did
+- Scroll away from the lit button and the next press lights one you can see. Cross never presses a button that is out of sight
+- Circle carries on from the pause screen
+- The results, standings and pause screens name the controller's buttons when you are using one
 
 ## [0.109.0] - 2026-12-28
 

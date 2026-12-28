@@ -14,7 +14,8 @@ import { hangarKeys } from './hangar.js';
 import { $ } from './dom.js';
 import { CONTROL_MODES, client, careerPod, usesMouse } from './state.js';
 import { padConnected } from './gamepad.js';
-import { raceAgain, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
+import { podiumKeys } from './celebration.js';
+import { raceAgain, leaveResults, beginRace, startTournamentRace, scoreTournamentRace, leaveRace, goHangar, startLessonRace, finishLesson } from './soloRace.js';
 import { startReplay, replayKeys } from './replay.js';
 import { lessonAsking } from './flightLesson.js';
 import { systemsKeys, controlName, setPaused, escFreedMouse } from './controls.js';
@@ -22,8 +23,13 @@ import { showMusicVolume, cyclePod } from './menuPages.js';
 import { refreshSettings } from './settingsPanel.js';
 import { rowKeys } from './panelNav.js';
 
+/** When the results came up. Circle is a driving button on some layouts, so for a moment it can't put them away by accident. */
+let resultsAt = 0;
+const RESULTS_HOLD = 1000;
+
 export function handleCommands() {
   const pressed = takePressed();
+  if (!$('results-screen').classList.contains('show')) resultsAt = 0; else resultsAt ||= performance.now();
   // Sound keys work everywhere, menus included.
   if (pressed.has('KeyN')) { audio.muted = music.muted = !audio.muted; toast(audio.muted ? 'Sound off' : 'Sound on'); }
   if (pressed.has('KeyB')) { music.cycleVolume(); showMusicVolume(); }
@@ -36,6 +42,7 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'hangar') { hangarKeys(pressed); return; }
+  if (client.screen === 'podium') { podiumKeys(pressed); return; }
   if (client.screen === 'ready') {
     // Enter is the browser's own: it presses the button the keyboard is on, which is Start until you move.
     if (pressed.has('Escape') || pressed.has('Backspace')) leaveRace();
@@ -48,7 +55,7 @@ export function handleCommands() {
     return;
   }
   if (client.screen === 'standings') {
-    if (pressed.has('Escape') && client.season) { leaveRace(); return; }
+    if (pressed.has('Escape') && (client.season || isOver(client.tournament))) { leaveRace(); return; }
     // Between a championship's races you go by the road garage. A practice cup goes straight on.
     if (pressed.has('Enter')) { if (isOver(client.tournament) || client.season) leaveRace(); else startTournamentRace(); }
     return;
@@ -56,6 +63,13 @@ export function handleCommands() {
   if (lessonAsking()) {
     if (pressed.has('Enter')) startLessonRace();
     else if (pressed.has('Escape') && !escFreedMouse()) finishLesson();
+    return;
+  }
+  // Esc or Circle on the results goes back to where the race was picked. In a cup or a season they are counted first, as with Enter.
+  if (client.mode === 'solo' && pressed.has('Escape') && resultsAt) {
+    if (escFreedMouse() || performance.now() - resultsAt < RESULTS_HOLD) return;
+    // It also goes past the podium of a single race, but not of a championship.
+    if (client.tournament) scoreTournamentRace({ podium: false }); else if (client.lesson) finishLesson(); else leaveRace();
     return;
   }
   if (pressed.has('KeyI') && $('results-screen').classList.contains('show')) { startReplay(); return; }
@@ -66,7 +80,7 @@ export function handleCommands() {
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
   } else if (client.mode === 'solo') {
-    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { if (client.lesson) finishLesson(); else if (careerPod()) goHangar(); else raceAgain(); return; }
+    if (pressed.has('Enter') && $('results-screen').classList.contains('show')) { leaveResults(client.lesson ? finishLesson : careerPod() ? goHangar : raceAgain); return; }
     if (client.paused && pressed.has('KeyQ')) { leaveRace(); return; }
     if (pressed.has('KeyR') && !(client.challenge && !client.paid)) { setPaused(false); raceAgain(); return; }
     if (pressed.has('KeyP') || (pressed.has('Escape') && !escFreedMouse())) setPaused(!client.paused);
