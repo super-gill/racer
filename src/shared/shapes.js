@@ -5,7 +5,7 @@
  *
  *   drag area   how big a flat plate would be as hard to push through the air: what the cockpit and both engines show
  *               the wind, some of what they drag behind them, and a little for their skin
- *   wall of air the bigger the drag area, the sooner a frame meets it (podBuild.js wallDrag)
+ *   thick air   the bigger the drag area, the sooner a frame feels it (podBuild.js thickAirDrag)
  *   weight      the cockpit's skin, by what it is made of. The engines' weight is in their stats (parts.js)
  *
  * So a blocky machine is made quick with bigger engines and more fuel, or a sleeker cockpit, and not by calling it sleek.
@@ -69,22 +69,22 @@ export function hullWeight(spec) {
 
 /**
  * How much shape is worth, as changes to the build multipliers (podBuild.js). A frame with twice the drag area of another
- * meets the wall of air at 2 ** -WALL of its speed, and has DRAG * ln 2 more drag below it. One whose cockpit weighs twice
+ * is in air as thick at 2 ** -SLIP of its speed, and has DRAG * ln 2 more drag at any speed. One whose cockpit weighs twice
  * as much is MASS * ln 2 heavier, engines and all.
  */
-const WALL = 0.115, DRAG = 0.025, MASS = 0.035;
+const SLIP = 0.115, DRAG = 0.025, MASS = 0.035;
 
 /** The stock frame, which everything is measured against. */
 let stock = null;
 const measured = (spec) => ({ area: dragArea(spec).total, weight: hullWeight(spec) });
 
-/** What a machine's shape does to its build: { drag, wall, mass }, added to the multipliers like a part's stats. */
+/** What a machine's shape does to its build: { drag, slip, mass }, added to the multipliers like a part's stats. */
 export function shapeStats(spec) {
-  if (!spec) return { drag: 0, wall: 0, mass: 0 };
+  if (!spec) return { drag: 0, slip: 0, mass: 0 };
   stock ??= measured(applyParts({ parts: { ...BASE_PARTS } }));
   const { area, weight } = measured(spec.engine ? spec : applyParts({ ...spec }));
   const bigger = Math.log(area / stock.area), heavier = Math.log(weight / stock.weight);
-  return { drag: DRAG * bigger, wall: Math.exp(-WALL * bigger) - 1, mass: MASS * heavier };
+  return { drag: DRAG * bigger, slip: Math.exp(-SLIP * bigger) - 1, mass: MASS * heavier };
 }
 
 /**

@@ -621,21 +621,21 @@ A frame is a **hull** with **one part in each of eight slots**: engines, compres
 
 The hull is the cockpit and everything that ties it to its engines (engine spacing, tethers, coupling, distance). It sets how heavy, tough and slippery the frame is, and each does one thing no other does:
 
-| Hull | Maker | What it is for | The catch | Wall of air | Price | Pace, stock parts | Pace, best parts |
+| Hull | Maker | What it is for | The catch | Thick air at | Price | Pace, stock parts | Pace, best parts |
 |---|---|---|---|---|---|---|---|
 | Redline | Stock | The baseline | | 742 km/h | 770 cr | 0 | 0 |
-| Tractor seat | Backyard | Every one is different, some are gems | You get what you get | 707 km/h | 440 cr | 0.3% slower | 1.4% slower |
-| Gun turret | Garrison | Shoves rivals, and isn't shoved | Heavy | 686 km/h | 1,200 cr | 1.2% slower | 2.9% slower |
-| Tug wheelhouse | Shipyard | Rough ground slows and batters it 60% less | Blunt | 669 km/h | 1,000 cr | 1.4% slower | 3.8% slower |
-| Digger cab | Deepcut | Takes far less damage, engines too | Heavy | 633 km/h | 1,000 cr | 2.6% slower | 6.3% slower |
-| Helicopter cabin | Airfield | Steers in the air, lands straight | A bit fragile | 698 km/h | 1,500 cr | 0.6% slower | 1.8% slower |
+| Tractor seat | Backyard | Every one is different, some are gems | You get what you get | 707 km/h | 440 cr | 0.9% slower | 1.2% slower |
+| Gun turret | Garrison | Shoves rivals, and isn't shoved | Heavy | 686 km/h | 1,200 cr | 2.1% slower | 2.6% slower |
+| Tug wheelhouse | Shipyard | Rough ground slows and batters it 60% less | Blunt | 669 km/h | 1,000 cr | 2.7% slower | 3.4% slower |
+| Digger cab | Deepcut | Takes far less damage, engines too | Heavy | 633 km/h | 1,000 cr | 4.5% slower | 5.7% slower |
+| Helicopter cabin | Airfield | Steers in the air, lands straight | A bit fragile | 698 km/h | 1,500 cr | 1.4% slower | 1.5% slower |
 | Grand tourer | Coachbuilder | A far stronger tow in a slipstream | A bit fragile | 747 km/h | 2,600 cr | 0.1% quicker | 0.1% quicker |
-| Glass bubble | Lab | Turns on a coin | Shatters | 705 km/h | 2,600 cr | 0.3% quicker | 1.3% slower |
-| Teardrop | Vellani | Least drag | Fragile | 775 km/h | 5,200 cr | 0.5% quicker | 1.0% quicker |
+| Glass bubble | Lab | Turns on a coin | Shatters | 705 km/h | 2,600 cr | 0.6% slower | 1.1% slower |
+| Teardrop | Vellani | Least drag | Fragile | 775 km/h | 5,200 cr | 0.8% quicker | 1.0% quicker |
 
-Pace is the average over 8 tracks for a Hard AI alone, against a Redline on the same parts. The wall of air is the speed where drag starts to climb steeply (section 5.9), given here on stock engines, so the gap grows with the engines. That is what makes a machine go out of date. On the sort of money each league pays, a Digger cab holds its own in the Yard League, then drops back a step in every league after it, 5% off the winner in the Territory Series and 11% in the Grand Circuit, while a Teardrop is good for the Sector Tour and a formula frame for the Grand Circuit. Some hulls are never sold by themselves: Old Faithful (the frame you start with), the makers' eight prototypes (rivals fly them, and makers lend three), the twelve formula frames (section 5.8.6) and each legendary frame's own.
+Pace is the average over 8 tracks for a Hard AI alone, against a Redline on the same parts. Thick air at is how fast a hull goes before the air is as thick for it as for a Redline at 742 (section 5.9), given here on stock engines. It tells more the faster you go, so the gap grows with the engines. That is what makes a machine go out of date. On the sort of money each league pays, a Digger cab holds its own in the Yard League, then slips back, about 4% off the best rival in the Territory Series and 8% in the Grand Circuit, while a Teardrop is good for the Sector Tour and a formula frame for the Grand Circuit. Some hulls are never sold by themselves: Old Faithful (the frame you start with), the makers' eight prototypes (rivals fly them, and makers lend three), the twelve formula frames (section 5.8.6) and each legendary frame's own.
 
-**Drag, weight and the wall of air are worked out, not typed in.** `src/shared/shapes.js` adds up what a frame is to the air, for the cockpit and both engines together: how much it shows the wind and how flat that is, what it drags along behind it, and its skin. What the cockpit is made of (iron, plate, steel, aluminium, glass, wood, carbon or linen) and how much of it there is make its weight. So two frames on one hull with different cockpits are not the same, a bulbous nose beats a flat one of the same size, and fat engines spoil a sleek cockpit. Paint, pipes and things bolted on for show don't count. A bulky frame is made quick with more power and more fuel, never by calling it sleek.
+**Drag, weight and thick air are worked out, not typed in.** `src/shared/shapes.js` adds up what a frame is to the air, for the cockpit and both engines together: how much it shows the wind and how flat that is, what it drags along behind it, and its skin. What the cockpit is made of (iron, plate, steel, aluminium, glass, wood, carbon or linen) and how much of it there is make its weight. So two frames on one hull with different cockpits are not the same, a bulbous nose beats a flat one of the same size, and fat engines spoil a sleek cockpit. Paint, pipes and things bolted on for show don't count. A bulky frame is made quick with more power and more fuel, never by calling it sleek.
 
 The shapes are measured from the 3D models by `node tools/shape-cards.mjs`, which writes `src/shared/shapeCards.js`, so the race never needs a model. Run it after changing how a cockpit, an intake, a tank or a legendary frame is drawn; `npm test` fails until you do. A new cockpit needs a line in `MADE_OF` in `shapes.js` too. After that, run `node tools/rival-pods.mjs`.
 
@@ -695,7 +695,7 @@ The keys in brackets go straight to a place:
 
 **What a part would do** is spelled out before you fit or buy it: for your frame as it stands, what gets better and what gets worse ("+18 km/h top speed, -4% cooling"), and the bars under Your frame show the before and after. Fitting it says the same again.
 
-**Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500, the best build on a Digger cab about 540 and on a Teardrop about 600, the frame you start with 429 and the loaner 417. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), counts the wall of air by how fast the frame is (5.9), and gets a frame's average over all the tracks right to about 1%, but a frame can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
+**Frame rating:** one number for how quick a frame is, parts and wear together. New stock parts rate 500, the best build on a Digger cab about 540 and on a Teardrop about 600, the frame you start with 420 and the loaner 414. Eight points is about 1% of race time. Parts and repairs show it as a change. It is fitted to simulated race times (`podRating` in `podBuild.js`), counts thick air by how fast the frame is (5.9), and gets a frame's average over all the tracks right to about 1%, but a frame can still suit one track better than another. Under it is the rating with the parts **as new**, which is what entry limits go by (section 5.8.3).
 
 **Test runs:** you alone against the clock, no prize, and no damage or wear goes back on your parts. The hangar keeps your best and latest lap on each track, so you can try a part and see what it did. They are free at **Mirror Lake Oval**, where every career starts, and at your **home track**. Anywhere else charges for each visit (section 5.8.3). On a track with a pit lane you pull out of your pit box, and the first lap counts from the line.
 
@@ -953,7 +953,7 @@ Then run `node tools/new-machines.mjs` (about five minutes for the whole range, 
 ### 5.9 Aero: slipstream, jet wash and air brakes
 Light aero, no downforce. Air drag sets top speed (5.8), and the air other frames leave behind them matters:
 
-- **Wall of air:** every frame has a speed where the air turns into a wall, worked out from its shape (section 5.8): 742 km/h for the Redline, 633 for a Digger cab and about 800 for a formula frame, on stock engines. Fat engines bring it down. Under it nothing happens. Past it drag climbs steeply, with the square of the speed over it, so more engine buys less and less and the fuel is burnt for nothing. With modest engines a big rig and a sleek one are close; with race engines the sleek one keeps pulling and the big rig doesn't.
+- **Thick air:** the faster you go, the thicker the air gets, on top of ordinary drag, and it builds up with the eighth power of speed. There is no speed where it switches on. In a bend you don't notice it, and flat out it is a big part of what holds you back, so a frame runs out of breath bit by bit: light the afterburner at top speed and it is still gaining a second and a half later. How soon a frame feels it is worked out from its shape (section 5.8). The figure on the parts is the speed where it has built up to the same drag for each: 742 km/h for the Redline, 633 for a Digger cab and about 800 for a formula frame, on stock engines. Fat engines bring it down. With modest engines a big rig and a sleek one are close; with race engines the sleek one keeps pulling long after the big rig has given its best. (Until 0.118 it was a wall: nothing up to that speed, then drag that climbed with the square of the speed over it. A frame on the afterburner was at its top speed within a second or so and stuck fast there, which felt like the game saying no.)
 - **Slipstream (tow):** a frame going faster than about 140 km/h drags a pocket of slow air behind it, reaching about 60 units back and widening as it goes. Tuck in behind and your drag drops by up to 20%: held 22 units dead behind a frame at full dry, the Redline Special goes about 10% faster than alone, about 4% faster sitting 4.5 units to one side. Use it to close up, then pull out and slingshot past.
 - **Hot jet wash:** each running engine blows a narrow core of hot exhaust straight back, hotter with the afterburner lit. Intakes in it swallow hot air and the engines heat up (in that test with the vents jammed open, heat 0.46 dead behind against 0.29 alone; the cooler opens its vents and hides most of it until the wash gets stronger). The best tow is a little off the leader's centreline: in the slipstream, out of the jet core.
 - **Compressor stalls:** right up close (nose to tail, with a few units of clear air or less; a bit further back if the leader is on afterburner), the hot thin air can stall an engine: it bangs, belches flame out of the intake and the nozzle, and loses 70% of its push for a quarter of a second. Each engine stalls on its own, so a stall twitches the frame, and it gets half a second to recover before it can stall again. Tucked right in beside their cockpit it is no likelier than nose to tail. Smoke from a damaged frame ahead (below 75% condition) stalls engines more readily and from about twice as far back. Sitting to one side of the jet core avoids them.
@@ -1005,10 +1005,10 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 | Handling | Spin damping | 4.0 | How fast rotation settles. Low = twitchy and spinny |
 | Handling | Sideways grip | 3.5 | Low = drifty hover feel, high = on rails |
 | Handling | Drag (linear) | 0.25 | Low-speed drag |
-| Handling | Drag (speed) | 0.004 | High-speed drag. Mostly sets top speed |
+| Handling | Drag (speed) | 0.0037 | High-speed drag. With thick air (below) it sets top speed |
 | Handling | Turn drag | 0.06 | Extra drag per unit of rotation speed. How much a corner costs |
 | Handling | Frame build effect | 1 | How much a frame's shape changes its handling (section 5.8). 0 = every frame the same |
-| Aero | Wall of air: drag past it / from speed | 0.0025 / 106 | Extra drag for each unit/s past the wall, squared, and the speed where the Redline meets it (5.9). Other frames meet it sooner or later, by their shape (5.8) |
+| Aero | Thick air: drag / how steep / at speed | 0.07 / 8 / 106 | The extra drag thick air has built up to at that speed for the Redline, and the power of speed it climbs with (5.9). Other frames feel it sooner or later, by their shape (5.8) |
 | Aero | Slipstream: drag saved | 0.2 | Drag taken off right in the slipstream of a fast frame |
 | Aero | Slipstream: length / width behind / spread | 60 / 3.5 / 0.08 | How far back it reaches, its half width just behind, how much wider per unit back |
 | Aero | Slipstream: from speed / full after | 20 / 50 | A frame slower than 20 leaves none; full strength 50 faster than that |
@@ -1087,7 +1087,7 @@ Press **T**. Every slider applies immediately to **all frames**, including the A
 
 Tuning saved by v0.1.0 or v0.1.1 is ignored, because the engine settings changed (the storage key is now `pod-proto.tuning.v2`).
 
-Top speed at defaults is about 95 sim units per second (shown as about 665 km/h), or about 110 (770 km/h) on afterburner.
+Top speed at defaults is about 95 sim units per second (shown as about 665 km/h), or about 114 (800 km/h) on afterburner.
 
 **Suggested test order:** spool up and spool down speed first (they decide how heavy the frame feels and how quickly steering bites), then sideways grip and spin damping, then turn gain and split depth, then turn drag, afterburner and heat. Leave fuel until last.
 
@@ -1217,7 +1217,7 @@ racer/
     kitMash.js            puts such a machine together from a seed: parts, looks and name
     partPicker.js         finds parts that add up to a rating and still last a race
     racers.js             the 59 racers you share the ranking with, and what each league flies
-    shapes.js             drag, weight and wall of air, worked out from what a frame looks like and is made of
+    shapes.js             drag, weight and thick air, worked out from what a frame looks like and is made of
     shapeCards.js         the shape of every cockpit, intake and tank, written by tools/shape-cards.mjs
     makerLooks.js         whose work each piece of a frame is, from its parts
     tryOuts.js            road machines, prototypes, formula frames and kitbashes to pick in practice and the workshop
