@@ -54,6 +54,7 @@ The .exe has the code it was built from, so after pulling changes, build it agai
 The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched on.
 
 - **Switching it on (once):** on GitHub, the repository's **Settings**, **Pages**, and under **Source** pick **GitHub Actions**. Each merge to `main` then updates the site (the "Website" run in the Actions tab). If a merge ran before Pages was on, open that run and choose **Re-run failed jobs**.
+- **Only the newest commit on `main` is published.** After two merges close together, the older run says "Not published" and leaves the site to the newer one. To publish `main` again by hand: Actions, **Website**, **Run workflow**.
 - **Anyone with the address can play**, and can download the game's files, music included.
 - **Your career and settings** stay in the browser you play in. They are separate from the desktop app's and from `localhost`.
 - **To build it yourself:** `npm run build:site` writes it to `dist/site`. Any web server can serve that folder, from any address. Opening `index.html` by double-clicking it doesn't work: browsers don't load the game's modules that way.
