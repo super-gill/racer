@@ -24,6 +24,7 @@ import { trackDef, isSprint } from '../shared/tracks.js';
 import { escapeHtml, ordinal } from './dom.js';
 import { credits, row } from './partCards.js';
 import { button, sign } from './listPage.js';
+import { trackMap } from './trackMap.js';
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -130,14 +131,6 @@ function monthList(s) {
 const NOTHING = 'Nothing on. The season ends in November.';
 
 /* ---------- The lit event ---------- */
-
-/** A track from above, as a line. */
-function trackMap(id) {
-  const { controlPoints: points, open } = trackDef(id), [xs, ys] = [0, 1].map((k) => points.map((p) => p[k]));
-  const [x, y, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)], edge = Math.max(w, h * 1.4) * 0.09;
-  const line = (cls) => `<poly${open ? 'line' : 'gon'} class="${cls}" points="${points.map((p) => p.map((v) => Math.round(v)).join()).join(' ')}" vector-effect="non-scaling-stroke"/>`;
-  return `<svg viewBox="${[x - edge, y - edge, w + 2 * edge, h + 2 * edge].map(Math.round).join(' ')}">${line('road')}${line('middle')}</svg>`;
-}
 
 function eventHtml(c) {
   const s = c.season, event = view.event, duel = event?.duel;

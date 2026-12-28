@@ -58,7 +58,7 @@ export function podPage(career) {
   const mine = roadMachines(career), road = mine.includes(page.machine ?? '') ? page.machine : mine[0];
   const items = { yours: yourItems, road: () => (road ? roadItems(career, road) : []), legends: legendItems }[page.tab](career);
   return listPage({
-    key: `pods:${page.tab}${page.tab === 'road' ? `:${road}` : ''}`, title: 'Frames', look: 'site-board', purse: credits(career.credits), items,
+    key: `pods:${page.tab}${page.tab === 'road' ? `:${road}` : ''}`, title: 'Frames', look: 'site-hangar', purse: credits(career.credits), items,
     tabs: ['podtab', [['yours', `Yours (${allPods(career).length})`], ['road', 'Road to race'], ['legends', 'Legendary']], page.tab],
     ...(page.tab === 'road' ? { kinds: ['roadpick', mine.map((id) => [id, viewOf(career, id).pod.name]), road] } : {}),
     empty: 'You have no road machine yet. The makers sell them, on the computer.', ...(question(career) ?? {}),

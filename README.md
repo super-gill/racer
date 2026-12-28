@@ -648,7 +648,7 @@ Two ways to build:
 - **Your hangar** (Career): only the parts you own. You start with **600 cr** and a heavy frame at 85% condition: an old steel hull, mining engines, Garrison air brakes and fins. It is slower than stock, but tough and steady. Race that frame to earn credits: every **Career** race is in it (or in the loaner, section 5.8.2), and in the LAN lobby pick "My garage frame". Practice races never pay.
 - **Free build** (Practice, Free build workshop, section 10): every part, the presets, Randomise. Races as "Free build" and **earns nothing**. Presets earn nothing either.
 
-In the hangar your frame sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Its panel opens on the left, or as a list over the whole screen for the shops and your frames, and closing it puts you back on your feet. Between a championship's races it is a tent at the track instead (section 5.8.3).
+In the hangar your frame sits on stands with its spare parts on the racks behind it, and you walk about: go up to a thing and use it. The prompt says what is in front of you. Everything there opens as a **list** over the whole screen, all of them laid out alike and worked with the same buttons (below), and closing it puts you back on your feet. The list of places, the crew and the workbench leave the room in view beside theirs. Between a championship's races it is a tent at the track instead (section 5.8.3).
 
 | | Controller | Keys and mouse |
 |---|---|---|
@@ -656,16 +656,15 @@ In the hangar your frame sits on stands with its spare parts on the racks behind
 | Look round | Right stick | Hold a mouse button and move, or the arrow keys |
 | Use what is in front of you | Cross | E or Enter, or click anything you can see |
 | Every place and part in a list | Triangle | Tab |
-| In a panel | D-pad or left stick moves, Cross picks, right stick scrolls, L1 / R1 turn its pages or go to the next part, Circle closes | Arrow keys and Enter, or the mouse. Esc closes |
 | Main menu | Options, or the door behind you | Esc, or the door |
 
 The keys in brackets go straight to a place:
 
 | Where | What it does |
 |---|---|
-| A part on the frame | That slot: what is fitted and its condition, repair it, the spares you own, and a button to every shop's parts for it |
-| A spare on the racks | The same panel, on that spare, ready to fit |
-| Season board (7) | The next race and whether your frame can enter it. Other pages have its rivals and prizes, what to pack for a championship, the calendar, the standings (your league, the ranking of 60 and the titles) and the road cups (section 5.8.3) |
+| A part on the frame | That slot's page of your frame: what is fitted and its condition, repair it, the spares you own, and the way to every shop's parts for it. Its first page has every part and fixes the lot |
+| A spare on the racks | The same page, on that spare, ready to fit |
+| Season board (7) | The next race, whether your frame can enter it, its rivals and prizes and what to pack for a championship. Its other pages are the calendar, the standings (your league, the ranking of 60 and the titles) and the road cups (section 5.8.3) |
 | Calendar (R) | The year, a month at a time or all at once: every event on its days, how the ones behind you went, and signing up for the ones to come (section 5.8.3) |
 | Junk yard door (1) | The junk yard's small ads, and selling your spares |
 | Workbench (2) | Trims, how far the cooler is eased off and paint |
@@ -683,7 +682,7 @@ The keys in brackets go straight to a place:
 
 **Prize money** is paid when you finish or are out, in any race (practice, sprint, cup, LAN): 300, 220, 170, 130, 100, 80 cr for 1st to 6th, 60 further back, 40 if you are out. Easy AI pays 60% of that, Hard 140%. In a career's own races your league sets the rate instead (section 5.8.3).
 
-**The computer** has everything there is to buy, as **lists**: what there is on the left, and only the lit one written out on the right, with a big picture, its frame rating before and after, the two best and two worst things it would do, and what stops you having it. The buttons along the bottom say what you can do with it. **All the numbers** (Triangle or G) writes out every change and opens your frame's bars beside it, until you press it again.
+**Every page in the hangar** is a **list**: what there is on the left, and only the lit one written out on the right, with a big picture, its frame rating before and after, the two best and two worst things it would do, and what stops you having it, or whatever else there is to say about it. The buttons along the bottom say what you can do with it. **All the numbers** (Triangle or G) writes out every change and opens your frame's bars beside it, until you press it again.
 
 | In a list | Controller | Keys and mouse |
 |---|---|---|
@@ -695,7 +694,7 @@ The keys in brackets go straight to a place:
 | Next kind under it | L2 / R2, or left and right | Left / Right |
 | Back, or close | Circle | Esc |
 
-It opens on the **makers**, each written up in its own colours. Going in takes you to that maker's **showroom**: its machines, then each kind of part it makes. Along the top are also **Machines** and **Parts**, which put every maker's side by side, cheapest first, **Used** (the used lot and the wreck), the **Junk yard**, and your **Basket** once there is something in it. If every bay is full, a machine's button clears one out instead. A part warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`, and the list itself is `src/client/listPage.js`, which your frames (section 5.8.6) use too.
+It opens on the **makers**, each written up in its own colours. Going in takes you to that maker's **showroom**: its machines, then each kind of part it makes. Along the top are also **Machines** and **Parts**, which put every maker's side by side, cheapest first, **Used** (the used lot and the wreck), the **Junk yard**, and your **Basket** once there is something in it. If every bay is full, a machine's button clears one out instead. A part warns if it would take you over your league's rating limit. The showrooms are in `src/shared/showrooms.js`, and the list itself is `src/client/listPage.js`, which the rest of the hangar uses too.
 
 - **Eight makers sell parts:** Stock Parts Depot, Garrison Works, Deepcut Mining Co., the Shipyard, the Airfield, the Coachbuilder, the Lab and Vellani Corsa, each with parts and a hull. Each sells its whole range new, always in stock, in any league, delivered at once.
 - **A hull is traded in**, not bought for the rack: your parts, paint and name move to the new one, and half of what your old one is worth comes off the price. To keep both you need a second frame and a bay for it (section 5.8.6).
@@ -753,7 +752,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 - **The spare frame** takes over once yours is destroyed, for the rest of the championship and with full prizes. Your own frame goes back on the stands when you are home. A spare can't be used while you race a maker's frame or parts.
 - **Winnings come at the end.** What each race of a championship earns is held, and paid with the prize for the final table. Sponsors still pay after each race.
 - **The crew's tab** pays for repairs, wages and the home track on the road once your own money has run out, up to about what third place all through would earn: from 375 cr for a Yard League championship to about 3,700 cr for the Grand Championship. It comes off your winnings. If they don't cover it, half of each later prize goes to the crew until it is paid.
-- **If your frame can't enter,** the season board ticks or crosses each rule and shows what your frame has, with a button to put it right. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the League page (under Standings) lists the rules of the events to come. Racing the loaner instead is a button of its own. Enter on a championship's standings goes to the road garage.
+- **If your frame can't enter,** the season board lists each rule and what your frame has, with what puts it right at the top of the list. The line along the bottom of the hangar says it too, the shops mark parts your next event doesn't allow, and the calendar says it of every event to come. Racing the loaner instead is a line of its own. Enter on a championship's standings goes to the road garage.
 - **Every track is open** from the start, for test runs and as your home track.
 - **Running costs** grow with the league. The prices are in `LEAGUES` (`src/shared/season.js`) and `CREWS` (`src/shared/crew.js`), to be tuned.
 
@@ -1266,12 +1265,15 @@ racer/
     steerRate.js          mouse steering amount, one for grounds and one for sprints
     net.js                LAN connection: sends input, plays back the host's snapshots
     menu.js               main menu pages (home, practice, multiplayer, race setup, settings, how to play)
-    hangar.js             the hangar's panels, at home and on the road: parts, season board, calendar, packing, workbench, home track
+    hangar.js             the hangar's panels, at home and on the road: which page is open, and what the buttons on it do
+    garagePages.js        the hangar's own pages: every place there is, your frame part by part, the crew, the test tracks, the workbench
+    seasonPages.js        the season's pages: the next race and what goes with it, the standings, the road cups
     engineBench.js        the engine bench's page (switched off for now): the plan on the stand and what it would make
     benchView.js          the engine on the bench in 3D, taken apart
     shopPages.js          the computer's pages: makers, showrooms, all machines, all parts, used machines, junk yard, basket
     machineCards.js       whole machines for sale, as lines for those lists
     calendarPage.js       the season's calendar: a month, the full year, signing up and pulling out
+    trackMap.js           a track's shape as a small map
     listPage.js           a list and the lit thing on it: drawing it, its buttons and getting about in it
     sponsorPage.js        the sponsors board: makers' letters, your deal, stickers
     podPage.js            your frames, road machines on their way to racers, and the legendary ones
