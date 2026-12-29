@@ -78,6 +78,7 @@ export const SLOTS = [
   ['airBrakes', 'Air brakes'],
   ['fins', 'Fins'],
   ['tank', 'Fuel tank'],
+  ['water', 'Water injection'],
 ];
 export const SLOT_KEYS = SLOTS.map(([k]) => k);
 
@@ -244,10 +245,6 @@ export const PARTS = {
       flow: 98, look: { bulge: 0.09 }, stats: { relight: -0.7, stall: -0.15, mass: 0.01 } },
     bleed: { name: 'Bleed-air stage', maker: 'deepcut', blurb: 'Spares some air to blow under the frame, so rough ground drags and batters it less. A little less push.',
       flow: 94, look: { bulge: 0.17 }, stats: { rough: -0.25, thrust: -0.015 } },
-    wet: { name: 'Wet take-off kit', maker: 'garrison', blurb: 'Off an overloaded bomber. A big tank of water to spray into the reheat: hold F for more push and cooler engines, once. Heavy until you spend it.',
-      flow: 102, look: { bulge: 0.2 }, stats: { water: 7, waterPush: 0.3, mass: 0.02 } },
-    methanol: { name: 'Water-methanol shot', maker: 'vellani', price: 2800, blurb: 'A small, fierce dose. Hold F with the reheat lit for a huge shove, and count to three.',
-      flow: 108, look: { bulge: 0.15 }, stats: { water: 3, waterPush: 0.6, mass: 0.01 } },
     depot: { name: 'Depot-tuned stage', maker: 'garrison', special: true, blurb: 'Balanced by hand by somebody with a pension to protect. All but refuses to stall.',
       flow: 100, look: { bulge: 0.1 }, stats: { stall: -0.6, heat: -0.12, fuel: -0.03, relight: -0.3 } },
     matched: { name: 'Matched stage', maker: 'stock', price: 360, blurb: 'A stock stage that somebody measured.',
@@ -420,11 +417,19 @@ export const PARTS = {
     foam: { name: 'Foam cell', maker: 'lab', price: 1200, blurb: 'Full of sponge, so it can\'t slosh or burn. More fuel, less weight, and it helps in a crash.',
       look: { tank: 'standard' }, stats: { tank: 0.2, mass: -0.015, toughness: 0.04 } },
   },
+  // Water injection (water.js): a kit is extra, whatever the engine and its compressor are.
+  water: {
+    none: { name: 'None', maker: 'stock', blurb: 'No water. Nothing to carry, nothing to spray.', look: { water: 'none' }, stats: {} },
+    wet: { name: 'Wet take-off kit', maker: 'garrison', price: 500, blurb: 'Off an overloaded bomber. A big tank of water to spray into the reheat: hold F for more push and cooler engines, once. Heavy until you spend it.',
+      look: { water: 'drum' }, stats: { water: 7, waterPush: 0.4, mass: 0.01 } },
+    methanol: { name: 'Water-methanol shot', maker: 'vellani', price: 1500, blurb: 'A small, fierce dose. Hold F with the reheat lit for a huge shove, and count to three.',
+      look: { water: 'flasks' }, stats: { water: 3, waterPush: 0.7, mass: 0.005 } },
+  },
 };
 
 /** The Redline Special's parts: the baseline, every stat at 1. Also what anything unknown falls back to. */
 export const BASE_PARTS = { hull: 'redline', engines: 'kestrel', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat',
-  airBrakes: 'petals', fins: 'swept', tank: 'standard' };
+  airBrakes: 'petals', fins: 'swept', tank: 'standard', water: 'none' };
 
 /** Trims: [key, label, what it changes]. Each is a fraction, -TRIM_RANGE to TRIM_RANGE. */
 export const TRIM_RANGE = 0.1;
@@ -465,16 +470,18 @@ export const WEAR = {
   fins: { grip: -0.1, drag: 0.02 },
   hull: { damping: -0.08, turn: -0.06, toughness: -0.1, cockpitDamage: 1.375 },
   tank: { fuel: 0.08 },
+  water: { waterPush: -0.1 },
 };
 /** The worst condition a part can be in (sanitizeSpec clamps to it). */
 export const COND_MIN = 0.1;
 
 /**
  * Which damage zone (damage.js) each slot belongs to, and how much of the zone's condition it is. The
- * engine zone counts for both engines: a pod's engines are one part.
+ * engine zone counts for both engines: a pod's engines are one part. A water kit wears and breaks with the engine it
+ * sprays into, but the engine is no worse for it.
  */
 export const ZONES = {
-  engine: { engines: 0.5, compressor: 0.1, intakes: 0.1, nozzle: 0.1, flaps: 0.1, airBrakes: 0.1 },
+  engine: { engines: 0.5, compressor: 0.1, intakes: 0.1, nozzle: 0.1, flaps: 0.1, airBrakes: 0.1, water: 0 },
   cockpit: { hull: 0.8, tank: 0.1, fins: 0.1 },
 };
 
@@ -507,7 +514,7 @@ export function rolledStats(part, seed = 1) {
 export function partStats(slot, part, seed, cond = 1) {
   const out = rolledStats(part, seed);
   const wear = 1 - cond;
-  if (!(wear > 0) || part.look?.airBrake === 'none' || part.look?.layout === 'none') return out;
+  if (!(wear > 0) || part.look?.airBrake === 'none' || part.look?.layout === 'none' || part.look?.water === 'none') return out;
   for (const [key, v] of Object.entries(WEAR[slot] ?? {})) {
     out[key] = MULTIPLY_STATS.has(key)
       ? round3((out[key] ?? 1) * (1 + (v - 1) * wear))
@@ -626,7 +633,7 @@ export function applyParts(spec) {
     airBrake: look('airBrakes').airBrake, cooler: look('flaps').cooler,
   };
   spec.fins = { layout: fin.layout, shape: fin.shape, size: round2(fin.size * trim('fins')) };
-  spec.cockpit = { shape: hull.shape, length: hull.length, width: hull.width, distance: round2(hull.distance * trim('rigging')), tank: look('tank').tank };
+  spec.cockpit = { shape: hull.shape, length: hull.length, width: hull.width, distance: round2(hull.distance * trim('rigging')), tank: look('tank').tank, water: look('water').water };
   spec.links = { tether: hull.tether, coupling: hull.coupling };
   // A legendary pod looks like itself, whatever is inside it.
   for (const [group, fields] of Object.entries(legendDef(spec.body)?.look ?? {})) Object.assign(spec[group], fields);
@@ -667,6 +674,9 @@ export function hullFor({ cockpit, plating, rigging } = /** @type {any} */ ({}))
   const byPlating = { mine: 'digger', rambars: 'turret', skids: 'tug', scrap: 'tractor' };
   return byCockpit[cockpit] ?? byPlating[plating] ?? BASE_PARTS.hull;
 }
+
+/** Parts from before water injection had a slot of its own (v0.128), when a kit went in place of the compressor: the kit moves over, and a stock compressor goes in. */
+export const splitWater = (parts) => (parts.water || parts.compressor === 'none' || !Object.hasOwn(PARTS.water, parts.compressor) ? parts : { ...parts, compressor: BASE_PARTS.compressor, water: parts.compressor });
 
 /**
  * Best-guess parts for a spec saved before the catalogue (it has shape fields but no parts), so old

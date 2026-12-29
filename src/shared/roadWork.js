@@ -4,7 +4,7 @@
  * Rules only, no browser.
  */
 import { MODELS, STEPS, CLASSES, needsOf, modelOf, cleanPrep, changedSlots, classOf } from './roadMachines.js';
-import { addItem, garageSpec, newPrice, spareItems, fittedItem } from './garage.js';
+import { addItem, garageSpec, newPrice, spareItems, fittedItem, isFreePart } from './garage.js';
 import { allPods, viewOf } from './podBays.js';
 import { onRoad } from './season.js';
 
@@ -82,8 +82,8 @@ export function restore(g, id) {
   if (price > g.credits) return { ok: false, text: `Not enough credits: it costs ${price} cr` };
   g.credits -= price;
   for (const slot of wrongSlots(it.spec, it.fitted)) {
-    const part = it.model.parts[slot], item = ownSpare(g, slot, part) ?? addItem(g, { slot, part, cond: 1 });
-    it.fitted[slot] = item.id;
+    const part = it.model.parts[slot];
+    it.fitted[slot] = isFreePart(slot, part) ? part : (ownSpare(g, slot, part) ?? addItem(g, { slot, part, cond: 1 })).id;
   }
   it.pod.prep = [];
   return { ok: true, text: `${it.pod.name}: as it was sold, carpets and all` };

@@ -695,7 +695,38 @@ export const PodFactory = (() => {
         group.add(pannier);
       }
     }
+    const water = WATER[c.water];
+    if (water) {
+      // Slung under the belly, where its weight does least harm.
+      const root = bottles(water, spec.livery.accent);
+      root.scale.setScalar(c.width);
+      root.position.set(-c.length * 0.08, -c.width * 0.62, 0);
+      root.traverse((o) => { o.userData.slot = 'water'; });
+      group.add(root);
+    }
     return { group, dropTanks };
+  }
+
+  /** Water kits (parts.js look.water): how many bottles, how fat and how long, for a hull 1 wide each side of its middle. */
+  const WATER = { drum: { count: 1, r: 0.34, long: 1.7 }, flasks: { count: 2, r: 0.17, long: 1.1 } };
+  /** A water kit's bottles side by side, lying along X, with their straps and a pump at the back. */
+  function bottles({ count, r, long }, color) {
+    const root = new THREE.Group(), paint = color.isMaterial ? color : new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 });
+    for (let i = 0; i < count; i++) {
+      const z = (i - (count - 1) / 2) * r * 2.3;
+      const bottle = new THREE.Mesh(new THREE.CapsuleGeometry(r, long, 6, 18).rotateZ(Math.PI / 2), paint);
+      bottle.position.z = z;
+      root.add(bottle);
+      for (const x of [-long * 0.32, long * 0.32]) {
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.09, 6, 24).rotateY(Math.PI / 2), darkMetal);
+        strap.position.set(x, 0, z);
+        root.add(strap);
+      }
+    }
+    const pump = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 0.35, r * 2.3 * Math.max(1, count - 0.4), 12).rotateX(Math.PI / 2), chrome);
+    pump.position.x = -long / 2 - r;
+    root.add(pump);
+    return root;
   }
 
   /* ---------- Links between the parts ---------- */
@@ -931,6 +962,7 @@ export const PodFactory = (() => {
       for (const x of [-len * 0.35, len * 0.35]) ring(0.43, 0.03, x, darkMetal);
       mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), chrome, 0, 0.46);
     }
+    if (slot === 'water' && WATER[look.water]) root.add(bottles(WATER[look.water], finish));
     root.traverse((/** @type {any} */ o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return { root, dispose: () => freeModel(root) };
   }

@@ -565,16 +565,17 @@ Practice, test runs, the flying lesson, races for a legendary frame and LAN race
 - **AI pilots** use the same coolers and time their afterburner to the heat each one runs at. Driven alone by a Hard AI on all 15 tracks in a Redline Special, against the Thermostat: Quick shutters 1.1% quicker, Bleed-air 0.4%, Sliding gills 0.4%, Fuel-spray 0.1%, Big louvres 0.5% slower. On the longest straight (Salt Dash) it turns round: the long-reheat coolers are 3 to 4% quicker and the shutters 0.5% slower.
 
 ### 5.4.2 Water injection
-A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. It comes with a compressor part, so it takes the place of one that helps all race:
+A small tank of water sprayed into the engines while the afterburner is lit, as jets once did on heavy take-offs. Hold **F** with the afterburner lit: the reheat pushes harder and heats the engines less, until the tank is empty. There is one tank a race and pit crews don't refill it. A kit has a slot of its own, so it goes with any engine and compressor, and most frames have none:
 
-| Kit | Water | Extra push (of full dry thrust) | Weight |
-|---|---|---|---|
-| Wet take-off kit (Garrison) | 7 s | 30% | 2%, plus 8% of water until it is spent |
-| Water-methanol shot (Vellani) | 3 s | 60% | 1%, plus 4% of water until it is spent |
+| Kit | Price | Water | Extra push (of full dry thrust) | Weight |
+|---|---|---|---|---|
+| Wet take-off kit (Garrison) | 500 cr | 7 s | 40% | 1%, plus 6% of water until it is spent |
+| Water-methanol shot (Vellani) | 1,500 cr | 3 s | 70% | 0.5%, plus 2% of water until it is spent |
 
-- **For sprints.** Driven alone by a Hard AI against the stock compressor, the kits are 1.6% (Wet take-off) and 2.5% (methanol) quicker on average over the four sprints, and 4 to 5% on the Salt Dash. Over the eleven circuits it is 0.1% and 0.6%, where a High-pressure stage is worth 3.7%.
+- **For sprints.** Driven alone by a Hard AI with a High-pressure stage, the kits are 0.7% (Wet take-off) and 1.4% (methanol) quicker on average over four sprints, and 1.3% and 2.2% on the Salt Dash. Over four circuits it is 0.2% and 0.5%, as the water is gone in the first lap.
+- **Worn or wrecked:** a worn kit pushes less, and one that is lost in a crash just leaves the slot empty. The frame races without.
 - **When to spend it is the skill.** Off the line it gains the most time; saved for the finish it adds the most trap speed.
-- **Rating:** it counts at about what it gains on a sprint (`RATING_WATER` in `podBuild.js`), even on a circuit, so it isn't a cheap way under an entry limit.
+- **Rating:** it counts at about what it gains on a sprint (`RATING_WATER` in `podBuild.js`: about 6 points and 11), even on a circuit, so it isn't a cheap way under an entry limit.
 - **Black smoke:** a thick black trail while it flows, for everyone to see, that stops the moment it does. It is looks only: it doesn't stall whoever is behind.
 - **HUD:** a blue bar under the fuel shows the seconds left, on frames that have it.
 - **AI pilots** spend it as soon as they light the afterburner. In a career, the front runners of the Homeworld Championship and the Grand Circuit carry a Water-methanol shot when every race of the event is a sprint (5.8.3).
@@ -640,7 +641,7 @@ The AI picks maps too: it goes Lean when it would otherwise run short (every dif
 - Damage is worked out on the host in LAN races, so everyone sees the same smoke and the same crashes. The Damage group in the tuning panel sets how much, and Damage amount 0 turns wear off (crashes still end the race).
 
 ### 5.8 Frame build: parts change handling
-A frame is a **hull** with **one part in each of eight slots**: engines, compressor, intakes, nozzle and reheat, cooler, air brakes, fins and fuel tank. Every hull has the same eight slots, so any part fits any frame. Hull and parts fix both how the frame looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play everything is unlocked; your **garage frame** can only fit parts you own (section 5.8.1).
+A frame is a **hull** with **one part in each of nine slots**: engines, compressor, intakes, nozzle and reheat, cooler, air brakes, fins, fuel tank and water injection. Every hull has the same nine slots, so any part fits any frame. Hull and parts fix both how the frame looks and what it does, so you pick a package of strengths and weaknesses instead of dialling in an all-rounder. Livery stays free and cosmetic. In free play everything is unlocked; your **garage frame** can only fit parts you own (section 5.8.1).
 
 The hull is the cockpit and everything that ties it to its engines (engine spacing, tethers, coupling, distance). It sets how heavy, tough and slippery the frame is, and each does one thing no other does:
 
@@ -853,7 +854,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 
   A pilot who reaches a league their machine is too old for flies another, in the same colours and with the same number, and has the old one back if they fall again. In the Territory Series that is something the top teams used to fly, further up a maker's prototype, and at the top a formula frame. Wendel Stagg keeps the caravan wherever it goes. The mix, and who goes for which formula frame, is in `src/shared/machines.js`.
 - **Rivals race on the hull they look like,** and fit its maker's parts first (`KITS` in `src/shared/racers.js`, `hullOf` in `src/shared/kitbash.js`). Each machine has a ladder of up to ten builds from 472 to 608, in `src/shared/rivalPods.js`, and a racer's league decides the rung. Two machines on the same hull need different parts, as they are not the same to the air. To change how quick a league is, change its rungs in `LEAGUE_FIELDS`. After changing a part's numbers, or to add a rung, run `node tools/rival-pods.mjs`, which works the ladders out again (about three minutes).
-- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) in place of their usual compressor. In the Homeworld Championship it goes on the frame one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
+- **Water injection on rivals:** when every race of an event is a sprint, the front runners of the Homeworld Championship and the Grand Circuit fit a Water-methanol shot (5.4.2) as well. In the Homeworld Championship it goes on the frame one rung down, to stay under the limit. A championship with circuits in it gets no kits, because builds are locked for the whole event, theirs as well as yours. The two lower leagues don't have them, and the Sector Tour has no sprints.
 
 - **First wins bring a prize** as well as the money: a part, a part of your choice, or a whole frame. The event on the calendar shows it. Later wins pay the money only. One trial win in three brings a used part.
 - **The loaner** earns full league points, but still half the prize money.

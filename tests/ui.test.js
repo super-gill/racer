@@ -770,7 +770,7 @@ const parts = {
     await page.keyboard.press('p'); await shown('#pause-screen');
     await page.evaluate(() => {
       const me = __dev.pods.find((p) => p.human);
-      me.spec = { ...me.spec, parts: { ...me.spec.parts, compressor: 'methanol' } };
+      me.spec = { ...me.spec, parts: { ...me.spec.parts, water: 'methanol' } };
       me.water = 3;
     });
     await page.locator('#water-row').waitFor();
@@ -1251,7 +1251,7 @@ const parts = {
       await pictures();
       seen[maker] = `${await page.locator('#hangar-panel .list-kinds .setting-row button').count()}:${await inside()}`;
     }
-    check('a showroom has its maker\'s machines and parts, one kind at a time', String(Object.values(seen)) === '0:2,0:3,10:3,8:1', JSON.stringify(seen));
+    check('a showroom has its maker\'s machines and parts, one kind at a time', String(Object.values(seen)) === '0:2,0:3,11:3,8:1', JSON.stringify(seen));
     await site('machines'); await category('race'); await pictures('.list-rows');
     check('and so does the list of every machine', await inside() === 9);
     for (const id of ['index', 'used', 'yard']) { await site(id); await pictures(); }

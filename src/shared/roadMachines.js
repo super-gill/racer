@@ -52,7 +52,7 @@ export const MODELS = {
   weekender: {
     name: 'Weekender', maker: 'luxury', racer: 'Weekender Concours', says: 'Four seats, a boot for a fortnight and a boat\'s worth of walnut. You will arrive early, and nobody will have noticed the journey.',
     hulls: ['weekender', 'concours'], comfort: 0.3, races: 'gt',
-    parts: { engines: 'landau', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard' },
+    parts: { engines: 'landau', compressor: 'stock', intakes: 'bellmouth', nozzle: 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard', water: 'none' },
     steps: { strip: 500, shell: null, systems: 1100, papers: 400 },
     livery: { base: '#1f3a34', accent: '#d8b45a', trim: '#c9963a', pattern: 'plain', number: 1, font: 'race', metal: 0.6, wear: 0.05 },
   },

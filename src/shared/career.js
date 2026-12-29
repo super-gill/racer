@@ -51,7 +51,7 @@ import { WORKS_PODS, legendDriver } from './racers.js';
 import { LEGENDS, isBodySlot } from './legends.js';
 import { givePod, giveLegend, hasLegend, makeActive, viewOf } from './podBays.js';
 import { entryFaults, entryProblems } from './entry.js';
-import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
+import { newGarage, sanitizeGarage, garageSpec, specWith, fittedItem, isFreePart, emptied, spareItems, awardRace, prizeFor, fixCost, fixEverything, repairItem, buyReplacement, addItem, fitItem, itemTitle, sellPrice, setCond } from './garage.js';
 import { findOffer } from './shops.js';
 import { YOU, newSeason, sanitizeSeason, scoreSeasonRace, startEvent, skipEvent, eventEntry, entryFee, trackLeague, leagueOf, isAway, onRoad, isOpen, eventInfo, eventPay, enterSpecial, specialState, signUp, pullOut, turnDown, callOut, LEAGUES } from './season.js';
 import { canSign, clash, isLate, lastDay, nextAt, nextEvent } from './calendar.js';
@@ -292,7 +292,7 @@ export function applyDamage(c, { end, wrecked = null }, rand = Math.random) {
     report.scrapped.push({ slot: item.slot, part: item.part, name: itemTitle(item) });
     // A spare off the rack goes straight on, if you have one.
     const spare = sparesHere(c, item.slot).sort((a, b) => b.cond - a.cond)[0];
-    c.fitted[item.slot] = spare?.id ?? null;
+    c.fitted[item.slot] = spare?.id ?? emptied(item.slot);
     if (spare) report.refitted.push({ slot: spare.slot, part: spare.part, name: itemTitle(spare) });
   }
   return report;

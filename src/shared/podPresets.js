@@ -7,7 +7,7 @@
  */
 import { KITS } from './kitbash.js';
 import { cleanRecipe } from './kitPieces.js';
-import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts, hullFor } from './parts.js';
+import { SLOT_KEYS, PARTS, BASE_PARTS, TRIMS, TRIM_RANGE, ROLL_MAX, COND_MIN, applyParts, legacyParts, hullFor, splitWater } from './parts.js';
 import { PIECE_KINDS, cleanTuning } from './engineBuild.js';
 import { BRANDS, cleanAds } from './brands.js';
 import { legendDef, isBodySlot } from './legends.js';
@@ -122,7 +122,7 @@ function sanitizeBuild(raw, engine, roll) {
  */
 export function sanitizeSpec(input) {
   const saved = input?.parts && typeof input.parts === 'object' ? input.parts : legacyParts(input);
-  const picked = saved.hull ? saved : { ...saved, hull: hullFor(saved) };             // one from before hulls
+  const picked = splitWater(saved.hull ? saved : { ...saved, hull: hullFor(saved) });             // one from before hulls, or water kits
   const parts = {}, rolls = {}, cond = {}, legend = legendDef(input?.body);
   for (const slot of SLOT_KEYS) {
     parts[slot] = isBodySlot(input?.body, slot) ? legend.parts[slot] : Object.hasOwn(PARTS[slot], picked[slot]) ? picked[slot] : BASE_PARTS[slot];
