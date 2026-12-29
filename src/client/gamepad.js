@@ -304,7 +304,7 @@ const MENU_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 export const menuKeysOf = (pressed) => [...pressed].filter((name) => name in MENU_KEYS).map((name) => MENU_KEYS[name]);
 
 const HANGAR_KEYS = { cross: 'Enter', circle: 'Backspace', triangle: 'KeyG', options: 'Escape', l1: 'PageUp', r1: 'PageDown', square: 'KeyB', l2: 'BracketLeft', r2: 'BracketRight', touchpad: 'KeyM', create: 'KeyM' };
-/** In the hangar: Cross uses or picks, Circle closes, Triangle lists every place, L1 and R1 turn the pages of a panel, the touchpad (or Create) reads your messages, Options closes or leaves. */
+/** In the hangar: Cross uses or picks, Circle closes, Triangle lists every place, Square fixes your frame (or does the lit line's other thing), L1 and R1 turn the pages of a panel, the touchpad (or Create) reads your messages, Options closes or leaves. */
 export const hangarKeysOf = (pressed) => [...pressed].filter((name) => name in HANGAR_KEYS).map((name) => HANGAR_KEYS[name]);
 const WORDS = { Enter: 'Cross', Esc: 'Circle', R: 'Triangle', Q: 'Square', I: 'Square' };
 /** A line that names keys, with the controller's buttons for them instead if that is what is in your hands. */
