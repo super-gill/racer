@@ -143,7 +143,7 @@ async function open(browser, path = '', errors = [], { fresh = false, mail = fal
   };
   /** Sets a setting, wherever its panel is: only the picked value shows on its line, so the rest can't be clicked on. */
   const setTo = (setting, value) => page.evaluate(([s, v]) => {
-    const button = /** @type {any} */ (document.querySelector(`#settings-panel [data-setting="${s}"][data-value="${v}"]`));
+    const button = /** @type {any} */ (document.querySelector(`:is(#settings-panel, #ready-load) [data-setting="${s}"][data-value="${v}"]`));
     if (!button.classList.contains('on')) button.click();
   }, [setting, String(value)]);
   /** On a list in the hangar: clicks a line, which lights it, or goes there if it leads somewhere. id can be an ending: '$=:strip', or a beginning: '^=pod:'. */
@@ -383,7 +383,17 @@ const parts = {
     await page.waitForTimeout(500);
     check('and waits for it', await page.evaluate(() => __dev.race.phase === 'countdown' && __dev.race.time === 0));
     check('the race display stays out of the way', !await page.locator('#hud-speed').isVisible());
-    check('with a few lines to look over, and the rest out of the way', await page.locator('#ready-screen button.on:visible').count() === 2 && !await page.locator('#set-steer-circuit').isVisible(), String(await page.locator('#ready-screen button.on:visible').count()));
+    check('with a few lines to look over, and the rest out of the way', await page.locator('#ready-screen button.on:visible').count() === 4 && !await page.locator('#set-steer-circuit').isVisible(), String(await page.locator('#ready-screen button.on:visible').count()));
+    // What the frame carries: it goes in as it is picked, with how far it goes said underneath.
+    const load = () => page.evaluate(() => { const p = __dev.pods.find((q) => q.human); return { fuel: Math.round(p.fuel), map: p.fuelMap }; });
+    const full = await text('#ready-outlook');
+    check('a full load says what it leaves for the afterburner', full.startsWith('Enough for') && full.includes('seconds of afterburner'), full);
+    if (process.env.LOAD_SHOT) { await page.focus('[data-setting="load-fuel"].on'); await page.screenshot({ path: process.env.LOAD_SHOT }); }
+    await setTo('load-fuel', '0.8'); await setTo('load-map', 'rich');
+    check('less fuel and a rich map go into the frame', JSON.stringify(await load()) === '{"fuel":80,"map":"rich"}', JSON.stringify(await load()));
+    await setTo('load-fuel', '0.4');
+    check('too little is said out loud', (await text('#ready-outlook')).includes('run dry'), await text('#ready-outlook'));
+    await setTo('load-fuel', '0.8');
     await click('#set-more-open');
     check('only the steering amount for this track is there', await page.locator('#set-steer-circuit').isVisible() && !await page.locator('#set-steer-sprint').isVisible());
     await setTo('control', 'mouse'); await setTo('mouseDeadZone', '0.05'); await setTo('mouseSensitivity', '1.5');
@@ -395,7 +405,11 @@ const parts = {
     check('Esc goes back from More settings, then to the menu', await page.locator('#ready-screen.show').count() === 1);
     await page.keyboard.press('Escape'); await menuPage('home');
     await go('');
+    await toReady('practice', 'flats');
+    check('the load is remembered for the track', JSON.stringify(await load()) === '{"fuel":80,"map":"rich"}', JSON.stringify(await load()));
+    await page.keyboard.press('Escape'); await menuPage('home');
     await toReady('sprint', 'salt-dash');
+    check('and another track has its own', (await load()).map === 'normal' && !await page.locator('[data-setting="load-water"]').count());
     check('all remembered next time', String(await Promise.all(['control', 'pad-layout', 'padDeadZone', 'padIdleTurn'].map(lit))) === 'pad,sticks,0.2,0.6');
     await click('#set-more-open');
     check('a sprint shows the sprint amount', !await page.locator('#set-steer-circuit').isVisible() && await page.locator('#set-steer-sprint').isVisible());
@@ -417,11 +431,12 @@ const parts = {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.activeElement.id === 'set-more-open');
     const few = await round();
-    check('and through the few before it, round to Start', few.join(' ') === 'ready-leave ready-go control pad-layout camera set-more-open', few.join(' '));
+    check('and through the few before it, round to Start', few.join(' ') === 'ready-leave ready-go load-fuel load-map control pad-layout camera set-more-open', few.join(' '));
     await page.evaluate(() => document.getElementById('ready-go').focus());
     await page.keyboard.press('Enter'); await hidden('#ready-screen');
     await page.waitForFunction(() => __dev.race.phase === 'racing');
     check('Enter starts the race', true);
+    check('on the map that was picked', (await load()).map === 'normal');
     await page.keyboard.press('p'); await shown('#pause-screen');
     check('the pause screen has the same settings', await page.locator('#pause-screen [data-setting="padDeadZone"]').count() > 0 && await page.evaluate(() => document.activeElement.id === 'pause-go'));
     if (process.env.PAUSE_SHOT) await page.screenshot({ path: process.env.PAUSE_SHOT });

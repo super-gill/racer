@@ -9,6 +9,7 @@ import { music } from './music.js';
 import { takePressed, setControlMode } from './input.js';
 import { padConnected } from './gamepad.js';
 import { setPaused } from './controls.js';
+import { initLoad } from './raceLoad.js';
 import { initSettings, showSettings, refreshSettings } from './settingsPanel.js';
 import { choosePod, fillPodSelect, savedDifficulty, saveDifficulty } from './lobby.js';
 import { loadCareer, resetCareer } from './careerStore.js';
@@ -37,6 +38,7 @@ export function initMainMenu() {
   $('lesson-race').addEventListener('click', () => startLessonRace());
   $('lesson-leave').addEventListener('click', () => finishLesson());
   initSettings();
+  initLoad();
   $('ready-go').addEventListener('click', () => { takePressed(); beginRace(); });
   $('ready-leave').addEventListener('click', () => { takePressed(); leaveRace(); });
   $('pause-go').addEventListener('click', () => { takePressed(); setPaused(false); });

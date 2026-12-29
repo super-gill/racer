@@ -5,6 +5,16 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.127.0] - 2026-12-29
+
+### Added
+- **Set your frame up before you race.** The setup page now starts with what you carry: how much fuel, the fuel map you set off on and, with a water kit fitted, how much water. Under them it says how many laps that covers and how many seconds of afterburner it leaves you, and warns you if it won't get you home. It is remembered for each track, and marks what the crew would take
+- Rivals set up too: on Desert, Foundry, Gully and Tailings Grounds they leave some fuel behind, as there is little room to light the afterburner
+
+### Changed
+- **Fins are worth having.** Grip costs far less speed than it did, and taking the fins off saves half as much. Big fins are now quickest on the twisty tracks, and bare engines on the oval, the stadiums and the sprints. The dear ones are still better everywhere, by less. The fin size trim works the same way
+- Ratings move with them: a frame with no fins, or with dear ones, rates a little lower, and one with big fins a little higher. Rivals' frames were worked out again to match
+
 ## [0.126.0] - 2026-12-29
 
 ### Added

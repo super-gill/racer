@@ -374,29 +374,29 @@ export const PARTS = {
   fins: {
     swept: { name: 'Swept pair', maker: 'vellani', blurb: 'Light, low drag, modest grip. The baseline.',
       look: { layout: 'outboard', shape: 'swept', size: 1.0 }, stats: {} },
-    none: { name: 'None', maker: 'stock', blurb: 'Least drag, best top speed, slides a lot.',
-      look: { layout: 'none', shape: 'swept', size: 1.0 }, stats: { grip: -0.22, drag: -0.06, mass: -0.03 } },
+    none: { name: 'None', maker: 'stock', blurb: 'Least drag, so best on an oval or a sprint. Slides wide everywhere else.',
+      look: { layout: 'none', shape: 'swept', size: 1.0 }, stats: { grip: -0.22, drag: -0.03, mass: -0.03 } },
     quad: { name: 'Square quad', maker: 'garrison', blurb: 'Lots of grip, at a cost in drag and weight.',
-      look: { layout: 'both', shape: 'square', size: 1.0 }, stats: { grip: 0.26, drag: 0.04, mass: 0.02 } },
+      look: { layout: 'both', shape: 'square', size: 1.0 }, stats: { grip: 0.26, drag: 0.018, mass: 0.02 } },
     delta: { name: 'Delta pair', maker: 'deepcut', blurb: 'Good grip and tough, some drag.',
-      look: { layout: 'outboard', shape: 'delta', size: 1.1 }, stats: { grip: 0.14, drag: 0.03, toughness: 0.03, mass: 0.02 } },
+      look: { layout: 'outboard', shape: 'delta', size: 1.1 }, stats: { grip: 0.14, drag: 0.01, toughness: 0.03, mass: 0.01 } },
     scrap: { name: 'Scrap fins', maker: 'backyard', blurb: 'Four odd fins off a crop duster.',
       look: { layout: 'both', shape: 'swept', size: 0.8 }, stats: {},
-      roll: { grip: [-0.05, 0.25], drag: [0, 0.08], mass: [0, 0.03] } },
+      roll: { grip: [-0.05, 0.25], drag: [0, 0.04], mass: [0, 0.03] } },
     blades: { name: 'Canted blades', maker: 'vellani', price: 850, blurb: 'Slip through a turn instead of ploughing it, so you carry more speed out. Thin and easily bent.',
       look: { layout: 'vertical', shape: 'swept', size: 1.1 }, stats: { turnDrag: -0.6, toughness: -0.04 } },
     planes: { name: 'Jump planes', maker: 'deepcut', blurb: 'Big enough to steer with in the air, and they set you down straight. Some drag.',
-      look: { layout: 'vertical', shape: 'delta', size: 1.3 }, stats: { air: 3, grip: 0.06, drag: 0.02, mass: 0.01 } },
+      look: { layout: 'vertical', shape: 'delta', size: 1.3 }, stats: { air: 3, grip: 0.06, drag: 0.012, mass: 0.01 } },
     clipped: { name: 'Clipped pair', maker: 'stock', price: 290, blurb: 'The swept pair with the ends sawn off. Less drag, slides a bit more.',
-      look: { layout: 'outboard', shape: 'clipped', size: 1.0 }, stats: { grip: -0.06, drag: -0.016 } },
+      look: { layout: 'outboard', shape: 'clipped', size: 1.0 }, stats: { grip: -0.06, drag: -0.008 } },
     rudder: { name: 'Rudders', maker: 'shipyard', price: 340, blurb: 'Made to hold a course in a gale. Very steady, for a nervous frame.',
-      look: { layout: 'vertical', shape: 'rudder', size: 1.0 }, stats: { grip: 0.1, damping: 0.1, drag: 0.01 } },
+      look: { layout: 'vertical', shape: 'rudder', size: 1.0 }, stats: { grip: 0.1, damping: 0.1, drag: 0.005 } },
     tailplane: { name: 'Tailplane', maker: 'boneyard', price: 700, blurb: 'It still wants to climb. Slips through the air, and steers a little when you are in it.',
-      look: { layout: 'outboard', shape: 'plane', size: 1.0 }, stats: { drag: -0.02, air: 1.5, mass: -0.005 } },
+      look: { layout: 'outboard', shape: 'plane', size: 1.0 }, stats: { drag: -0.012, air: 1.5, mass: -0.005 } },
     faired: { name: 'Faired fins', maker: 'coach', price: 1150, blurb: 'Smoothed into the body with lead and patience. Slippery without losing its grip.',
-      look: { layout: 'outboard', shape: 'faired', size: 1.0 }, stats: { drag: -0.028, grip: 0.03, mass: 0.01 } },
+      look: { layout: 'outboard', shape: 'faired', size: 1.0 }, stats: { drag: -0.018, grip: 0.03, mass: 0.01 } },
     live: { name: 'Live fins', maker: 'lab', price: 2600, blurb: 'They twitch. They are thinking. Grip, turning and speed all at once, and they break.',
-      look: { layout: 'both', shape: 'live', size: 0.9 }, stats: { grip: 0.12, drag: -0.028, turn: 0.04, toughness: -0.04 } },
+      look: { layout: 'both', shape: 'live', size: 0.9 }, stats: { grip: 0.12, drag: -0.016, turn: 0.04, toughness: -0.04 } },
   },
   tank: {
     standard: { name: 'Standard tank', maker: 'garrison', blurb: 'The baseline.', look: { tank: 'standard' }, stats: {} },
@@ -649,9 +649,9 @@ export function specStats(spec) {
   if (legend) list.push(legend.stats);
   list.push(...prepStats(spec));
   const fins = spec?.trim?.fins ?? 0, rigging = spec?.trim?.rigging ?? 0;
-  // Fin size trim: only if there are fins. 10% bigger: +6% grip, +2% drag (scaled to how much fin there is).
+  // Fin size trim: only if there are fins. 10% bigger: +6% grip, +0.6% drag (scaled to how much fin there is).
   const finShare = partIn(spec, 'fins').look.layout === 'none' ? 0 : 1;
-  if (fins) list.push({ grip: 0.6 * fins * finShare, drag: 0.2 * fins * finShare });
+  if (fins) list.push({ grip: 0.6 * fins * finShare, drag: 0.06 * fins * finShare });
   // Rigging length trim: 10% longer tethers turn 5% lazier but settle 6% quicker.
   if (rigging) list.push({ turn: -0.5 * rigging, damping: 0.6 * rigging });
   return list;

@@ -19,6 +19,7 @@ import { stepGive } from './podGive.js';
 import { updateTangles } from './tangle.js';
 import { emit } from './events.js';
 import { FUEL_MAPS } from './fuelMap.js';
+import { cleanSetup, crewSetup, startingFuel, startingWater } from './raceSetup.js';
 import { sanitizeHeatTarget } from './flaps.js';
 import { updateAero } from './aero.js';
 import { updateHazards } from './hazards.js';
@@ -59,6 +60,7 @@ let testRun = false;
  * alone: no AI field, just the humans against the clock (a test run). With a pit lane, they pull out of their garage.
  * grid: who starts where, from the front: AI drivers by id (or name), humans by key. Left out, or with someone missing, the humans start at the back.
  * qualifying: timed runs instead of a race, for one pod with the track to itself. A crash is mended for nothing, but that run is lost.
+ * Rivals start on the setup their crew picks (raceSetup.js), humans on a full load until theirs is chosen (loadSetup).
  * Returns the human pods in the same order.
  */
 export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_POD] }], trackId = trackInfo.id, difficulty = DEFAULT_DIFFICULTY, { alone = false, drivers = AI_DRIVERS, grid = null, qualifying = false } = {}) {
@@ -71,6 +73,7 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
   drivers.slice(0, aiCount).forEach((d, i) => {
     const spec = clone(d.spec ?? PRESETS[d.pod]);
     pods.push(new Pod({ id: pods.length, name: d.name, spec, color: specColor(spec), ai: { ...d, difficulty: d.level ? sanitizeDifficulty(d.level) : difficulty, phase: i * 2.1 }, crew: d.crew }));
+    pods.at(-1).setup = crewSetup(pods.at(-1));
   });
   const humanPods = humans.map((h) => {
     const spec = sanitizeSpec(h.spec);
@@ -99,6 +102,16 @@ export function setupRaceFromRoster(roster, trackId) {
   }
   resetRace();
   return pods;
+}
+
+/** Puts a setup (raceSetup.js) in a pod on the grid. Once the race is under way it is too late. Returns whether it went in. */
+export function loadSetup(pod, setup) {
+  if (race.phase !== 'countdown') return false;
+  pod.setup = cleanSetup(setup);
+  pod.fuel = startingFuel(pod);
+  pod.water = startingWater(pod);
+  pod.fuelMap = pod.setup.map;
+  return true;
 }
 
 export function resetRace() {

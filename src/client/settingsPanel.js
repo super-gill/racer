@@ -63,7 +63,7 @@ const PICK = {
 
 const arrow = (setting, step, sign) => `<button data-setting="${setting}" data-step="${step}" tabindex="-1" aria-label="${step > 0 ? 'Next' : 'Last'}">${sign}</button>`;
 /** A setting's buttons: [value, label] pairs, of which only the one in use shows, and an arrow either side for the mouse. */
-const settingRow = (setting, options, current) => arrow(setting, -1, '&#9664;') + options.map(([value, label]) =>
+export const settingRow = (setting, options, current) => arrow(setting, -1, '&#9664;') + options.map(([value, label]) =>
   `<button data-setting="${setting}" data-value="${value}"${String(value) === String(current) ? ' class="on"' : ''}>${label}</button>`).join('') + arrow(setting, 1, '&#9654;');
 
 /** A tuning value's row. One set in between with the tuning panel gets a button of its own, so the lit one is always the truth. */
@@ -149,19 +149,25 @@ function showNote() {
 /** Puts the keyboard on a row's picked button. */
 export const focusSetting = (setting) => $('settings-panel').querySelector(`[data-setting="${setting}"].on`)?.focus();
 
+/** A button of a row was pressed: { setting, value } to pick, null if it is no such button. An arrow goes one along, and so does pressing what is picked: Cross or Enter on a line. */
+export function stepRow(button) {
+  const { setting, step } = button?.dataset ?? {};
+  if (!setting) return null;
+  const values = [...button.parentElement.querySelectorAll('[data-value]')], at = values.findIndex((b) => b.classList.contains('on'));
+  const next = step ? values[(at + Number(step) + values.length) % values.length] : button === values[at] ? values[(at + 1) % values.length] : button;
+  return { setting, value: next.dataset.value };
+}
+
 /** Wires the panel's buttons, once. */
 export function initSettings() {
   $('settings-panel').addEventListener('click', (e) => {
-    const button = e.target.closest('button'), { setting, step } = button?.dataset ?? {};
+    const button = e.target.closest('button'), picked = stepRow(button);
     if (button?.id === 'set-more-open') { showMore(true); $('settings-panel').querySelector('#set-more .set-line:not([style*="none"]) .on')?.focus(); }
     if (button?.id === 'set-more-back') closeMore();
-    if (!setting) return;
-    // An arrow goes one along, and so does pressing what is picked: Cross or Enter on a line.
-    const values = [...button.parentElement.querySelectorAll('[data-value]')], at = values.findIndex((b) => b.classList.contains('on'));
-    const next = step ? values[(at + Number(step) + values.length) % values.length] : button === values[at] ? values[(at + 1) % values.length] : button;
-    PICK[setting](next.dataset.value);
+    if (!picked) return;
+    PICK[picked.setting](picked.value);
     renderSettings();
-    focusSetting(setting);
+    focusSetting(picked.setting);
     changed();
   });
   $('settings-panel').addEventListener('focusin', showNote);

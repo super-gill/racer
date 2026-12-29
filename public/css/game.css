@@ -232,7 +232,11 @@ button.set-line { cursor: pointer; padding-right: 16px; }
 #settings-note { min-height: 5.6em; margin-top: 12px; line-height: 1.4; }
 #settings-panel:not(.brief) :is(#set-more-open, #set-more-back, #set-more > h2), #settings-panel.brief:not(.more) #set-more, #settings-panel.brief.more #set-main { display: none; }
 #set-more > h2 { margin-top: 12px; }
-.settings-screen.more .menu-buttons { display: none; }
+.settings-screen.more :is(.menu-buttons, #ready-load, #ready-outlook, #ready-load-note) { display: none; }
+/* How far the fuel goes, under the lines that set it. */
+#ready-outlook { margin: 12px 0 0 16px; font-size: 15px; line-height: 1.4; color: #fff2dc; }
+#ready-outlook.short { color: #ff9a7a; }
+#ready-load-note { min-height: 2.8em; margin: 6px 0 8px 16px; line-height: 1.4; }
 /* Settings rows: Up / Down moves between rows (the picked button), Left / Right picks along a row. */
 .setting-row button:focus { outline: 1px solid #fff2dc; outline-offset: 1px; }
 /* The setup page before a race and the pause screen: the settings scroll under a heading that stays put. */

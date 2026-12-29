@@ -29,6 +29,7 @@ import { beginFlight, putLessonAway } from './flightLesson.js';
 import { startTape } from './replay.js';
 import { $, focused, showLines } from './dom.js';
 import { showSettings } from './settingsPanel.js';
+import { loadUp, renderLoad } from './raceLoad.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { celebrate } from './celebration.js';
 import { planDay, gridToday, arrive, backAtTheTent, endQualifying, settleQualifying, inQualifying, leaveDay } from './raceDay.js';
@@ -66,7 +67,7 @@ function restart() {
   $('results-pay').textContent = '';
   $('results-screen').classList.remove('show');
   centreWheel();
-  resetSystems();
+  resetSystems(client.localPod.setup.map);
   snapCamera();
 }
 
@@ -93,6 +94,7 @@ export function startRace({ ask = !client.lesson } = {}) {
   // Nothing has been raced yet, so leaving costs only what was paid to get here.
   $('ready-leave').textContent = client.challenge ? 'Give up the challenge (the fee is spent)' : careerPod() ? 'Back to the hangar' : 'Main menu';
   $('ready-screen').classList.add('show');
+  renderLoad();
   showSettings('ready-slot', { race: true });
   $('ready-screen').querySelector('.card').scrollTop = 0;
   $('ready-go').focus();
@@ -381,6 +383,7 @@ export function rebuildSoloRace() {
   [client.localPod] = setupRace([{ name: 'You', key: SOLO_KEY, spec: client.myPod.spec, crew: careerPod() ? loadCareer().crew : undefined }], trackInfo.id, savedDifficulty(),
     { alone: client.test || client.qualifying || client.lesson === 'flight', drivers: client.drivers ?? undefined, grid: client.season ? gridToday() : null, qualifying: client.qualifying });
   client.localPod.training = client.lesson === 'flight';
+  loadUp();
   const title = client.lesson ? null : seasonTitles();
   for (const pod of pods) pod.title = pod.ai.title ?? title?.(pod === client.localPod ? YOU : pod.ai.id) ?? null;
   client.localPod.autodrive = autodrive;
