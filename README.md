@@ -683,6 +683,7 @@ In the hangar your frame sits on stands with its spare parts on the racks behind
 | Walk | Left stick | W A S D |
 | Look round | Right stick | Hold a mouse button and move, or the arrow keys |
 | Use what is in front of you | Cross | E or Enter, or click anything you can see |
+| Repair everything you can pay for | Square | B, or the button along the bottom |
 | Every place and part in a list | Triangle | Tab |
 | Main menu | Options, or the door behind you | Esc, or the door |
 
@@ -734,7 +735,7 @@ A **used part is a little off its best**: each slot loses some of what it is for
 
 ### 5.8.2 Career: lasting damage, repairs and the loaner
 - **Damage stays.** After a career race, what the engines lost comes off the engine parts (engines, compressor, intakes, nozzle, cooler, air brakes; the average of left and right) and what the cockpit lost comes off the rest. Every race also wears every fitted part by 2%. The next race starts from there. Restarting or quitting part way keeps the damage and pays nothing.
-- **Repairs** are in the hangar: click the part on the frame, or Fix everything along the bottom. Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the frame home better than it left.
+- **Repairs** are in the hangar: go to the part on the frame, or Fix everything along the bottom (Square or B). Taking a part from nothing to 100% costs 15% of its new price. If you can't afford it all, it goes as far as your credits do. A pit crew's repairs last for that race only: they can cancel its damage, but never bring the frame home better than it left.
 - **Destroyed:** the frame is towed home. Up to two parts at the end that took the hit are scrapped (never the hull), the rest come back badly worn but repairable. A spare from your rack goes on if you have one. Otherwise the slot is empty and the frame can't race until you fit something: the hangar always sells a stock part reconditioned to 70%.
 - **The loaner:** the scrap dealer always lends you a Backyard frame for free. Its damage isn't yours to fix, but he keeps half the prize. A frame destroyed in a cup is swapped for the loaner in the next race, unless you have fixed everything on it or brought a spare frame (section 5.8.3). In a LAN cup the lobby picks the loaner for you; pick your garage frame again if you would rather race it damaged.
 - **The save** also holds your home track and test times, the season and your titles, your crew, and your results, overall, per track kind and per championship.

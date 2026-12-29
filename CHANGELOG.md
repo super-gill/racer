@@ -11,6 +11,11 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - **New messages stop you as you come into the hangar.** A card in the middle of the screen, with a bell, says who has written and where letters are kept. Cross reads them, Circle leaves them for later. Small sponsors, who write every few races, only do that the first time
 - The line along the top is amber for every kind of message, and says to read it on the computer. While something is waiting, the computer's name tag says how many, and it is the first in the list of places
 
+## [0.124.0] - 2026-12-29
+
+### Fixed
+- **The repair button along the bottom of the hangar works from a controller.** Square fixes your frame while you walk about, at home and in the road garage, and B does it on the keys. The button names it, and if there is nothing to mend or no money for it you are told
+
 ## [0.123.0] - 2026-12-28
 
 ### Added
