@@ -591,8 +591,21 @@ A small tank of water sprayed into the engines while the afterburner is lit, as 
 - The AI budgets its afterburner against its own estimate (the time it has left at its own pace, at full dry revs), keeping a reserve set by its difficulty.
 - Running dry after you've crossed the line doesn't change your result; the frame just comes down and skids to a stop.
 
+### 5.5.0 What you carry
+The setup page before a race starts with your load, and remembers it for each track (`src/client/raceLoad.js`, rules in `src/shared/raceSetup.js`):
+
+| Line | Choice |
+|---|---|
+| Fuel | 40% to 100% of what the race allows, in steps of 5%. A sprint allows part of a tank and a long race straps extra on, the same for everybody |
+| Fuel map at the start | Lean, Normal or Rich (section 5.5.1) |
+| Water | None to all of the kit's, on a frame with a water kit fitted (section 5.4.2) |
+
+Underneath it says how many laps that covers and how many seconds of afterburner are left over. It is the fuel gauge's own estimate, so it goes with the map you pick. Raced by the Hard AI it came out within about 3 seconds. A load that won't get you home is said out loud, with a stop to plan where there are pits.
+
+**A full load is right for most races**, as what you don't need is afterburner. Driven alone by the Hard AI on all 33 tracks, 90% was slower than full on nearly all of them in a stock frame. The exceptions are Desert, Foundry, Gully and Tailings Grounds, where there is little room to light the afterburner: there a stock frame is 0.2 to 0.6 s a race quicker on less, and one with a long-range tank 0.6 to 1 s. The crew's pick (marked on the page, and what you carry until you change it) goes by that: `usefulFuel` in `tracks.js`. Rivals take their crew's pick.
+
 ### 5.5.1 Fuel map
-Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; every race starts on Normal. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the frame.
+Picked live with **1 / 2 / 3** (Lean / Normal / Rich) in any control scheme; a race starts on the one picked on the setup page, Normal unless you change it. Shown next to the fuel bar (blue Lean, orange Rich) and in the bottom-right panel. It works on the dry engine only: the afterburner's push, heat and fuel are the same on every map. Like the heat bonus, the change is the same on both engines, so it never turns the frame.
 
 | Map | Dry thrust | Heat made (idle and revs) | Idle and dry fuel burn |
 |---|---|---|---|
@@ -665,6 +678,13 @@ Some parts change **how the frame drives**, not just how much it has of somethin
 | Corners | Glass bubble, Canted blades, Live fins, Heavy reversers, Snap-light reheat, Eyelid nozzle | Turns harder, loses less speed turning, brakes harder, or lights the reheat at once |
 | One-shot push | Wet take-off kit, Water-methanol shot | Water injection: seconds of extra reheat push and cooling (section 5.4.2) |
 | Drop tanks | Drop tanks | 30% more fuel and some extra drag, until half of it is burnt and they fall away. A pit stop puts them back |
+
+**Fins** are a choice of track. Grip saves speed in the bends, and fins drag on the straights. Race times against the Swept pair for the Hard AI alone in a stock frame:
+
+| Fins | Foundry Grounds | Desert Grounds | Mesa Loop | Salt Flats Grounds | Mirror Lake Oval | Salt Dash |
+|---|---|---|---|---|---|---|
+| None | 0.4% slower | 0.3% slower | 0.4% quicker | 0.7% quicker | 1.2% quicker | 1.4% quicker |
+| Square quad | 0.5% quicker | 0.5% quicker | level | 0.4% slower | 0.7% slower | 0.9% slower |
 
 Two **trims** sit on top, plus or minus 10%: **fin size** (grip against drag) and **rigging length** (steadier against nimbler).
 
@@ -1189,6 +1209,7 @@ racer/
     water.js              water injection: flow, push, cooling and weight
     fuelTanks.js          a tank on each engine, and the crossfeed between them
     fuelMap.js            fuel map (lean / normal / rich): its effect on dry thrust, heat and burn
+    raceSetup.js          what a frame carries into a race: fuel, starting map, water, and how far it goes
     aero.js               slipstream (drafting), hot jet wash, compressor stalls, smoke ingestion, air brakes
     podShape.js           a frame's shape for other frames, and where two touch
     podMass.js            what a frame weighs: its build, fuel and water
@@ -1257,6 +1278,7 @@ racer/
     workshopPad.js        the workshop on a controller
     panelNav.js           the next button in a direction, and changing sliders and lists without a mouse
     lanPlay.js            LAN races, this browser's side
+    raceLoad.js           the setup page's first lines: fuel, starting map and water, remembered for each track
     raceDay.js            race day in order: arriving, the pits, qualifying, the grid, the finish, your tent
     dayScenes.js          shows those scenes one at a time, with the words over them
     paddock.js            the tents, the parked machines and the crowd, at any track

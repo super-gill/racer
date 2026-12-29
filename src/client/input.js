@@ -63,7 +63,8 @@ export function takePressed() {
  * each race. heatTarget null: the one the pod was built with.
  */
 export const systems = { fuelMap: 'normal', heatTarget: null };
-export function resetSystems() { systems.fuelMap = 'normal'; systems.heatTarget = null; resetPad(); resetSteering(); }
+/** map: the fuel map the race starts on (raceSetup.js). */
+export function resetSystems(map = 'normal') { systems.fuelMap = map; systems.heatTarget = null; resetPad(); resetSteering(); }
 
 const keySteer = new KeySteer();
 /** Forgets any turn asked for: the mouse wheel in the centre, no nose held. */

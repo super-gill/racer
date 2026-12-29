@@ -4,8 +4,7 @@
  * by the damage model (damage.js).
  */
 import { IDLE_SPOOL } from './config.js';
-import { fuelCapacity } from './podBuild.js';
-import { waterCapacity } from './water.js';
+import { FULL_SETUP, startingFuel, startingWater } from './raceSetup.js';
 import { startCondition } from './parts.js';
 import { track, routes, respawnIndex, indexDelta, startIndex, trackInfo, roadCentre } from './track.js';
 import { tuning } from './tuning.js';
@@ -56,6 +55,7 @@ export class Pod {
     this.training = false;           // on the flying lesson, and in qualifying: a crash that would destroy it only wrecks it, and it comes back as new
     this.slot = null;                // where on the grid it starts, null: by its place in the list (race.js)
     this.runs = [];                  // qualifying: a time for each run it has made, null for one lost to a crash
+    this.setup = FULL_SETUP;         // what it carries into the race (raceSetup.js). From the next reset on
     this.reset(0, 0);
   }
 
@@ -83,12 +83,11 @@ export class Pod {
     this.components.cockpit.integrity = worn.cockpit;
     this.state = 'racing';          // 'racing' | 'crashed' | 'dead' (engines off for good, coasting to a stop)
     this.touchSpeed = Infinity;     // engines off: the speed it hits the ground at, Infinity once it is down
-    // Tank size comes from the pod's build; a sprint starts part full, a long race adds extra tanks (fuelLoad in tracks.js).
-    const load = trackInfo.fuelLoad ?? 1;
-    this.tankScale = Math.max(1, load);
-    this.fuel = fuelCapacity(this) * tuning.startFuel / 100 * Math.min(1, load);
+    // Tank size comes from the pod's build; a long race adds extra tanks (fuelLoad in tracks.js). What goes in them is its setup's.
+    this.tankScale = Math.max(1, trackInfo.fuelLoad ?? 1);
+    this.fuel = startingFuel(this);
     this.fuelLean = 0;              // how much more of it is in the left engine's tank than the right's (fuelTanks.js)
-    this.water = waterCapacity(this);   // seconds of water injection left, 0 without a kit (water.js)
+    this.water = startingWater(this);   // seconds of water injection left, 0 without a kit (water.js)
     this.waterFlow = 0;             // how hard it is spraying now, 0 to 1
     this.dnf = null;                // reason the pod is out of the race, e.g. 'Out of fuel'
     this.recoverCooldown = 0;
@@ -115,7 +114,7 @@ export class Pod {
     this.airBrake = 0;              // air brakes, 0 shut to 1 fully fanned out (both engines')
     // Live engine settings, the left hand's job in a race: fuel map (fuelMap.js) and the
     // coolers' target heat (flaps.js; null means the one the pod was built with).
-    this.fuelMap = 'normal';
+    this.fuelMap = this.setup.map;
     this.heatTarget = null;
     // Open courses: how far onto the rough it is (0 to 1, physics.js), seconds its engines are still held
     // back for a missed gate, gates missed, the pit stop under way (pits.js) and stops made.

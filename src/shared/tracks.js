@@ -49,6 +49,8 @@
  *   fuelLoad               fuel for the race, as a fraction of a full tank. Below 1 (a sprint): everyone starts part
  *                          full. Above 1 (a long race): everyone gets extra tanks strapped on, in proportion to
  *                          their own, so a pod with a bigger tank still carries more. Fuel is weight either way
+ *   usefulFuel             fuel (units) a stock frame has a use for over the race, where that is less than a tankful: the
+ *                          bends leave little room for the afterburner. The crew loads no more (raceSetup.js). Measured
  *   dryPower               average revs for the fuel estimate (left out: DRY_CRUISE_POWER, a circuit with bends to
  *                          lift for; 1 is flat out all the way)
  *
@@ -401,6 +403,7 @@ export const TRACKS = [
     blurb: 'Sandstone canyon with rock pillars, two jumps and the Gully shortcut.',
     halfWidth: 24,
     dryLapSeconds: 45,
+    usefulFuel: 85,
     controlPoints: [
       [0, -300], [250, -320], [420, -220], [430, -40], [315, 45], [285, 160],
       [370, 280], [300, 400], [80, 380], [-60, 275], [-200, 325], [-380, 260],
@@ -439,6 +442,7 @@ export const TRACKS = [
     ],
     marked: true,
     dryLapSeconds: 50,
+    usefulFuel: 85,
     controlPoints: [
       [0, -330], [170, -340], [300, -280], [340, -160], [255, -70], [172, -38],
       [160, 35], [225, 100], [330, 160], [370, 300], [260, 400],

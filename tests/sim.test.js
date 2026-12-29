@@ -9,7 +9,7 @@
  * track. Humans are driven by the AI here (autodrive). Jumps, shortcuts and fuel are checked per track.
  */
 import { FIXED_DT, LAPS, SAMPLE_SPACING } from '../src/shared/config.js';
-import { setupRace, simStep, pods, race, standings } from '../src/shared/race.js';
+import { setupRace, simStep, pods, race, standings, loadSetup, resetRace } from '../src/shared/race.js';
 import { drainEvents } from '../src/shared/events.js';
 import { PRESETS, sanitizeSpec } from '../src/shared/podPresets.js';
 import { FRAMES } from '../src/shared/tryOuts.js';
@@ -45,6 +45,7 @@ import { wrapAngle } from '../src/shared/utils.js';
 import { clone } from '../src/shared/podPresets.js';
 import { DIFFICULTIES } from '../src/shared/ai.js';
 import { lineOf, shortcutGain } from '../src/shared/aiLine.js';
+import { crewSetup, cleanSetup, forecast } from '../src/shared/raceSetup.js';
 import { tankLevel } from '../src/shared/fuelTanks.js';
 import { FUEL_MAPS } from '../src/shared/fuelMap.js';
 import { heatTargetOf, topHeat } from '../src/shared/flaps.js';
@@ -3161,9 +3162,9 @@ function aiFuelMapChecks() {
   return errors;
 }
 
-// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'replay', 'school'), so they can run side by side.
+// Named on the command line, only those parts run (track ids, 'general', 'tournament', 'racers', 'reset', 'replay', 'school', 'setup'), so they can run side by side.
 const only = process.argv.slice(2);
-for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school', 'reversed'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
+for (const name of only) if (!isTrackId(name) && !['general', 'tournament', 'racers', 'reset', 'replay', 'school', 'reversed', 'setup'].includes(name)) { console.error(`Unknown part: ${name}`); process.exit(1); }
 const wanted = (part) => !only.length || only.includes(part);
 const general = wanted('general');
 
@@ -3777,6 +3778,45 @@ function replayChecks() {
   return fails;
 }
 if (wanted('replay')) failures.push(...replayChecks());
+
+/** What a frame carries into a race (raceSetup.js), and that fins are a real choice. */
+function setupChecks() {
+  const errors = [], check = (ok, what) => { if (!ok) errors.push(`setup: ${what}`); };
+  const spec = (parts) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...PRESETS['Redline Special'].parts, ...parts } });
+  const enter = (track, parts = {}) => setupRace([{ name: 'You', spec: spec(parts) }], track, 'hard')[0];
+  // On a sprint no more than the race allows, whatever is asked for.
+  const dash = enter('salt-dash'), most = dash.fuel;
+  check(loadSetup(dash, { fuel: 7, map: 'nitro', water: -3 }) && dash.fuel === most && dash.fuelMap === 'normal' && dash.water === 0, 'a silly setup got in');
+  // It goes in on the grid, stays through a restart, and can't be changed once the race is on.
+  const pod = enter('flats', { compressor: 'wet' });
+  check(pod.fuel === fuelCapacity(pod) && pod.water === 7, 'a frame does not start full unless told to');
+  loadSetup(pod, { fuel: 0.6, map: 'lean', water: 0.5 });
+  resetRace();
+  check(Math.abs(pod.fuel - fuelCapacity(pod) * 0.6) < 1e-9 && pod.fuelMap === 'lean' && pod.water === 3.5, 'a restart loses the setup');
+  while (race.phase === 'countdown') simStep(FIXED_DT);
+  check(!loadSetup(pod, { fuel: 1 }) && pod.fuel < fuelCapacity(pod) * 0.6, 'a frame can be filled up during the race');
+  drainEvents();
+  // The estimate: less fuel is less boost, a leaner map more range, a small load falls short, a kit's water is counted.
+  const far = (raw) => forecast(pod, cleanSetup(raw));
+  check(far({ fuel: 0.8 }).boost < far({}).boost && far({ map: 'lean' }).laps > far({}).laps && far({ map: 'rich' }).boost < far({}).boost && far({ fuel: 0.4 }).boost < 0 && far({ water: 0.5 }).water === 3.5, 'the estimate does not follow the setup');
+  // The crew fills up unless there is no use for it all, and rivals take what their crew says.
+  const share = (track, parts) => crewSetup(enter(track, parts)).fuel;
+  check(share('flats') === 1 && share('desert') === 0.85 && share('desert', { tank: 'long' }) < 0.85 && share('gully') === 0.85, 'the crew loads the wrong amount');
+  enter('desert');
+  check(pods.filter((p) => !p.human).every((p) => p.setup.fuel === crewSetup(p).fuel) && pods.some((p) => !p.human && p.setup.fuel < 1), 'rivals do not set up');
+  // Fins: big ones win where it twists, none where it is flat out.
+  const lap = (track, fins) => {
+    setupRace([], track, 'hard', { drivers: [{ name: 'Alone', spec: spec({ fins }), lane: 0, pace: 1, level: 'hard' }] });
+    for (let t = 0; t < 300 && !pods[0].finished; t += FIXED_DT) simStep(FIXED_DT);
+    drainEvents();
+    return pods[0].finishTime ?? Infinity;
+  };
+  const [bare, quad, oval, ovalQuad] = [lap('foundry', 'none'), lap('foundry', 'quad'), lap('salt-dash', 'none'), lap('salt-dash', 'quad')];
+  console.log(`  fins: Foundry ${bare.toFixed(1)} s bare, ${quad.toFixed(1)} on the square quad. Salt Dash ${oval.toFixed(1)} and ${ovalQuad.toFixed(1)}`);
+  check(quad < bare && oval < ovalQuad, 'the same fins are best everywhere');
+  return errors;
+}
+if (wanted('setup')) failures.push(...setupChecks());
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.join(', ')}`);
