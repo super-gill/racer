@@ -483,6 +483,13 @@ for (const [name, act] of Object.entries(benchActions)) {
   };
 }
 
+/** Square, or B, while you walk about: what the repair button along the bottom does, or why it can't. */
+function mend() {
+  if (!fixCost(career)) toast('Your frame needs no repairs');
+  else if (!budget(career)) toast('You have no money for repairs');
+  else actions.fix();
+}
+
 /** Fits a part and says what it did for the pod. */
 function fitNow(slot, id, change, text) {
   const ok = fitPart(career, slot, id);
@@ -523,7 +530,7 @@ function renderBar() {
   const cost = fixCost(career), n = career.shop.racesLeft, had = $('hangar-bar').contains(focused());
   const more = onRoad(career.season) ? `Winnings so far: ${credits(career.season.run.purse)}, paid at the end.` : `${nextNote()} New junk yard ads in ${n} race${n === 1 ? '' : 's'}.`;
   $('hangar-bar').innerHTML = `<span class="purse">${credits(career.credits)}</span><span class="sub">${escapeHtml(podSummary(career))} ${more}</span>`
-    + (cost ? `<button data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(career, cost)}</button>` : '')
+    + (cost ? `<button data-do="fix"${budget(career) ? '' : ' disabled'}>${fixLabel(career, cost)} <b class="key-only">[B]</b><b class="pad-only">[Square]</b></button>` : '')
     + '<button data-do="list">Go to <b class="key-only">[Tab]</b><b class="pad-only">[Triangle]</b></button><button data-do="leave">Main menu <b class="key-only">[Esc]</b><b class="pad-only">[Options]</b></button>';
   if (had) $('hangar-bar').querySelector('button:not(:disabled)')?.focus();
 }
@@ -634,6 +641,7 @@ export function hangarKeys(pressed) {
   if (pressed.has('KeyM') && !onTour() && isThere('mail')) { openPanel('mail', INBOX); return; }
   const walking = onFoot();
   if (pressed.has('KeyG') || (walking && pressed.has('Tab'))) { if (!onTour()) openPanel('list'); return; }
+  if (walking && pressed.has('KeyB')) { mend(); return; }
   if (walking && (pressed.has('KeyE') || pressed.has('Enter')) && aimed) { openSpot(aimed.spot); return; }
   for (const [code, place] of Object.entries(PLACE_KEYS)) if (pressed.has(code) && isThere(place)) { openPanel(place); return; }
   if (walking) return;                                      // the arrows look round: walkFrame

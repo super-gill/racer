@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.124.0] - 2026-12-29
+
+### Fixed
+- **The repair button along the bottom of the hangar works from a controller.** Square fixes your frame while you walk about, at home and in the road garage, and B does it on the keys. The button names it, and if there is nothing to mend or no money for it you are told
+
 ## [0.123.0] - 2026-12-28
 
 ### Added

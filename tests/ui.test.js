@@ -1701,13 +1701,13 @@ const parts = {
     const swapped = await career();
     check('the spare takes over from a destroyed pod', swapped.pod.name !== own && !!swapped.season.run.spared, `${own}, then ${swapped.pod.name}`);
     await click('#hangar-panel [data-do="close"]');
-    await click('#hangar-bar [data-do="fix"]');
+    const { press } = await madeUpPad(page);
+    await press(2);
     const mended = await career();
     check('repairs go on the crew\'s tab', mended.tab > 0 && mended.credits === 0, `${mended.tab} cr`);
     await shot('tab');
 
     // Every place in the tent can be walked to, and is offered to a controller there.
-    const { press } = await madeUpPad(page);
     const wrong = await page.evaluate(async () => {
       const room = await import(new URL('client/hangarScene.js', document.baseURI).href), walk = await import(new URL('client/hangarWalk.js', document.baseURI).href);
       const solids = room.solids(), clear = (x, z) => solids.every((s) => { const [a, b] = walk.pushOut(x, z, s); return a === x && b === z; });
@@ -1932,6 +1932,16 @@ const parts = {
     await press(CIRCLE); await frames();
     const back = await me();
     check('Circle puts you back where you stood, and goes no further', back.x === here.x && back.z === here.z && await page.locator('#hangar.show.on-foot').count() === 1);
+
+    // The repair button along the bottom, which the highlight never goes to.
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
+    const worn = await saved();
+    check('the repair button says which button it is', (await text('#hangar-bar [data-do="fix"] .pad-only')) === '[Square]');
+    await press(2);
+    const mended = await saved();
+    check('and Square repairs the frame, without leaving your feet', mended.credits < worn.credits && await page.locator('#hangar-bar [data-do="fix"]').count() === 0 && await page.locator('#hangar.show.on-foot').count() === 1, `${worn.credits}, then ${mended.credits} cr`);
+    await press(2); await toast('needs no repairs');
+    check('once it is mended, Square says so and costs nothing', (await saved()).credits === mended.credits);
 
     await press(TRIANGLE); await shown('#hangar-panel');
     check('Triangle lists every place', (await text('#hangar-panel h1')) === 'Go to' && await page.locator('#hangar-panel .list-row').count() === 11 && await page.evaluate(() => { const rows = document.querySelector('#hangar-panel .list-rows'); return rows.scrollHeight <= rows.clientHeight; }), 'all of them without scrolling');
