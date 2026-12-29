@@ -2136,20 +2136,22 @@ const parts = {
     check('Circle on the results goes past it', !await page.locator('#podium-screen.show').count());
 
     // The last race of the season, with the league all but won. It is a championship's in every league but some seasons of the first.
-    const lastRace = async (title) => {
-      await page.evaluate(async (name) => {
+    /** down: with the league as good as lost, and that race not signed up for. */
+    const lastRace = async (title, down = false) => {
+      await page.evaluate(async ([name, down]) => {
         const [C, S, store] = await Promise.all(['shared/career.js', 'shared/season.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
         const c = C.newCareer(3), [yard, territory] = c.season.leagues;
         [yard[yard.indexOf('you')], territory[0]] = [territory[0], 'you'];
         delete c.season.calendar;
         const c2 = C.sanitizeCareer(JSON.parse(JSON.stringify(c)));
         while (c2.season.at < c2.season.calendar.length - 1) C.skipLeagueEvent(c2);
-        c2.season.points.you = 5000;
+        c2.season.points.you = down ? 0 : 5000;
         if (S.eventInfo(c2.season.calendar[c2.season.at]).name !== name) throw new Error('the season ends on something else');
-        const run = C.enterEvent(c2);
-        for (let i = 0; i < run.t.tracks.length - 1; i++) C.scoreLeagueRace(c2, [{ key: 'you', name: 'You', human: true, dnf: null }, ...S.rivals(c2.season).map((r) => ({ key: r.id, name: r.name, human: false, dnf: null }))]);
+        const run = down ? null : C.enterEvent(c2);
+        if (down) for (const id of c2.season.leagues[1]) if (id !== 'you') c2.season.points[id] = (c2.season.points[id] ?? 0) + 100;
+        for (let i = 0; i < (run?.t.tracks.length ?? 0) - 1; i++) C.scoreLeagueRace(c2, [{ key: 'you', name: 'You', human: true, dnf: null }, ...S.rivals(c2.season).map((r) => ({ key: r.id, name: r.name, human: false, dnf: null }))]);
         store.saveCareer(c2);
-      }, title);
+      }, [title, down]);
       await go('?menu=hangar&autodrive');
       await shown('#hangar');
       press = await onPad();
@@ -2163,6 +2165,11 @@ const parts = {
     await press(CIRCLE); await shown('#podium-screen');
     check('the end of a championship has its own, whichever button you press', (await text('#podium-title')) === 'Canyon Champion', await text('#podium-title'));
     await shot('cup');
+    await press(CROSS);
+    await page.waitForFunction(() => document.getElementById('podium-title').textContent === 'Season 1 is over');
+    const list = (way) => page.locator(`#podium-lists .${way} li`).allTextContents();
+    check('then who goes up and who goes down, you among them', (await list('up')).length === 3 && (await list('down')).length === 3 && (await text('#podium-lists .up .mine')) === '1You' && (await text('#podium-line')).endsWith('You finished 1st and go up'), await text('#podium-lists'));
+    await shot('moves');
     await press(CROSS);
     await page.waitForFunction(() => document.getElementById('podium-title').textContent.startsWith('Welcome'));
     check('then you are welcomed to the next league', (await text('#podium-title')) === 'Welcome to the Homeworld Championship' && (await text('#podium-line')).startsWith('Territory Champion'), await text('#podium-line'));
@@ -2195,9 +2202,21 @@ const parts = {
         await page.evaluate(() => { for (const at of ['#hangar-tags [data-tag="board"]', '#hangar-panel [data-do="calskip"]', '#hangar-panel .cal-ask [data-do="calyes"]']) document.querySelector(at).click(); });
       }
       await shown('#podium-screen');
+      check(`the ups and downs are announced ${quit ? 'when you retire from the last race' : 'when you skip the last race'}`, (await list('up')).includes('1You') && (await list('down')).length === 3, await text('#podium-lists'));
+      await press(CROSS);
+      await page.waitForFunction(() => document.getElementById('podium-title').textContent !== 'Season 1 is over');
       check(`going up is celebrated ${quit ? 'when you retire from the last race' : 'when you skip the last race'}`, (await text('#podium-title')).startsWith('Welcome to the Homeworld'));
       await press(CROSS); await hidden('#podium-screen'); await shown('#hangar');
     }
+
+    // Last in the league and skipping the last race: nothing to cheer about, but you are told, and one press leaves it.
+    await lastRace('Canyon Cup', true);
+    await page.evaluate(() => { for (const at of ['#hangar-tags [data-tag="board"]', '#hangar-panel [data-do="calskip"]', '#hangar-panel .cal-ask [data-do="calyes"]']) document.querySelector(at).click(); });
+    await shown('#podium-screen');
+    check('going down is announced too', (await text('#podium-lists .down .mine')) === '12You' && (await text('#podium-line')).endsWith('You finished 12th and go down'), await text('#podium-lists'));
+    await shot('down');
+    await press(CIRCLE); await hidden('#podium-screen'); await shown('#hangar');
+    check('and one press of Circle leaves it, a league down', (await career()).season.leagues[0].includes('you'));
   },
 
   /** A championship's first race with all that goes on around it, and the way to its second. DAY_SHOT=path saves pictures. */
