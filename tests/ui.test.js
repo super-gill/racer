@@ -95,7 +95,7 @@ async function startServer() {
 }
 
 /** A page of the game in a browser of its own (nothing saved), with the helpers the parts use. */
-async function open(browser, path = '', errors = [], { fresh = false } = {}) {
+async function open(browser, path = '', errors = [], { fresh = false, mail = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
   // Everything runs except the drawing itself, which is what takes the time without a graphics card.
   // The shaders are still built, so a broken one is still reported.
@@ -113,10 +113,12 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
   page.setDefaultTimeout(PATIENCE);
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`${msg.text()} ${msg.location().url}`); });
-  const go = async (to) => { await page.goto(HOME + to); await page.waitForFunction(() => window.__dev || document.title.includes('Workshop')); };
-  await go(path);
+  const go = async (to) => { await page.goto(HOME + to); await page.waitForFunction(() => window.__dev || document.title.includes('Workshop')); if (/menu=hangar/.test(to) && !fresh) await shown('#hangar'); };
   const text = async (sel) => (await page.locator(sel).textContent()).trim();
-  const shown = (sel) => page.locator(`${sel}.show`).waitFor();
+  /** Leaves the card about new messages for later. It is deaf for a moment as it comes up. */
+  const noCard = () => page.evaluate(async () => { for (let b; (b = /** @type {any} */ (document.querySelector('#hangar-news [data-do="maillater"]'))); await new Promise((r) => { setTimeout(r, 50); })) b.click(); });
+  const shown = async (sel) => { await page.locator(`${sel}.show`).waitFor(); if (sel === '#hangar' && !mail) await noCard(); };
+  await go(path);
   const hidden = (sel) => page.waitForFunction((s) => !document.querySelector(s).classList.contains('show'), sel);
   const click = (sel) => page.locator(sel).first().click();
   const menuPage = (name) => shown(`.menu-page[data-page="${name}"]`);
@@ -156,7 +158,7 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
     await page.keyboard.press('Enter');
     for (;;) {
       await page.waitForFunction((s) => !!document.querySelector(`${s}.show, #podium-screen.show`), sel);
-      if (await page.locator(`${sel}.show`).count()) return;
+      if (await page.locator(`${sel}.show`).count()) { if (sel === '#hangar' && !mail) await noCard(); return; }
       await page.keyboard.press('Enter');
       await page.waitForTimeout(300);
     }
@@ -1573,7 +1575,7 @@ const parts = {
 
   /** The messages on the computer, answered with a controller: the strip that says there are some, a race that waits for an answer, and each kind of letter. */
   async messages(browser, errors) {
-    const { page, go, text, shown, career } = await open(browser, '?menu=hangar', errors);
+    const { page, go, text, shown, career } = await open(browser, '?menu=hangar', errors, { mail: true });
     await page.evaluate(async () => {
       const [C, store] = await Promise.all(['shared/career.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
       const c = C.newCareer(3), [yard, territory] = c.season.leagues;
@@ -1588,11 +1590,32 @@ const parts = {
     });
     await go('?menu=hangar&autodrive');
     await shown('#hangar');
-    const { press } = await madeUpPad(page);
+    let { press } = await madeUpPad(page);
     const CROSS = 0, CIRCLE = 1, SQUARE = 2, TOUCHPAD = 17;
     const strip = () => text('#hangar-mail'), foot = () => text('#hangar-panel .list-foot'), lit = () => text('#hangar-panel .list-lit');
     const at = (id) => page.evaluate((i) => /** @type {any} */ (document.querySelector(`#hangar-panel .list-row[data-id^="${i}"]`)).focus(), id);
     const place = (name) => page.evaluate((p) => /** @type {any} */ (document.querySelector(`#hangar-tags [data-tag="${p}"]`)).click(), name);
+    const card = () => text('#hangar-news');
+    check('a card stops you as you come in: who has written, and where letters are kept', /\d+ new messages/.test(await card()) && (await card()).includes('wants a showdown for 400 cr') && (await card()).includes('on the computer') && await page.evaluate(() => /** @type {any} */ (document.activeElement).dataset.do === 'mailread'), await card());
+    await page.waitForTimeout(600);
+    await press(CIRCLE);
+    check('Circle leaves it for later, and you are in the hangar', !await card() && await page.locator('#hangar.show.on-foot').count() === 1);
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    check('it does not stop you twice for the same letters', !await card() && (await career()).mail.told.length > 3);
+    ({ press } = await madeUpPad(page));
+    check('the computer says how many wait', /Computer: \d+ messages/.test(await text('#hangar-tags [data-tag="mail"]')));
+    await page.evaluate(async () => { const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer(); c.mail = { read: [], told: [], met: false }; store.saveCareer(c); });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    ({ press } = await madeUpPad(page));
+    await page.waitForTimeout(600);
+    await press(CROSS);
+    check('Cross on the card opens the letters', !await card() && (await foot()).includes('Take it on for 400 cr'), await foot());
+    await page.evaluate(async () => { const store = await import(new URL('client/careerStore.js', document.baseURI).href), c = store.loadCareer(); c.mail.read = []; store.saveCareer(c); });
+    await go('?menu=hangar&autodrive');
+    await shown('#hangar');
+    ({ press } = await madeUpPad(page));
     check('a strip says who has written, and that there is more', /^\d+ new messages.*wants a showdown for 400 cr\. Answer by/.test(await strip()), await strip());
     await place('season');
     check('over a page too, and covers none of it', await page.evaluate(() => document.querySelector('#hangar-mail').getBoundingClientRect().bottom <= document.querySelector('#hangar-panel').getBoundingClientRect().top && document.querySelector('#hangar-panel .list-foot').getBoundingClientRect().bottom <= innerHeight));

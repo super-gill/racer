@@ -2,7 +2,7 @@
  * The messages on the hangar's computer (inbox.js): which there are, when they are news and when they have gone, and that
  * a save keeps what you have read. Run by npm test, in a second.
  */
-import { messages, readAll, runsOut, unread, waiting } from '../src/shared/inbox.js';
+import { messages, news, readAll, runsOut, told, unread, waiting } from '../src/shared/inbox.js';
 import { LEAGUES, YOU, newSeason, sanitizeSeason } from '../src/shared/season.js';
 import { declineDuel, goesBy, joinEvent, leaveEvent, newCareer, sanitizeCareer } from '../src/shared/career.js';
 import { SPOTS, freeSpots, makerOffers, signDeal, signSponsor } from '../src/shared/deals.js';
@@ -31,6 +31,12 @@ function career(league) {
   check(messages(c)[0].event === duel && messages(c)[1].event === invite && messages(c).some((m) => m.kind === 'sponsor'), `who has written: ${kinds(messages(c))}`);
   check(unread(c).length === messages(c).length, 'not all of it is new at first');
   check(waiting(c).length === messages(c).length, 'what is new is not waiting');
+  check(news(c).length === messages(c).length, 'new letters do not stop you');
+  told(c);
+  check(!news(c).length && unread(c).length === messages(c).length && !news(sanitizeCareer(json(c))).length, 'you are stopped twice for the same letters, or they count as read');
+  c.shop.seed++;
+  check(unread(c).some((m) => m.kind === 'sponsor') && !news(c).length, 'small sponsors stop you every time they write');
+  c.shop.seed--;
   const fresh = readAll(c);
   check(fresh.length === messages(c).length && !unread(c).length && !readAll(c).length, 'it is still new once it is read');
   check(kinds(waiting(c)) === 'duel', `a showdown should be waiting until it is answered: ${kinds(waiting(c))}`);
