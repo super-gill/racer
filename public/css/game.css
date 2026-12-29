@@ -336,6 +336,24 @@ body.replaying.replay-clean #replay-bar { display: none; }
 .podium-words { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 24px 62px; background: linear-gradient(transparent, rgba(10, 6, 3, 0.85) 60%); }
 #podium-title { margin: 0; font-size: clamp(24px, 3.7vw, 54px); font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hud-fg); }
 #podium-line { margin-top: 6px; font-size: clamp(15px, 1.8vw, 22px); }
+/* A season's end: who goes up on the left, who goes down on the right, one name after another. */
+#podium-lists { display: flex; justify-content: center; gap: clamp(30px, 8vw, 130px); margin-top: 14px; }
+#podium-lists:empty { display: none; }
+#podium-lists section { min-width: 250px; text-align: left; }
+#podium-lists h2 { margin: 0; font-size: clamp(16px, 1.7vw, 23px); font-weight: normal; letter-spacing: 0.1em; text-transform: uppercase; }
+#podium-lists h2::before { display: inline-block; width: 1.4em; }
+#podium-lists .up h2 { color: #8fe08a; }
+#podium-lists .up h2::before { content: '\25b2'; }
+#podium-lists .down h2 { color: #ff9a7a; }
+#podium-lists .down h2::before { content: '\25bc'; }
+#podium-lists p { margin: 0 0 6px; color: var(--hud-dim); font-size: 14px; }
+#podium-lists ol { margin: 0; padding: 0; list-style: none; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.45; }
+#podium-lists li { padding: 0 8px; animation: podium-name 0.4s ease-out backwards; }
+#podium-lists li.mine { background: #ffcf8a; color: #20140a; text-shadow: none; }
+#podium-lists b { display: inline-block; width: 1.9em; font-weight: normal; opacity: 0.7; }
+#podium-lists li:nth-child(1) { animation-delay: 0.9s; } #podium-lists li:nth-child(2) { animation-delay: 1.2s; } #podium-lists li:nth-child(3) { animation-delay: 1.5s; }
+#podium-lists .down li:nth-child(1) { animation-delay: 2.1s; } #podium-lists .down li:nth-child(2) { animation-delay: 2.4s; } #podium-lists .down li:nth-child(3) { animation-delay: 2.7s; }
+@keyframes podium-name { from { opacity: 0; transform: translateY(8px); } }
 #podium-keys { position: absolute; left: 0; right: 0; bottom: 22px; color: var(--hud-dim); font-size: 15px; letter-spacing: 0.12em; }
 body:has(#podium-screen.show) :is(.hud, #minimap) { display: none !important; }   /* over the display each of them sets for itself */
 

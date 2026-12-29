@@ -1,12 +1,12 @@
 /**
- * Celebrations: the podium after a race, at the end of a championship, and when you go up a league. A screen of its own,
+ * Celebrations: the podium after a race, at the end of a championship and of a season, and when you go up a league. A screen of its own,
  * 'podium', which one press leaves. What there is to celebrate is worked out in shared/occasions.js, and podiumScene.js draws it.
  */
 import { clearStage, drawStage, setStage } from './podiumScene.js';
 import { audio } from './audio.js';
 import { showKeys } from './gamepad.js';
 import { pressKey } from './input.js';
-import { $, focused } from './dom.js';
+import { $, escapeHtml, focused } from './dom.js';
 import { client } from './state.js';
 
 let queue = [], specOf = null, after = null, quiet = null;
@@ -25,14 +25,17 @@ export function celebrate(occasions, spec, then) {
   showNext();
 }
 
+const listHtml = ({ way, title, to, names }) => `<section class="${way}"><h2>${title}</h2><p>to the ${escapeHtml(to)}</p><ol>${names.map(({ place, name, mine }) => `<li${mine ? ' class="mine"' : ''}><b>${place}</b>${escapeHtml(name)}</li>`).join('')}</ol></section>`;
+
 function showNext() {
-  const { kind, title, line, banner, level, steps } = queue.shift(), page = $('podium-screen');
-  setStage({ banner, level, steps: steps.map((s) => ({ ...s, spec: specOf(s.key) })) });
+  const { kind, title, line, banner, level, steps, lists = [] } = queue.shift(), page = $('podium-screen');
+  setStage({ banner, level, lifted: lists.length > 0, steps: steps.map((s) => ({ ...s, spec: specOf(s.key) })) });
   quiet?.();
   quiet = audio.cheer(0.5 + level * 0.17);
   page.dataset.kind = kind;
   $('podium-title').textContent = title;
   $('podium-line').textContent = line;
+  $('podium-lists').innerHTML = lists.map(listHtml).join('');
   showKeys($('podium-keys'), 'Enter: carry on');
   // Out of the dark again for each one.
   page.classList.remove('show');

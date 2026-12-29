@@ -476,10 +476,11 @@ The trackside cameras are placed by the game from the shape of the track, so a n
 |---|---|
 | A race you finish in the top three (practice, career or a cup) | The podium: three pilots, their machines, the winner's trophy |
 | The last race of a championship or cup | The podium of its final standings, wherever you came. Fireworks if you won |
-| The season ends and you go up a league, or win yours | You alone on the stage, under the new league's name, with the most fireworks |
+| The season ends, wherever you came | Your league's best three on the podium, and the names of the three who go up and the three who go down, you among them if you are. The Yard League has no way down and the Grand Circuit no way up |
+| You go up a league, or win yours | After that, you alone on the stage, under the new league's name, with the most fireworks |
 | You beat a legendary frame | You on the stage with it |
 
-They come between the results and the standings. Enter or Esc (Cross or Circle), or a click, leaves each one, and Esc on the results goes past the podium of a single race. Test runs, LAN races and a season that takes you down have none. Who stands where is worked out in `src/shared/occasions.js` from results that are settled already, `src/client/celebration.js` is the screen, and `src/client/podiumScene.js` draws it, with the ground and sky of the track you are on.
+They come between the results and the standings. Enter or Esc (Cross or Circle), or a click, leaves each one, and Esc on the results goes past the podium of a single race. Test runs and LAN races have none. Who stands where is worked out in `src/shared/occasions.js` from results that are settled already, `src/client/celebration.js` is the screen, and `src/client/podiumScene.js` draws it, with the ground and sky of the track you are on.
 
 ### 5.1.6 Race day
 

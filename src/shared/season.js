@@ -556,6 +556,16 @@ function endSeason(s, rand) {
   return s.last;
 }
 
+/**
+ * Who moved between leagues when the last season ended, from the league you were in: { last (s.last), top, up, down }, or null in your first season.
+ * top: its best three, up: those who went up, down: those who went down. All racers' ids, best first. The leagues stand as endSeason left them, so it is read from there.
+ */
+export function leagueMoves(s) {
+  if (!s.last) return null;
+  const { league } = s.last, up = league < TOP ? s.leagues[league + 1].slice(-MOVERS) : [];
+  return { last: s.last, top: up.length ? up : s.leagues[league].slice(0, MOVERS), up, down: league > 0 ? s.leagues[league - 1].slice(0, MOVERS) : [] };
+}
+
 /* ---------- Loading ---------- */
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
