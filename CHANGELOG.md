@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.126.0] - 2026-12-29
+
+### Added
+- **The end of a season tells you who goes up and who goes down.** Your league's best three stand on the podium, and the three who go up and the three who go down are named one after another, you among them if you are one. It comes up wherever you finish, also when you stay or go down, and when you skip or give up the last race. If you go up, your own celebration follows. One press of Enter or Esc (Cross or Circle) leaves it
+
 ## [0.125.0] - 2026-12-29
 
 ### Changed

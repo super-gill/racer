@@ -2,13 +2,16 @@
  * What there is to celebrate after a race, a championship or a season, and who stands where. Data only: it reads
  * results that are settled already and changes nothing. The podium itself is client/celebration.js.
  *
- * An occasion is { kind, title, line, banner, level, steps }.
- *   kind    'race' | 'series' | 'prize' (a frame won in a race for it) | 'season' (you go up a league, or win one)
+ * An occasion is { kind, title, line, banner, level, steps, lists }.
+ *   kind    'race' | 'series' | 'prize' (a frame won in a race for it) | 'moves' (a season is over: who goes up and who goes down)
+ *           | 'season' (you go up a league, or win one)
  *   banner  what the board over the stage says: where it is, or what it was for
  *   level   how much is made of it, 1 to 3
  *   steps   who is on the podium, best first: [{ place, key, name, mine }]
+ *   lists   names to announce under the line, or left out: [{ way: 'up' | 'down', title, to, names: [{ place, name, mine }] }]
  */
-import { LEAGUES, TITLES, YOU } from './season.js';
+import { LEAGUES, LEAGUE_SIZE, TITLES, YOU, leagueMoves } from './season.js';
+import { racerDef } from './racers.js';
 import { cupDef, isCupId } from './cups.js';
 
 export const PODIUM = 3;
@@ -37,7 +40,21 @@ export function seriesOccasion(view, myKey) {
 /** You alone, with the frame you just won. */
 export const prizeOccasion = (name, key) => ({ kind: 'prize', title: `${name} is yours`, line: 'It waits with your other frames', banner: name, level: 2, steps: [{ place: 1, key, name: 'You', mine: true }] });
 
-/** The end of a season, or null if it brought you neither a title nor a better league. season: season.js endSeason. */
+/** The end of a season for the whole of your league, wherever you came in it: its best three on the podium, and who goes up and who goes down. s: the season (season.js), once it has moved on to the next one. */
+export function movesOccasion(s) {
+  const moves = leagueMoves(s);
+  if (!moves) return null;
+  const { last: { n, league, place, to }, top, up, down } = moves, { name } = LEAGUES[league];
+  const entry = (id, i) => ({ key: id, name: id === YOU ? 'You' : racerDef(id).name, mine: id === YOU, place: i + 1 });
+  const lists = [
+    { way: 'up', title: 'Going up', to: LEAGUES[league + 1]?.name, names: up.map(entry) },
+    { way: 'down', title: 'Going down', to: LEAGUES[league - 1]?.name, names: down.map((id, i) => entry(id, LEAGUE_SIZE - down.length + i)) },
+  ].filter((list) => list.names.length);
+  return { kind: 'moves', title: `Season ${n} is over`, line: `You finished ${PLACES[place - 1]} and ${to > league ? 'go up' : to < league ? 'go down' : 'stay'}`,
+    banner: name, level: to > league || place === 1 ? 2 : 1, steps: top.map(entry), lists };
+}
+
+/** What the end of a season is to you, or null if it brought you neither a title nor a better league. season: season.js endSeason. */
 export function seasonOccasion(season) {
   if (!season) return null;
   const { league, to, place } = season, up = to > league, won = place === 1;

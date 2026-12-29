@@ -24,7 +24,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
 const stage = new THREE.Group();         // what belongs to this occasion alone
 scene.add(stage);
 
-let built = false, time = 0, wide = 20, centre = 0, burstIn = 0, level = 1;
+let built = false, time = 0, wide = 20, centre = 0, burstIn = 0, level = 1, lift = 0;
 let ground, sky, hemi, crowd, heads, confetti, sparks, flash;
 let models = [], figures = [];
 const people = [], flakes = [], embers = [];
@@ -122,12 +122,13 @@ function clear() {
 }
 
 /**
- * Sets the stage. steps: [{ place, name, mine, spec }], up to three; one alone stands in the middle. banner: what the board over them says. much: 1 to 3, how big a thing it is.
+ * Sets the stage. steps: [{ place, name, mine, spec }], up to three; one alone stands in the middle. banner: what the board over them says. much: 1 to 3, how big a thing it is. lifted: there are lists under the words, so the picture has less room and sits higher.
  */
-export function setStage({ steps, banner, level: much }) {
+export function setStage({ steps, banner, level: much, lifted = false }) {
   if (!built) build();
   clear();
   level = much;
+  lift = lifted ? 1 : 0;
   time = 0;
   burstIn = 0.5;
   const { sky: dusk, ground: earth } = trackInfo.look;
@@ -272,12 +273,12 @@ function moveCamera() {
   const s = THREE.MathUtils.smootherstep(time, CLOSE, CLOSE + OUT), sway = Math.sin(Math.max(0, time - CLOSE) * 0.16);
   const fit = (width) => width / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect;
   const near = Math.max(6.5, fit(figures.length > 1 ? 8.5 : 6)), far = Math.max(16, fit(wide + 1) - 2);
-  const away = near + (far - near) * s, turn = -0.32 + 0.32 * s + sway * 0.3;
+  const away = (near + (far - near) * s) * (1 + 0.18 * lift), turn = -0.32 + 0.32 * s + sway * 0.3;
   camera.position.set(Math.sin(turn) * away + centre * s, 2.3 + 1.5 * s, STEPS_AT + Math.cos(turn) * away - 1.5 * s);
   look.set(centre * s, 2.5 + 1.1 * s, STEPS_AT - 3 * s);
   camera.lookAt(look);
   // The words have the bottom of the screen, so the picture sits above them.
-  camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (0.03 + 0.09 * s), innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (0.03 + 0.09 * s + 0.12 * lift), innerWidth, innerHeight);
 }
 
 /** Moves everything on and draws it. onBurst(strength): a firework went off. */

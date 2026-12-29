@@ -18,7 +18,7 @@ import { centreWheel } from './mouse.js';
 import { choosePod, savedTrack, saveTrack, savedDifficulty } from './lobby.js';
 import { loadCareer, saveCareer, loadGaragePod, loanerPod } from './careerStore.js';
 import { canRace, enterEvent, payVisit } from '../shared/career.js';
-import { YOU, eventPay, pointsText } from '../shared/season.js';
+import { YOU, eventPay, lineUp, pointsText } from '../shared/season.js';
 import { nextEvent } from '../shared/calendar.js';
 import { LEGENDS } from '../shared/legends.js';
 import { legendDriver } from '../shared/racers.js';
@@ -32,7 +32,7 @@ import { showSettings } from './settingsPanel.js';
 import { client, SOLO_KEY, careerPod } from './state.js';
 import { celebrate } from './celebration.js';
 import { planDay, gridToday, arrive, backAtTheTent, endQualifying, settleQualifying, inQualifying, leaveDay } from './raceDay.js';
-import { raceOccasion, seriesOccasion, prizeOccasion, seasonOccasion } from '../shared/occasions.js';
+import { raceOccasion, seriesOccasion, prizeOccasion, seasonOccasion, movesOccasion } from '../shared/occasions.js';
 import { garageSpec } from '../shared/garage.js';
 import { showWorld, buildViews, setFollowed } from './raceView.js';
 import {
@@ -193,12 +193,16 @@ function putResultsAway() {
   client.resultsTimer = 0;
 }
 
-/** From the hangar: a season ended there, with its last event skipped. */
+/** What is shown when a season ends: the league's ups and downs, then what it brought you. season: season.js endSeason, or null if it isn't over. */
+const seasonShows = (season) => (season ? [movesOccasion(loadCareer().season), seasonOccasion(season)] : []);
+/** The machines for them: yours as it stands in the garage, a rival's as they line up in the league they go to. */
+const seasonSpec = (key) => { const c = loadCareer(); return key === YOU ? garageSpec(c) : lineUp(c.season, key).spec; };
+
+/** From the hangar: a season ended there, with its last event skipped or given up. */
 export function celebrateSeason(season) {
-  const show = seasonOccasion(season);
-  if (!show) return;
+  if (!season) return;
   leaveHangar();
-  celebrate([show], () => garageSpec(loadCareer()), () => { client.screen = 'hangar'; enterHangar('board'); });
+  celebrate(seasonShows(season), seasonSpec, () => { client.screen = 'hangar'; enterHangar('board'); });
 }
 
 /** Is this an open race of the season: no points, and so no table to show after it? */
@@ -281,7 +285,7 @@ export function scoreTournamentRace({ podium = true } = {}) {
   else scoreRace(client.tournament, tableRows(standings()));
   const view = standingsView(client.tournament), then = openRace() ? leaveRace : () => showStandings(view, done ? eventLines(done) : []);
   putResultsAway();
-  celebrate([race, last ? seriesOccasion(view, SOLO_KEY) : null, seasonOccasion(done?.season)], spec, then);
+  celebrate([race, last ? seriesOccasion(view, SOLO_KEY) : null, ...seasonShows(done?.season)], (key) => spec(key) ?? seasonSpec(key), then);
 }
 
 /** lines: what a season event brought you, once it is over. */
