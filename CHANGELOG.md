@@ -5,6 +5,17 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.128.0] - 2026-12-29
+
+### Added
+- **Water injection has a slot of its own.** A kit no longer takes the place of your compressor, so you can have both. The slot is empty until you buy one. It has its own bay on the hangar's rack, and you can see the bottles under the cockpit
+
+### Changed
+- Both kits push harder, weigh less and cost less: the Wet take-off kit is 500 cr (was 900) and the Water-methanol shot 1,500 cr (was 2,800). They count for less towards an entry limit too, about what they gain on a sprint
+- Rivals with a kit for the sprints keep their usual compressor, as you can
+- A kit lost in a crash leaves nothing to replace: the frame races without
+- **Your career's kits move over by themselves.** A frame that flew with one keeps it and is given a stock compressor, as worn as the kit was. The junk yard has new ads the first time you look
+
 ## [0.127.0] - 2026-12-29
 
 ### Added

@@ -31,7 +31,7 @@ const POD_AT = new THREE.Vector3(-0.4, 0, 2), POD_TURN = -0.42;
 /** @type {{ y: number, height: number, bays: [slot: string, width: number, columns: number, rows: number][] }[]} */
 const RACK = [
   { y: 0.35, height: 3.05, bays: [['engines', 11.4, 3, 2], ['tank', 3.6, 1, 3], ['airBrakes', 3.6, 2, 1], ['fins', 3.6, 2, 1]] },
-  { y: 4.05, height: 2.35, bays: [['intakes', 5.55, 3, 1], ['compressor', 5.55, 3, 1], ['nozzle', 5.55, 3, 1], ['flaps', 5.55, 3, 1]] },
+  { y: 4.05, height: 2.35, bays: [['intakes', 4.6, 2, 1], ['compressor', 4.6, 2, 1], ['nozzle', 4.6, 2, 1], ['flaps', 4.6, 2, 1], ['water', 3.8, 2, 1]] },
 ];
 const RACK_WIDTH = 22.2, RACK_DEPTH = 2.2;
 
@@ -841,6 +841,7 @@ function anchors() {
     fins: [back + e.nozzleLength + 0.6, HOVER, near.z + R + (fins.layout === 'none' ? 0 : 0.7)],
     nozzle: [back + 0.2, HOVER + R * 0.4, near.z],
     hull: [cx + c.length * 0.1, HOVER + c.width * 0.7, 0],
+    water: [cx - c.length * 0.1, HOVER * 0.75, 0],
     tank: [cx - c.length * 0.35, HOVER * 0.85, c.width * 0.8],
   };
 }

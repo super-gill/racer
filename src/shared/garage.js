@@ -42,7 +42,7 @@ import { PRESETS, sanitizeSpec, clone } from './podPresets.js';
 import { sanitizeDifficulty } from './ai.js';
 import { legendDef, isBodySlot } from './legends.js';
 import { MODELS, STEPS, modelOf, isRaceBody } from './roadMachines.js';
-import { withHulls } from './oldSaves.js';
+import { withHulls, withWaterSlot } from './oldSaves.js';
 
 export const STARTING_CREDITS = 600;
 export const SHOP_SIZE = 12;
@@ -83,6 +83,8 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /** True for the free "None" options (no fins, no air brakes): never sold, always yours to fit. */
 export const isFreePart = (slot, id) => id === 'none' && Object.hasOwn(PARTS[slot], 'none');
+/** What is left in a slot whose part is gone: nothing where a stock pod has nothing either (no water kit), or null, an empty slot to fill before the pod can race. */
+export const emptied = (slot) => (isFreePart(slot, BASE_PARTS[slot]) ? 'none' : null);
 
 /** What a part costs new. roll: a Backyard part's (without it, the price of an ordinary one). */
 export function newPrice(slot, id, roll) {
@@ -222,7 +224,7 @@ export function newGarage(shopSeed = newShopSeed()) {
   const g = { credits: STARTING_CREDITS, nextId: 1, items: [], pieces: [], fitted: {},
     shop: { seed: shopSeed, racesLeft: SHOP_RESTOCK_RACES, stock: stockShop(shopSeed), wrecks: ENGINE_BENCH.open, podGone: false },
     look: defaultLook(), races: 0, earned: 0, pod: { id: 'k0', name: FIRST_POD, body: null, works: null }, parked: [], bays: 1 };
-  for (const slot of SLOT_KEYS) g.fitted[slot] = addItem(g, { slot, part: STARTER_PARTS[slot] ?? BASE_PARTS[slot], cond: STARTER_COND }).id;
+  for (const slot of SLOT_KEYS) g.fitted[slot] = emptied(slot) ?? addItem(g, { slot, part: STARTER_PARTS[slot] ?? BASE_PARTS[slot], cond: STARTER_COND }).id;
   return g;
 }
 
@@ -511,7 +513,7 @@ function validBuild(raw) {
  * (null: its part was scrapped) stays empty.
  */
 export function sanitizeGarage(raw) {
-  raw = withHulls(raw);
+  raw = withWaterSlot(withHulls(raw));
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return newGarage();
   const g = { credits: isCount(raw.credits) ? raw.credits : 0, nextId: 1, items: [], pieces: [], fitted: {},
     shop: null, look: null, races: isCount(raw.races) ? raw.races : 0, earned: isCount(raw.earned) ? raw.earned : 0 };
@@ -585,7 +587,7 @@ function savedFit(g, { body }, raw, other) {
     const want = raw?.[slot], own = isBodySlot(body, slot) ? legendDef(body).parts[slot] : null;
     const item = g.items.find((it) => it.id === want && it.slot === slot && !onParked(g, it) && !!it.bound === !!own);
     if (own) fitted[slot] = isFreePart(slot, own) ? 'none' : (item?.part === own ? item : addItem(g, { slot, part: own, cond: 1, bound: true })).id;
-    else fitted[slot] = item ? item.id : (want === null && slot !== 'hull') || (want === 'none' && isFreePart(slot, 'none')) ? want : other(slot) ?? (slot === 'hull' ? addItem(g, { slot, part: BASE_PARTS.hull, cond: REPLACEMENT_COND }).id : null);
+    else fitted[slot] = item ? item.id : emptied(slot) ? 'none' : (want === null && slot !== 'hull') || (want === 'none' && isFreePart(slot, 'none')) ? want : other(slot) ?? (slot === 'hull' ? addItem(g, { slot, part: BASE_PARTS.hull, cond: REPLACEMENT_COND }).id : null);
   }
   return fitted;
 }

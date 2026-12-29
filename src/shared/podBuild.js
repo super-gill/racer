@@ -117,12 +117,11 @@ const RATING_EXTRAS = { ram: 0.03, turnDrag: -0.008 };
  */
 const RATING_HEAVY = [1.19, 0.125];
 /**
- * Water injection (water.js), by seconds times push to the power 1.5 (a short, hard shot gains more than the
- * same push spread out). Set by what the kits gain the Hard AI on the sprints, about 2%, although they gain
- * next to nothing on a circuit: sprints are where they get fitted, so there they must not be a way round an
- * entry limit.
+ * Water injection (water.js), by seconds times push to the power 2.5 (a short, hard shot gains more than the same push
+ * spread out). Set by what the kits gain the Hard AI on the sprints, about 0.7% and 1.4%, although they gain half that or
+ * less on a circuit: sprints are where they get fitted, so there they must not be a way round an entry limit.
  */
-const RATING_WATER = 0.0185;
+const RATING_WATER = 0.0114;
 /**
  * What thick air costs (thickAirDrag below), by the share of the dry top speed it takes. Fitted to 99 machines of every
  * shape, raced on eight tracks: a rating comes out within about 7 points, or 1% of pace.
@@ -143,7 +142,7 @@ export function podRating(spec) {
     + Object.entries(RATING_EXTRAS).reduce((sum, [k, w]) => sum + w * Math.log(b[k]), 0)
     + RATING_THICK_AIR * Math.log(thickAirLeaves(b) / thickAirLeaves(stock))
     - RATING_HEAVY[1] * Math.max(0, b.mass - RATING_HEAVY[0])
-    + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 1.5;
+    + RATING_WATER * Math.max(0, b.water - 1) * Math.max(0, b.waterPush - 1) ** 2.5;
   return Math.max(1, Math.round(STOCK_RATING + RATING_SCALE * (pace - RATING_ENGINE_WEAR * b.limp * (1 - startCondition(spec).engine))));
 }
 

@@ -1131,7 +1131,7 @@ function seasonChecks() {
   }));
   // Water injection: on the front runners' pods in the third league and the top one, for events that are all sprints, within the limit.
   for (const [l, league] of LEAGUES.entries()) for (const part of PARTS_OF_FIELD) for (const r of RACERS) {
-    const pod = racerPod(r, l, part, true).spec, wet = pod.parts.compressor === 'methanol';
+    const pod = racerPod(r, l, part, true).spec, wet = pod.parts.water === 'methanol';
     check(wet === (part === FRONT && (l === 2 || l === 4)), `${r.name} has ${wet ? 'a' : 'no'} water kit for sprints in the ${league.name}`);
     check(!league.limit || ratingAsNew(pod) <= league.limit, `${r.name}'s sprint pod is over the ${league.name}'s limit`);
     check(JSON.stringify(sanitizeSpec(pod)) === JSON.stringify(pod), `${r.name} has an invalid sprint pod`);
@@ -1165,7 +1165,7 @@ function seasonChecks() {
     [s.leagues[0], s.leagues[l]] = [s.leagues[l], s.leagues[0]];
     s.calendar[0] = event;
     s.field = s.leagues[l].filter((id) => id !== YOU);
-    return Season.rivals(s).filter((d) => d.spec.parts.compressor === 'methanol').length;
+    return Season.rivals(s).filter((d) => d.spec.parts.water === 'methanol').length;
   };
   check([[2, 'salt-week'], [2, 'stadium-series'], [4, 'grand-championship']].map(([l, cup]) => kits(l, { cup })).join() === '2,0,0', 'water kits are not kept to the cups that are all sprints');
   check([[2, 'slag-run'], [2, 'mirror'], [4, 'salt-dash'], [3, 'salt-dash']].map(([l, track]) => kits(l, { track })).join() === '2,0,2,0', 'water kits are not kept to the sprints');
@@ -1619,9 +1619,9 @@ function entryRuleChecks() {
   // Prices: racing parts are dear, what a stock pod comes with is not, and a gem costs more than a dud.
   const price = Garage.newPrice, byRating = (roll) => podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, engines: 'frankenjet' }, rolls: { engines: roll } })),
     rolls = Array.from({ length: 200 }, (_, i) => i * 40 + 1).sort((a, b) => byRating(a) - byRating(b));
-  // In every slot but the air brakes, where it is a matter of feel, there are steps up from a stock pod's part: the first of them
+  // In every slot but the air brakes, where it is a matter of feel, and the water, which is an extra, there are steps up from a stock pod's part: the first of them
   // cheap, and none more than about three times the price of the one before it.
-  for (const slot of SLOT_KEYS.filter((k) => !['hull', 'airBrakes'].includes(k))) {
+  for (const slot of SLOT_KEYS.filter((k) => !['hull', 'airBrakes', 'water'].includes(k))) {
     const better = Object.keys(PARTS[slot]).filter((id) => isSold(slot, id) && !PARTS[slot][id].roll
       && podRating(sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, [slot]: id } })) > podRating(PRESETS['Redline Special'])).map((id) => price(slot, id)).sort((a, b) => a - b);
     check(better[0] <= 700 && better.length >= 5, `${slot}: the first step up costs ${better[0]} cr, of ${better.length}`);
@@ -1653,7 +1653,8 @@ function buildChecks() {
   // Every part names a known maker and stat, and every slot has a stock (neutral) part on the reference pod.
   for (const [slot, table] of Object.entries(PARTS)) {
     const sold = Object.values(table).filter((part) => !part.special && !part.made).length;
-    if (sold < 8 || sold > 14) errors.push(`${slot} has ${sold} parts, not 8 to 14`);
+    // A water kit is an extra: there is no need for a shelf full of them.
+    if (slot !== 'water' && (sold < 8 || sold > 14)) errors.push(`${slot} has ${sold} parts, not 8 to 14`);
     for (const [id, part] of Object.entries(table)) {
       if (!MAKERS[part.maker]) errors.push(`${slot} ${id}: unknown maker ${part.maker}`);
       for (const key of [...Object.keys(part.stats), ...Object.keys(part.roll ?? {})]) if (!STAT_WORDS[key]) errors.push(`${slot} ${id}: unknown stat ${key}`);
@@ -1854,10 +1855,10 @@ function looseGlassChecks() {
 function waterChecks() {
   const errors = [];
   const check = (ok, what) => { if (!ok) errors.push(what); };
-  const fit = (compressor) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, compressor } });
+  const fit = (water) => sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, water } });
   /** Flat out on the spot from 60; reheat and water: true, false or a function of the time. */
-  const run = (compressor, seconds, { boost = true, water = true, steer = 0 } = {}) => {
-    const pod = new Pod({ id: 0, name: 'test', spec: fit(compressor), color: 0, ai: {} });
+  const run = (kit, seconds, { boost = true, water = true, steer = 0 } = {}) => {
+    const pod = new Pod({ id: 0, name: 'test', spec: fit(kit), color: 0, ai: {} });
     pod.vx = Math.cos(pod.heading) * 60; pod.vy = Math.sin(pod.heading) * 60;
     for (const e of [pod.components.engineL, pod.components.engineR]) { e.spool = 1; e.heat = 0.2; }
     const at = (v, t) => (typeof v === 'function' ? v(t) : v);
@@ -1890,10 +1891,16 @@ function waterChecks() {
     console.log(`  ${id}: 2 s of reheat from 60 ends at ${wet.speed.toFixed(1)} on water, ${dry.speed.toFixed(1)} dry; rated ${podRating(fit(id))}`);
     // The kit is weight until it is spent, and counts towards the rating.
     check(podMass(dry.pod) > podMass(wet.pod) + 0.01, `${id}: the water weighs nothing`);
-    check(podRating(fit(id)) > STOCK_RATING + 10, `${id}: not in the pod rating`);
+    check(podRating(fit(id)) > STOCK_RATING + 4, `${id}: not in the pod rating`);
   }
-  const none = run('stock', 2);
-  check(none.pod.water === 0 && none.pod.waterFlow === 0 && none.speed === run('stock', 2, { water: false }).speed, 'a pod without a kit gains from the water key');
+  const none = run('none', 2);
+  check(none.pod.water === 0 && none.pod.waterFlow === 0 && none.speed === run('none', 2, { water: false }).speed, 'a pod without a kit gains from the water key');
+  // The slot: a kit goes with any compressor. One saved in the compressor's place, as before v0.128, moves over.
+  const both = sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...BASE_PARTS, compressor: 'high', water: 'methanol' } }).parts;
+  check(both.compressor === 'high' && both.water === 'methanol', 'a water kit takes the place of the compressor');
+  const { water: _, ...before } = BASE_PARTS, moved = sanitizeSpec({ ...PRESETS['Redline Special'], parts: { ...before, compressor: 'wet' } }).parts;
+  check(moved.compressor === 'stock' && moved.water === 'wet', 'a saved build lost its water kit');
+  check(sanitizeSpec({ ...PRESETS['Redline Special'], parts: before }).parts.water === 'none', 'a saved build without water has some');
   // Over the network: the key, and what is left.
   check(sanitizeInput({ water: true }).water === true && sanitizeInput({ water: 1 }).water === false, 'the water key does not reach the host');
   const { pod } = run('wet', 1), copy = new Pod({ id: 0, name: 'copy', spec: fit('wet'), color: 0, ai: {} });
@@ -1993,12 +2000,15 @@ function engineChecks() {
 }
 const YARD_ADS = Garage.SHOP_SIZE;
 
+/** Parts on a new career's frame: something in every slot but the water's. */
+const FITTED_AT_FIRST = SLOT_KEYS.length - 1;
+
 /** Credits, owned parts and the junk shop (shared/garage.js), and worn parts (parts.js WEAR). */
 function garageChecks() {
   const errors = [];
   const g = Garage.newGarage(42);
   // A new garage is a worn, heavy pod: tougher and slower than the Redline Special.
-  if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== SLOT_KEYS.length) errors.push('a new garage is not the starting credits and the stock parts');
+  if (g.credits !== Garage.STARTING_CREDITS || g.items.length !== FITTED_AT_FIRST || g.fitted.water !== 'none') errors.push('a new garage is not the starting credits and the stock parts');
   const starter = podStats(Garage.garageSpec(g));
   if (g.items.some((it) => it.cond !== Garage.STARTER_COND) || !(starter.speed < 0.97 && starter.toughness > 1)) errors.push('a new garage pod is not worn, slow and tough');
   // The junk yard: a full page of ads with something for every slot, the same from the same seed, all used, from every maker.
@@ -2045,7 +2055,7 @@ function garageChecks() {
   hacked.shop.stock[0].price = 1;
   const safe = Garage.sanitizeGarage(hacked);
   if (safe.credits !== 0 || safe.items.some((it) => it.part === 'nope') || !Garage.fittedItem(safe, 'engines') || safe.shop.stock[0].price === 1) errors.push('a tampered garage is not made safe');
-  if (Garage.sanitizeGarage(null).items.length !== SLOT_KEYS.length) errors.push('no garage does not start a new one');
+  if (Garage.sanitizeGarage(null).items.length !== FITTED_AT_FIRST) errors.push('no garage does not start a new one');
   // A garage pod survives the trip to the LAN host as it is.
   const sent = sanitizeSavedPod(JSON.parse(JSON.stringify({ name: 'Garage pod', spec: Garage.garageSpec(g) })));
   if (JSON.stringify(sent.spec) !== JSON.stringify(Garage.garageSpec(g))) errors.push('the garage pod changes on the way to the LAN host');
@@ -2112,7 +2122,7 @@ function shopChecks() {
   const all = SLOT_KEYS.flatMap((slot) => Object.keys(PARTS[slot]).filter((id) => id !== 'none' && !PARTS[slot][id].special && !PARTS[slot][id].made && PARTS[slot][id].maker !== 'backyard').map((id) => `new:${slot}:${id}`));
   check(JSON.stringify(range.map((o) => o.id).sort()) === JSON.stringify(all.sort()), 'the makers do not sell every new part once');
   check(range.every((o) => o.price > 0 && o.price === Garage.newPrice(o.slot, o.part)), 'a catalogue price is not the list price');
-  const g = Garage.newGarage(42), ad = g.shop.stock[0];
+  const g = Garage.newGarage(42), ad = g.shop.stock.find((l) => !['hull', 'engines', 'tank'].includes(l.slot));
   check(Shops.findOffer(g, ad.id) === ad && ['new:engines:frankenjet', 'new:fins:none', 'new:engines:toString', 'new:nope:x', 'y1-1', ''].every((id) => Shops.findOffer(g, id) === null), 'something is for sale that should not be');
   check(SLOT_KEYS.every((slot) => { const found = Shops.offersFor(g, slot); return found.length > 1 && found.every((o, i) => o.slot === slot && (!i || o.price >= found[i - 1].price)); }), 'the parts index is not by slot and price');
   // An order: all or nothing, new parts and ads together, paid once.
@@ -2159,10 +2169,32 @@ function careerChecks() {
   old.items.push({ id: 'p50', slot: 'engines', part: 'strada', cond: 0.6 });
   old.fitted.engines = 'p50';
   const up = Career.sanitizeCareer(json(old));
-  check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === SLOT_KEYS.length + 1
+  check(up.v === Career.CAREER_VERSION && up.credits === 1234 && up.races === 9 && up.earned === 2000 && up.items.length === FITTED_AT_FIRST + 1
     && up.fitted.engines === 'p50' && cond(up, 'engines') === 0.6 && JSON.stringify(up.shop) === JSON.stringify(old.shop), 'an old garage save lost something');
   check(up.record.races === 0 && up.home === Career.FREE_TRACK && up.crew === 'droids', 'an upgraded save has no record, home track or crew');
   check(!Career.isCareerSave({ ...old, v: 99 }) && !Career.isCareerSave(null), 'a save from a newer version counts as readable');
+
+  // A save from before water had its own slot (v0.128): fitted, spare and parked kits all move over, and no frame is left short of a compressor.
+  const soaked = json(Career.newCareer(42)), kit = (id, part, more = {}) => ({ id, slot: 'compressor', part, cond: 0.6, used: true, ...more });
+  delete soaked.fitted.water;
+  const parkedOn = Object.fromEntries(SLOT_KEYS.filter((slot) => slot !== 'water').map((slot, i) => [slot, `p${70 + i}`]));
+  soaked.items.push(kit('p60', 'wet'), kit('p61', 'methanol'), ...Object.entries(parkedOn).map(([slot, id]) => (slot === 'compressor' ? kit(id, 'methanol') : { id, slot, part: BASE_PARTS[slot], cond: 1 })));
+  soaked.fitted.compressor = 'p60';
+  soaked.parked = [{ id: 'k90', name: 'Other', body: null, works: null, fitted: parkedOn, look: soaked.look }];
+  const dried = Career.sanitizeCareer(json(soaked)), owned = (id) => dried.items.find((it) => it.id === id);
+  check(dried.fitted.water === 'p60' && owned('p60').slot === 'water' && owned('p60').cond === 0.6, 'a fitted water kit was lost');
+  check(Garage.fittedItem(dried, 'compressor')?.part === 'stock' && cond(dried, 'compressor') === 0.6 && Career.canRace(dried), 'a frame that had a water kit has no compressor');
+  check(owned('p61')?.slot === 'water' && Garage.spareItems(dried, 'water').length === 1, 'a spare water kit was lost');
+  check(dried.parked[0].fitted.water === parkedOn.compressor && owned(dried.parked[0].fitted.compressor)?.part === 'stock', 'a parked frame lost its water kit or has no compressor');
+  check(JSON.stringify(Career.sanitizeCareer(json(dried))) === JSON.stringify(dried), 'a moved water kit does not load the same twice');
+  // A wrecked kit is no reason to stay home: the slot is just without one.
+  const smashed = json(dried);
+  for (let i = 0; i < 40 && smashed.fitted.water !== 'none'; i++) {
+    for (const it of smashed.items) it.cond = it.slot === 'water' ? 0.1 : 1;
+    smashed.items = smashed.items.filter((it) => it.slot !== 'water' || it.id === smashed.fitted.water);
+    Career.applyDamage(smashed, { end: { ...perfect, engineL: 0, engineR: 0 }, wrecked: 'engineL' }, () => 0.9);
+  }
+  check(smashed.fitted.water === 'none' && !Career.missingSlots(smashed).includes('water'), 'a wrecked water kit leaves a slot to fill');
 
   // Damage stays: what the race took off is there on the next grid, and nothing else changes it.
   let c = Career.newCareer(42);
@@ -2652,7 +2684,7 @@ function podChecks() {
     check(!Bays.sellPod(w, id).ok && !Bays.stripPod(w, id).ok, `${body} was sold or stripped`);
     Bays.switchPod(w, id);
     for (const slot of SLOT_KEYS) {
-      const spare = Garage.addItem(w, { slot, part: BASE_PARTS[slot], cond: 1 }), open = LEGEND_SLOTS.includes(slot);
+      const spare = Garage.addItem(w, { slot, part: slot === 'water' ? 'wet' : BASE_PARTS[slot], cond: 1 }), open = LEGEND_SLOTS.includes(slot);
       check(Career.canFit(w, slot, spare) === open && Career.fitPart(w, slot, spare.id) === open, `${body}: ${slot} is ${open ? 'stuck' : 'loose'}`);
       if (slot === 'hull') w.items.pop();              // there is no such thing as a loose one
     }
@@ -3700,7 +3732,7 @@ function racerChecks() {
   });
   // Front runners set up for sprints spend their water in the race.
   {
-    const season = Season.newSeason(), drivers = season.leagues[2].map((id) => Season.lineUp(season, id, null, true)).filter((d) => d.spec.parts.compressor === 'methanol');
+    const season = Season.newSeason(), drivers = season.leagues[2].map((id) => Season.lineUp(season, id, null, true)).filter((d) => d.spec.parts.water === 'methanol');
     setupRace([{ name: 'You', spec: PRESETS['Redline Special'] }], 'salt-dash', undefined, { drivers });
     pods[0].autodrive = true;
     const kitted = pods.filter((p) => p.water > 0), full = kitted.map((p) => p.water);
@@ -3788,7 +3820,7 @@ function setupChecks() {
   const dash = enter('salt-dash'), most = dash.fuel;
   check(loadSetup(dash, { fuel: 7, map: 'nitro', water: -3 }) && dash.fuel === most && dash.fuelMap === 'normal' && dash.water === 0, 'a silly setup got in');
   // It goes in on the grid, stays through a restart, and can't be changed once the race is on.
-  const pod = enter('flats', { compressor: 'wet' });
+  const pod = enter('flats', { water: 'wet' });
   check(pod.fuel === fuelCapacity(pod) && pod.water === 7, 'a frame does not start full unless told to');
   loadSetup(pod, { fuel: 0.6, map: 'lean', water: 0.5 });
   resetRace();

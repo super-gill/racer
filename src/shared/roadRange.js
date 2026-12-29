@@ -190,7 +190,7 @@ export const rangeModels = () => Object.fromEntries(Object.entries(RANGE).map(([
   const gt = isGT(id), comfort = comfortOf(it), [base, accent] = it.colours;
   return [id, {
     name: it.name, maker: it.maker, racer: racerName(id), says: it.says, cup: it.cup, hulls: gt ? [id, raceId(id)] : [id], comfort, races: STYLES[it.style].races,
-    parts: { engines: engineOf(it), compressor: 'stock', intakes: 'bellmouth', nozzle: quiet(it.engine) ? 'tailpipe' : 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard' },
+    parts: { engines: engineOf(it), compressor: 'stock', intakes: 'bellmouth', nozzle: quiet(it.engine) ? 'tailpipe' : 'standard', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'standard', water: 'none' },
     steps: { strip: round10(290 + 700 * comfort), ...(gt ? { shell: null } : {}), systems: gt ? 1100 : 750, papers: gt ? 400 : 250 },
     livery: { base, accent, trim: '#8d9296', pattern: 'plain', number: 1, font: 'race', metal: 0.2, wear: 0 },
   }];

@@ -544,7 +544,7 @@ function renderTags() {
   $('hangar-tags').innerHTML = SLOTS.map(([slot, label]) => {
     const item = fittedItem(career, slot), none = career.fitted[slot] === 'none';
     const cond = item ? `<b class="${condClass(item.cond)}">${percent(item.cond)}</b>` : none ? '<b>none</b>' : '<b class="bad">empty</b>';
-    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T'))} ${cond}</button>`;
+    return `<button class="tag" data-tag="${slot}" data-do="slot" data-id="${slot}">${escapeHtml(label.replace(' and reheat', '').replace('Fuel t', 'T').replace(' injection', ''))} ${cond}</button>`;
   }).join('') + Object.entries(PLACES).filter(([kind]) => isThere(kind)).map(([kind, [label, key]]) => `<button class="tag place" data-tag="${kind}" data-do="open" data-id="${kind}">${label} <b class="key-only">${key}</b></button>`).join('');
   if (at) $('hangar-tags').querySelector(`[data-tag="${at}"]`)?.focus();
 }

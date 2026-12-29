@@ -152,7 +152,7 @@ function waysOn(career, slot, item, road, spares) {
 
 /** Your frame: all of it, or one slot with every spare that could go there. */
 export function partsPage(career, slot) {
-  return listPage({ ...common(career), key: `parts:${slot ?? ''}`, title: 'Your frame', numbers: true, tabs: ['slot', [['', 'All'], ...SLOTS.map(([id, label]) => [id, label.replace(' and reheat', '').replace('Fuel t', 'T')])], slot ?? ''],
+  return listPage({ ...common(career), key: `parts:${slot ?? ''}`, title: 'Your frame', numbers: true, tabs: ['slot', [['', 'All'], ...SLOTS.map(([id, label]) => [id, label.replace(' and reheat', '').replace('Fuel t', 'T').replace(' injection', '')])], slot ?? ''],
     items: slot ? slotItems(career, slot) : [...fixItem(career), ...SLOTS.map(([id]) => fittedLine(career, id, true))] });
 }
 

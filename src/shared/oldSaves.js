@@ -1,9 +1,10 @@
 /**
  * Careers from before hulls (v0.87), when a pod had a cockpit, plating and rigging in place of one: withHulls turns
  * their saves into ones garage.js can read. Each pod gets the hull nearest its old parts (parts.js hullFor), as worn
- * as they were. Whatever else those parts were worth is paid out, so nobody is a credit worse off. Data only.
+ * as they were. Whatever else those parts were worth is paid out, so nobody is a credit worse off.
+ * And from before water injection had a slot of its own (v0.128): withWaterSlot. Data only.
  */
-import { PARTS, COND_MIN, hullFor } from './parts.js';
+import { PARTS, BASE_PARTS, COND_MIN, hullFor } from './parts.js';
 
 /** The old slots and what each part in them cost new. Backyard ones are rounded well up: a lucky one was worth more than its price. */
 const OLD_PARTS = {
@@ -18,11 +19,14 @@ const condOf = (it) => (typeof it?.cond === 'number' && it.cond >= COND_MIN && i
 const worth = (price, cond, used) => (used || cond < 1 ? price * (0.2 + 0.6 * cond) : price);
 const oldWorth = (it) => (it.loan || it.bound ? 0 : worth(OLD_PARTS[it.slot][it.part] ?? 0, condOf(it), it.used));
 
+/** One more than any id in a saved garage. */
+const nextId = (raw) => Math.max(0, ...[...raw.items, ...(Array.isArray(raw.pieces) ? raw.pieces : [])].map((it) => parseInt(String(it?.id).slice(1), 10) || 0), Number.isInteger(raw.nextId) ? raw.nextId : 0) + 1;
+
 /** A saved career or garage with hulls: the same one if it has them already. The save itself is left alone. */
 export function withHulls(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items) || !raw.items.some(isOld)) return raw;
   const items = raw.items.filter((it) => !isOld(it)), old = new Map(raw.items.filter(isOld).map((it) => [it.id, it]));
-  let owed = 0, next = Math.max(0, ...[...raw.items, ...(Array.isArray(raw.pieces) ? raw.pieces : [])].map((it) => parseInt(String(it?.id).slice(1), 10) || 0), Number.isInteger(raw.nextId) ? raw.nextId : 0) + 1;
+  let owed = 0, next = nextId(raw);
   const refit = (/** @type {any} */ fitted, /** @type {any} */ pod) => {
     if (!fitted || typeof fitted !== 'object') return fitted;
     const { cockpit, plating, rigging, ...rest } = fitted;
@@ -39,4 +43,26 @@ export function withHulls(raw) {
   const fitted = refit(raw.fitted, raw.pod), parked = Array.isArray(raw.parked) ? raw.parked.map((p) => (p && typeof p === 'object' ? { ...p, fitted: refit(p.fitted, p) } : p)) : raw.parked;
   for (const it of old.values()) owed += oldWorth(it);                // the spares
   return { ...raw, items, fitted, ...(parked ? { parked } : {}), nextId: next, credits: (Number.isInteger(raw.credits) ? raw.credits : 0) + Math.round(owed / 10) * 10 };
+}
+
+const isKit = (it) => it?.slot === 'compressor' && it.part !== 'none' && Object.hasOwn(PARTS.water, String(it.part));
+
+/**
+ * A saved career or garage with its water kits in the water slot: the same one if none is anywhere else. A frame that flew
+ * with one keeps it, and gets the stock compressor it had to do without, as worn as the kit. The save itself is left alone.
+ */
+export function withWaterSlot(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items) || !raw.items.some(isKit)) return raw;
+  const kits = new Map(raw.items.filter(isKit).map((it) => [it.id, it])), items = raw.items.map((it) => (isKit(it) ? { ...it, slot: 'water' } : it));
+  let next = nextId(raw);
+  const refit = (/** @type {any} */ fitted) => {
+    const kit = kits.get(fitted?.compressor);
+    if (!kit) return fitted;
+    kits.delete(kit.id);
+    const cond = condOf(kit), stage = { id: `p${next++}`, slot: 'compressor', part: BASE_PARTS.compressor, cond, used: cond < 1 };
+    items.push(stage);
+    return { ...fitted, compressor: stage.id, water: kit.id };
+  };
+  const fitted = refit(raw.fitted), parked = Array.isArray(raw.parked) ? raw.parked.map((p) => (p && typeof p === 'object' ? { ...p, fitted: refit(p.fitted) } : p)) : raw.parked;
+  return { ...raw, items, fitted, ...(parked ? { parked } : {}), nextId: next };
 }

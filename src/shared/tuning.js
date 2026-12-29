@@ -97,7 +97,7 @@ export const TUNING_DEFAULTS = {
   crossfeedRate: 0.04,     // how fast the two engines' tanks even out (share of the difference a second)
   // Water injection (water.js): only on pods with a kit fitted, only while the afterburner is lit
   waterCooling: 1,         // extra cooling while it flows, on the scale of the vents (half open = 1)
-  waterWeight: 0.012,      // weight of each second of water still in the tank (0.012 = 1.2% of a stock pod)
+  waterWeight: 0.008,      // weight of each second of water still in the tank (0.008 = 0.8% of a stock pod)
   waterRampTime: 0.15,     // seconds for the spray to come on or stop
   fuelWeight: 0.25,        // how much heavier a full tank makes the pod (0.25 = 25%)
   coastDrag: 0.5,          // how fast a pod with its engines off loses speed while it glides (1 / seconds)

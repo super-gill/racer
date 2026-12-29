@@ -65,7 +65,7 @@ function ladder([id, least]) {
   let before;
   return `  ${id}: {\n${rungsFrom(least).map((rung) => {
     before = build(machine(id), rung, before);
-    return `    ${rung}: '${SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot) => before[slot]).join(' ')}',\n`;
+    return `    ${rung}: '${SLOT_KEYS.filter((slot) => slot !== 'hull' && slot !== 'water').map((slot) => before[slot]).join(' ')}',\n`;
   }).join('')}  },\n`;
 }
 
@@ -84,7 +84,7 @@ else if (process.argv.includes('--check')) {
   writeFileSync(new URL('../src/shared/rivalPods.js', import.meta.url), `/**
  * What the rivals race: for each machine (kitbash.js), a ladder of pods by what they rate with new parts. A league's
  * field is a rung of it (racers.js). Data only, written by tools/rival-pods.mjs: change that and run it, not this.
- * A pod is its parts in the order of SLOT_KEYS, after the hull. The hulls that are sold have a ladder too, for a frame with no kit.
+ * A pod is its parts in the order of SLOT_KEYS, after the hull and without the water, which is only for sprints (racers.js). The hulls that are sold have a ladder too, for a frame with no kit.
  */
 import { hullOf, KITS } from './kitbash.js';
 import { SLOT_KEYS } from './parts.js';
@@ -99,10 +99,12 @@ export const TOP_RUNG = ${RUNGS.at(-1)};
 const LADDERS = {
 ${lines.join('')}};
 
+const RUNG_SLOTS = SLOT_KEYS.filter((slot) => slot !== 'hull' && slot !== 'water');
+
 /** The parts of a machine at a rung. id: its kit, or a hull that is sold for one without. */
 export function rivalParts(id, rung) {
   const ids = LADDERS[id][rung].split(' ');
-  return Object.fromEntries([['hull', Object.hasOwn(KITS, id) ? hullOf(id) : id], ...SLOT_KEYS.filter((slot) => slot !== 'hull').map((slot, i) => [slot, ids[i]])]);
+  return Object.fromEntries([['hull', Object.hasOwn(KITS, id) ? hullOf(id) : id], ...RUNG_SLOTS.map((slot, i) => [slot, ids[i]])]);
 }
 `);
 }

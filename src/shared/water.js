@@ -2,7 +2,7 @@
  * Water injection: a small tank of water sprayed into the engines while the afterburner is lit. The steam
  * adds push and the water cools the burn, so the reheat pushes harder and heats the engines less. There is
  * only so much of it: once the tank is empty that is it for the race, pit crews included. The skill is
- * when to spend it. The parts that carry it are in parts.js (slot 'compressor'), through two build stats
+ * when to spend it. The parts that carry it are in parts.js (slot 'water'), through two build stats
  * (podBuild.js):
  *
  *   water       seconds of injection in the tank    waterPush   extra push while it flows

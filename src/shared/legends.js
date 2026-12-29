@@ -17,15 +17,15 @@
  * On a spec, body is the id of the legendary pod it is. Imports nothing, so parts.js can use it.
  */
 
-/** The slots you can change on a legendary pod: the engine and its compressor, the cooler and the tank. */
-export const LEGEND_SLOTS = ['engines', 'compressor', 'flaps', 'tank'];
+/** The slots you can change on a legendary pod: the engine and its compressor, the cooler, the tank and a water kit. */
+export const LEGEND_SLOTS = ['engines', 'compressor', 'flaps', 'tank', 'water'];
 
 /** @type {Record<string, any>} */
 export const LEGENDS = {
   candle: {
     name: 'The Long Candle', sort: 'extreme', pilot: 'Wick Tolliver',
     says: 'A rocket with a chair on it. Nothing has ever been quicker in a straight line. It hates bends, and a full tank lasts it about a minute.',
-    parts: { hull: 'legend', engines: 'strada', compressor: 'high', intakes: 'ram', nozzle: 'longburn', flaps: 'shutters', airBrakes: 'none', fins: 'none', tank: 'long' },
+    parts: { hull: 'legend', engines: 'strada', compressor: 'high', intakes: 'ram', nozzle: 'longburn', flaps: 'shutters', airBrakes: 'none', fins: 'none', tank: 'long', water: 'none' },
     stats: { thrust: 0.75, mass: -0.09, ram: 0.1, fuel: 3.5, turn: -0.5, grip: 0.05, reverse: -0.4, damping: 0.6, toughness: 0.07, cockpitDamage: 1.495 },
     look: { engine: { length: 5.4, bodyRadius: 0.38, intakeRadius: 0.42, bulge: 0.05, spacing: 1.45 }, cockpit: { shape: 'needle', length: 9.4, width: 0.95, distance: 3.4 }, links: { tether: 'struts', coupling: 'none' } },
     livery: { base: '#e9e2d0', accent: '#c8281e', trim: '#1c1814', pattern: 'checker', number: 1, font: 'race', metal: 0.3, wear: 0.35 },
@@ -35,7 +35,7 @@ export const LEGENDS = {
   kettle: {
     name: 'The Kettle', sort: 'extreme', pilot: 'Mother Brannigan',
     says: 'Runs on steam, coal and spite. It weighs as much as three frames and it does not go round things.',
-    parts: { hull: 'legend', engines: 'haulmaster', compressor: 'low', intakes: 'snorkel', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'none', tank: 'long' }, countsAs: { hull: 'digger' },
+    parts: { hull: 'legend', engines: 'haulmaster', compressor: 'low', intakes: 'snorkel', nozzle: 'plain', flaps: 'louvres', airBrakes: 'clamshell', fins: 'none', tank: 'long', water: 'none' }, countsAs: { hull: 'digger' },
     stats: { thrust: 0.42, mass: 0.57, toughness: 0.75, shove: 1.5, heat: -0.3, rough: -0.4, engineDamage: 0.45, cockpitDamage: 0.27625, spool: -0.15, grip: 0.17, turn: 0.43, damping: 0.04 },
     look: { engine: { length: 4.2, bodyRadius: 0.72, bulge: 0.02, spacing: 2.3 }, cockpit: { shape: 'tub', length: 6, width: 1.15, distance: 7.2, slabs: true }, links: { tether: 'struts', coupling: 'bar' } },
     livery: { base: '#22282a', accent: '#b0762c', trim: '#7e1d14', pattern: 'plain', number: 8, font: 'stencil', metal: 0.55, wear: 0.6 },
@@ -45,7 +45,7 @@ export const LEGENDS = {
   bathtub: {
     name: 'Bath Night', sort: 'extreme', pilot: 'Percival Suds',
     says: 'A cast iron bath behind two borrowed airliner engines. It weighs nothing, turns on a coin and has been dry since the first corner.',
-    parts: { hull: 'legend', engines: 'circuito', compressor: 'stock', intakes: 'scoop', nozzle: 'snap', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'small' },
+    parts: { hull: 'legend', engines: 'circuito', compressor: 'stock', intakes: 'scoop', nozzle: 'snap', flaps: 'thermostat', airBrakes: 'petals', fins: 'swept', tank: 'small', water: 'none' },
     stats: { thrust: 0.11, mass: -0.3, turn: 0.38, damping: -0.05, ram: -0.12, toughness: -0.22, grip: 0.3, turnDrag: -0.3, spool: 0.15, cockpitDamage: 1.3 },
     look: { engine: { length: 3.4, bodyRadius: 0.86, intakeRadius: 1.0, bulge: 0.03, spacing: 2.1 }, cockpit: { shape: 'tub', length: 3.3, width: 1.0, distance: 6.4 }, links: { tether: 'cables', coupling: 'none' } },
     livery: { base: '#7fc4cf', accent: '#ffffff', trim: '#e0a92e', pattern: 'stripes', number: 40, font: 'race', metal: 0.35, wear: 0.1 },
@@ -55,7 +55,7 @@ export const LEGENDS = {
   heron: {
     name: 'White Heron', sort: 'serious', pilot: 'Aurelie Fontaine',
     says: 'Drawn by the Vellani brothers the year before they stopped speaking. They built one, and each says the wings were his idea.',
-    parts: { hull: 'legend', engines: 'strada', compressor: 'stock', intakes: 'aria', nozzle: 'longburn', flaps: 'gills', airBrakes: 'petals', fins: 'blades', tank: 'standard' },
+    parts: { hull: 'legend', engines: 'strada', compressor: 'stock', intakes: 'aria', nozzle: 'longburn', flaps: 'gills', airBrakes: 'petals', fins: 'blades', tank: 'standard', water: 'none' },
     stats: { thrust: 0.1, mass: -0.08, ram: 0.03, grip: 0.12, draft: 0.2, air: 1, cockpitDamage: 1.495, toughness: -0.08 },
     look: { engine: { length: 6.8, bodyRadius: 0.5, bulge: 0.04, spacing: 2.2 }, cockpit: { shape: 'needle', length: 5.2, width: 0.72, distance: 7.6 } },
     livery: { base: '#f4f1e8', accent: '#c9a24a', trim: '#1f3550', pattern: 'plain', number: 11, font: 'race', metal: 0.5, wear: 0 },
@@ -65,7 +65,7 @@ export const LEGENDS = {
   nightglass: {
     name: 'Nightglass', sort: 'serious', pilot: 'Nobody knows',
     says: 'Four engines, no badge and no lights. It comes to the canyon after dark, wins, and is gone before anybody has found a torch.',
-    parts: { hull: 'legend', engines: 'circuito', compressor: 'high', intakes: 'cone', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals', fins: 'delta', tank: 'standard' },
+    parts: { hull: 'legend', engines: 'circuito', compressor: 'high', intakes: 'cone', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'petals', fins: 'delta', tank: 'standard', water: 'none' },
     stats: { thrust: 0.15, mass: -0.03, heat: -0.15, grip: 0.08, turn: 0.14, wake: -0.6, stall: -0.3, cockpitDamage: 1.15, damping: -0.1, toughness: -0.04 },
     look: { engine: { length: 5.2, bodyRadius: 0.42, intakeRadius: 0.44, bulge: 0.02, spacing: 1.9 }, cockpit: { shape: 'needle', length: 4.6, width: 0.95, distance: 6.6 }, links: { tether: 'cables', coupling: 'none' } },
     livery: { base: '#0d0f14', accent: '#2b3444', trim: '#6fe0d2', pattern: 'plain', number: 0, font: 'stencil', metal: 0.85, wear: 0 },
@@ -75,7 +75,7 @@ export const LEGENDS = {
   meridian: {
     name: 'The Meridian', sort: 'serious', pilot: 'The Curator',
     says: 'The Old Dominion built it to open its last Grand Championship, and lost. It has been waiting for a champion ever since.',
-    parts: { hull: 'legend', engines: 'strada', compressor: 'high', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'slab', fins: 'blades', tank: 'long' },
+    parts: { hull: 'legend', engines: 'strada', compressor: 'high', intakes: 'aria', nozzle: 'cooled', flaps: 'shutters', airBrakes: 'slab', fins: 'blades', tank: 'long', water: 'none' },
     stats: { thrust: 0.45, mass: -0.02, grip: 0.12, redLine: 0.05, heat: -0.1, wear: -0.3, toughness: 0.1, turn: 0.05 },
     look: { engine: { length: 5.6, bodyRadius: 0.56, bulge: 0.05, spacing: 2.6 }, cockpit: { shape: 'teardrop', length: 4.8, width: 0.9, distance: 7.6 } },
     livery: { base: '#12372f', accent: '#cfa14a', trim: '#f0e2bd', pattern: 'stripes', number: 60, font: 'race', metal: 0.6, wear: 0.05 },
