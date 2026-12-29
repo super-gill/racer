@@ -126,9 +126,20 @@ async function open(browser, path = '', errors = [], { fresh = false, mail = fal
   const career = () => page.evaluate(() => JSON.parse(localStorage.getItem('pod-proto.career.v2')));
   /** Past the setup page that comes before a race, as it stands. */
   const ready = async () => { await shown('#ready-screen'); await click('#ready-go'); await hidden('#ready-screen'); await toGrid(); };
+  /**
+   * Presses a key if this is still up, and waits until the game has acted on it. Some screens go by themselves, so looking and pressing are one step:
+   * an Escape meant for the grid would pause the race that has just begun, and an Enter meant for the finish would put the results away.
+   */
+  const tap = async (key, sel) => {
+    await page.evaluate(([code, up]) => new Promise((done) => {
+      if (document.querySelector(up)) for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true }));
+      requestAnimationFrame(() => requestAnimationFrame(() => done(null)));
+    }), [key, `${sel}.show`]);
+    await page.waitForTimeout(250);
+  };
   /** On a race day: past everything before the race, qualifying too. */
   const toGrid = async () => {
-    while (await page.locator('#day-screen.show').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
+    while (await page.locator('#day-screen.show').count()) await tap('Escape', '#day-screen');
   };
   /** Sets a setting, wherever its panel is: only the picked value shows on its line, so the rest can't be clicked on. */
   const setTo = (setting, value) => page.evaluate(([s, v]) => {
@@ -149,8 +160,7 @@ async function open(browser, path = '', errors = [], { fresh = false, mail = fal
     for (;;) {
       await page.waitForFunction(() => !!document.querySelector('#results-screen.show, #day-screen.show'));
       if (await page.locator('#results-screen.show').count()) return;
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(250);
+      await tap('Enter', '#day-screen');
     }
   };
   /** Enter, and again past the podium if there is one, until this is up. */
@@ -159,8 +169,7 @@ async function open(browser, path = '', errors = [], { fresh = false, mail = fal
     for (;;) {
       await page.waitForFunction((s) => !!document.querySelector(`${s}.show, #podium-screen.show`), sel);
       if (await page.locator(`${sel}.show`).count()) { if (sel === '#hangar' && !mail) await noCard(); return; }
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(300);
+      await tap('Enter', '#podium-screen');
     }
   };
   return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish, setTo, line, use, past };
