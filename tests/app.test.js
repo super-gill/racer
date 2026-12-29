@@ -42,7 +42,11 @@ async function start() {
   return { app, page, errors };
 }
 
-const hangar = async (page) => { await page.click('#menu-career'); await page.locator('#hangar.show').waitFor(); };
+const hangar = async (page) => {
+  await page.click('#menu-career'); await page.locator('#hangar.show').waitFor();
+  // The card about new messages: for later. It is deaf for a moment as it comes up.
+  await page.evaluate(async () => { for (let b; (b = /** @type {any} */ (document.querySelector('#hangar-news [data-do="maillater"]'))); await new Promise((r) => { setTimeout(r, 50); })) b.click(); });
+};
 
 /** @type {any} */
 let running = null;
