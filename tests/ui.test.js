@@ -166,14 +166,8 @@ async function open(browser, path = '', errors = [], { fresh = false } = {}) {
     await page.keyboard.press('Enter');
     for (;;) {
       await page.waitForFunction((s) => !!document.querySelector(`${s}.show, #podium-screen.show`), sel);
-<<<<<<< Updated upstream
       if (await page.locator(`${sel}.show`).count()) return;
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(300);
-=======
-      if (await page.locator(`${sel}.show`).count()) { if (sel === '#hangar' && !mail) await noCard(); return; }
       await tap('Enter', '#podium-screen');
->>>>>>> Stashed changes
     }
   };
   return { page, context, go, text, shown, hidden, click, menuPage, toast, career, ready, finish, setTo, line, use, past };
