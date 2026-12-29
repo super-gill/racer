@@ -116,6 +116,21 @@ export const audio = {
    * fast it climbs and how deep it roars. state: how its air suits it (engineBuild.js): starved it gasps at full revs,
    * surging it coughs on the way down.
    */
+  /** Two notes on a bell: somebody has written. */
+  mail() {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx;
+    for (const [freq, at] of [[880, 0], [1320, 0.16]]) for (const [part, level] of [[1, 0.13], [2.76, 0.03]]) {
+      const t = ctx.currentTime + 0.05 + at, osc = ctx.createOscillator(), out = ctx.createGain();
+      osc.frequency.value = freq * part;
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(level, t + 0.01);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 1.1 / part);
+      osc.connect(out).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 1.2);
+    }
+  },
   testFire({ spool, thrust, state }) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx, t = ctx.currentTime, up = 1.1 / spool, top = t + up, down = t + 2.3, end = t + 3.4;

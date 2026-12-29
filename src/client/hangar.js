@@ -32,8 +32,8 @@ import { formatTime } from '../shared/utils.js';
 import { loadCareer, saveCareer } from './careerStore.js';
 import { slotName, credits, condClass, changeFrom } from './partCards.js';
 import { shopPage, shopActions, openSite, isSite, resetShops, basketSpec } from './shopPages.js';
-import { INBOX, inboxActions, mailStrip, newCount, openInbox } from './inboxPage.js';
-import { waiting } from '../shared/inbox.js';
+import { INBOX, inboxActions, mailCard, mailStrip, newCount, openInbox } from './inboxPage.js';
+import { news, told, waiting } from '../shared/inbox.js';
 import { sponsorPage, sponsorActions, openSponsors, dealSpec, worksPodSpec } from './sponsorPage.js';
 import { podPage, podActions, openPods, podSpec } from './podPage.js';
 import { isList, lightRow, listKeys, listPlace, listStops, litPreview, litView, lightNext, closesTo, overRoom, pressRow, scrollerOf, settle, showValue, toggleNumbers } from './listPage.js';
@@ -76,6 +76,8 @@ const state = {
   slot: null,             // the slot the page of your frame is on, or null for all of it
   page: 'league',         // the season panel: 'calendar' and behind it 'event' (who you race next), 'pack' (what to take to a championship) and 'prize' (choosing one you are owed) | 'special' (events your road machines open) | 'league', 'ranking' and 'titles' (the standings)
   detour: null,           // the event whose line on the calendar sent you to the open panel, to mend or change something: closing it goes back there
+  /** @type {number | null} */
+  card: null,             // when the card about new messages came up, while it is up
   aiming: true,           // on foot: is it what you face that counts, or what the mouse is on?
   shownCredits: null,     // what the sign says: counts up to what you have
 };
@@ -159,14 +161,14 @@ export function enterHangar(panel = null) {
   refresh(true);
   room.stand();
   openPanel(panel);
-  // Someone new gets shown round (hangarTour.js).
-  beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } });
+  // Someone new gets shown round (hangarTour.js), and hears of their letters the next time they come in.
+  if (!beginTour(career, { go: (open, view) => { openPanel(open); if (view) room.lookAt(view); } })) tellOfMail();
   feet();
   room.snap();
 }
 
 /** Walking about, with no panel or tour in the way? */
-export const onFoot = () => state.open && !state.panel && !onTour();
+export const onFoot = () => state.open && !state.panel && !onTour() && state.card === null;
 
 /** Everything that goes with being on foot or not: the camera, the prompt and what the page shows. */
 function feet() {
@@ -330,13 +332,38 @@ function showMail() {
   if ($('hangar-mail').innerHTML !== html) $('hangar-mail').innerHTML = html;
   $('hangar').classList.toggle('has-mail', !!html);
   room.showMail(newCount(career));
+  const n = newCount(career), tag = $('hangar-tags').querySelector('[data-tag="mail"]');
+  if (tag) { tag.classList.toggle('mail', n > 0); tag.innerHTML = `${n ? `Computer: ${n} message${n === 1 ? '' : 's'}` : 'Computer'} <b class="key-only">${PLACES.mail[1]}</b>`; }
 }
+
+/** Somebody has written: a card over whatever is open says so, until you read it or leave it for later. */
+function tellOfMail() {
+  const list = isThere('mail') ? news(career) : [];
+  $('hangar-news').innerHTML = list.length ? mailCard(career, list) : '';
+  $('hangar-news').classList.toggle('show', !!list.length);
+  state.card = list.length ? performance.now() : null;
+  if (!list.length) return;
+  audio.mail();
+  $('hangar-news').querySelector('button').focus();
+}
+/** The card goes, and doesn't come back for these. A button pressed as it came up was meant for something else. */
+function putCardAway() {
+  if (state.card === null || performance.now() - state.card < CARD_DEAF) return false;
+  state.card = null;
+  $('hangar-news').classList.remove('show');
+  $('hangar-news').innerHTML = '';
+  told(career);
+  saveCareer(career);
+  return true;
+}
+const CARD_DEAF = 500;
 
 /** What a place says of itself in the list, and in the prompt when you stand at it. */
 const noteOf = (kind) => { const n = kind === 'mail' ? newCount(career) : 0; return n ? `${n} message${n === 1 ? '' : 's'} waiting` : PLACE_NOTES[kind] ?? ''; };
 
 /** Every place there is now, for the page that lists them. */
-const placesNow = () => Object.entries(PLACES).filter(([kind]) => kind !== 'leave' && isThere(kind)).map(([kind, [label]]) => /** @type {[string, string, string]} */ ([kind, label, noteOf(kind)])).concat([['leave', 'Main menu', 'Your career is saved as you go']]);
+const placesNow = () => Object.entries(PLACES).filter(([kind]) => kind !== 'leave' && isThere(kind)).map(([kind, [label]]) => /** @type {[string, string, string]} */ ([kind, label, noteOf(kind)]))
+  .sort((a, b) => Number(b[0] === 'mail' && newCount(career) > 0) - Number(a[0] === 'mail' && newCount(career) > 0)).concat([['leave', 'Main menu', 'Your career is saved as you go']]);
 
 /** The engine bench: the plan on it (engineBench.js), over the engine in pieces (benchView.js). */
 const enginePanel = () => ['Engine bench', benchPage(career), benchHead(career)];
@@ -394,7 +421,9 @@ function onChange(e) {
 const actions = {
   close: () => closePanel(),
   leave: () => handlers.leave(),
-  tournext: () => { if (!nextStop(career)) focusFirst(); },
+  tournext: () => { if (!nextStop(career)) { focusFirst(); showMail(); } },
+  mailread: () => { if (putCardAway()) openPanel('mail', INBOX); },
+  maillater: () => { if (!putCardAway()) return; if (state.panel) focusFirst(); feet(); },
   tourskip: () => { endTour(); openPanel(null); showMail(); feet(); },
   list: () => openPanel('list'),
   numbers: () => { toggleNumbers(); renderPanel(); preview(null); },
@@ -620,6 +649,13 @@ function renderStats(after, name) {
 /** The hangar's keys. Returns nothing: it uses them all. */
 export function hangarKeys(pressed) {
   if (!state.open) return;
+  if (state.card !== null) {
+    // The keyboard's Enter presses the lit button itself, and so does Cross.
+    if (pressed.has('Escape') || pressed.has('Backspace')) actions.maillater();
+    else if (pressed.has('KeyM')) actions.mailread();
+    else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].some((k) => pressed.has(k))) /** @type {any} */ ([...$('hangar-news').querySelectorAll('button')].find((b) => b !== focused())).focus();
+    return;
+  }
   if (state.panel === 'list' && pressed.has('KeyG')) { closePanel(); return; }
   if (state.panel && !onTour() && isList($('hangar-panel')) && listKeys($('hangar-panel'), pressed)) return;
   if (state.panel && !onTour() && isCalendar($('hangar-panel'))) {

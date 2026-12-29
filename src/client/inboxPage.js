@@ -118,14 +118,35 @@ function question(career, m) {
 
 /* ---------- The strip over everything ---------- */
 
-/** One line about what is new, and the button that opens it. Empty when there is nothing to say. */
+/** What one message comes to, in a line. */
+function saysOf(career, m) {
+  const s = career.season;
+  return { duel: () => `${racerDef(m.event.duel).name} wants a showdown for ${credits(m.event.stake)}. Answer by ${whenText(s, m.event)}`, invite: () => `You are invited: ${inviteDef(m.event.invite).name}, ${whenText(s, m.event)}`,
+    maker: () => `${BRANDS[m.maker].name} would like to sign you`, sponsor: () => `${sponsorDef(m.sponsor).name} would like to sponsor you` }[m.kind]();
+}
+/** The first few in a line each. All the small sponsors are one line. @returns {string[]} */
+function lines(career, list) {
+  const sponsors = list.filter((m) => m.kind === 'sponsor');
+  return [...list.filter((m) => m.kind !== 'sponsor').map((m) => saysOf(career, m)), ...(sponsors.length > 1 ? [`${sponsors.length} sponsors would pay to be on your frame`] : sponsors.map((m) => saysOf(career, m)))];
+}
+const count = (n) => `${n} new message${n === 1 ? '' : 's'}`;
+const ENVELOPE = '<svg viewBox="0 0 24 16"><path d="M1 1h22v14H1zM1 1l11 8L23 1"/></svg>';
+const button = (kind, key, pad, action, label) => `<button data-do="${action}" class="${kind}" tabindex="-1"><i class="sign pad-only">${pad}</i><i class="sign key-only">${key}</i>${label}</button>`;
+
+/** What is new, along the top, and the button that opens it. Empty when there is nothing to say. */
 export function mailStrip(career) {
-  const list = waiting(career), [m] = list, s = career.season;
-  if (!m) return '';
-  const says = { duel: () => `${racerDef(m.event.duel).name} wants a showdown for ${credits(m.event.stake)}. Answer by ${whenText(s, m.event)}`, invite: () => `You are invited: ${inviteDef(m.event.invite).name}, ${whenText(s, m.event)}`,
-    maker: () => `${BRANDS[m.maker].name} would like to sign you`, sponsor: () => (list.length > 1 ? 'Sponsors have written to you' : `${sponsorDef(m.sponsor).name} would like to sponsor you`) }[m.kind]();
-  const fresh = unread(career).length, title = fresh ? `${fresh} new message${fresh === 1 ? '' : 's'}` : 'Waiting for your answer';
-  return `<button data-do="mail" tabindex="-1" class="${m.kind === 'duel' ? 'urgent' : ''}"><svg viewBox="0 0 24 16"><path d="M1 1h22v14H1zM1 1l11 8L23 1"/></svg><b>${title}</b><span>${escapeHtml(says)}</span><em><i class="sign pad-only">Touchpad</i><i class="sign key-only">M</i>Read</em></button>`;
+  const list = waiting(career);
+  if (!list.length) return '';
+  const fresh = unread(career).length;
+  return `<button data-do="mail" tabindex="-1">${ENVELOPE}<b>${fresh ? count(fresh) : 'Waiting for your answer'}</b><span>${escapeHtml(lines(career, list)[0])}</span><em><i class="sign pad-only">Touchpad</i><i class="sign key-only">M</i>Read it on the computer</em></button>`;
+}
+
+/** The card that stops you as you come in, for these messages: who has written, and where letters are kept. */
+export function mailCard(career, list) {
+  const says = lines(career, list), more = says.length > 3 ? list.length - 3 : 0;   // the sponsors' line comes last
+  return `<div class="mail-card">${ENVELOPE}<h2>${count(list.length)}</h2>${says.slice(0, 3).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}${more ? `<p>and ${more} more</p>` : ''}
+    <div class="buttons">${button('primary', 'Enter', '&#10005;', 'mailread', 'Read now')}${button('', 'Esc', '&#9675;', 'maillater', 'Later')}</div>
+    <div class="sub">Letters are kept on the computer in your hangar. <span class="pad-only">Press the touchpad</span><span class="key-only">Press M</span> to open them at any time.</div></div>`;
 }
 
 /* ---------- Its buttons ---------- */

@@ -3,7 +3,8 @@
  * thing of its own. A message is there for as long as what it is about: a showdown and an invitation (callouts.js), what a
  * maker offers and which small sponsors have written (deals.js). Answer it, or let it run out, and it has gone.
  *
- * In the career save (career.js): mail { read: [ids] }, the messages you have opened. Ids of ones that have gone are dropped.
+ * In the career save (career.js): mail { read: [ids], told: [ids], met }, the messages you have opened, the ones the hangar has
+ * told you of with a card, and whether it ever has. Ids of ones that have gone are dropped.
  *
  * Rules only. The words are in client/inboxPage.js.
  *
@@ -21,7 +22,7 @@ import { freeSpots, makerOffers, sponsorLetters } from './deals.js';
 import { onRoad } from './season.js';
 import { lastDay } from './calendar.js';
 
-export const newMail = () => ({ read: [] });
+export const newMail = () => ({ read: [], told: [], met: false });
 
 /** Every message there is, the ones that matter most first. On the road there are none: the computer is at home. @returns {Message[]} */
 export function messages(c) {
@@ -43,6 +44,18 @@ export const unread = (c) => messages(c).filter((m) => !c.mail.read.includes(m.i
 /** What the hangar should tell you about: anything you haven't opened, and a showdown until you have answered it. */
 export const waiting = (c) => { const fresh = unread(c).map((m) => m.id); return messages(c).filter((m) => m.kind === 'duel' || fresh.includes(m.id)); };
 
+/**
+ * What is worth stopping you for as you come in: anything you haven't been told of, if a rival, an invitation or a maker is
+ * among it. Small sponsors write every few races, so on their own they only do it the first time.
+ */
+export function news(c) {
+  const list = waiting(c).filter((m) => !c.mail.told.includes(m.id));
+  return !c.mail.met || list.some((m) => m.kind !== 'sponsor') ? list : [];
+}
+
+/** You have been told of everything there is now. */
+export function told(c) { Object.assign(c.mail, { told: waiting(c).map((m) => m.id), met: true }); }
+
 /** You have opened the computer's messages, so they are read. Returns the ids of those that were new. */
 export function readAll(c) {
   const fresh = unread(c).map((m) => m.id), read = new Set(c.mail.read);
@@ -60,4 +73,5 @@ export function runsOut(s, event) {
 }
 
 /** Safe mail from a save. */
-export const savedMail = (raw) => ({ read: (Array.isArray(raw?.read) ? raw.read : []).filter((id) => typeof id === 'string' && id.length <= 80).slice(0, 60) });
+export const savedMail = (raw) => ({ read: savedIds(raw?.read), told: savedIds(raw?.told), met: raw?.met === true });
+const savedIds = (list) => (Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && id.length <= 80).slice(0, 60);
