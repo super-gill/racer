@@ -107,6 +107,8 @@ async function open(browser, path = '', errors = [], { fresh = false, mail = fal
       for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) if (gl.prototype[draw]) gl.prototype[draw] = () => {};
     }
   }, FPS);
+  // These pages are drawn slowly on purpose, which Automatic would take for a slow computer.
+  await context.addInitScript(() => { try { localStorage.getItem('pod-proto.quality') ?? localStorage.setItem('pod-proto.quality', 'high'); } catch { /* not a page of the game */ } });
   // The tutorial is for someone new: every part but its own has had it.
   if (!fresh) await context.addInitScript(() => { try { localStorage.setItem('pod-proto.lessons', '{"flight":true,"tour":true}'); } catch { /* not a page of the game */ } });
   const page = await context.newPage();
@@ -250,6 +252,45 @@ const parts = {
     await click('[data-mode="cup"]');
     await menuPage('setup');
     check('a cup lists its races', await page.locator('#setup-tracks .track-row').count() >= 3);
+  },
+
+  async release(browser, errors) {
+    const { page, context, go, text, click, menuPage, setTo } = await open(browser, '', errors);
+    const width = () => page.evaluate(() => document.getElementById('view').width);
+    await click('[data-page="home"] [data-go="settings"]');
+    const full = await width();
+    await setTo('quality', 'low');
+    check('Low draws fewer pixels', await width() < full * 0.75, `${await width()} of ${full} across`);
+    await setTo('quality', 'auto');
+    check('Automatic starts on High', await width() === full);
+    await go('?solo&autodrive');
+    await page.waitForFunction(() => localStorage.getItem('pod-proto.quality-auto') === 'low');
+    check('and goes down by itself when races are slow', await width() < full * 0.75);
+
+    await go('');
+    await menuPage('home');
+    await click('[data-page="home"] [data-go="feedback"]');
+    check('the feedback page shows what it would pass on', /Version: \d[\s\S]*Graphics: [\s\S]*Career: 0 races/.test(await text('#feedback-details')));
+    await context.route('https://github.com/**', (route) => route.fulfill({ body: 'the form' }));
+    const [form] = await Promise.all([context.waitForEvent('page'), click('[data-action="feedback-form"]')]);
+    check('and opens the form with it filled in', form.url().includes('/issues/new') && decodeURIComponent(form.url()).includes('Version: '));
+    await form.close();
+
+    await go('?solo');
+    await page.waitForFunction(() => __dev.race.phase === 'racing');
+    await page.evaluate(() => dispatchEvent(new Event('blur')));
+    await page.locator('#pause-screen.show').waitFor();
+    check('a race waits while you are in another window', true);
+
+    // A browser that keeps nothing.
+    const shut = await browser.newContext();
+    await shut.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }));
+    const bare = await shut.newPage();
+    bare.on('pageerror', (err) => errors.push(err.message));
+    await bare.goto(HOME);
+    await bare.waitForFunction(() => /** @type {any} */ (window).__dev);
+    check('it says so if the browser will not save', (await bare.locator('#title-notes').textContent()).includes('save'));
+    await shut.close();
   },
 
   async replay(browser, errors) {

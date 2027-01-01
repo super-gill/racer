@@ -20,8 +20,21 @@ function fileStorage() {
   };
 }
 
+function keeps() {
+  const key = 'pod-proto.test';
+  try { localStorage.setItem(key, '1'); localStorage.removeItem(key); return true; } catch { return false; }
+}
+
+/** Kept by this page alone, so a career can at least be played until it is closed. */
+function memoryStorage() {
+  const entries = new Map();
+  return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, String(value)); }, removeItem: (key) => { entries.delete(key); } };
+}
+
 // Looked up at each call, as reading localStorage can throw where the browser blocks it: the callers catch that.
-const kept = desktop ? fileStorage() : null;
+/** Does the browser refuse to keep anything (blocked cookies, some private windows)? Then it lasts as long as the page is open. */
+export const nothingKept = !desktop && !keeps();
+const kept = desktop ? fileStorage() : nothingKept ? memoryStorage() : null;
 export const storage = {
   getItem: (key) => (kept ?? localStorage).getItem(key),
   setItem: (key, value) => (kept ?? localStorage).setItem(key, value),

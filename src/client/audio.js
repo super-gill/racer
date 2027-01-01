@@ -116,6 +116,8 @@ export const audio = {
    * fast it climbs and how deep it roars. state: how its air suits it (engineBuild.js): starved it gasps at full revs,
    * surging it coughs on the way down.
    */
+  /** The page is out of sight, or back: everything here stops, and carries on. */
+  hush(away) { if (away) this.ctx?.suspend(); else this.ctx?.resume(); },
   /** Two notes on a bell: somebody has written. */
   mail() {
     if (!this.ctx || this.muted) return;

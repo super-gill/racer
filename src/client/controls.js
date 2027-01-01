@@ -4,6 +4,7 @@
 import { trackInfo } from '../shared/track.js';
 import { tuning } from '../shared/tuning.js';
 import { toast } from './hud.js';
+import { audio } from './audio.js';
 import { systems, pressKey, setControlMode } from './input.js';
 import { pollPad, ignoreHeld, padConnected, padInHand, buttonWords, showKeys, padLayout, nextPadLayout, padSwitches, dropBurners, raceKeys, menuKeysOf, hangarKeysOf, menuStep, padSticks, isDpad, pauseKeysOf, replayKeysOf, PAD_LAYOUT_NAMES } from './gamepad.js';
 import { heatTargetOf, topHeat, HEAT_TARGET_MIN } from '../shared/flaps.js';
@@ -99,6 +100,19 @@ export function updateSteerRate() {
   }
   mouse.rate = steerRate(kind);
 }
+
+/**
+ * Solo, another window or tab in front: the race waits, rather than flying on with nobody at the levers. Not if the AI is flying for you.
+ * The flying lesson has the same pause. In another tab nothing is drawn, so nothing would turn the engines' sound down either: that stops here.
+ */
+function lookAway() {
+  if (client.mode === 'solo' && client.screen === 'race' && !client.paused && client.localPod?.active && !client.localPod.autodrive) setPaused(true);
+}
+addEventListener('blur', lookAway);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) lookAway();
+  audio.hush(document.hidden);
+});
 
 let hadPad = false;
 

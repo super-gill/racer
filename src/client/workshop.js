@@ -18,6 +18,7 @@ import { music } from './music.js';
 import { $, escapeHtml, focused } from './dom.js';
 import { workshopPad } from './workshopPad.js';
 import { storage } from './storage.js';
+import { pixelRatio, quality } from './quality.js';
 
 // The menu music carries on here from the main menu (music.js picks up where it was).
 music.play('menu');
@@ -33,7 +34,7 @@ document.getElementById('workshop-version').textContent = `Prototype v${VERSION}
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(pixelRatio());
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -57,7 +58,7 @@ scene.add(new THREE.HemisphereLight(0xfff1dc, 0x9a6a40, 0.7));
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.2);
 sun.position.set(30, 60, 20);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(quality().shadow);
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 200 });
 sun.shadow.bias = -0.0005;
 scene.add(sun);
