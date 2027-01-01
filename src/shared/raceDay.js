@@ -9,7 +9,7 @@ import { racerDef } from './racers.js';
 /**
  * What a kind of race has, besides the lights at the start and a camera on you at the finish, which they all have:
  *   pits      a walk past everybody's tents before it
- *   qualify   two timed runs, which set the grid. Without them the grid is the last race's result, or you start at the back
+ *   qualify   two timed runs, which set the grid. Without them the grid is the last race's result, or drawn by lot (startingGrid in season.js)
  *   lineUp    along the grid before the start
  *   back      back to your own tent after it
  *   fight     there is a grid to fight for, so the others fly harder (flyHarder)
@@ -33,9 +33,9 @@ export function raceDay(s) {
 const GRID_PACE = 1.04;
 /**
  * The field as it flies the next race of the event under way. Starting where you qualify is worth a place or more to you against starting at the
- * back, so in those races everybody else is a little better. Simulated on
- * six tracks, 60 races a league, someone who flies at Hard in a frame at the limit, starting third, wins 35 in the Yard League, 20 in the
- * Territory Series, 7 in the Homeworld Championship, 5 in the Sector Tour and 4 in the Grand Circuit.
+ * back, so in those races everybody else is a little better. Simulated on six or seven tracks a league, someone who flies at Hard in
+ * a frame at the limit, starting where it qualifies, wins 90% in the Yard League, 67% in the Territory Series, 61% in the
+ * Homeworld Championship, 43% in the Sector Tour and 16% in the Grand Circuit.
  */
 export const flyHarder = (s, drivers) => (raceDay(s)?.show.fight ? drivers.map((d) => ({ ...d, pace: (d.pace ?? 1) * GRID_PACE })) : drivers);
 

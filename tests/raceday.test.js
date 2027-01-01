@@ -34,6 +34,9 @@ check(new Set(pods.map((p) => `${p.x},${p.y}`)).size === GRID.length, 'two on on
 setupRace([you], 'desert', 'normal', { drivers, grid: ['c', YOU] });
 check(pods.every((p) => p.slot === null), 'a grid with people missing is used');
 
+setupRace([you], 'desert', 'normal', { drivers: drivers.map((d) => (d.id === 'e' ? { ...d, id: 'guest' } : d)), grid: order });
+check(pods.every((p) => p.slot === order.indexOf(p.human ? YOU : p.ai.id === 'guest' ? 'e' : p.ai.id)), 'a guest doesn\'t start in the place of whoever stayed at home');
+
 /* Qualifying on a circuit: two laps, no more. */
 const [me] = setupRace([you], 'desert', 'normal', { alone: true, qualifying: true });
 me.autodrive = true;
@@ -77,7 +80,7 @@ check(times.length === 2 && times.every((t) => t.time > 20 && t.time < 60) && !d
 check(byTime([{ key: 'x', time: null }, { key: 'y', time: 30 }, { key: 'z', time: 29 }, { key: 'w', time: null }]).map((t) => t.key).join('') === 'zyxw', 'no time, no place in front');
 
 /* Through a season: what each race has, what is kept, and how a championship's second race lines up. */
-const seen = new Set();
+const seen = new Set(), drawnAt = new Set();
 for (let seed = 1; seed < 6; seed++) {
   const rand = seededRandom(seed), s = newSeason(rand);
   for (let i = 0; i < 12 && s.n === 1; i++) {
@@ -86,7 +89,13 @@ for (let seed = 1; seed < 6; seed++) {
     seen.add(day.kind);
     check(day.show.qualify === (many || !!event.track), `${day.kind}: ${day.show.qualify ? '' : 'no '}qualifying`);
     check(!/null|undefined|NaN/.test(JSON.stringify(day)) && day.stakes.length > 5, `the words: ${JSON.stringify(day)}`);
-    check(startingGrid(s) === null, 'a grid before there is one');
+    if (day.kind === 'open') {
+      const lots = startingGrid(s), saved = (run) => sanitizeSeason(JSON.parse(JSON.stringify({ ...s, run })), rand).run.drawn;
+      check([...lots].sort().join() === [...ids].sort().join(), 'the grid of an open race has everybody in it once');
+      check(saved(s.run)?.join() === lots.join(), 'the lots are drawn again when the game is closed');
+      check(saved({ ...s.run, drawn: lots.map(() => YOU) }) === null, 'spoilt lots are used');
+      drawnAt.add(lots.indexOf(YOU));
+    } else check(startingGrid(s) === null, 'a grid before there is one');
     const field = rivals(s), flown = flyHarder(s, field);
     check(day.show.fight ? flown.every((d, k) => d.pace > field[k].pace && d.level) : flown === field, 'the others fly harder when there is a grid to fight for, and only then');
     const pits = inThePits(s, ids.map((key) => ({ key })));
@@ -109,6 +118,7 @@ for (let seed = 1; seed < 6; seed++) {
   }
 }
 check(['open', 'occasion'].every((kind) => seen.has(kind)), `only ${[...seen]}`);
+check(drawnAt.size > 3, `the lots always fall much the same for you (${[...drawnAt]})`);
 
 /* A showdown is side by side, with no qualifying. */
 const s = newSeason(seededRandom(9)), at = s.calendar[s.at];

@@ -58,7 +58,8 @@ let testRun = false;
  * drivers: who the AI drives as, [{ name, spec (or pod, a preset's name), lane, pace, ... }], instead of AI_DRIVERS.
  *   One with a level (ai.js) drives at that, whatever the difficulty.
  * alone: no AI field, just the humans against the clock (a test run). With a pit lane, they pull out of their garage.
- * grid: who starts where, from the front: AI drivers by id (or name), humans by key. Left out, or with someone missing, the humans start at the back.
+ * grid: who starts where, from the front: AI drivers by id (or name), humans by key. An AI driver who isn't in it has the place of
+ *   one who is and isn't racing (a guest's, legendGuest in career.js). Left out, or with a human missing, the humans start at the back.
  * qualifying: timed runs instead of a race, for one pod with the track to itself. A crash is mended for nothing, but that run is lost.
  * Rivals start on the setup their crew picks (raceSetup.js), humans on a full load until theirs is chosen (loadSetup).
  * Returns the human pods in the same order.
@@ -82,7 +83,10 @@ export function setupRace(humans = [{ name: 'You', spec: PRESETS[DEFAULT_PLAYER_
     return pod;
   });
   const keys = [...drivers.slice(0, aiCount).map((d) => d.id ?? d.name), ...humans.map((h) => h.key)];
-  if (grid && keys.every((key) => grid.includes(key))) pods.forEach((pod, i) => { pod.slot = grid.filter((key) => keys.includes(key)).indexOf(keys[i]); });
+  if (grid && grid.length === keys.length && humans.every((h) => grid.includes(h.key))) {
+    const late = keys.filter((key) => !grid.includes(key)), places = grid.map((key) => (keys.includes(key) ? key : late.shift()));
+    pods.forEach((pod, i) => { pod.slot = places.indexOf(keys[i]); });
+  }
   resetRace();
   return humanPods;
 }

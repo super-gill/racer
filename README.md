@@ -491,7 +491,7 @@ What goes on around a race of your season. Enter (Cross) moves on, and Esc (Circ
 | Trial, invitation, first race of a championship or road cup | Yes | Yes | Two laps (two runs of a sprint) | Your best laps | Yes | Yes |
 | The rest of a championship | Yes | | | As the last race ended | Yes | Yes |
 | Showdown | Yes | Yes, two | | Side by side | Yes | Yes |
-| Open race | Yes | | | You at the back | | |
+| Open race | Yes | | | Drawn by lot | | |
 
 - **Qualifying** is flown alone, with a run-up to the line. A lap you crash in doesn't count: the crew mends the frame and puts it back before the line for the next one. Nothing that happens in it costs money or is kept. **Pause** has a button to end it early. Leave after a lap and your time stands when you come back.
 - **Your rivals' times** are flown by the same AI, in their own machines, alone on the track (`src/shared/qualifying.js`), while you look around the pits.
@@ -839,7 +839,7 @@ There is one ranking of 60 pilots: you and 59 named rivals, in five leagues of t
 | Sector Tour | Hard, 570, as new | Halfway from Normal to Hard, 550, as new | Halfway from Normal to Hard, 530, as new | 650 cr |
 | Grand Circuit | Hard, 608, as new | Hard, 597, as new | Halfway from Normal to Hard, 585, as new | 900 cr |
 
-  Each racer's own pace comes on top, and climbs too: a little under these levels in the Yard League, up to a third of a level over them in the Grand Circuit. Flying as well as Hard in a frame at the league's limit, from third on the grid, wins 35 of 60 simulated races in the Yard League, 20 in the Territory Series, 7 in the Homeworld Championship, 5 in the Sector Tour and 4 in the Grand Circuit (ten on each of six tracks).
+  Each racer's own pace comes on top, and climbs too: a little under these levels in the Yard League, up to a third of a level over them in the Grand Circuit. Flying as well as Hard in a frame at the league's limit, with air brakes, from wherever it qualifies, wins 90% of simulated trials in the Yard League, 67% in the Territory Series, 61% in the Homeworld Championship, 43% in the Sector Tour and 16% in the Grand Circuit (60 or 70 races each, half in the best machine we found for the league and half in an ordinary one). In open races, from a place drawn by lot, it wins 50%, 35%, 44%, 31% and 15% (48 each). From the back it won 35%, 17%, 4%, 10% and none.
 
   The number is what their frames rate with new parts, give or take 3. In the Grand Circuit, 608 is about the best frame its prize money builds; with no limit on what you spend one can rate 636, though it often burns out before the finish. A league's front runners are its two best racers by skill, and its back markers the three weakest. Every grid you race in has at least one front runner on it. They go up like anyone else, so next season's may be different. The fields are `LEAGUE_FIELDS` in `src/shared/racers.js`.
 - **Machines go out of date up the leagues**, from things bolted together at home to formula frames. Of the twelve in each league at the start of a career:

@@ -28,7 +28,7 @@
  *   elsewhere        the events that score in the other leagues this season, a list for each league (yours is empty). How far
  *                    through them they are goes by how far through yours you are
  *   field            the five racers on your grid for the next event
- *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked, owes, purse, spared, qualified }), or null: whether the
+ *   run              the event you are part way through ({ t: tournament.js, loaner, wrecked, owes, purse, spared, qualified, drawn }), or null: whether the
  *                    loaner has raced in it for you, whether your pod was destroyed, what is left of the entry fee, the prize money
  *                    a championship holds until it is over, and the id of the pod you left for your spare one (or null)
  *   pack             what goes with you to the next championship: { parts: [ids], spare: a parked pod's id or null }
@@ -403,13 +403,19 @@ export function callOut(s, { credits, races }, rand) {
 
 /* ---------- Racing an event ---------- */
 
+/** The grid of an open race is drawn by lot: everybody in it, from the front. Null for any other event, which has a grid to fight for, or none. */
+function drawGrid(s, rand) {
+  const { open, duel, invite } = s.calendar[s.at];
+  return open && !duel && !invite ? shuffle([YOU, ...s.field], rand) : null;
+}
+
 /** Starts the next event, or carries on with the one under way. Whatever comes before it goes by without you. Returns s.run. */
 export function startEvent(s, rand = Math.random) {
   if (!s.run) {
     const event = nextEvent(s);
     letBy(s, nextAt(s), rand);
     if (!event.in) sign(s, event);
-    s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null, qualified: null };
+    s.run = { t: runTable(s.calendar[s.at]), loaner: false, wrecked: false, owes: 0, purse: 0, spared: null, qualified: null, drawn: drawGrid(s, rand) };
   }
   return s.run;
 }
@@ -420,11 +426,11 @@ export function startEvent(s, rand = Math.random) {
  */
 export function setQualified(s, times) { s.run.qualified = times.map(({ key, time }) => ({ key, time })); }
 
-/** Who starts where in the next race of the event under way, from the front: as the last race ended, or as you all qualified. Null for you at the back, as if nobody had. */
+/** Who starts where in the next race of the event under way, from the front: as the last race ended, as you all qualified, or as the lots fell for an open race. Null for you at the back, without any of them. */
 export function startingGrid(s) {
-  const { t, qualified } = s.run;
+  const { t, qualified, drawn } = s.run;
   if (t.round) return [...t.entries].sort((a, b) => a.results[t.round - 1].pos - b.results[t.round - 1].pos).map((e) => e.key);
-  return qualified?.map((q) => q.key) ?? null;
+  return qualified?.map((q) => q.key) ?? drawn;
 }
 
 /** An event's empty table. */
@@ -656,6 +662,9 @@ function withOpens(calendar, at, started, opens, rand) {
   return left.length ? [...calendar.slice(0, from), ...mixIn(left, opens.slice(0, 2 * left.length), rand)] : calendar;
 }
 
+/** Is this a list with each of these in it once, and nothing else? */
+const isOnceEach = (raw, known) => Array.isArray(raw) && raw.length === known.length && known.every((key) => raw.includes(key));
+
 /** What qualifying came to, if everyone who races is in it once; otherwise null, and it is held again. */
 function savedTimes(raw, known) {
   const times = Array.isArray(raw) ? raw : [];
@@ -678,5 +687,5 @@ function sanitizeRun(s, raw) {
   if (entries.length !== (t.round ? known.length : 0)) return null;
   // The latest race's own table (lastRound) is only for the screen straight after it.
   return { t: { ...runTable(event), round: t.round, entries }, loaner: raw.loaner === true, wrecked: raw.wrecked === true, owes: isCount(raw.owes) ? raw.owes : 0,
-    purse: isCount(raw.purse) ? raw.purse : 0, spared: typeof raw.spared === 'string' ? raw.spared : null, qualified: t.round ? null : savedTimes(raw.qualified, known) };
+    purse: isCount(raw.purse) ? raw.purse : 0, spared: typeof raw.spared === 'string' ? raw.spared : null, qualified: t.round ? null : savedTimes(raw.qualified, known), drawn: isOnceEach(raw.drawn, known) ? [...raw.drawn] : null };
 }
