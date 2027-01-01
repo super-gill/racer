@@ -282,6 +282,14 @@ const parts = {
     await page.locator('#pause-screen.show').waitFor();
     check('a race waits while you are in another window', true);
 
+    await page.goto(`${HOME}about.html`);
+    await page.waitForFunction(() => document.getElementById('name').textContent);
+    const pictures = await page.evaluate(async () => Promise.all([...document.images].map(async (i) => [i.src, (await fetch(i.src)).ok])));
+    check('the about page has its pictures', pictures.length >= 7 && pictures.every(([, ok]) => ok), pictures.filter(([, ok]) => !ok).join(', '));
+    await click('.play');
+    await page.waitForFunction(() => window.__dev);
+    check('and a way to the game', page.url() === HOME, page.url());
+
     // A browser that keeps nothing.
     const shut = await browser.newContext();
     await shut.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }));

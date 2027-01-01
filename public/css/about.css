@@ -1,0 +1,23 @@
+/* The page about the game (about.html): the game's own colours, set for reading. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #1a110a; color: #f2e3c9; font: 18px/1.6 system-ui, "Segoe UI", sans-serif; }
+img { display: block; width: 100%; height: auto; }
+a { color: #ffcf8a; }
+h1, h2, #name, .play { font-family: ui-monospace, Consolas, Menlo, monospace; }
+header { position: relative; }
+header > img { height: min(86vh, 56vw); min-height: 480px; object-fit: cover; object-position: 50% 60%; }
+.over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 5vh 6vw;
+  background: linear-gradient(180deg, rgba(26, 14, 6, 0.88), rgba(26, 14, 6, 0.55) 45%, rgba(26, 14, 6, 0) 70%); }
+#name { margin: 0 0 10px; min-height: 1.6em; color: #ffcf8a; letter-spacing: 0.25em; text-transform: uppercase; }
+h1 { max-width: 22em; margin: 0 0 24px; font-size: clamp(26px, 3.4vw, 46px); font-weight: normal; line-height: 1.2; }
+.play { display: inline-block; padding: 14px 30px; background: #ffcf8a; color: #20140a; font-size: 20px; text-decoration: none; }
+.play:is(:hover, :focus-visible) { background: #fff2dc; outline: 3px solid #fff2dc; outline-offset: 2px; }
+.small { margin: 14px 0 0; max-width: 34em; font-size: 16px; text-shadow: 0 1px 4px #1a0e06; }
+main { max-width: 1080px; margin: 0 auto; padding: 20px 24px 80px; }
+section { margin-top: 64px; }
+h2 { margin: 0 0 10px; font-size: clamp(21px, 2.4vw, 28px); font-weight: normal; color: #ffcf8a; }
+section p { max-width: 42em; margin: 0 0 16px; }
+.pair, .three { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.last { padding-top: 40px; border-top: 1px solid rgba(255, 207, 138, 0.35); }
+@media (max-width: 700px) { .pair, .three { grid-template-columns: minmax(0, 1fr); } header > img { height: 620px; } }

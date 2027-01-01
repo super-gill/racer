@@ -1,16 +1,18 @@
 # Working Title
 
-**Version:** 0.4.0 (prototype)
-**Status:** Driving feel test, single player. Not feature complete.
-**Name:** "Working Title" is a placeholder. Change `GAME_TITLE` in `src/shared/config.js` once a name is chosen.
+Twin-engine jet racing in the browser. You fly a cockpit towed by two jet engines, one lever for each, and turn by running one harder than the other. Win money, buy parts, mend what you break and climb five leagues.
+
+**[Play it](https://super-gill.github.io/racer/)** (free, nothing to install) · **[Pictures and what it is](https://super-gill.github.io/racer/about.html)** · **[Tell us what broke](https://github.com/super-gill/racer/issues/new)**
+
+![From the cockpit: two jet engines ahead on their tethers, and rivals alongside in a canyon](public/about/cockpit.jpg)
+
+**Status:** open test, single player. "Working Title" is a placeholder: change `GAME_TITLE` in `src/shared/config.js` once a name is chosen. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
 ## 1. Purpose
 
-v0.1.x answers one question: **is driving a twin-engine frame fun on a keyboard?**
-
-Everything else on the roadmap (parts, hulls, race types, tournaments, sponsors, career) depends on the answer. This build has only what's needed to judge the handling: three tracks, five AI opponents, two lever-based control schemes, afterburning jet engines with heat and fuel, two cameras, crashes and a live tuning panel.
+It began as one question: **is flying a twin-engine frame fun on a keyboard?** It is now a whole game around that: a career, parts, damage, leagues, a tutorial and more than thirty tracks. The rest of this file is how it plays and how it is built.
 
 ## 2. Requirements
 
@@ -57,6 +59,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
 - **Only the newest commit on `main` is published.** After two merges close together, the older run says "Not published" and leaves the site to the newer one. To publish `main` again by hand: Actions, **Website**, **Run workflow**.
 - **Anyone with the address can play**, and can download the game's files, music included.
 - **Your career and settings** stay in the browser you play in. They are separate from the desktop app's and from `localhost`.
+- **The about page** (`public/about.html`, at `/about.html`) is the one to link to when you tell people about the game. `node tools/about-pictures.mjs` takes its pictures again.
 - **To build it yourself:** `npm run build:site` writes it to `dist/site`. Any web server can serve that folder, from any address. Opening `index.html` by double-clicking it doesn't work: browsers don't load the game's modules that way.
 
 ### 3.1 First time (from source, with Node.js)

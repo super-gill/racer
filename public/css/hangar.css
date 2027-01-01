@@ -461,6 +461,8 @@
 .cal-line b { min-width: 58px; font-weight: normal; color: var(--hud-dim); } .cal-line em { margin-left: auto; font-style: normal; font-size: 14px; color: var(--hud-dim); white-space: nowrap; }
 .cal-main .cal-key { flex: none; display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 12px; }
 .cal-key { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; margin-top: 24px; font-size: 14px; color: var(--hud-dim); } .cal-key span { display: flex; align-items: center; gap: 9px; }
+/* A month of six weeks with two events on a Saturday fits down to here. Lower than that, everything on the page is smaller (below). */
+@media (max-height: 860px) { #hangar .cal-event { --high: 23px; margin-top: calc(21px + var(--lane) * (var(--high) + 2px)); } .cal-day { padding-top: 2px; line-height: 18px; } }
 @media (max-width: 1250px), (max-height: 680px) {
   .cal-main { padding: 0 14px 8px; }
   .cal-side { font-size: 14px; } .cal-about { padding: 8px 16px; } .cal-acts, .cal-ask { padding: 6px 10px; }

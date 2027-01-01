@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin-engine jet racing, free in your browser</title>
+<meta name="description" content="Fly a cockpit towed by two jet engines, one lever for each. Win money, fix it up and climb five leagues. Free, nothing to install.">
+<!-- What a link to this page looks like on Discord, Reddit and the like. They don't run the page, so the address is written out. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Twin-engine jet racing, free in your browser">
+<meta property="og:description" content="Fly a cockpit towed by two jet engines, one lever for each. Win money, fix it up and climb five leagues. Nothing to install.">
+<meta property="og:image" content="https://super-gill.github.io/racer/about/cockpit.jpg">
+<meta property="og:url" content="https://super-gill.github.io/racer/about.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="css/about.css">
+</head>
+<body>
+<!-- About the game, for someone who has just found it. The pictures are taken by tools/about-pictures.mjs. -->
+<header>
+  <img src="about/cockpit.jpg" width="1280" height="720" alt="From the seat: two jet engines ahead on their tethers, a canyon, and two rivals alongside">
+  <div class="over">
+    <p id="name"></p>
+    <h1>Two jet engines, one lever each, and you on a tether behind them</h1>
+    <a class="play" href="./">Play it now</a>
+    <p class="small">Free, in your browser, nothing to install. For a computer with a mouse and keyboard, or a controller.</p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Steering costs speed</h2>
+    <p>Nothing steers but the engines. You turn by running one harder than the other, so every bend is a trade. The afterburner is worth it until the engines overheat, the fuel has to last to the line, and hitting a wall too hard ends your race.</p>
+    <p>A flying lesson of a few minutes shows you how, and the mouse steering straightens up for you until you want more.</p>
+    <img loading="lazy" src="about/canyon.jpg" width="1280" height="720" alt="Racing down a canyon, with the race display: speed, fuel, engine heat and both levers">
+  </section>
+
+  <section>
+    <h2>A career from the very bottom</h2>
+    <p>You begin 60th of 60 with a worn machine and 600 credits. Win money, buy parts from the makers or second hand from the junk yard, and mend what you break, because damage stays. Sponsors write, rivals call you out, and finishing a season in your league's best three takes you up, through five leagues.</p>
+    <div class="pair">
+      <img loading="lazy" src="about/hangar.jpg" width="1280" height="720" alt="The hangar: your machine in pieces on trestles, with the workbench, the calendar and two repair bots">
+      <img loading="lazy" src="about/junkyard.jpg" width="1280" height="720" alt="The junk yard's small ads: used parts, what they cost and what they would change">
+    </div>
+  </section>
+
+  <section>
+    <h2>More than thirty tracks</h2>
+    <p>Canyons, stadiums, an oval, a dried-up harbour and flat-out sprints, with jumps, shortcuts, falling rocks and furnace vents along the way.</p>
+    <div class="three">
+      <img loading="lazy" src="about/stadium.jpg" width="1280" height="720" alt="Six machines through a stadium's bend between the stands">
+      <img loading="lazy" src="about/port.jpg" width="1280" height="720" alt="A harbour with no water in it, past the lighthouse">
+      <img loading="lazy" src="about/smelter.jpg" width="1280" height="720" alt="A smelter's slag heaps, with glowing vents across half the road">
+    </div>
+  </section>
+
+  <section class="last">
+    <h2>It is an open test</h2>
+    <p>It isn't finished, and hearing what broke, what made no sense and what was fun is how it gets there. There is a <b>Feedback</b> button on the main menu, or <a href="https://github.com/super-gill/racer/issues">write on GitHub</a>, where the code is too. Your career is kept in your own browser.</p>
+    <a class="play" href="./">Play it now</a>
+  </section>
+</main>
+<script type="module">
+  import { GAME_TITLE } from './shared/config.js';
+  document.getElementById('name').textContent = GAME_TITLE;
+</script>
+</body>
+</html>

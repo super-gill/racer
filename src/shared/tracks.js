@@ -1368,5 +1368,5 @@ export const isSprint = (def) => !!def?.kinds?.includes('sprint');
 export const trackTags = (def) => `${def.kinds.map((k) => KINDS[k]).join(' + ')} · ${STYLES[def.style]}${def.reverseOf ? ` · ${trackDef(def.reverseOf).name} reversed` : ''}`;
 export function trackDef(id) { return TRACKS.find((t) => t.id === id) ?? (id === SCHOOL_TRACK.id ? SCHOOL_TRACK : null) ?? TRACKS.find((t) => t.id === DEFAULT_TRACK); }
 /** What a race there for ranking points is called: the Foundry Trial, at the Foundry Grounds. Add a new kind of place here, or its trial has the whole name. */
-export const trialName = (def) => `${def.name.replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field|Park|Yard|Road)$/, '')} Trial`;
+export const trialName = (def) => `${def.name.replace(/^The /, '').replace(/ (Grounds|Stadium|Oval|Loop|Ring|Pass|Marathon|Field|Park|Yard|Road)$/, '')} Trial`;
 export const isTrackId = (id) => TRACKS.some((t) => t.id === id);
