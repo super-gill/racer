@@ -24,3 +24,7 @@ Players and visitors never read "pod", "pod racer", "droid" or "Old Empire": tho
 - The game has no name yet: use `GAME_TITLE` (`src/shared/config.js`), never type one in.
 
 The code still says `pod` in its own names, and so do the saves (`pod-proto.` keys, the `PodRacer` save folder, the app id). Never rename the saved ones, or players lose their careers. `tests/words.test.js` checks the rest.
+
+## The version and the changelog
+
+A pull request leaves the version and `CHANGELOG.md` alone, or every open one clashes each time another is merged. It adds a note instead, `changes/<its name>.md`, written as the changelog is (`### Added`, `### Changed`, `### Fixed`). `npm run release` gathers the notes into the next version, in a pull request of its own that changes nothing else.

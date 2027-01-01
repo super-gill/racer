@@ -2,7 +2,7 @@
  * Checks that what players and visitors read uses the game's own words (CLAUDE.md, "The game's words").
  * Comments and names in the code are left alone, so this looks only for how the words appear in sentences.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 /** Never right, in text or code. */
 const NEVER = [/\bpod ?rac(?:er|ers|ing)\b/i, /Old Empire/i, /\bdroids?\b(?!')/i];
@@ -23,8 +23,9 @@ function look(file, text, rules) {
   });
 }
 for (const file of [...files('src/client', /\.js$/), ...files('src/shared', /\.js$/), ...files('server', /\.js$/), ...files('desktop', /js$/), ...files('public', /\.(html|txt)$/)]) look(file, bare(read(file)), [...NEVER, ...IN_TEXT]);
-// In the README and changelog, `code` and paths keep their names.
-for (const file of ['README.md', 'CHANGELOG.md', 'LICENSE-ASSETS.md']) look(file, read(file).replace(/`[^`\n]+`/g, '').replace(/PodRacer(?:\.exe|\\)/g, ''), [...NEVER, ...IN_TEXT]);
+// In the README, the changelog and the notes waiting to go in it, `code` and paths keep their names.
+const notes = existsSync(new URL('../changes/', import.meta.url)) ? files('changes', /\.md$/) : [];
+for (const file of ['README.md', 'CHANGELOG.md', 'LICENSE-ASSETS.md', ...notes]) look(file, read(file).replace(/`[^`\n]+`/g, '').replace(/PodRacer(?:\.exe|\\)/g, ''), [...NEVER, ...IN_TEXT]);
 look('package.json', read('package.json'), NEVER);
 
 for (const line of found) console.log(`  FAIL ${line}`);
