@@ -15,7 +15,7 @@ import { sanitizeSpec } from '../shared/podPresets.js';
 import { trackDef, trackTags } from '../shared/tracks.js';
 import { cupDef } from '../shared/cups.js';
 import { BRANDS } from '../shared/brands.js';
-import { figures, overLimit, usedSpec, wreckSpec } from './machineCards.js';
+import { bayQuestion, figures, overLimit, usedSpec, wreckSpec } from './machineCards.js';
 import { listPage } from './listPage.js';
 import { podPicture } from './partPictures.js';
 import { credits, slotName } from './partCards.js';
@@ -28,7 +28,7 @@ const page = {
   /** @type {string | null} */
   machine: null,                         // the road machine open on that page
   /** @type {string | null} */
-  sure: null,                            // 'rid:<id>' or 'step:<id>:<step>': asked for, not yet confirmed
+  sure: null,                            // 'rid:<id>', 'step:<id>:<step>' or 'bay': asked for, not yet confirmed
 };
 
 /** Opened again: your own pods, nothing half decided. */
@@ -69,6 +69,7 @@ export function podPage(career) {
 function question(career) {
   if (!page.sure) return null;
   const [kind, id, step] = page.sure.split(':'), no = { do: 'podno', id: '', label: 'Keep it as it is' };
+  if (kind === 'bay') return { ask: { text: bayQuestion(career), acts: [{ do: 'buybay', label: `Yes, clear it out · ${credits(bayPrice(career) ?? 0)}` }, no] } };
   if (kind === 'step') {
     const { price } = stepsFor(career, id).find((s) => s.id === step);
     return { ask: { text: 'There is no way back to the road after this: no more Sunday races for this machine. Go ahead?', acts: [{ do: 'step', id: `${id}:${step}`, label: `Yes, do it · ${credits(price)}` }, no] } };
@@ -95,7 +96,7 @@ function yourItems(career) {
           missing.length ? ['Can\'t race', `No ${missing.map((slot) => slotName(slot).toLowerCase()).join(', ')}`, 'cost'] : ['To mend', cost ? `Fixing everything: ${credits(cost)}` : 'Nothing: it is as good as new']], warn: overLimit(career, spec) }) });
   });
   return [...mine, { id: 'another', name: 'Buy another', note: 'New and used, on the computer', goes: true, acts: [{ do: 'podsale', label: 'To the computer' }], details: () => ({ says: 'You race one frame at a time, and any of yours can use what is on the rack. From the Territory Series up, one of them can come along to a championship as your spare.' }) },
-    { id: 'bay', name: 'Clear out another bay', note: `You have ${career.bays}, ${free} free`, ...(price === null ? { mark: 'All cleared' } : { side: credits(price), poor: price > career.credits, acts: [{ do: 'buybay', label: `Clear it out · ${credits(price)}`, off: price > career.credits }], why: price > career.credits ? `You are ${credits(price - career.credits)} short.` : '' }),
+    { id: 'bay', name: 'Clear out another bay', note: `You have ${career.bays}, ${free} free`, ...(price === null ? { mark: 'All cleared' } : { side: credits(price), poor: price > career.credits, acts: [{ do: 'askroom', label: `Clear it out · ${credits(price)}`, off: price > career.credits }], why: price > career.credits ? `You are ${credits(price - career.credits)} short.` : '' }),
       details: () => ({ says: `Every frame you buy needs a bay. Frames you win bring their own, and so do frames on loan.${price === null ? ' There is no room for more.' : ''}` }) }];
 }
 
@@ -140,7 +141,8 @@ function legendItems(career) {
 export const podActions = {
   podtab: (_, id) => { openPods(id); return 'page'; },
   usepod: (career, id) => switchPod(career, id),
-  buybay: (career) => buyBay(career),
+  askroom: () => { page.sure = 'bay'; },
+  buybay: (career) => { page.sure = null; return buyBay(career); },
   roadpick: (_, id) => { page.machine = id; page.sure = null; },
   askrid: (_, id) => { page.sure = `rid:${id}`; },
   podno: () => { page.sure = null; },

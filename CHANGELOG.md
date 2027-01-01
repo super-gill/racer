@@ -5,6 +5,12 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.134.0] - 2027-01-01
+
+### Fixed
+- **Clearing out a bay asks first.** When a machine filled your last bay, the button that bought it turned into the one that pays for another bay, so a second press took that money too
+- A double press in the junk yard or the used lot no longer buys the next thing in the list as well
+
 ## [0.133.0] - 2027-01-01
 
 ### Fixed

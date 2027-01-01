@@ -1821,7 +1821,8 @@ const parts = {
     await line('luxury');
     await shot('wintermere');
     // The bay it needs can be cleared from the showroom.
-    await use('weekender', 'buybay');
+    await use('weekender', 'askbay');
+    await click('#hangar-panel [data-do="againyes"]');
     await use('weekender', 'buypod');
     await place('pods');
     await page.locator('#hangar-panel .list-row').nth(1).click();
@@ -1948,6 +1949,17 @@ const parts = {
     const one = await paid(garage);
     await click('#hangar-panel .list-foot .main');
     check('and so does a whole machine', one > 0 && await paid(garage) === one && await asks() === 1, `${one} cr`);
+    await click('#hangar-panel [data-do="againyes"]');
+    const full = await career();
+    await click('#hangar-panel .list-foot .main');
+    check('with every bay full the next press asks about a bay, and takes nothing', full.parked.length === 2 && await paid(full) === 0 && await asks() === 1);
+    await click('#hangar-panel [data-do="againyes"]');
+    check('and a yes clears one out', (await career()).bays === full.bays + 1 && await paid(full) === 3500, `${await paid(full)} cr`);
+    // A used part goes from the list, and the next one is under the button.
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="shop"]').click());
+    const yard = await career();
+    await page.evaluate(() => { for (let i = 0; i < 2; i++) /** @type {any} */ (document.querySelector('#hangar-panel .list-foot [data-do="buyfit"]:not(:disabled)'))?.click(); });
+    check('a double press in the junk yard buys one part, not the next one too', (await career()).shop.stock.length === yard.shop.stock.length - 1);
   },
 
   /** The hangar on foot: a controller first, then the keys and the mouse. */
@@ -2094,10 +2106,12 @@ const parts = {
       await page.waitForFunction(() => document.querySelectorAll('.list-rows .photo').length && !document.querySelector('img[data-photo]'));
     };
     await openUsed();
-    check('with no bay free nothing can be bought, only a bay', await page.locator('[data-do="buyused"], [data-do="buywreck"]').count() === 0 && await page.locator('.list-foot [data-do="buybay"]').count() === 1);
+    check('with no bay free nothing can be bought, only a bay', await page.locator('[data-do="buyused"], [data-do="buywreck"]').count() === 0 && await page.locator('.list-foot [data-do="askbay"]').count() === 1);
     await openPods('yours');
-    await use('bay', 'buybay');
-    await use('bay', 'buybay');
+    await use('bay', 'askroom');
+    await click('#hangar-panel .ask [data-do="buybay"]');
+    await use('bay', 'askroom');
+    await click('#hangar-panel .ask [data-do="buybay"]');
     await openUsed();
     await click('[data-do="site"][data-id="makers"]');
     await line('garrison');
