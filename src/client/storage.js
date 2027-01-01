@@ -20,9 +20,9 @@ function fileStorage() {
   };
 }
 
-function keeps() {
-  const key = 'pod-proto.test';
-  try { localStorage.setItem(key, '1'); localStorage.removeItem(key); return true; } catch { return false; }
+/** Can the browser's storage be read at all? A full one can, and must be, as there is a career in it. */
+function reachable() {
+  try { localStorage.getItem('pod-proto.test'); return true; } catch { return false; }
 }
 
 /** Kept by this page alone, so a career can at least be played until it is closed. */
@@ -31,12 +31,14 @@ function memoryStorage() {
   return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, String(value)); }, removeItem: (key) => { entries.delete(key); } };
 }
 
-// Looked up at each call, as reading localStorage can throw where the browser blocks it: the callers catch that.
+const kept = desktop ? fileStorage() : null;
+const memory = memoryStorage();
+/** Where things are kept. Looked up at each call, and writing can still throw (a full one): the callers catch that. */
+const place = () => kept ?? (reachable() ? localStorage : memory);
 /** Does the browser refuse to keep anything (blocked cookies, some private windows)? Then it lasts as long as the page is open. */
-export const nothingKept = !desktop && !keeps();
-const kept = desktop ? fileStorage() : nothingKept ? memoryStorage() : null;
+export const nothingKept = () => place() === memory;
 export const storage = {
-  getItem: (key) => (kept ?? localStorage).getItem(key),
-  setItem: (key, value) => (kept ?? localStorage).setItem(key, value),
-  removeItem: (key) => (kept ?? localStorage).removeItem(key),
+  getItem: (key) => place().getItem(key),
+  setItem: (key, value) => place().setItem(key, value),
+  removeItem: (key) => place().removeItem(key),
 };

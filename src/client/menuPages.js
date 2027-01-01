@@ -86,7 +86,7 @@ export function showMusicVolume() {
 function showTitleNotes() {
   const notes = [];
   if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) notes.push('You need a keyboard or a controller to fly, so this won\'t work on touch alone. Best on a computer.');
-  if (nothingKept) notes.push('Your browser isn\'t letting the game save. You can play, but your career goes when you close the page. Allow cookies and site data for this page, or leave the private window.');
+  if (nothingKept()) notes.push('Your browser isn\'t letting the game save. You can play, but your career goes when you close the page. Allow cookies and site data for this page, or leave the private window.');
   showLines($('title-notes'), notes);
 }
 
