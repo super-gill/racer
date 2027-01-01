@@ -17,8 +17,9 @@ import { spareItems, STARTING_CREDITS } from '../shared/garage.js';
 import { standingOf, wonTitles } from '../shared/season.js';
 import { initMenu, showPage, setMenuTrack, setMenuDifficulty, setupMode, setupCup } from './menu.js';
 import { resetHangar } from './hangar.js';
-import { $, ordinal } from './dom.js';
-import { desktop } from './storage.js';
+import { $, ordinal, showLines } from './dom.js';
+import { desktop, nothingKept } from './storage.js';
+import { copyDetails, details, openForm } from './feedback.js';
 import { client } from './state.js';
 import { startRace, beginRace, raceAgain, leaveRace, startTournament, goHangar, rebuildSoloRace, setSoloPod, setSoloTrack, startLesson, startLessonRace, finishLesson } from './soloRace.js';
 import { hadLesson, markLesson, isNewPilot } from './lessons.js';
@@ -44,6 +45,8 @@ export function initMainMenu() {
   $('pause-go').addEventListener('click', () => { takePressed(); setPaused(false); });
   $('pause-restart').addEventListener('click', () => { takePressed(); setPaused(false); raceAgain(); });
   $('pause-leave').addEventListener('click', () => { takePressed(); leaveRace(); });
+  $('pause-feedback').addEventListener('click', () => openForm());
+  showTitleNotes();
   initMenu({
     trackPicked: (id) => setSoloTrack(id),
     difficultyPicked: (d) => { saveDifficulty(d); setMenuDifficulty(savedDifficulty()); rebuildSoloRace(); },
@@ -53,6 +56,7 @@ export function initMainMenu() {
       else if (name === 'setup') setupPod();
       else if (name === 'settings') showSettings('settings-slot');
       else if (name === 'reset') showResetNote();
+      else if (name === 'feedback') $('feedback-details').textContent = details();
     },
     action: (name) => {
       takePressed();   // Enter clicked the button: don't let it count again on the next screen (ready up in the lobby)
@@ -60,6 +64,8 @@ export function initMainMenu() {
       else if (name === 'quit') desktop.quit();
       else if (name === 'transfer') desktop.transfer().then((text) => toast(text));
       else if (name === 'hangar') goHangar();
+      else if (name === 'feedback-form') openForm();
+      else if (name === 'feedback-copy') copyDetails().then((ok) => toast(ok ? 'Copied' : 'Your browser won\'t copy it: select the text and copy it yourself'));
       else if (name === 'reset-career') startCareerAgain();
       else if (name === 'lesson-skip') { markLesson('flight'); showPage('home'); }
       else if (name === 'tour') finishLesson();
@@ -74,6 +80,14 @@ export function initMainMenu() {
 export function showMusicVolume() {
   refreshSettings();
   toast(music.label());
+}
+
+/** Under the title: what this browser or device will make a trouble of, before anyone finds out the hard way. */
+function showTitleNotes() {
+  const notes = [];
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) notes.push('You need a keyboard or a controller to fly, so this won\'t work on touch alone. Best on a computer.');
+  if (nothingKept()) notes.push('Your browser isn\'t letting the game save. You can play, but your career goes when you close the page. Allow cookies and site data for this page, or leave the private window.');
+  showLines($('title-notes'), notes);
 }
 
 /** Home page: the Career button shows your credits. */

@@ -10,6 +10,7 @@ import { PodView } from './podView.js';
 import { followPod, snapCamera } from './camera.js';
 import { hudFollow } from './hud.js';
 import { client } from './state.js';
+import { onQuality, pixelRatio } from './quality.js';
 
 /** Builds the scenery for the loaded track, if it changed, with that track's dust colour. */
 export function showWorld() {
@@ -37,6 +38,8 @@ export function setFollowed(pod, snap = true) {
 export function onResize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatio());            // it changes when the window moves to another screen, or the page is zoomed
   renderer.setSize(innerWidth, innerHeight);
   particles.resize();
 }
+onQuality(() => particles.resize());

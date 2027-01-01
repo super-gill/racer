@@ -266,10 +266,10 @@ export function filmFinish(dt) {
   return true;
 }
 
-/** Enter or Esc over the line: no need to wait. Returns whether that is what they were for. */
+/** Enter or Esc over the line: no need to wait. Returns whether that is what they were for. In the first moment they do nothing, as they were meant for the race. */
 export function skipFinish(pressed) {
-  if (!atTheLine() || performance.now() - crossed < FINISH_HOLD * 1000 || !['Enter', 'Escape'].some((key) => pressed.has(key))) return false;
-  client.resultsTimer = 1e-6;
+  if (!atTheLine() || client.paused || !['Enter', 'Escape'].some((key) => pressed.has(key))) return false;
+  if (performance.now() - crossed >= FINISH_HOLD * 1000) client.resultsTimer = 1e-6;
   return true;
 }
 

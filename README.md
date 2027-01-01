@@ -72,7 +72,7 @@ The game, at https://super-gill.github.io/racer/ once GitHub Pages is switched o
      This machine:   http://localhost:8080/
      Frame Workshop:   /workshop.html
    ```
-3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the calendar, the standings, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) and **How to play**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
+3. Open the address in a browser. The main menu is split by type of play. **Career** (shows your credits) opens your **hangar**: your frame, your spare parts, the calendar, the standings, the parts shops and your home track (section 5.8.1). Career races pay credits. **Practice** is Single race, Sprint or a cup in any preset or free build, nothing at stake, plus the **Free build workshop**. Under them, smaller: **Settings** (control scheme, camera, graphics quality, head movement in the cockpit, HUD size, alarm and music volume, all saved in this browser) **How to play** and **Feedback**. Arrow keys and Enter work as well as the mouse; Esc goes back a page. On Settings, Up / Down move between rows and Left / Right pick along a row.
 4. Press **Ctrl+C** in the terminal to stop the host.
 
 To use another port: `PORT=9000 npm start` (macOS / Linux) or `$env:PORT=9000; npm start` (Windows PowerShell).
@@ -1270,6 +1270,8 @@ racer/
     commands.js           what each key does on each screen
     controls.js           control schemes, pausing, capturing the mouse, live engine settings
     menuPages.js          fills in and answers the main menu: practice setup, settings, starting again
+    quality.js            graphics quality: the levels, and Automatic, which goes down one when races are slow
+    feedback.js           the feedback form, and the facts about the computer that go with it
     settingsPanel.js      the settings (controls, dead zones, camera, sound), wherever they are shown: main menu, before a race, paused
     soloRace.js           solo races from setting up to leaving, and the way to the hangar and back
     careerRace.js         what a race pays and costs the career, and what the results say about it
