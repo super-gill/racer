@@ -4,8 +4,8 @@
  * track's look (tracks.js), and rebuilt whenever another track is loaded (ensureWorld).
  */
 import * as THREE from 'three';
-import { WALL_PLATEAU } from '../shared/config.js';
-import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter } from '../shared/track.js';
+import { WALL_PLATEAU, SAMPLE_SPACING } from '../shared/config.js';
+import { track, trackInfo, routes, shortcuts, crossings, nearestGlobal, onOtherRoute, onCrossingRoad, insideRoute, nearestOnRoute, mainIndexFor, obstacles, ramps, heatAt, N, startIndex, finishIndex, wallAt, openCourse, courseLo, courseHi, indexDelta, faults, gates, pitLane, pitBox, pitLimiter } from '../shared/track.js';
 import { lerp, randRange, seededRandom } from '../shared/utils.js';
 import { LIGHTS } from '../shared/race.js';
 import { buildHazards } from './hazardView.js';
@@ -57,6 +57,12 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 
+// Shadows are only worked out for so far round what you look at. They thin out towards there: cut off, they drew a line
+// across the canyon walls down the road, which ran on ahead of you.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;', `
+    vec2 fromMiddle = abs( shadowCoord.xy - 0.5 ) * 2.0;
+    return mix( shadow, 1.0, smoothstep( 0.7, 1.0, max( fromMiddle.x, fromMiddle.y ) ) );`);
+
 let worldRandom = seededRandom(1977);
 const worldRange = (a, b) => a + (b - a) * worldRandom();
 
@@ -89,23 +95,29 @@ function makeSpeckleTexture({ size = 256, base, speckles, streaks = 0, streak = 
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d');
+  const wrapped = (at, r) => (at < r ? [0, size] : at > size - r ? [0, -size] : [0]);
   g.fillStyle = base;
   g.fillRect(0, 0, size, size);
   for (const [color, count, maxR] of speckles) {
     g.fillStyle = color;
     for (let i = 0; i < count; i++) {
       g.globalAlpha = 0.12 + Math.random() * 0.35;
-      g.beginPath();
-      g.arc(Math.random() * size, Math.random() * size, 0.5 + Math.random() * maxR, 0, Math.PI * 2);
-      g.fill();
+      const x = Math.random() * size, y = Math.random() * size, r = 0.5 + Math.random() * maxR;
+      // One that hangs over an edge carries on at the opposite one, so no seam shows.
+      for (const dx of wrapped(x, r)) for (const dy of wrapped(y, r)) {
+        g.beginPath();
+        g.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+        g.fill();
+      }
     }
   }
   g.strokeStyle = streak;
   for (let i = 0; i < streaks; i++) {          // long marks along the racing direction
     g.globalAlpha = 0.05 + Math.random() * 0.12;
     g.lineWidth = 1 + Math.random() * 3;
-    const x = Math.random() * size;
-    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + randRange(-4, 4), size); g.stroke();
+    const x = Math.random() * size, bow = randRange(-2.5, 2.5);
+    // Ends where it began, and heading the same way, or every mark would break off where the texture repeats.
+    g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + bow, size / 3, x - bow, size * 2 / 3, x, size); g.stroke();
   }
   if (edgeBands) {                             // darker shoulders at the track edges
     g.globalAlpha = 0.35;
@@ -122,14 +134,21 @@ function makeSpeckleTexture({ size = 256, base, speckles, streaks = 0, streak = 
   return tex;
 }
 
+const GROUND_SQUARE = 80;
+
 function buildGround() {
   // Big enough for the whole track with room to spare all round (a sprint runs for kilometres).
   const xs = track.pts.map((p) => p.x), ys = track.pts.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const size = Math.max(4000, maxX - minX + 2400, maxY - minY + 2400);
+  // ...and out to where the haze hides its edge.
+  const room = 2 * Math.max(1200, look.fogFar);
+  const size = Math.max(4000, maxX - minX + room, maxY - minY + room);
+  // In squares, not one sheet: across triangles kilometres long a graphics card works depths out so roughly that the
+  // ground came up through the road right in front of the cockpit.
+  const squares = Math.ceil(size / GROUND_SQUARE);
   const tex = makeSpeckleTexture({ ...look.ground, repeat: 300 * size / 4000 });
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(size, size, squares, squares).rotateX(-Math.PI / 2),
     // Pushed back in depth as well as down, or it shows through the road in the distance.
     new THREE.MeshStandardMaterial({ map: tex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 40 }));
   mesh.position.set((minX + maxX) / 2, -0.02, (minY + maxY) / 2);
@@ -142,8 +161,10 @@ const trackTexture = () => makeSpeckleTexture({ ...look.surface, streaks: 40, ed
 /**
  * The driving surface of one route. A closed route gets one extra row to close the loop with continuous UVs.
  * rows: optional [from, to] sample range, to lay a patch (salt crust) over part of a route.
+ * fade(sample, lateral): how solid the surface is there, 0 to 1, for one that thins out into what it lies on.
+ * step: about how far apart, across it, that is asked.
  */
-function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null, layer = 0, uScale = 0 } = {}) {
+function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transparent = false, material = null, edges = null, layer = 0, uScale = 0, fade = null, step = 8 } = {}) {
   // Across the route from one edge to the other: wall to wall, unless edges(i) gives [lo, hi] laterals.
   const across = edges ?? ((i) => [-route.edgeN[i], route.edgeP[i]]);
   const n = route.count;
@@ -153,8 +174,8 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
   // across 150 units as slivers 4 units long draws dark lines along their edges on some GPUs.
   let widest = 0;
   for (let r = 0; r < rows; r++) { const [lo, hi] = across((from + r) % n); widest = Math.max(widest, hi - lo); }
-  const cols = Math.max(1, Math.ceil(widest / 8));
-  const positions = [], normals = [], uvs = [], indices = [];
+  const cols = Math.max(1, Math.ceil(widest / step));
+  const positions = [], normals = [], uvs = [], colors = [], indices = [];
   const y = (route.closed ? 0.03 : 0.035) + lift;   // shortcuts sit a hair above, so their mouths don't flicker
   for (let r = 0; r < rows; r++) {
     const i = from + r;
@@ -167,6 +188,7 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
       normals.push(0, 1, 0);
       // uScale: texture repeats every 1 / uScale units across (so it isn't stretched); otherwise edge to edge.
       uvs.push(uScale ? lat * uScale : c / cols, v);
+      if (fade) colors.push(1, 1, 1, fade(i, lat));
     }
     if (r < rows - 1) {
       for (let c = 0; c < cols; c++) {
@@ -180,13 +202,31 @@ function buildTrackSurface(route, tex, { rows: range = null, lift = 0, transpare
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
+  if (fade) { geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4)); transparent = true; }
   const mesh = new THREE.Mesh(geo, material ?? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide, transparent, depthWrite: !transparent }));
+  if (fade) mesh.material.vertexColors = true;
   // Surfaces laid over each other (an open course's road over its rough ground): a depth offset per layer,
   // as a lift alone flickers in stripes at a distance.
   if (layer) Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer });
   mesh.receiveShadow = true;
   add(mesh);
 }
+
+const clamp01 = (u) => Math.max(0, Math.min(1, u));
+
+/**
+ * A fade for a shortcut's or the pit lane's surface: it thins out over the main road's edge, so the two run into each
+ * other instead of the one lying across the other as a strip with square ends.
+ */
+const intoTheRoad = (route) => (i, lat) => {
+  const p = route.pts[i];
+  const q = nearestOnRoute(track, p.x + p.nx * lat, p.y + p.ny * lat, mainIndexFor(route, i), 60);
+  const inside = wallAt(track, q.index, Math.sign(q.lateral)) - Math.abs(q.lateral);
+  return 1 - clamp01((inside - 1) / 5);
+};
+
+/** The same scatter between 0 and 1 every time for a sample and a lateral, to break up an edge. */
+const ragged = (i, lat) => Math.abs(Math.sin(i * 12.9898 + Math.round(lat) * 78.233) * 43758.5453) % 1;
 
 /** Builds a mesh from rows of points; neighbouring rows and columns become quads. */
 function stripGeometry(rows, colorFor) {
@@ -215,9 +255,12 @@ function stripGeometry(rows, colorFor) {
 /** A route longer than this many samples has its road and walls built in pieces of LONG_CHUNK, for drawing speed. */
 const LONG_ROUTE = 1500, LONG_CHUNK = 60;
 
+/** How many times over the wall's ups and downs fit a route: the full count would crowd into teeth on a short cut. */
+const waves = (route) => (route === track ? 1 : Math.min(1, route.length / 2900));
+
 /** Wall height varies smoothly along a route. Whole-number frequencies keep the main track seamless at the start line. */
 function wallHeight(route, i, side) {
-  const u = (i / route.count) * Math.PI * 2;
+  const u = (i / route.count) * Math.PI * 2 * waves(route);
   return (10 + 5 * Math.sin(u * 7 + side * 1.7) + 3 * Math.sin(u * 23 + side)) * (look.wallScale ?? 1);
 }
 
@@ -241,6 +284,46 @@ function rimReach(route, i, side, width = RIM_WIDTH) {
   return width;
 }
 
+/** Rock thinner than this is left out. */
+const THINNEST = 1.5;
+
+/**
+ * rimReach all along one side of a route, evened out so a ridge between two roads has a smooth crest and not a row of
+ * teeth. Never further out than rimReach says, and no gap moves. keep(sample): false where there is no wall at all.
+ * Gives { reach, rock, toEnd } for every sample: reach is how wide to draw the rock, which on the inside of a tight bend
+ * is less than there is room for (rock), or it would fold over itself. toEnd: samples to the end of the stretch, up to 6.
+ */
+function rimLine(route, side, keep) {
+  const n = route.count, SPAN = 6;
+  const raw = Array.from({ length: n }, (_, i) => (keep(i) ? rimReach(route, i, side) : 0));
+  const at = (i) => (route.closed ? (i + n) % n : i);
+  const wall = (i) => (raw[at(i)] ?? 0) >= THINNEST;
+  // The samples round one that are in the same stretch of wall.
+  const round = (list, i) => {
+    const near = [list[i]];
+    for (const way of [-1, 1]) for (let k = 1; k <= SPAN && wall(i + way * k); k++) near.push(list[at(i + way * k)]);
+    return near;
+  };
+  // To the middle of the bend it is on the inside of, at most.
+  const bend = (i) => {
+    const a = route.pts[at(i - 3)], b = route.pts[at(i + 3)];
+    if (!a || !b) return Infinity;
+    const turn = side * Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle));
+    return turn > 0.01 ? Math.max(4, 6 * SAMPLE_SPACING / turn - wallAt(route, i, side) - 2) : Infinity;
+  };
+  const even = (list) => {
+    const least = list.map((reach, i) => (wall(i) ? Math.min(...round(list, i)) : 0));
+    return (i) => { const near = round(least, i); return near.reduce((a, b) => a + b, 0) / near.length; };
+  };
+  const rock = even(raw), width = even(raw.map((reach, i) => Math.min(reach, bend(i))));
+  return raw.map((_, i) => {
+    if (!wall(i)) return { reach: 0, rock: 0, toEnd: 0 };
+    let toEnd = 0;                                    // samples to the nearer end of this stretch, as far as it matters
+    while (toEnd < SPAN && wall(i - toEnd) && wall(i + toEnd)) toEnd++;
+    return { reach: width(i), rock: rock(i), toEnd };
+  });
+}
+
 /** Wall colour by height: banded rock, lighter on top of the rim (column 3). */
 function strata(v, col, out) {
   const band = 0.5 + 0.5 * Math.sin(v.y * 1.25 + Math.sin(v.x * 0.02) * 1.5);
@@ -252,27 +335,38 @@ function strata(v, col, out) {
 /** keep(sample, side): false where another builder draws the edge.
  * @param {any} route @param {{ keep?: (i: number, side: number) => boolean }} [options] */
 function buildCanyonWalls(route, { keep = () => true } = {}) {
+  const ends = [];
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide });
   const n = route.count;
   const last = route.closed ? n : n - 1;
   for (const side of [-1, 1]) {
     // The wall runs in stretches: it stops wherever another route opens out of this one.
     let rows = [];
+    let begins = true;                                // the strip being built begins a stretch, rather than carrying one on
+    const closeOff = (row) => row.map((v) => new THREE.Vector3(v.x, 0, v.z));
     const flush = (keepLast = false) => {
       if (rows.length >= 2) {
-        const mesh = new THREE.Mesh(stripGeometry(rows, strata), material);
+        // An end face where a stretch begins or stops, or you would see in under the rock.
+        const solid = [...(begins ? [closeOff(rows[0])] : []), ...rows, ...(keepLast ? [] : [closeOff(rows.at(-1))])];
+        if (begins) ends.push({ row: rows[0], next: rows[1] });
+        if (!keepLast) ends.push({ row: rows.at(-1), next: rows.at(-2) });
+        const mesh = new THREE.Mesh(stripGeometry(solid, strata), material);
         mesh.castShadow = mesh.receiveShadow = true;
         add(mesh);
       }
+      begins = !keepLast;
       rows = keepLast ? rows.slice(-1) : [];
     };
+    const line = rimLine(route, side, (i) => keep(i, side));
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
       const hw = wallAt(route, i % n, side);
-      const reach = keep(i % n, side) ? rimReach(route, i % n, side) : 0;
-      if (reach < 3) { flush(); continue; }
-      const h = wallHeight(route, i % n, side) * Math.min(1, 0.4 + reach / RIM_WIDTH);
-      const rim = h + 2 * Math.sin((i / n) * Math.PI * 2 * 41);
+      const { reach, rock, toEnd } = line[i % n];
+      if (!reach) { flush(); continue; }
+      // Lower where there is little room for rock, and down to a nose where a ridge between two roads runs out.
+      const nose = lerp(0.4 + 0.1 * toEnd, 1, clamp01((rock - 8) / 12));
+      const h = wallHeight(route, i % n, side) * Math.min(1, 0.4 + rock / RIM_WIDTH) * nose;
+      const rim = h + 2 * Math.sin((i / n) * Math.PI * 2 * 41 * waves(route)) * Math.min(1, reach / 12);
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
       rows.push([
         at(hw, 0),                                        // wall foot at the track edge
@@ -284,6 +378,28 @@ function buildCanyonWalls(route, { keep = () => true } = {}) {
       if (n > LONG_ROUTE && rows.length > LONG_CHUNK) flush(true);   // in pieces, so those out of view aren't drawn
     }
     flush();
+  }
+  return { ends, material, shade: strata };
+}
+
+/**
+ * Wall round the corner where one stretch takes over from another, at the mouth of a shortcut or a crossroads: each stops a
+ * little short of it. The corner is where the two would meet if both ran straight on.
+ */
+function joinWalls(built) {
+  const NEAR = 16;
+  const all = built.flatMap(({ ends, material, shade }) => ends.map((end) => ({ ...end, material, shade })));
+  const pairs = all.flatMap((a, k) => all.slice(k + 1).map((b) => ({ a, b })));
+  for (const { a, b } of pairs) {
+    const [p, q] = [a.row[0], b.row[0]], apart = p.distanceTo(q);
+    if (apart > NEAR || apart < 0.01 || a.row.length !== b.row.length) continue;      // 0: where a lap's walls meet themselves
+    const u = p.clone().sub(a.next[0]).normalize(), v = q.clone().sub(b.next[0]).normalize(), middle = p.clone().lerp(q, 0.5);
+    const cross = u.x * v.z - u.z * v.x;
+    const corner = p.clone().addScaledVector(u, Math.abs(cross) > 0.05 ? ((q.x - p.x) * v.z - (q.z - p.z) * v.x) / cross : Infinity);
+    const shift = corner.distanceTo(middle) < NEAR ? corner.sub(middle) : new THREE.Vector3();
+    const between = a.row.map((w, k) => w.clone().lerp(b.row[k], 0.5).add(shift));
+    const mesh = add(new THREE.Mesh(stripGeometry([a.row, between, b.row], a.shade), a.material));
+    mesh.castShadow = mesh.receiveShadow = true;
   }
 }
 
@@ -450,6 +566,9 @@ export function showLights(count) {
   });
 }
 
+/** For paint on the road: in front, in depth, of the surfaces that lie over each other under it. */
+const PAINTED = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 };
+
 /** Lane lines down a sprint, dashed, from the grid to the finish (tracks.js lanes). */
 function buildLanes() {
   const lanes = trackInfo.lanes ?? 0;
@@ -460,7 +579,7 @@ function buildLanes() {
   for (let i = Math.max(0, startIndex - 14); i <= finishIndex; i += 3) {
     for (let k = 1; k < lanes; k++) dashes.push({ p: track.pts[i], lat: -hw + k * width });
   }
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8 }), dashes.length);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8, ...PAINTED }), dashes.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   dashes.forEach(({ p, lat }, k) => {
     q.setFromAxisAngle(up, -p.angle + Math.PI / 2);
@@ -505,7 +624,7 @@ function buildGate(p, bannerColor, trap = false) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const line = new THREE.Mesh(new THREE.PlaneGeometry(4, hw * 2).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, ...PAINTED }));
   line.position.set(p.x, 0.06, p.y);
   line.rotation.y = -p.angle;
   line.receiveShadow = true;
@@ -573,6 +692,9 @@ function buildRamps() {
   }
 }
 
+/** Both ends of a stretch of wall built from rows, each with the row before it, for joinWalls. */
+const endsOf = (rows) => [{ row: rows[0], next: rows[1] }, { row: rows.at(-1), next: rows.at(-2) }];
+
 /**
  * Salt flats edges: a low bank of scraped-up salt instead of canyon walls, with red and white marker
  * posts along it so you can read the edge at speed. Still a wall to the physics.
@@ -580,23 +702,24 @@ function buildRamps() {
 function buildBerms(route) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, side: THREE.DoubleSide });
   const shade = (v, col, out) => out.setRGB(...(col === 1 ? look.wallTop : col === 0 ? look.wallLow : look.wallHigh), THREE.SRGBColorSpace);
-  const posts = [];
+  const posts = [], ends = [];
   const n = route.count;
   const last = route.closed ? n : n - 1;
   for (const side of [-1, 1]) {
     let rows = [];
     const flush = () => {
-      if (rows.length >= 2) { const mesh = add(new THREE.Mesh(stripGeometry(rows, shade), material)); mesh.receiveShadow = true; }
+      if (rows.length >= 2) { const mesh = add(new THREE.Mesh(stripGeometry(rows, shade), material)); mesh.receiveShadow = true; ends.push(...endsOf(rows)); }
       rows = [];
     };
     for (let i = 0; i <= last; i++) {
       const p = route.pts[i % n];
       const hw = wallAt(route, i % n, side);
       const reach = rimReach(route, i % n, side, 7);
-      if (reach < 3) { flush(); continue; }
+      if (reach < THINNEST) { flush(); continue; }
+      const crest = Math.min(1.6, reach / 2);
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
-      rows.push([at(hw, 0), at(hw + 1.6, 2.6), at(hw + Math.min(7, reach), 0)]);
-      if (i % 5 === 0 && i < n) posts.push({ x: p.x + p.nx * side * (hw + 1.6), z: p.y + p.ny * side * (hw + 1.6), red: (i / 3) % 2 === 0 });
+      rows.push([at(hw, 0), at(hw + crest, 2.6), at(hw + Math.min(7, reach), 0)]);
+      if (i % 5 === 0 && i < n) posts.push({ x: p.x + p.nx * side * (hw + crest), z: p.y + p.ny * side * (hw + crest), red: (i / 5) % 2 === 0 });
     }
     flush();
   }
@@ -609,6 +732,7 @@ function buildBerms(route) {
   });
   mesh.castShadow = true;
   add(mesh);
+  return { ends, material, shade };
 }
 
 /** Overhead rail bridges across the gorge (Foundry Canyon): open steel girders on towers. Scenery only. */
@@ -647,10 +771,12 @@ function buildTunnels() {
   const timber = new THREE.MeshStandardMaterial({ color: 0x5c4030, roughness: 0.9, flatShading: true });
   const soot = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
   for (const s of shortcuts.filter((sc) => sc.covered)) {
-    buildTrackSurface(s, null, { rows: [8, s.count - 9], lift: 0.01, material: soot });
+    buildTrackSurface(s, null, { rows: [8, s.count - 9], lift: 0.01, material: soot, layer: 2, fade: intoTheRoad(s), step: 3 });
     const hw = s.halfWidth;
     for (let i = 10; i < s.count - 10; i += 4) {
       const p = s.pts[i];
+      // None where a post would stand out on the main road.
+      if ([-1, 1].some((side) => onOtherRoute(p.x + p.nx * side * (hw + 0.5), p.y + p.ny * side * (hw + 0.5), s))) continue;
       const frame = new THREE.Group();
       for (const side of [-1, 1]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.9, 10, 0.9), timber);
@@ -749,9 +875,12 @@ function buildCrust() {
   tex.colorSpace = THREE.SRGBColorSpace;
   for (const [from, to] of zones) {
     const a = Math.round(from * N), b = Math.round(to * N);
-    buildTrackSurface(track, tex, { rows: [a, b >= a ? b : b + N], lift: 0.01, transparent: true });
+    const length = b >= a ? b - a : b + N - a;
+    // It breaks up at both ends, not along a ruled line.
+    const fade = (i, lat) => { const k = (i - a + N) % N; return clamp01((Math.min(k, length - k) - 4 * ragged(i, lat)) / 5); };
+    buildTrackSurface(track, tex, { rows: [a, a + length], lift: 0.01, layer: 1, fade, step: 5 });
   }
-  for (const s of shortcuts.filter((sc) => sc.crust)) buildTrackSurface(s, tex, { lift: 0.01, transparent: true });
+  for (const s of shortcuts.filter((sc) => sc.crust)) buildTrackSurface(s, tex, { lift: 0.01, layer: 2, fade: intoTheRoad(s), step: 3 });
 }
 
 /**
@@ -764,13 +893,24 @@ function buildBarriers(route, { keep = () => true, colours = look, h = 2.4, topp
   const thick = 1.1;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide });
   const shade = (v, col, out) => out.setRGB(...(col === 0 || col === 3 ? colours.wallLow : col === 1 ? colours.wallHigh : colours.wallTop), THREE.SRGBColorSpace);
-  const kerbs = [];
+  const kerbs = [], ends = [];
   const n = route.count;
   const last = route.closed ? n : n - 1;
   for (const side of [-1, 1]) {
+    // Where the top of the barrier is at a sample, which way it runs there, and stretch: how much further (or less far, inside
+    // a bend) it is there from one sample to the next than along the middle of the road. What stands on it is as long.
+    const top = (i) => {
+      const j = route.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i)), p = route.pts[j], off = side * (wallAt(route, j, side) + thick / 2);
+      return { x: p.x + p.nx * off, z: p.y + p.ny * off };
+    };
+    const lie = (i) => {
+      const a = top(i - 1), b = top(i + 1), dx = b.x - a.x, dz = b.z - a.z;
+      const between = route.closed || (i > 0 && i < n - 1) ? 2 : 1;
+      return { ...top(i), angle: Math.atan2(dz, dx), stretch: Math.hypot(dx, dz) / (between * SAMPLE_SPACING) };
+    };
     let rows = [];
     const flush = () => {
-      if (rows.length >= 2) { const mesh = add(new THREE.Mesh(stripGeometry(rows, shade), material)); mesh.castShadow = mesh.receiveShadow = true; }
+      if (rows.length >= 2) { const mesh = add(new THREE.Mesh(stripGeometry(rows, shade), material)); mesh.castShadow = mesh.receiveShadow = true; ends.push(...endsOf(rows)); }
       rows = [];
     };
     for (let i = 0; i <= last; i++) {
@@ -779,20 +919,24 @@ function buildBarriers(route, { keep = () => true, colours = look, h = 2.4, topp
       if (!keep(i % n, side) || rimReach(route, i % n, side, 4) < 1.5) { flush(); continue; }
       const at = (offset, y) => new THREE.Vector3(p.x + p.nx * side * offset, y, p.y + p.ny * side * offset);
       rows.push([at(hw, 0), at(hw, h), at(hw + thick, h), at(hw + thick, 0)]);
-      if (i < n) kerbs.push({ x: p.x + p.nx * side * (hw + thick / 2), z: p.y + p.ny * side * (hw + thick / 2), angle: p.angle, red: i % 2 === 0 });
+      if (i < n) kerbs.push({ ...lie(i), red: i % 2 === 0 });
     }
     flush();
   }
   topped(kerbs, h);
+  return { ends, material, shade };
 }
+
+/** The scale that makes a block on top of a barrier as long as its place is. */
+const long = (place) => new THREE.Vector3(place.stretch, 1, 1);
 
 /** Red and white kerb blocks along the top of a barrier h high, one a sample. */
 function kerbBlocks(kerbs, h) {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.05, 0.5, 1.3), new THREE.MeshStandardMaterial({ roughness: 0.6 }), kerbs.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const red = new THREE.Color(0xc8321e), white = new THREE.Color(0xf4f1ea);
   kerbs.forEach((k, j) => {
-    mesh.setMatrixAt(j, m.compose(new THREE.Vector3(k.x, h + 0.25, k.z), q.setFromAxisAngle(up, -k.angle), one));
+    mesh.setMatrixAt(j, m.compose(new THREE.Vector3(k.x, h + 0.25, k.z), q.setFromAxisAngle(up, -k.angle), long(k)));
     mesh.setColorAt(j, k.red ? red : white);
   });
   mesh.castShadow = true;
@@ -823,7 +967,7 @@ function hedges(places, h) {
   ];
   for (const [list, shape, material, y] of rows) {
     const mesh = new THREE.InstancedMesh(shape, material, list.length);
-    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), list === places ? long(d) : one)));
     mesh.castShadow = shape.type === 'BoxGeometry';
     add(mesh);
   }
@@ -832,10 +976,10 @@ function hedges(places, h) {
 /** The edge of a farm: a low bank with bales of straw along the top. */
 const buildBales = (route, options = {}) => buildBarriers(route, { ...options, h: 1.1, topped: strawBales });
 function strawBales(places, h) {
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(3.5, 1.7, 1.9), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), places.length);
   const shades = [0xd9bb62, 0xcfae55, 0xe2c874].map((c) => new THREE.Color(c));
-  places.forEach((d, k) => { mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, h + 0.85, d.z), q.setFromAxisAngle(up, -d.angle + Math.sin(k * 7.3) * 0.12), one)); mesh.setColorAt(k, shades[k * 5 % 3]); });
+  places.forEach((d, k) => { mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, h + 0.85, d.z), q.setFromAxisAngle(up, -d.angle + Math.sin(k * 7.3) * 0.12), long(d))); mesh.setColorAt(k, shades[k * 5 % 3]); });
   mesh.castShadow = true;
   add(mesh);
 }
@@ -851,7 +995,7 @@ function guardRail(places, h) {
   ];
   for (const [list, shape, material, y] of rows) {
     const mesh = new THREE.InstancedMesh(shape, material, list.length);
-    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), one)));
+    list.forEach((d, k) => mesh.setMatrixAt(k, m.compose(new THREE.Vector3(d.x, y, d.z), q.setFromAxisAngle(up, -d.angle), list === places ? long(d) : one)));
     add(mesh);
   }
 }
@@ -1001,7 +1145,7 @@ function buildJunctions() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide, ...PAINTED });
   for (const c of crossings) {
     const a = track.pts[c.a], b = track.pts[c.b];
     const reach = track.halfWidth / c.sin;
@@ -1010,7 +1154,8 @@ function buildJunctions() {
     geo.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-1, -1), ...corner(1, -1), ...corner(-1, 1), ...corner(1, 1)], 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-    geo.setIndex([0, 2, 1, 1, 2, 3]);
+    // Facing up whichever way the two roads cross, or the sun lights its underside and it comes out black.
+    geo.setIndex(a.tx * b.ty - a.ty * b.tx > 0 ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2]);
     const mesh = add(new THREE.Mesh(geo, material));
     mesh.receiveShadow = true;
   }
@@ -1355,7 +1500,8 @@ export function ensureWorld() {
     else if (route.count > LONG_ROUTE) {
       const last = route.closed ? route.count : route.count - 1;
       for (let a = 0; a < last; a += LONG_CHUNK) buildTrackSurface(route, surfaceTexture, { rows: [a, Math.min(last, a + LONG_CHUNK)] });
-    } else buildTrackSurface(route, surfaceTexture, { layer: openCourse ? 1 : 0 });
+    } else if (route !== track && !openCourse) buildTrackSurface(route, surfaceTexture, { layer: 1, fade: intoTheRoad(route), step: 3 });
+    else buildTrackSurface(route, surfaceTexture, { layer: openCourse ? 1 : 0 });
   }
   buildCrust();
   buildJunctions();
@@ -1366,11 +1512,13 @@ export function ensureWorld() {
     const p = track.pts[i], off = wallAt(track, i, side) + 6;
     return !!pitLane && insideRoute(pitLane, nearestOnRoute(pitLane, p.x + p.nx * side * off, p.y + p.ny * side * off, 0, pitLane.count), -4);
   };
+  const built = [];
   for (const route of routes) {
-    if (route.pit) buildBarriers(route, { colours: PIT_CONCRETE });
-    else if (route === track && pitLane) { walls(route, { keep: (i, side) => !byPits(i, side) }); buildBarriers(route, { keep: byPits, colours: PIT_CONCRETE }); }
-    else walls(route);
+    if (route.pit) built.push(buildBarriers(route, { colours: PIT_CONCRETE }));
+    else if (route === track && pitLane) { built.push(walls(route, { keep: (i, side) => !byPits(i, side) })); built.push(buildBarriers(route, { keep: byPits, colours: PIT_CONCRETE })); }
+    else built.push(walls(route));
   }
+  joinWalls(built);
   if (look.walls === 'stadium') { buildStands(); buildFloodlights(); }
   buildRamps();
   buildScenery();

@@ -5,7 +5,7 @@
  * race clock, as the simulation does, so what you see is what hits you.
  */
 import * as THREE from 'three';
-import { track, gardens, vents, rockfalls, indexDelta, wrapIndex } from '../shared/track.js';
+import { track, courseLo, courseHi, gardens, vents, rockfalls, indexDelta, wrapIndex } from '../shared/track.js';
 import { rockfallAt, ventAt } from '../shared/hazards.js';
 import { SAMPLE_SPACING } from '../shared/config.js';
 import { lerp, randRange } from '../shared/utils.js';
@@ -33,6 +33,15 @@ export function buildHazards({ look, add, surface, texture, range }) {
   for (const r of rockfalls) rocks.push(buildRockfall(r, { look, add, range }));
 }
 
+/** How solid a garden's loose ground is at a sample and lateral: it thins out just inside its edges, except along the side of the road. */
+const scattered = (g, length) => (i, lat) => {
+  const p = track.pts[i], along = indexDelta(g.from, i) * SAMPLE_SPACING;
+  const open = (side) => (side > 0 ? courseHi[i] - g.hi : g.lo - courseLo[i]) > 2;
+  const edge = Math.min(along, length * SAMPLE_SPACING - along, open(-1) ? lat - g.lo : 9, open(1) ? g.hi - lat : 9);
+  const rough = 0.5 + 0.5 * Math.sin(p.dist * 0.9 + lat * 1.3) * Math.sin(p.dist * 0.37 - lat * 2.1);
+  return Math.max(0, Math.min(1, (edge - rough * 1.5) / 2.5));
+};
+
 /** Loose ground under the patch and stones all over it. */
 function buildGardens({ look, add, surface, texture, range }) {
   if (!gardens.length) return;
@@ -40,7 +49,7 @@ function buildGardens({ look, add, surface, texture, range }) {
   const ground = texture();
   for (const g of gardens) {
     const length = indexDelta(g.from, g.to);
-    surface(ground, { rows: [g.from, g.from + length], lift: 0.05, layer: 3, uScale: 1 / 24, edges: () => [g.lo, g.hi] });
+    surface(ground, { rows: [g.from, g.from + length], lift: 0.05, layer: 3, uScale: 1 / 24, edges: () => [g.lo, g.hi], step: 1.5, fade: scattered(g, length) });
     const count = Math.round(length * SAMPLE_SPACING * (g.hi - g.lo) / 16);
     const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), material, count);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
