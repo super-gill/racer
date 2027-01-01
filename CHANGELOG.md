@@ -5,6 +5,11 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.133.0] - 2027-01-01
+
+### Fixed
+- **A second press no longer buys a second one.** After you bought a part, the same button stayed lit and ready, so pressing it again took the money again for a part that only went on the rack. Now it asks first if you have one already, and the answer that is lit buys nothing. The same goes for trading a hull for its twin, and for a whole machine
+
 ## [0.129.0] - 2027-01-01
 
 A tidy-up of how all 33 tracks look. Nothing about how they drive has changed: the walls, the roads and the rocks are where they were.
