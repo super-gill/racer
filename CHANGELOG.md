@@ -5,6 +5,21 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
+## [0.129.0] - 2027-01-01
+
+A tidy-up of how all 33 tracks look. Nothing about how they drive has changed: the walls, the roads and the rocks are where they were.
+
+### Fixed
+- **Bare ground no longer comes up through the road** right in front of you, which showed mostly from the cockpit
+- The rock between a shortcut and the main road is a smooth ridge, not a row of teeth, and there are no more holes in it at the shortcut's mouth. Low walls and barriers meet at the corners too
+- Shortcuts and pit lanes run into the main road, where they used to lie across it as strips with square ends. Timber frames no longer stand out on the main road at Tully's Yard and the Foundry
+- The tyre marks on every road run on without a break every few metres
+- The yellow boxes at Crossroads and one of Leapfrog's crossings were nearly black
+- Kerbs, hedges, straw bales and guard rails have no gaps round the outside of bends
+- Rock gardens and salt crust thin out at their edges, not along a ruled line
+- The marker posts on the salt are red and white in turn, as meant. Only one in six was red
+- Shadows fade out down the road, where they used to stop at a line that ran ahead of you
+
 ## [0.128.0] - 2026-12-29
 
 ### Added
