@@ -5,7 +5,7 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.130.0] - 2027-01-01
+## [0.132.0] - 2027-01-01
 
 ### Added
 - **A page about the game,** `about.html` on the website: pictures, what it is, and a button to play. A link to it, or to the game, now shows a picture and a line about it on Discord, Reddit and the like
@@ -14,7 +14,7 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - Two events on one day no longer spill out of their square on the calendar in a window about 700 to 860 high
 - Trials at places called The something lose the The: Long Way Home Trial, not "the The Long Way Home Trial"
 
-## [0.129.0] - 2027-01-01
+## [0.130.0] - 2027-01-01
 
 ### Added
 - **Graphics quality, in Settings:** High, Medium, Low or Automatic. Medium draws fewer pixels on a sharp screen and smaller shadows, Low draws about half as many and only the machines cast a shadow. Automatic is what you start on: High, going down a step if races stay under 28 frames a second for a few seconds, and it tells you. High looks as it did
@@ -29,6 +29,21 @@ Entries below 0.97.0 use today's words, but the names the tracks had then.
 - With saving blocked in the browser, a career started afresh at every page of the hangar. Now it lasts until you close the page
 - Esc just as you cross the line could bring up the pause screen and then not put it away
 - The sound starts on the first click, not only on the first key
+
+## [0.129.0] - 2027-01-01
+
+A tidy-up of how all 33 tracks look. Nothing about how they drive has changed: the walls, the roads and the rocks are where they were.
+
+### Fixed
+- **Bare ground no longer comes up through the road** right in front of you, which showed mostly from the cockpit
+- The rock between a shortcut and the main road is a smooth ridge, not a row of teeth, and there are no more holes in it at the shortcut's mouth. Low walls and barriers meet at the corners too
+- Shortcuts and pit lanes run into the main road, where they used to lie across it as strips with square ends. Timber frames no longer stand out on the main road at Tully's Yard and the Foundry
+- The tyre marks on every road run on without a break every few metres
+- The yellow boxes at Crossroads and one of Leapfrog's crossings were nearly black
+- Kerbs, hedges, straw bales and guard rails have no gaps round the outside of bends
+- Rock gardens and salt crust thin out at their edges, not along a ruled line
+- The marker posts on the salt are red and white in turn, as meant. Only one in six was red
+- Shadows fade out down the road, where they used to stop at a line that ran ahead of you
 
 ## [0.128.0] - 2026-12-29
 
