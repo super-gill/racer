@@ -5,10 +5,10 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.131.0] - 2027-01-01
+## [0.133.0] - 2027-01-01
 
-### Changed
-- **The grid for an open race is drawn by lot.** You used to start last in every one of them, which made them very hard to win from the Homeworld Championship up. Now you can be anywhere from first to sixth. Trials and championships still go by qualifying, and nobody's driving or frame has changed
+### Fixed
+- **A second press no longer buys a second one.** After you bought a part, the same button stayed lit and ready, so pressing it again took the money again for a part that only went on the rack. Now it asks first if you have one already, and the answer that is lit buys nothing. The same goes for trading a hull for its twin, and for a whole machine
 
 ## [0.129.0] - 2027-01-01
 
