@@ -210,15 +210,19 @@ export function simStep(dt, inputs) {
 `;
 }
 
-/** A made-up controller: the browser's own list of pads, replaced. `press` taps a button; `__pad` in the page moves the sticks. */
+/**
+ * A made-up controller: the browser's own list of pads, replaced. `press` taps a button; `__pad` in the page moves the sticks.
+ * A tap lasts until the game has read it once. Held any longer on a slow machine, it counts as holding the button down, and a menu moves on twice.
+ */
 async function madeUpPad(page) {
   await page.evaluate(() => {
     const made = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
-    navigator.getGamepads = () => [window.__pad.on ? made : null];
-    window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; } };
+    let read = () => {};
+    navigator.getGamepads = () => { setTimeout(read); return [window.__pad.on ? made : null]; };
+    window.__pad = { on: true, axes: made.axes, set: (i, value) => { made.buttons[i] = { pressed: value > 0, value }; }, read: () => new Promise((done) => { read = done; }) };
   });
   const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
-  const press = async (i) => { for (const v of [1, 0]) { await page.evaluate(([b, value]) => __pad.set(b, value), [i, v]); await frames(); } };
+  const press = async (i) => { await page.evaluate(async (b) => { for (const value of [1, 0]) { __pad.set(b, value); await __pad.read(); } }, i); await frames(); };
   return { frames, press };
 }
 
