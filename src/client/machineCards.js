@@ -3,7 +3,7 @@
  * lot's and the junk yard's wreck. What they cost and who may buy them is in shared/podBays.js and usedLot.js; the buttons
  * are podPage.js's (podActions).
  */
-import { bayPrice, factorySpec, formulaWait, freeBays } from '../shared/podBays.js';
+import { allPods, bayPrice, factorySpec, formulaWait, freeBays } from '../shared/podBays.js';
 import { lotMachine, racesLeft } from '../shared/usedLot.js';
 import { CLASSES, MODELS } from '../shared/roadMachines.js';
 import { hasModel } from '../shared/roadWork.js';
@@ -55,9 +55,10 @@ function buying(career, action, id, price) {
 
 /** A new machine, from the list in showrooms.js. maker: say whose it is, where that isn't plain from the page. @returns {Item} */
 export function newMachine(career, { offer, kind, room, price }, maker = false) {
+  const twin = allPods(career).some((p) => p.name === offer.pod);          // you have one: ask before you pay for another (shopPages.js)
   const spec = factorySpec(offer), model = MODELS[offer.id], wait = kind === 'formula' ? formulaWait(career) : null;
   return { id: offer.id, name: offer.pod, note: [offer.team ?? (maker ? roomDef(room).name : ''), `Rates ${ratingAsNew(spec)}`].filter(Boolean).join(' · '), picture: podPicture(spec), preview: `pod:factory:${offer.id}`,
-    ...buying(career, 'buypod', offer.id, price), ...(wait ? { poor: true, why: wait, acts: [{ do: 'buypod', id: offer.id, label: 'Buy it', off: true }] } : {}),
+    ...buying(career, twin ? 'asktwin' : 'buypod', offer.id, price), ...(wait ? { poor: true, why: wait, acts: [{ do: 'buypod', id: offer.id, label: 'Buy it', off: true }] } : {}),
     details: () => ({ picture: podPicture(spec), says: `"${offer.says}"`,
       facts: [...(model ? [/** @type {Fact} */ (['What it is', `${roadSort(offer.id)}${hasModel(career, [offer.id]) ? '. You have one of these' : ''}`])] : []), ...figures(career, spec),
         ...(model ? /** @type {Fact[]} */ ([['Opens', openedBy(offer.id).map((e) => e.name).join(', '), 'gain'], ['Can become', `A racer for ${CLASSES[model.races].name}`]]) : [])],

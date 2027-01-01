@@ -9,7 +9,7 @@
  */
 import { SLOTS, PARTS, MAKERS, rollQuality } from '../shared/parts.js';
 import { findOffer, offersFor, orderParts, totalPrice, adText } from '../shared/shops.js';
-import { condWords, fittedItem, garageSpec, itemTitle, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
+import { condWords, fittedItem, garageSpec, itemTitle, repairCost, sellItem, sellPrice, spareItems, specWith, specWithAll } from '../shared/garage.js';
 import { ENGINE_BENCH } from '../shared/engineBuild.js';
 import { canFit, fitPart, tradeHull, tradePrice } from '../shared/career.js';
 import { ratingAsNew, compareBuilds } from '../shared/podBuild.js';
@@ -17,7 +17,7 @@ import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { nextEvent } from '../shared/calendar.js';
 import { entryFaults } from '../shared/entry.js';
 import { ROOM_GROUPS, ROOM_IDS, machineCategories, roomCategories, roomDef } from '../shared/showrooms.js';
-import { factorySpec, wreckAd } from '../shared/podBays.js';
+import { buyFactory, factoryOffer, factoryPrice, factorySpec, wreckAd } from '../shared/podBays.js';
 import { newMachine, usedMachine, wreckMachine } from './machineCards.js';
 import { listPage, resetLists } from './listPage.js';
 import { INBOX, inboxPage, newCount } from './inboxPage.js';
@@ -33,14 +33,16 @@ const shop = {
   slot: '',               // the kind open on it: a slot, 'machines' in a showroom, a kind of machine (KINDS) or a side of the yard. The page's first, if it has no such thing
   /** @type {string[]} */
   basket: [],             // offer ids (shops.js). Not saved: closing the game empties it
+  /** @type {{ text: string, label: string, buy: (career: any) => any } | null} */
+  again: null,            // something you have one of already: asked for, not yet confirmed
 };
 
 /** Opens a page, on one kind of thing or on its first. */
-export function openSite(site, slot = '') { Object.assign(shop, { site, slot }); }
+export function openSite(site, slot = '') { Object.assign(shop, { site, slot, again: null }); }
 /** Is this the page that is open? */
 export const isSite = (site) => shop.site === site;
 /** A new career starts with an empty basket. */
-export function resetShops() { Object.assign(shop, { site: ROOMS, slot: '', basket: [] }); resetLists(); }
+export function resetShops() { Object.assign(shop, { site: ROOMS, slot: '', basket: [], again: null }); resetLists(); }
 
 /** What is in the basket and still for sale: an ad can go when the yard restocks. */
 function basketOffers(career) {
@@ -83,6 +85,7 @@ export function shopPage(career) {
     key: `${shop.site}:${kind}`, title: shopTitle(), look: `site-${shop.site}`, purse: credits(career.credits), items, empty: EMPTY[`${shop.site}:${kind}`] ?? EMPTY[shop.site] ?? '',
     tabs: ['site', sites, room ? ROOMS : shop.site], kinds: ['shopslot', kinds, kind],
     ...(inbox ?? {}),
+    ...(shop.again ? { ask: { text: shop.again.text, acts: [{ do: 'againyes', label: shop.again.label }, { do: 'againno', label: 'No, one is enough' }] } } : {}),
     ...(room ? { masthead: { name: room.name, slogan: room.slogan }, back: { do: 'site', id: ROOMS, label: 'All makers' } } : {}),
   });
 }
@@ -130,16 +133,25 @@ export function entryWarnings(career, spec, slots) {
     ...(barred ? [`Not allowed in your next event, the ${eventInfo(nextEvent(s)).name}.`] : [])];
 }
 
+/**
+ * The same part, if you have one to hand: on the frame on your stands, or spare on the rack. The button that buys a part
+ * stays where it was once you have pressed it, so a second press must not buy a second one without asking.
+ */
+function ownOne(career, { slot, part }) {
+  const on = fittedItem(career, slot);
+  return on?.part === part && !on.loan ? on : spareItems(career, slot).find((it) => it.part === part && !it.loan) ?? null;
+}
+
 /** One part for sale: a catalogue entry, or an ad with what its seller says. @returns {Item} */
 function partItem(career, o) {
   const part = PARTS[o.slot][o.part], fitted = fittedItem(career, o.slot), used = o.cond < 1, change = changeFrom(career, o), inBasket = shop.basket.includes(o.id);
   const hull = o.slot === 'hull', net = hull ? tradePrice(career, o) : o.price;                        // a hull is traded in, never put on the rack
-  const short = net > career.credits, locked = !canFit(career, o.slot, o), ad = used ? adText(o) : null;
+  const again = o.cond === 1 && ownOne(career, o), short = net > career.credits, locked = !canFit(career, o.slot, o), ad = used ? adText(o) : null;
   return {
     id: o.id, name: `${o.wreck ? 'Wrecked ' : ''}${itemTitle(o)}`, note: `${shop.site === YARD ? `${slotName(o.slot)} · ${condWords(o).toLowerCase()}` : isRoom(shop.site) ? condWords(o) : `${MAKERS[part.maker].short} · ${condWords(o).toLowerCase()}`}${inBasket ? ' · in your basket' : ''}`,
     picture: partPicture(o.slot, o.part), gain: change.rating[1] - change.rating[0], side: credits(o.price), poor: short || locked, preview: `offer:${o.id}`,
-    acts: hull ? [{ do: 'trade', id: o.id, label: `Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}`, off: short || locked }]
-      : [{ do: 'buyfit', id: o.id, label: 'Buy and fit', off: short || locked }, { do: inBasket ? 'drop' : 'add', id: o.id, label: inBasket ? 'Take out of the basket' : 'Add to basket' }],
+    acts: hull ? [{ do: again ? 'askagain' : 'trade', id: o.id, label: `Trade yours in: ${net >= 0 ? `pay ${credits(net)}` : `get ${credits(-net)}`}`, off: short || locked }]
+      : [{ do: again ? 'askagain' : 'buyfit', id: o.id, label: again ? 'Buy another' : 'Buy and fit', off: short || locked }, { do: inBasket ? 'drop' : 'add', id: o.id, label: inBasket ? 'Take out of the basket' : 'Add to basket' }],
     why: locked ? 'It doesn\'t go on the frame on your stands.' : short ? `You are ${credits(net - career.credits)} short.` : '',
     details: (all) => ({
       picture: partPicture(o.slot, o.part), says: ad ? `"${ad.text}" ${ad.seller}` : part.blurb, facts: [...changeFacts(change, all), ...(all ? itemFacts(o) : [])],
@@ -188,6 +200,23 @@ function order(career, ids, fit) {
   return { ...result, text: `${result.text}. ${on === result.items.length ? 'On the frame' : on ? `${on} on the frame, the rest on the rack` : 'On the rack'}` };
 }
 
+/** Asks before you pay for another of something you have. */
+function askAgain(career, id) {
+  const o = findOffer(career, id), mine = o && ownOne(career, o);
+  if (!mine) return;
+  const on = career.fitted[o.slot] === mine.id, name = itemTitle(o), have = `You have one already: ${condWords(mine).toLowerCase()}, ${on ? 'on your frame' : 'on the rack'}.`;
+  const fix = repairCost(mine), price = tradePrice(career, o);
+  shop.again = o.slot === 'hull'
+    ? { text: `${have} Trade it in for another ${name}?${fix ? ` Repairing it costs ${credits(fix)}.` : ''}`, label: price >= 0 ? `Yes, pay ${credits(price)}` : `Yes, get ${credits(-price)}`, buy: (c) => tradeHull(c, id) }
+    : { text: `${have} Buy another ${name}?${fix ? ` Repairing it costs ${credits(fix)}.` : ''}`, label: `Yes, buy another · ${credits(o.price)}`, buy: (c) => order(c, [id], true) };
+}
+
+/** The same for a whole machine: with a bay still free, a second press would buy its twin. */
+function askTwin(career, id) {
+  const offer = factoryOffer(id);
+  shop.again = { text: `You have a ${offer.pod} already. Buy another?`, label: `Yes, buy another · ${credits(factoryPrice(offer))}`, buy: (c) => buyFactory(c, id) };
+}
+
 /**
  * What each button on a page does. Returns a result to save and announce ({ ok, text }), 'page' if another page
  * is open now, or nothing if the page only needs drawing again.
@@ -195,11 +224,15 @@ function order(career, ids, fit) {
  */
 export const shopActions = {
   site: (_, id) => { openSite(id, shop.slot); return 'page'; },         // from one maker's engines to the next's
-  shopslot: (_, id) => { shop.slot = id; return 'page'; },
+  shopslot: (_, id) => { shop.slot = id; shop.again = null; return 'page'; },
   add: (_, id) => { if (!shop.basket.includes(id)) shop.basket.push(id); },
   drop: (_, id) => { shop.basket = shop.basket.filter((other) => other !== id); },
   buyfit: (career, id) => order(career, [id], true),
   trade: (career, id) => tradeHull(career, id),
+  askagain: askAgain,
+  asktwin: askTwin,
+  againyes: (career) => { const buy = shop.again?.buy; shop.again = null; return buy?.(career); },
+  againno: () => { shop.again = null; },
   order: (career) => order(career, shop.basket, false),
   orderfit: (career) => order(career, shop.basket, true),
   sell: (career, id) => sellItem(career, id),
