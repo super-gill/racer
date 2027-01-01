@@ -1533,7 +1533,7 @@ A frame is described entirely by a spec object: `parts` (the hull's id and one p
 
 ## 11. Version history
 
-See `CHANGELOG.md`.
+See `CHANGELOG.md`. What has changed since the last version is in `changes/`, a file for each change, until `npm run release` gathers them into the next one.
 
 ## 12. Licence
 

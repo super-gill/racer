@@ -14,7 +14,8 @@
     "check": "tsc",
     "build:app": "electron-builder --win --publish never --config desktop/builder.mjs",
     "build:exe": "node tools/build-exe.mjs",
-    "build:site": "node tools/build-site.mjs"
+    "build:site": "node tools/build-site.mjs",
+    "release": "node tools/release.mjs"
   },
   "engines": {
     "node": ">=18"
