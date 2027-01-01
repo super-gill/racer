@@ -469,10 +469,15 @@ const actions = {
   openup: (id) => openPanel('build', null, id),
   hire: (id) => { hireCrew(career, id); changed({ ok: true, text: `${crewDef(id).name}: hired` }); },
 };
+/** What is bought one of a kind: the next one in the list takes its place under the button, so a double press must not buy that too. */
+const ONE_OFFS = new Set(['buyfit', 'buyused', 'buywreck']), BUY_DEAF = 500;
+let boughtAt = -Infinity;
 // The shops', the sponsors board's and the pods page's own buttons: buying, selling and signing change the career, the rest only the page.
 for (const [name, act] of Object.entries({ ...shopActions, ...sponsorActions, ...podActions, ...inboxActions })) {
   actions[name] = (id) => {
+    if (ONE_OFFS.has(name) && performance.now() - boughtAt < BUY_DEAF) return;
     const at = $('hangar-panel').scrollTop, result = act(career, id);
+    if (ONE_OFFS.has(name) && result?.ok) boughtAt = performance.now();
     if (result?.challenge) { saveCareer(career); handlers.challenge(result.challenge); return; }
     if (result?.text) { changed(result, true); $('hangar-panel').scrollTop = at; return; }
     renderPanel();

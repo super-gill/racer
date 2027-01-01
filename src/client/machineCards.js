@@ -39,6 +39,9 @@ export function overLimit(career, spec) {
 /** Each part and the condition it is in, in one line. */
 const partsList = (parts, conds) => SLOTS.filter(([slot]) => conds[slot]).map(([slot]) => `${PARTS[slot][parts[slot]].name} ${Math.round(conds[slot] * 100)}%`).join(', ');
 
+/** Asked before a bay is paid for: its button comes up where the one that bought your last machine was. */
+export const bayQuestion = (career) => `You have ${career.bays} bay${career.bays === 1 ? '' : 's'}, ${freeBays(career)} free. Clear out another for ${credits(bayPrice(career) ?? 0)}?`;
+
 /**
  * What it takes to buy a machine: with every bay full the button clears out another one first.
  * @returns {Pick<Item, 'acts' | 'why' | 'side' | 'poor'>}
@@ -48,7 +51,7 @@ function buying(career, action, id, price) {
   if (!freeBays(career)) {
     const bay = bayPrice(career), yours = { do: 'open', id: 'pods', label: 'Your frames' };
     if (bay === null) return { side, poor: true, acts: [{ do: action, id, label: 'Buy it', off: true }, yours], why: 'Every bay is full, and there is no room for more: sell one of your frames first.' };
-    return { side, poor: true, acts: [{ do: 'buybay', label: `Clear out another bay · ${credits(bay)}`, off: bay > career.credits }, yours], why: `You have no bay free, and a machine needs one. Clear one out for ${credits(bay)}, or sell one of your frames.` };
+    return { side, poor: true, acts: [{ do: 'askbay', label: `Clear out another bay · ${credits(bay)}`, off: bay > career.credits }, yours], why: `You have no bay free, and a machine needs one. Clear one out for ${credits(bay)}, or sell one of your frames.` };
   }
   return { side, poor: short > 0, acts: [{ do: action, id, label: 'Buy it', off: short > 0 }], why: short > 0 ? `You are ${credits(short)} short.` : '' };
 }

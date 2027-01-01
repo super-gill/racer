@@ -17,8 +17,8 @@ import { leagueEntry, eventEntry, eventInfo } from '../shared/season.js';
 import { nextEvent } from '../shared/calendar.js';
 import { entryFaults } from '../shared/entry.js';
 import { ROOM_GROUPS, ROOM_IDS, machineCategories, roomCategories, roomDef } from '../shared/showrooms.js';
-import { buyFactory, factoryOffer, factoryPrice, factorySpec, wreckAd } from '../shared/podBays.js';
-import { newMachine, usedMachine, wreckMachine } from './machineCards.js';
+import { bayPrice, buyBay, buyFactory, factoryOffer, factoryPrice, factorySpec, wreckAd } from '../shared/podBays.js';
+import { bayQuestion, newMachine, usedMachine, wreckMachine } from './machineCards.js';
 import { listPage, resetLists } from './listPage.js';
 import { INBOX, inboxPage, newCount } from './inboxPage.js';
 import { partPicture, podPicture } from './partPictures.js';
@@ -33,8 +33,8 @@ const shop = {
   slot: '',               // the kind open on it: a slot, 'machines' in a showroom, a kind of machine (KINDS) or a side of the yard. The page's first, if it has no such thing
   /** @type {string[]} */
   basket: [],             // offer ids (shops.js). Not saved: closing the game empties it
-  /** @type {{ text: string, label: string, buy: (career: any) => any } | null} */
-  again: null,            // something you have one of already: asked for, not yet confirmed
+  /** @type {{ text: string, label: string, no?: string, buy: (career: any) => any } | null} */
+  again: null,            // something you have one of already, or a bay: asked for, not yet confirmed
 };
 
 /** Opens a page, on one kind of thing or on its first. */
@@ -85,7 +85,7 @@ export function shopPage(career) {
     key: `${shop.site}:${kind}`, title: shopTitle(), look: `site-${shop.site}`, purse: credits(career.credits), items, empty: EMPTY[`${shop.site}:${kind}`] ?? EMPTY[shop.site] ?? '',
     tabs: ['site', sites, room ? ROOMS : shop.site], kinds: ['shopslot', kinds, kind],
     ...(inbox ?? {}),
-    ...(shop.again ? { ask: { text: shop.again.text, acts: [{ do: 'againyes', label: shop.again.label }, { do: 'againno', label: 'No, one is enough' }] } } : {}),
+    ...(shop.again ? { ask: { text: shop.again.text, acts: [{ do: 'againyes', label: shop.again.label }, { do: 'againno', label: shop.again.no ?? 'No, one is enough' }] } } : {}),
     ...(room ? { masthead: { name: room.name, slogan: room.slogan }, back: { do: 'site', id: ROOMS, label: 'All makers' } } : {}),
   });
 }
@@ -231,6 +231,7 @@ export const shopActions = {
   trade: (career, id) => tradeHull(career, id),
   askagain: askAgain,
   asktwin: askTwin,
+  askbay: (career) => { shop.again = { text: bayQuestion(career), label: `Yes, clear it out · ${credits(bayPrice(career) ?? 0)}`, no: 'Keep it as it is', buy: buyBay }; },
   againyes: (career) => { const buy = shop.again?.buy; shop.again = null; return buy?.(career); },
   againno: () => { shop.again = null; },
   order: (career) => order(career, shop.basket, false),
