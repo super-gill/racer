@@ -1957,6 +1957,48 @@ const parts = {
     check('its racing systems are for good', await back() === 0);
   },
 
+  /** One press, one purchase: the button stays under your thumb, so a second press asks before it takes the money again. */
+  async till(browser, errors) {
+    const { page, go, shown, career, line, click } = await open(browser, '?menu=hangar', errors);
+    await shown('#hangar');
+    await page.evaluate(async () => {
+      const [C, store] = await Promise.all(['shared/career.js', 'client/careerStore.js'].map((file) => import(new URL(file, document.baseURI).href)));
+      store.saveCareer(Object.assign(C.newCareer(3), { credits: 60000, bays: 3 }));
+    });
+    await go('?menu=hangar');
+    await page.evaluate(() => document.querySelector('#hangar-tags [data-tag="mail"]').click());
+    const asks = () => page.locator('#hangar-panel .ask').count(), paid = async (before) => before.credits - (await career()).credits;
+    const open_ = async (site, kind) => { await click(`#hangar-panel [data-do="site"][data-id="${site}"]`); await click(`#hangar-panel [data-do="shopslot"][data-id="${kind}"]`); };
+    await open_('index', 'water');
+    await line('new:water:methanol');
+    const start = await career();
+    await click('#hangar-panel .list-foot .main');
+    const once = await paid(start);
+    await click('#hangar-panel .list-foot .main');
+    check('a second press on the same part asks, and takes nothing', once === 1500 && await paid(start) === once && await asks() === 1, `${once} cr, then ${await paid(start)} cr`);
+    await page.keyboard.press('Enter');
+    check('and the answer already lit buys nothing', await asks() === 0 && await paid(start) === once);
+    await click('#hangar-panel .list-foot .main');
+    await click('#hangar-panel [data-do="againyes"]');
+    check('you can still buy another', await paid(start) === 2 * once && await asks() === 0 && (await career()).items.filter((it) => it.part === 'methanol').length === 2);
+    await click('#hangar-panel .list-foot .main');
+    await click('#hangar-panel [data-do="shopslot"][data-id="hull"]');
+    check('turning the page drops the question', await asks() === 0);
+    await line('new:hull:teardrop');
+    await click('#hangar-panel .list-foot .main');
+    const hull = await career();
+    await click('#hangar-panel .list-foot .main');
+    check('a hull asks before it is traded for its twin', hull.credits < start.credits - 3000 && await paid(hull) === 0 && await asks() === 1);
+    await click('#hangar-panel [data-do="againno"]');
+    await open_('machines', await page.evaluate(async () => (await import(new URL('shared/showrooms.js', document.baseURI).href)).machineCategories()[0].id));
+    await page.locator('#hangar-panel .list-row').first().click();
+    const garage = await career();
+    await click('#hangar-panel .list-foot .main');
+    const one = await paid(garage);
+    await click('#hangar-panel .list-foot .main');
+    check('and so does a whole machine', one > 0 && await paid(garage) === one && await asks() === 1, `${one} cr`);
+  },
+
   /** The hangar on foot: a controller first, then the keys and the mouse. */
   async walk(browser, errors) {
     const { page, text, shown, hidden, toast } = await open(browser, '?menu=hangar', errors);

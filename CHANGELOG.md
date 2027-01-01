@@ -5,30 +5,10 @@ Versions stay below 1.0 until the first full release.
 
 Entries below 0.97.0 use today's words, but the names the tracks had then.
 
-## [0.132.0] - 2027-01-01
-
-### Added
-- **A page about the game,** `about.html` on the website: pictures, what it is, and a button to play. A link to it, or to the game, now shows a picture and a line about it on Discord, Reddit and the like
+## [0.133.0] - 2027-01-01
 
 ### Fixed
-- Two events on one day no longer spill out of their square on the calendar in a window about 700 to 860 high
-- Trials at places called The something lose the The: Long Way Home Trial, not "the The Long Way Home Trial"
-
-## [0.130.0] - 2027-01-01
-
-### Added
-- **Graphics quality, in Settings:** High, Medium, Low or Automatic. Medium draws fewer pixels on a sharp screen and smaller shadows, Low draws about half as many and only the machines cast a shadow. Automatic is what you start on: High, going down a step if races stay under 28 frames a second for a few seconds, and it tells you. High looks as it did
-- **Feedback, on the main menu,** and Report a problem on the pause screen. It opens a form on GitHub with the version, browser, graphics card and the like filled in for you to check, or copies them for you to paste elsewhere. The game sends nothing by itself
-- The menu says so if your browser can't draw 3D, if it won't keep your career, or if you are on a touch screen with nothing to fly with. Until the game has loaded it says that it is loading
-
-### Changed
-- **A solo race pauses when you go to another window or tab,** and the engines go quiet with it. They used to drone on
-
-### Fixed
-- The list of keys no longer covers the lever gauge on a laptop's screen. In a narrow window only the way to all the keys is left
-- With saving blocked in the browser, a career started afresh at every page of the hangar. Now it lasts until you close the page
-- Esc just as you cross the line could bring up the pause screen and then not put it away
-- The sound starts on the first click, not only on the first key
+- **A second press no longer buys a second one.** After you bought a part, the same button stayed lit and ready, so pressing it again took the money again for a part that only went on the rack. Now it asks first if you have one already, and the answer that is lit buys nothing. The same goes for trading a hull for its twin, and for a whole machine
 
 ## [0.129.0] - 2027-01-01
 
