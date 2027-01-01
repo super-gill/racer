@@ -16,6 +16,8 @@
  *   raceEvents.js  what happened in the race, as effects, sound and messages
  *   flightLesson.js, hangarTour.js  the tutorial: flying, then round the hangar
  *   raceView.js    the scenery and pod models
+ *   quality.js     how much drawing this computer is asked to do
+ *   feedback.js    telling the makers
  *
  * Two modes:
  *   solo  this browser runs the simulation itself (fixed step) with the local keyboard input
@@ -60,11 +62,14 @@ import { handleCommands } from './commands.js';
 import { drawCelebration } from './celebration.js';
 import { drawScene } from './dayScenes.js';
 import { filmFinish, showBestLaps } from './raceDay.js';
+import { watchSpeed } from './quality.js';
+import { toast } from './hud.js';
 import { stepAndRecord, playReplay, replayPaused } from './replay.js';
 
 loadSavedTuning();
 buildTuningPanel();
 onKeyPress(() => audio.unlock());
+addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
 const address = new URLSearchParams(location.search);
 
@@ -80,8 +85,9 @@ addEventListener('resize', onResize);
 onResize();
 
 $('title-name').textContent = GAME_TITLE.toUpperCase();
-$('title-version').textContent = `Prototype v${VERSION}, driving feel test`;
+$('title-version').textContent = `Prototype v${VERSION}, open test`;
 document.title = `${GAME_TITLE} - prototype v${VERSION}`;
+document.documentElement.classList.remove('starting');     // index.html hides the menu until now, and a hidden button can't be lit
 initMainMenu();
 initHangar({
   testRun: (id, pod) => startTestRun(id, pod),
@@ -128,6 +134,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   // Never below 0: the first frame's time can be from before the page finished loading.
   const dt = clamp((now - lastTime) / 1000, 0, 0.1);
+  if (client.screen === 'race' && !client.paused && !client.replay && !document.hidden) {
+    const down = watchSpeed((now - lastTime) / 1000);
+    if (down) toast(`Graphics set to ${down} to run smoother. Change it in Settings`);
+  }
   lastTime = now;
   padButtons(dt);
   handleCommands();

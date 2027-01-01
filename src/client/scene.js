@@ -10,11 +10,12 @@ import { lerp, randRange, seededRandom } from '../shared/utils.js';
 import { LIGHTS } from '../shared/race.js';
 import { buildHazards } from './hazardView.js';
 import { buildTrackMarks } from './trackMarks.js';
+import { quality, pixelRatio, onQuality } from './quality.js';
 import { buildLandmarks, buildRunways } from './landmarks.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.domElement.id = 'view';
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -50,7 +51,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.0);
 scene.add(hemi);
 export const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(quality().shadow);
 Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 450 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.6;
@@ -71,6 +72,23 @@ scene.add(world);
 /** The loaded track's look (colours and set dressing, see tracks.js). */
 let look = null;
 const add = (obj) => { world.add(obj); return obj; };
+
+/** On Low only the machines cast shadows: the scenery's are most of the work. */
+function sceneryShadows() {
+  const on = quality().scenery;
+  world.traverse((o) => {
+    o.userData.casts ??= o.castShadow;
+    o.castShadow = on && o.userData.casts;
+  });
+}
+
+onQuality(() => {
+  renderer.setPixelRatio(pixelRatio());
+  sun.shadow.mapSize.setScalar(quality().shadow);
+  sun.shadow.map?.dispose();        // made again at the new size
+  sun.shadow.map = null;
+  sceneryShadows();
+});
 
 /** Procedural speckled texture, drawn on a canvas. Gives the eye something to judge speed by. */
 function makeSpeckleTexture({ size = 256, base, speckles, streaks = 0, streak = '#5a3a22', edgeBands = false, band = '#5b3b22', repeat = 1 }) {
@@ -1519,6 +1537,7 @@ export function ensureWorld() {
   buildHazards({ look, add, range: worldRange,
     surface: (tex, options) => buildTrackSurface(track, tex, options),
     texture: () => makeSpeckleTexture({ ...(look.rough ?? look.ground), repeat: 1 }) });
+  sceneryShadows();
   return true;
 }
 ensureWorld();

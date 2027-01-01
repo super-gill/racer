@@ -15,6 +15,7 @@ import { setControlMode } from './input.js';
 import { padConnected, PAD_LAYOUTS, PAD_LAYOUT_NAMES, PAD_LAYOUT_NOTES, padLayout, setPadLayout, ventsChoice, setVents, TRIGGER_JOBS, TRIGGER_JOB_NOTES, setTriggers, chooseTriggers } from './gamepad.js';
 import { STEER_RATES, steerKind, steerRate, steerRateName, setSteerRate } from './steerRate.js';
 import { setOwnTuning } from './tuningPanel.js';
+import { LEVELS, QUALITY_CHOICES, qualityChoice, quality, setQuality } from './quality.js';
 import { $, focused } from './dom.js';
 import { CONTROL_MODE_NAMES, CONTROL_MODE_NOTES, client, usesMouse } from './state.js';
 
@@ -55,6 +56,7 @@ const PICK = {
   'steer-sprint': (v) => setSteerRate('sprint', Number(v)),
   camera: setCameraView,
   head: (v) => setOwnTuning('headMovement', Number(v)),
+  quality: setQuality,
   hud: setHudSize,
   music: (v) => music.setVolume(Number(v)),
   alarms: (v) => alarms.setVolume(v),
@@ -131,6 +133,7 @@ function renderSettings() {
     view.cameraMode === 'north' ? 'north' : view.chaseView);
   const amount = HEAD_MOVEMENT.reduce((a, b) => (Math.abs(b[0] - tuning.headMovement) < Math.abs(a[0] - tuning.headMovement) ? b : a))[0];
   $('set-head').innerHTML = settingRow('head', HEAD_MOVEMENT, amount);
+  $('set-quality').innerHTML = settingRow('quality', QUALITY_CHOICES.map((q) => [q, LEVELS[q]?.name ?? `Automatic: ${quality().name.toLowerCase()}`]), qualityChoice());
   $('set-hud').innerHTML = settingRow('hud', HUD_SIZES.map((h, i) => [i, h.name]), hudSizeIndex());
   const volume = VOLUME_STEPS.reduce((a, b) => (Math.abs(b - music.volume) < Math.abs(a - music.volume) ? b : a));
   $('set-alarms').innerHTML = settingRow('alarms', ALARM_VOLUMES.map((a, i) => [i, a.name]), alarms.volumeIndex());

@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prototype</title>
+<meta name="description" content="Twin-engine jet racing in your browser: two engines, one lever each. Free, nothing to install.">
+<!-- What a link to the game looks like on Discord, Reddit and the like (about.html has the same). -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Twin-engine jet racing, free in your browser">
+<meta property="og:description" content="Fly a cockpit towed by two jet engines, one lever for each. Win money, fix it up and climb five leagues. Nothing to install.">
+<meta property="og:image" content="https://super-gill.github.io/racer/about/cockpit.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <!--
   Top-down twin-engine jet racing. Its name is GAME_TITLE in src/shared/config.js, filled in by client/main.js.
   Served by the Node host: run "npm start" and open the address it prints. See README.md.
@@ -20,6 +27,18 @@
 </head>
 <body>
 <!-- With ?solo the race starts as soon as the game loads: hide the title screen now, so it doesn't flash up first. -->
+<!-- Until the game has loaded there is a line to say so instead of a menu that does nothing, and if it can't start, why. -->
+<script>
+  document.documentElement.classList.add('starting');
+  addEventListener('error', (e) => {
+    const root = document.documentElement;
+    if (!root.classList.contains('starting')) return;
+    root.classList.remove('solo-start');
+    document.getElementById('title-version').textContent = /webgl/i.test(e.message || '')
+      ? 'This game is drawn in 3D, and your browser has 3D graphics (WebGL) switched off or can\'t use them on this computer. In Chrome or Edge: Settings, System, turn on "Use graphics acceleration when available", then restart the browser. Another browser may also work.'
+      : 'The game could not load. Check your connection and reload the page. If it keeps happening, try an up to date Chrome, Edge or Firefox.';
+  }, true);
+</script>
 <script>if (new URLSearchParams(location.search).has('solo')) document.documentElement.classList.add('solo-start');</script>
 
 <!-- ======================= HUD ======================= -->
@@ -76,17 +95,17 @@
   </div>
 </div>
 <div id="hud-modes" class="hud panel">
-  <div><span>Controls [M]</span> <b id="mode-ctrl"></b></div>
-  <div id="mode-steer-row"><span>Steering [scroll]</span> <b id="mode-steer">100%</b></div>
-  <div><span>Camera [C] view [V]</span> <b id="mode-cam">Chase (High)</b></div>
-  <div id="mode-buttons-row"><span>Air brakes [right mouse] &nbsp;Centre [middle]</span></div>
-  <div id="mode-pad-row" style="display:none"><span>Settings [touchpad] &nbsp;Recover [Create]</span></div>
-  <div><span>Slide catch [hold G]</span></div>
-  <div><span>Heat target [Q E]</span> <b id="mode-flaps">60%</b></div>
-  <div><span>Fuel map [1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
-  <div><span>HUD size [U]</span> <b id="mode-hud">Big</b></div>
-  <div><span>Recover [Bksp] &nbsp;Tuning [T] &nbsp;Help [H]</span></div>
-  <div><span id="mode-keys">Pause [P] &nbsp;Mute [N] &nbsp;Music [B] &nbsp;Restart [R]</span></div>
+  <div><span>Controls&nbsp;[M]</span> <b id="mode-ctrl"></b></div>
+  <div id="mode-steer-row"><span>Steering&nbsp;[scroll]</span> <b id="mode-steer">100%</b></div>
+  <div><span>Camera&nbsp;[C] view&nbsp;[V]</span> <b id="mode-cam">Chase (High)</b></div>
+  <div id="mode-buttons-row"><span>Air brakes&nbsp;[right mouse] &nbsp;Centre&nbsp;[middle]</span></div>
+  <div id="mode-pad-row" style="display:none"><span>Settings&nbsp;[touchpad] &nbsp;Recover&nbsp;[Create]</span></div>
+  <div><span>Slide catch&nbsp;[hold G]</span></div>
+  <div><span>Heat target&nbsp;[Q E]</span> <b id="mode-flaps">60%</b></div>
+  <div><span>Fuel map&nbsp;[1 2 3]</span> <b id="mode-fuel-map">Normal</b></div>
+  <div><span>HUD size&nbsp;[U]</span> <b id="mode-hud">Big</b></div>
+  <div class="row-help"><span>Recover&nbsp;[Bksp] &nbsp;Tuning&nbsp;[T] &nbsp;Help&nbsp;[H]</span></div>
+  <div><span id="mode-keys">Pause&nbsp;[P] &nbsp;Mute&nbsp;[N] &nbsp;Music&nbsp;[B] &nbsp;Restart&nbsp;[R]</span></div>
 </div>
 <!-- The flying lesson (flightLesson.js): what to do next. -->
 <div id="lesson-card" class="lesson-box"></div>
@@ -99,7 +118,8 @@
 <div id="title-screen" class="overlay show">
   <div class="card menu-card">
     <h1 id="title-name"></h1>
-    <div class="sub" id="title-version">Prototype</div>
+    <div class="sub" id="title-version">Loading...</div>
+    <div class="sub" id="title-notes"></div>
 
     <div class="menu-page show" data-page="home">
       <div class="menu-buttons">
@@ -112,6 +132,7 @@
         <button data-go="lesson" id="menu-lesson-again">Flying lesson</button>
         <button data-go="settings">Settings</button>
         <button data-go="howto">How to play</button>
+        <button data-go="feedback">Feedback</button>
         <button data-action="quit" id="menu-quit" hidden>Quit</button>
       </div>
     </div>
@@ -139,6 +160,17 @@
         <button data-href="workshop.html?mode=free">Free build workshop<span>Every part, no money: design a frame to try out</span></button>
         <button data-back class="back">Back</button>
       </div>
+    </div>
+
+    <div class="menu-page" data-page="feedback">
+      <h2>Feedback</h2>
+      <div class="sub">Something broke, made no sense or was no fun? Saying so helps, and so does what you liked. This is an open test, so nothing is too small.</div>
+      <div class="menu-buttons">
+        <button data-action="feedback-form" class="primary">Write it on GitHub<span>Opens a form in your browser. Needs a free GitHub account, and anyone can read it</span></button>
+        <button data-action="feedback-copy">Copy the details<span>No account? Paste these where you found the game, and say what happened</span></button>
+      </div>
+      <pre id="feedback-details"></pre>
+      <div class="menu-buttons"><button data-back class="back">Back</button></div>
     </div>
 
     <div class="menu-page" data-page="multi">
@@ -170,6 +202,7 @@
           <div class="set-line" id="set-steer-circuit-row"><span>Steering, grounds</span><div class="setting-row" id="set-steer-circuit"></div><div class="sub" hidden>Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting. The mouse's scroll wheel changes it in a race.</div></div>
           <div class="set-line" id="set-steer-sprint-row"><span>Steering, sprints</span><div class="setting-row" id="set-steer-sprint"></div><div class="sub" hidden>Lower turns the frame less for the same movement, higher gets to full steering sooner. Your frame's build still sets how hard it can turn. Canyon Dash has real bends, so it uses the grounds setting. The mouse's scroll wheel changes it in a race.</div></div>
           <div class="set-line"><span>Head movement</span><div class="setting-row" id="set-head"></div><div class="sub" hidden>How much your head moves about in the cockpit view.</div></div>
+          <div class="set-line"><span>Graphics</span><div class="setting-row" id="set-quality"></div><div class="sub" hidden>Lower runs smoother on a slower computer. Automatic starts on High and goes down if races are not smooth.</div></div>
           <div class="set-line"><span>Display size<kbd>U</kbd></span><div class="setting-row" id="set-hud"></div></div>
           <div class="set-line"><span>Alarm volume<kbd>L</kbd></span><div class="setting-row" id="set-alarms"></div></div>
           <div class="set-line"><span>Music volume<kbd>B</kbd></span><div class="setting-row" id="set-music"></div></div>
@@ -433,6 +466,7 @@
     <div class="menu-buttons">
       <button class="back" id="pause-restart">Start again</button>
       <button class="back" id="pause-leave">Main menu</button>
+      <button class="back" id="pause-feedback">Report a problem</button>
     </div>
     <div class="prompt sub" id="pause-keys"></div>
   </div>
